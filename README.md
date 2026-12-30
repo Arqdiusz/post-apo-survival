@@ -1,4 +1,4 @@
-# Post-Apo Road Trip (roboczy tytuł: Greenland 2 Ranch)
+# Post-Apo Road Trip
 
 Prosta, przeglądarkowa gra survivalowa w czystym HTML5 Canvas + JavaScript, utrzymana w wysokim ujęciu z lotu ptaka (~80°) i ostrym pixel arcie 1:1.
 
