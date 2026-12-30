@@ -91,11 +91,21 @@ Zakres:
 - Nowy moduł `js/ranchProps.js`: przeniesienie wraków aut, traktora, maszyny rolniczej i skrzyń z płaskiego terenu do warstwy Y-sortowanej oraz przebudowa ogrodzenia Rancza z bezpiecznym marginesem od asfaltu (min. 29 px od osi drogi) i dwiema otwartymi bramami na drodze gruntowej (zachodnią i wschodnią).
 - Wersja gry podbita do `v0.1.1`.
 
+### T0.11 — Mądrzejsze podążanie rodziny (breadcrumb trail) i organiczne korony drzew
+
+**Status:** ukończone (v0.1.2)  
+**Zależności:** T0.10  
+**Pliki:** `js/family.js`, `js/trees.js`
+
+Zakres:
+- `js/family.js`: ślad lidera (`lead.trail`) zapisywany co ~3 px ruchu, podążanie Matki i Dziecka po śladzie lidera wokół przeszkód, domykanie szyku po zatrzymaniu lidera oraz stabilne omijanie narożników z pamięcią strony (`avoidSign`) i awaryjnym recovery.
+- `js/trees.js`: usunięcie gładkich „jajowatych” elips — 3 deterministyczne typy koron w pixel arcie 1:1 (liściaste z kępami, podsuszone post-apo z prześwitami gałęzi, iglaste), rasteryzowane bez nakładania pikseli (czyste `alpha = 0.68`), naturalniejsze cienie i krzaki.
+
 ### T1 — Wyzwalacz przy drzwiach i przejście
 
-**Status:** gotowe do rozpoczęcia  
+**Status:** ukończone (v0.1.2)  
 **Zależności:** brak  
-**Pliki:** `index.html`
+**Pliki:** `js/interiors.js`, `index.html`
 
 Zakres:
 - Znaleźć pozycję drzwi głównego domu na mapie rancza.
@@ -112,16 +122,16 @@ Definicja ukończenia:
 
 ### T2 — Stan lokacji
 
-**Status:** oczekuje na T1  
+**Status:** ukończone (v0.1.2)  
 **Zależności:** T1  
-**Pliki:** `index.html`, opcjonalnie `js/world.js`
+**Pliki:** `js/interiors.js`, `index.html`, `INTERIORS_SPEC.md`
 
 Zakres:
 - Dodać `locationId` dla świata zewnętrznego i wnętrza domu.
-- Dodać `seed` lokacji.
-- Zapamiętać pozycję powrotu przed wejściem.
+- Dodać `seed` lokacji (`mulberry32` + `hashLocationSeed`).
+- Zapamiętać pozycję powrotu przed wejściem (`returnPos`).
 - Przywrócić pozycję po wyjściu.
-- Zachować stan odwiedzonych lokacji w pamięci sesji.
+- Zachować stan odwiedzonych lokacji w pamięci sesji (`visited[locationId]`).
 
 Definicja ukończenia:
 - Wejście do tego samego domu daje ten sam seed.
@@ -130,9 +140,9 @@ Definicja ukończenia:
 
 ### T3 — Wnętrze domu z pięciu pokoi
 
-**Status:** oczekuje na T2  
+**Status:** gotowe do rozpoczęcia  
 **Zależności:** T2  
-**Pliki:** `index.html`, opcjonalnie nowy `js/interiors.js`
+**Pliki:** `js/interiors.js`, `index.html`
 
 Zakres:
 - Zbudować wnętrze w klimacie lat 90.

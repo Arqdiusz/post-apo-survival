@@ -27,16 +27,17 @@
   <script type="module">
     import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
     import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './js/trees.js';
-    import { DEFAULT_FAMILY_VARIANT, createFamily, updateFamily, drawCharacter } from './js/family.js';
+    import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './js/family.js';
     import { createRanchBuildings, getBuildingColliders, getActiveEntryTrigger, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
     import { makeCircle, resolveCollision, renderWorldEntities } from './js/engine.js';
     import { createRanchProps, createRanchFence } from './js/ranchProps.js';
+    import { createLocationState, enterInterior, exitInterior, getInteriorExitTrigger, renderInterior } from './js/interiors.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.1.1';
+      const GAME_VERSION = 'v0.1.2';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -152,11 +153,42 @@
       const family = createFamily(OX + 312, OY + 298);
       const keys={up:false,down:false,left:false,right:false};
       const joystick={active:false,dx:0,dy:0,pointerId:null};
+      const locationState = createLocationState(WORLD_CONFIG.seed);
       function resolveWorldPos(nx, ny, r) { return resolveCollision(nx, ny, r, COLLIDERS); }
+      function resolveActivePos(nx, ny, r) {
+        if (locationState.mode === 'interior' && locationState.activeInterior) {
+          return resolveCollision(nx, ny, r, locationState.activeInterior.colliders);
+        }
+        return resolveWorldPos(nx, ny, r);
+      }
+      function placeFamilyAt(x, y, facing, resolvePos, followerOffsets) {
+        const lead = family[0];
+        const leadPos = resolvePos(x, y, PLAYER_R);
+        lead.x = leadPos.x;
+        lead.y = leadPos.y;
+        lead.facing = facing;
+        lead.isMoving = false;
+        if ('trail' in lead) lead.trail = [{ x: leadPos.x, y: leadPos.y }];
+        if ('hasMoved' in lead) lead.hasMoved = false;
+        for (let i = 1; i < family.length; i++) {
+          const follower = family[i];
+          const offset = followerOffsets[i - 1] || [0, 0];
+          const fPos = resolvePos(leadPos.x + offset[0], leadPos.y + offset[1], FOLLOWER_R);
+          follower.x = fPos.x;
+          follower.y = fPos.y;
+          follower.facing = facing;
+          follower.isMoving = false;
+          if ('trailIndex' in follower) follower.trailIndex = 0;
+          if ('avoidSign' in follower) follower.avoidSign = 0;
+          if ('avoidTimer' in follower) follower.avoidTimer = 0;
+          if ('stuckTimer' in follower) follower.stuckTimer = 0;
+        }
+      }
       const FADE_OUT_SEC = 0.35;
       const FADE_HOLD_SEC = 0.20;
       const FADE_IN_SEC = 0.35;
-      const entryState = { activeTrigger: null, fadePhase: 'idle', fadeTimer: 0, fadeAlpha: 0, targetBuildingId: null };
+      const INTERIOR_DUST_ALPHA_SCALE = 0.45;
+      const entryState = { activeTrigger: null, fadePhase: 'idle', fadeTimer: 0, fadeAlpha: 0, pendingAction: null, targetBuildingId: null };
       const entryPromptBtn = document.getElementById('entry-prompt');
       function syncEntryPrompt() {
         if (!entryPromptBtn) return;
@@ -169,14 +201,28 @@
         entryState.fadePhase = 'out';
         entryState.fadeTimer = 0;
         entryState.fadeAlpha = 0;
-        entryState.targetBuildingId = trigger.building.id;
+        entryState.pendingAction = trigger.action || 'enter';
+        entryState.targetBuildingId = trigger.building ? trigger.building.id : null;
         syncEntryPrompt();
       }
       function updateEntryState(dt) {
         if (entryState.fadePhase === 'out') {
           entryState.fadeTimer += dt;
           entryState.fadeAlpha = Math.min(1, entryState.fadeTimer / FADE_OUT_SEC);
-          if (entryState.fadeTimer >= FADE_OUT_SEC) { entryState.fadePhase = 'hold'; entryState.fadeTimer = 0; entryState.fadeAlpha = 1; }
+          if (entryState.fadeTimer >= FADE_OUT_SEC) {
+            entryState.fadePhase = 'hold';
+            entryState.fadeTimer = 0;
+            entryState.fadeAlpha = 1;
+            if (entryState.pendingAction === 'enter' && entryState.targetBuildingId) {
+              const interior = enterInterior(locationState, entryState.targetBuildingId, family[0].x, family[0].y);
+              placeFamilyAt(interior.spawn.x, interior.spawn.y, 'up', resolveActivePos, [[-6, 5], [6, 5]]);
+            } else if (entryState.pendingAction === 'exit') {
+              const returnPos = exitInterior(locationState);
+              if (returnPos) placeFamilyAt(returnPos.x, returnPos.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
+            }
+            entryState.activeTrigger = null;
+            syncEntryPrompt();
+          }
           return;
         }
         if (entryState.fadePhase === 'hold') {
@@ -187,16 +233,26 @@
         if (entryState.fadePhase === 'in') {
           entryState.fadeTimer += dt;
           entryState.fadeAlpha = Math.max(0, 1 - entryState.fadeTimer / FADE_IN_SEC);
-          if (entryState.fadeTimer >= FADE_IN_SEC) { entryState.fadePhase = 'idle'; entryState.fadeAlpha = 0; entryState.targetBuildingId = null; }
+          if (entryState.fadeTimer >= FADE_IN_SEC) {
+            entryState.fadePhase = 'idle';
+            entryState.fadeAlpha = 0;
+            entryState.pendingAction = null;
+            entryState.targetBuildingId = null;
+          }
           return;
         }
-        entryState.activeTrigger = getActiveEntryTrigger(RANCH_BUILDINGS, family[0].x, family[0].y);
+        if (locationState.mode === 'interior') {
+          entryState.activeTrigger = getInteriorExitTrigger(locationState.activeInterior, family[0].x, family[0].y);
+        } else {
+          const extTrigger = getActiveEntryTrigger(RANCH_BUILDINGS, family[0].x, family[0].y);
+          entryState.activeTrigger = extTrigger ? { ...extTrigger, action: 'enter' } : null;
+        }
         syncEntryPrompt();
       }
       if (entryPromptBtn) {
         entryPromptBtn.addEventListener('click', () => startEntryFade(entryState.activeTrigger));
       }
-      function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } updateEntryState(dt); if(entryState.fadePhase!=='idle') return updateFamily(family, 0, 0, dt, resolveWorldPos); let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } return updateFamily(family, mx, my, dt, resolveWorldPos); }
+      function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } updateEntryState(dt); if(entryState.fadePhase!=='idle') return updateFamily(family, 0, 0, dt, resolveActivePos); let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } return updateFamily(family, mx, my, dt, resolveActivePos); }
       const worldScene = {
         buildings: RANCH_BUILDINGS,
         props: RANCH_PROPS,
@@ -213,7 +269,24 @@
       };
       function drawFadeOverlay(c) { if (entryState.fadeAlpha <= 0) return; c.fillStyle = `rgba(11,11,9,${entryState.fadeAlpha.toFixed(3)})`; c.fillRect(0, 0, W, H); }
       function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(GAME_VERSION, VERSION_X, VERSION_Y); }
-      function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); renderWorldEntities(bctx,worldScene,camX,camY,W,H); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawFadeOverlay(bctx); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
+      function render(){
+        if (locationState.mode === 'interior' && locationState.activeInterior) {
+          const interior = locationState.activeInterior;
+          renderInterior(bctx, interior, family, DEFAULT_FAMILY_VARIANT, drawCharacter);
+          for (const m of dustMotes) {
+            if (m.x >= interior.innerX && m.x < interior.innerX + interior.innerW && m.y >= interior.innerY && m.y < interior.innerY + interior.innerH) {
+              bctx.fillStyle = `rgba(232,220,185,${(m.alpha * INTERIOR_DUST_ALPHA_SCALE).toFixed(2)})`;
+              bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
+            }
+          }
+          drawFadeOverlay(bctx);
+          drawVersion(bctx);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+          return;
+        }
+        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); renderWorldEntities(bctx,worldScene,camX,camY,W,H); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawFadeOverlay(bctx); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
+      }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }
       window.addEventListener('resize',resizeCanvas);
