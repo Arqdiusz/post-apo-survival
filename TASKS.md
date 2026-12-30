@@ -1,0 +1,142 @@
+# TASKS — Post-Apo Road Trip
+
+Ten plik jest jednym źródłem prawdy o aktualnym milestonie i zadaniach delegowanych do osobnych czatów. Przed rozpoczęciem pracy każdy wątek musi przeczytać `PROJECT_BRIEF.md`, `WORLD_GENERATION.md`, `STYLE_GUIDE.md` i `AGENTS.md`.
+
+## Zasady delegowania
+
+- Jeden czat realizuje jedno zadanie z tego pliku.
+- Nie łącz dwóch zadań w jednej zmianie, chyba że są wyraźnie oznaczone jako para.
+- Nie modyfikuj plików spoza zakresu zadania.
+- Najpierw sprawdź zależności i upewnij się, że poprzednie zadanie jest ukończone.
+- Zmieniaj najmniejszy potrzebny fragment kodu.
+- Po zakończeniu wpisz wynik do raportu i wskaż następne zadanie.
+- Nie rozstrzygaj otwartych decyzji fabularnych samodzielnie.
+
+## Aktualny milestone
+
+**Dom i wnętrza** — wejście do głównego domu, stan lokacji, pięć pokoi, proceduralny układ i przeszukiwanie mebli.
+
+## Zadania
+
+### T1 — Wyzwalacz przy drzwiach i przejście
+
+**Status:** gotowe do rozpoczęcia  
+**Zależności:** brak  
+**Pliki:** `index.html`
+
+Zakres:
+- Znaleźć pozycję drzwi głównego domu na mapie rancza.
+- Dodać strefę wyzwalacza przy drzwiach.
+- Po wejściu w strefę uruchomić krótkie przyciemnienie ekranu.
+- Po przyciemnieniu przełączyć tryb na `interior`.
+- Dodać możliwość powrotu na zewnątrz bez utraty pozycji rodziny.
+
+Definicja ukończenia:
+- Gracz może wejść i wyjść z domu.
+- Nie ma teleportacji ani skoku kamery.
+- Sterowanie pozostaje takie samo.
+- Przejście działa również na telefonie.
+
+### T2 — Stan lokacji
+
+**Status:** oczekuje na T1  
+**Zależności:** T1  
+**Pliki:** `index.html`, opcjonalnie `js/world.js`
+
+Zakres:
+- Dodać `locationId` dla świata zewnętrznego i wnętrza domu.
+- Dodać `seed` lokacji.
+- Zapamiętać pozycję powrotu przed wejściem.
+- Przywrócić pozycję po wyjściu.
+- Zachować stan odwiedzonych lokacji w pamięci sesji.
+
+Definicja ukończenia:
+- Wejście do tego samego domu daje ten sam seed.
+- Powrót na zewnątrz przywraca właściwą pozycję.
+- Odświeżenie strony nie psuje podstawowego działania gry.
+
+### T3 — Wnętrze domu z pięciu pokoi
+
+**Status:** oczekuje na T2  
+**Zależności:** T2  
+**Pliki:** `index.html`, opcjonalnie nowy `js/interiors.js`
+
+Zakres:
+- Zbudować wnętrze w klimacie lat 90.
+- Pięć pokoi: salon, kuchnia, łazienka, sypialnia rodziców, pokój dziecka.
+- Zachować kamerę ~80° i pixel art 1:1.
+- Dodać ściany, drzwi, meble i cienie.
+- Zapewnić czytelne przejścia między pokojami.
+
+Definicja ukończenia:
+- Wszystkie pięć pokoi jest dostępnych.
+- Rodzina nie przechodzi przez ściany.
+- Wnętrze mieści się w `960×540` lub płynnie się przewija.
+- Wygląd pasuje do `STYLE_GUIDE.md`.
+
+### T4 — Proceduralny układ wnętrz
+
+**Status:** oczekuje na T3  
+**Zależności:** T3  
+**Pliki:** `js/interiors.js`, `index.html`
+
+Zakres:
+- Deterministycznie rozmieścić pokoje i meble na podstawie `locationId` i `seed`.
+- Zachować stały układ po ponownym wejściu.
+- Ograniczyć liczbę wariantów do kilku czytelnych schematów.
+- Nie generować przejść zablokowanych przez meble.
+
+Definicja ukończenia:
+- Ten sam dom zawsze wygląda tak samo.
+- Różne domy mogą mieć inny układ.
+- Każdy układ da się przejść.
+
+### T5 — Przeszukiwanie mebli i ekwipunek
+
+**Status:** oczekuje na T3  
+**Zależności:** T3  
+**Pliki:** `index.html`, opcjonalnie `js/inventory.js`
+
+Zakres:
+- Dodać interakcję z wybranymi meblami.
+- Dodać prosty ekwipunek: konserwy, woda, bandaże.
+- Zasoby są ograniczone i nie respawnują się.
+- Po przeszukaniu mebel zmienia stan.
+- Pokazać krótki komunikat zamiast pełnego panelu.
+
+Definicja ukończenia:
+- Gracz może przeszukać mebel i coś znaleźć.
+- Ten sam mebel nie daje zasobów w nieskończoność.
+- Ekwipunek jest widoczny w prosty sposób.
+- Interakcja działa z klawiatury i dotyku.
+
+## Kolejność pracy
+
+1. T1 — wejście i wyjście z domu.
+2. T2 — stan lokacji i pozycja powrotu.
+3. T3 — statyczne wnętrze z pięciu pokoi.
+4. T4 — proceduralny układ wnętrz.
+5. T5 — przeszukiwanie i ekwipunek.
+
+T3 i T5 mogą być rozwijane równolegle tylko po ustaleniu wspólnego formatu danych mebli. Do tego czasu nie uruchamiaj ich w dwóch czatach jednocześnie.
+
+## Szablon raportu dla czatu
+
+Po zakończeniu zadania nowy wątek powinien zostawić krótki raport:
+
+```text
+Zadanie: T?
+Status: ukończone / częściowe / zablokowane
+Zmienione pliki:
+- ...
+Co działa:
+- ...
+Co pozostaje:
+- ...
+Znane problemy:
+- ...
+Następne zadanie:
+- ...
+```
+
+Raport ma być krótki. Szczegóły techniczne zostają w commitach i kodzie.
