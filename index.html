@@ -190,5 +190,9 @@
       window.onload=function(){ resizeCanvas(); buildTerrain(); render(false); requestAnimationFrame(loop); };
     })();
   </script>
+  <script type="module">
+    import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
+    window.PostApoWorld = Object.freeze({ WORLD_CONFIG, ChunkManager, updateCamera });
+  </script>
 </body>
 </html>
