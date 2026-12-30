@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Post-Apo Ranch Aerial Detailed (640×360)</title>
+  <title>Post-Apo Road Trip — 960×540</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -23,11 +23,13 @@
       <div id="joystick-knob" class="joystick-knob w-8 h-8 sm:w-9 sm:h-9 rounded-full"></div>
     </div>
   </div>
-  <script>
+  <script type="module">
+    import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
+
     (function () {
       'use strict';
-      const W = 960;
-      const H = 540;
+      const W = WORLD_CONFIG.viewW;
+      const H = WORLD_CONFIG.viewH;
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d', { alpha: false });
       const buffer = document.createElement('canvas');
@@ -38,6 +40,7 @@
       terrain.width = W; terrain.height = H;
       const tctx = terrain.getContext('2d', { alpha: false });
       tctx.imageSmoothingEnabled = false;
+      let chunkManager = null;
       function makeRng(seed) { let s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
       const BAYER4 = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
       const OX = 160;
@@ -171,10 +174,10 @@
       const keys={up:false,down:false,left:false,right:false};
       const joystick={active:false,dx:0,dy:0,pointerId:null};
       function hitsRect(px,py,r,pad){ return px>r.x-pad&&px<r.x+r.w+pad&&py>r.y-pad&&py<r.y+r.h+pad; }
-      function collides(nx,ny){ if(nx<8||nx>W-8||ny<8||ny>H-8)return true; for(const r of COLLIDERS) if(hitsRect(nx,ny,r,2))return true; return false; }
+      function collides(nx,ny){ for(const r of COLLIDERS) if(hitsRect(nx,ny,r,2))return true; return false; }
       function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } const speed=28,moving=mx!==0||my!==0,lead=family[0];
         if(moving){ const nx=lead.x+mx*speed*dt,ny=lead.y+my*speed*dt; if(!collides(nx,lead.y))lead.x=nx; if(!collides(lead.x,ny))lead.y=ny; lead.isMoving=true; lead.walkPhase+=dt*10; updateFacing(lead,mx,my); for(let i=1;i<family.length;i++){ const target=family[i-1],follower=family[i],dx=target.x-follower.x,dy=target.y-follower.y,dist=Math.hypot(dx,dy),desired=i===1?10:8.5; if(dist>desired){ const step=Math.min(dist-desired,speed*0.96*dt),vx=dx/dist,vy=dy/dist; follower.x+=vx*step; follower.y+=vy*step; follower.isMoving=true; follower.walkPhase+=dt*(i===2?12.5:10); updateFacing(follower,vx,vy); } else follower.isMoving=false; } } else for(const ch of family)ch.isMoving=false; return moving; }
-      function render(){ bctx.drawImage(terrain,0,0); const sorted=[...family].sort((a,b)=>a.y-b.y); for(const ch of sorted)drawCharacter(bctx,ch); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
+      function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); const sorted=[...family].sort((a,b)=>a.y-b.y); for(const ch of sorted)drawCharacter(bctx,ch); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }
       window.addEventListener('resize',resizeCanvas);
@@ -187,12 +190,8 @@
       joystickBase.addEventListener('pointermove',e=>{ if(!joystick.active||e.pointerId!==joystick.pointerId)return; e.preventDefault(); moveKnob(e.clientX,e.clientY); });
       joystickBase.addEventListener('pointerup',e=>{ if(e.pointerId===joystick.pointerId)releaseKnob(); });
       joystickBase.addEventListener('pointercancel',releaseKnob);
-      window.onload=function(){ resizeCanvas(); buildTerrain(); render(false); requestAnimationFrame(loop); };
+      window.onload=function(){ resizeCanvas(); buildTerrain(); chunkManager=new ChunkManager(WORLD_CONFIG,(cx,cy)=>(cx===0&&cy===0?terrain:null)); render(); requestAnimationFrame(loop); };
     })();
-  </script>
-  <script type="module">
-    import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
-    window.PostApoWorld = Object.freeze({ WORLD_CONFIG, ChunkManager, updateCamera });
   </script>
 </body>
 </html>

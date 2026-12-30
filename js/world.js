@@ -25,8 +25,9 @@ export function hashCoords(seed, cx, cy) {
 }
 
 export class ChunkManager {
-  constructor(config = WORLD_CONFIG) {
+  constructor(config = WORLD_CONFIG, chunkFactory = null) {
     this.config = config;
+    this.chunkFactory = chunkFactory;
     this.cache = new Map(); // key: "cx,cy" -> HTMLCanvasElement
   }
 
@@ -36,8 +37,13 @@ export class ChunkManager {
 
   createChunkCanvas(cx, cy) {
     const { chunkW, chunkH, seed } = this.config;
-    const rand = hashCoords(seed, cx, cy);
 
+    if (this.chunkFactory) {
+      const customChunk = this.chunkFactory(cx, cy);
+      if (customChunk) return customChunk;
+    }
+
+    const rand = hashCoords(seed, cx, cy);
     const canvas = document.createElement("canvas");
     canvas.width = chunkW;
     canvas.height = chunkH;
@@ -92,7 +98,6 @@ export class ChunkManager {
     const key = this.getChunkKey(cx, cy);
     if (this.cache.has(key)) {
       const existing = this.cache.get(key);
-      // Odśwież kolejność LRU
       this.cache.delete(key);
       this.cache.set(key, existing);
       return existing;
@@ -101,7 +106,6 @@ export class ChunkManager {
     const chunk = this.createChunkCanvas(cx, cy);
     this.cache.set(key, chunk);
 
-    // Sprzątanie najstarszych chunków
     while (this.cache.size > this.config.cacheLimit) {
       const oldestKey = this.cache.keys().next().value;
       this.cache.delete(oldestKey);
@@ -133,7 +137,6 @@ export class ChunkManager {
 }
 
 // Kamera śledząca lidera rodziny (wycentrowana na 960x540).
-// Zaokrąglenie zapobiega drganiom i subpikselowemu rozjeżdżaniu mapy.
 export function updateCamera(leader, config = WORLD_CONFIG) {
   return {
     camX: Math.round(leader.x) - config.viewW / 2,
