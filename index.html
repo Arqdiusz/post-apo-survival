@@ -58,11 +58,32 @@
       ];
       const SILO = { x: OX + 422, y: OY + 72, r: 10 };
       const WATER_TANK = { x: OX + 356, y: OY + 132, r: 6 };
-      const COLLIDERS = [
-        ...RANCH_BUILDINGS.map(b => ({ x: b.x - b.w * 0.45, y: b.y - b.h * 0.45, w: b.w * 0.9, h: b.h * 0.9 })),
-        { x: SILO.x - SILO.r, y: SILO.y - SILO.r, w: SILO.r * 2, h: SILO.r * 2 },
-        { x: WATER_TANK.x - WATER_TANK.r, y: WATER_TANK.y - WATER_TANK.r, w: WATER_TANK.r * 2, h: WATER_TANK.r * 2 }
-      ];
+      const PLAYER_R = 2;
+      const COLLIDERS = [];
+      function addCircle(x, y, r) {
+        COLLIDERS.push({ t: 'c', x, y, r, x0: x - r, y0: y - r, x1: x + r, y1: y + r });
+      }
+      // Prostokąt w układzie lokalnym obiektu (jak c.translate + c.rotate), zapisany we współrzędnych świata
+      function addObb(x, y, a, l0x, l0y, l1x, l1y) {
+        const hw = (l1x - l0x) / 2, hh = (l1y - l0y) / 2, ox = (l0x + l1x) / 2, oy = (l0y + l1y) / 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const cx = x + ox * ca - oy * sa, cy = y + ox * sa + oy * ca;
+        const ex = Math.abs(hw * ca) + Math.abs(hh * sa), ey = Math.abs(hw * sa) + Math.abs(hh * ca);
+        COLLIDERS.push({ t: 'o', cx, cy, hw, hh, ca, sa, x0: cx - ex, y0: cy - ey, x1: cx + ex, y1: cy + ey });
+      }
+      function addSegment(x1, y1, x2, y2, half) {
+        COLLIDERS.push({ t: 's', x1, y1, x2, y2, half,
+          x0: Math.min(x1, x2) - half, y0: Math.min(y1, y2) - half,
+          x1b: Math.max(x1, x2) + half, y1b: Math.max(y1, y2) + half });
+      }
+      function addTrunk(x, y, r) { addCircle(x, y + Math.round(r * 0.4), 2.5); }
+
+      for (const b of RANCH_BUILDINGS) {
+        const hw = Math.floor(b.w / 2), hh = Math.floor(b.h / 2);
+        addObb(b.x, b.y, b.angle, -hw, -hh, hw, hh + b.wallH - 1); // dach + ściana, bez cienia
+      }
+      addCircle(SILO.x, SILO.y, SILO.r);
+      addCircle(WATER_TANK.x, WATER_TANK.y, WATER_TANK.r);
       const POWER_POLES = [];
       for (let py = 20; py <= H - 10; py += 64) POWER_POLES.push({ x: getMainRoadX(py) + 34, y: py });
       const dustMotes = [];
@@ -132,16 +153,23 @@
         tctx.putImageData(img, 0, 0);
         for (let i=0;i<160;i++){ const py=Math.floor(rand()*H), rx=getMainRoadX(py), px=Math.floor(rx+(rand()-0.5)*30); tctx.fillStyle=rand()<0.72?'#42403a':'#6e6a5c'; tctx.fillRect(px,py,2+Math.floor(rand()*3),1+(rand()<0.5?1:0)); }
         const fc=[[OX+282,OY+134],[OX+314,OY+52],[OX+462,OY+14],[OX+498,OY+128],[OX+442,OY+196],[OX+308,OY+212]];
-        for(let i=0;i<fc.length-1;i++) drawFence(tctx,fc[i][0],fc[i][1],fc[i+1][0],fc[i+1][1]);
+        for (let i = 0; i < fc.length - 1; i++) {
+          drawFence(tctx, fc[i][0], fc[i][1], fc[i+1][0], fc[i+1][1]);
+          addSegment(fc[i][0], fc[i][1], fc[i+1][0], fc[i+1][1], 1);
+        }
         tctx.strokeStyle='rgba(72,58,40,0.45)'; tctx.lineWidth=2;
         tctx.beginPath(); tctx.moveTo(OX+276,getDirtRoadY(OX+276)-2); tctx.quadraticCurveTo(OX+328,OY+140,OX+382,OY+118); tctx.stroke();
         tctx.beginPath(); tctx.moveTo(OX+276,getDirtRoadY(OX+276)+4); tctx.quadraticCurveTo(OX+330,OY+147,OX+384,OY+125); tctx.stroke();
         tctx.lineWidth=1;
-        drawCarWreck(tctx,OX+200,OY+156,-0.25,'#6e3d2b'); drawCarWreck(tctx,OX+244,OY+108,0.42,'#5a615d'); drawCarWreck(tctx,OX+274,OY+214,0.36,'#7a4430'); drawCarWreck(tctx,OX+326,OY+266,0.45,'#59544e'); drawCarWreck(tctx,OX+344,OY+294,-0.15,'#6b3b29');
-        drawTractor(tctx,OX+398,OY+92,0.35); drawMachinery(tctx,OX+456,OY+86,-0.2);
+        const wreck = (x, y, a, col) => { drawCarWreck(tctx, x, y, a, col); addObb(x, y, a, -9, -5, 9, 4); };
+        wreck(OX+200, OY+156, -0.25, '#6e3d2b'); wreck(OX+244, OY+108, 0.42, '#5a615d');
+        wreck(OX+274, OY+214, 0.36, '#7a4430');  wreck(OX+326, OY+266, 0.45, '#59544e');
+        wreck(OX+344, OY+294, -0.15, '#6b3b29');
+        drawTractor(tctx, OX+398, OY+92, 0.35);   addObb(OX+398, OY+92, 0.35, -6, -5, 6, 5);
+        drawMachinery(tctx, OX+456, OY+86, -0.2); addObb(OX+456, OY+86, -0.2, -7, -4, 7, 3);
         const debris=[[OX+344,OY+156,7,5,'#5c4632'],[OX+352,OY+158,5,4,'#7a5d42'],[OX+402,OY+146,8,5,'#6b4130'],[OX+414,OY+150,6,4,'#4f4032'],[OX+388,OY+76,6,6,'#5c5448'],[OX+442,OY+152,8,6,'#6e523a']];
         for(const [dx,dy,dw,dh,dc] of debris){ tctx.fillStyle='rgba(0,0,0,0.42)'; tctx.fillRect(dx-1,dy+2,dw,dh); tctx.fillStyle=dc; tctx.fillRect(dx,dy,dw,dh); tctx.fillStyle='rgba(255,240,200,0.16)'; tctx.fillRect(dx,dy,dw,1); }
-        for(let i=0;i<150;i++){ const tx=Math.floor(rand()*W), ty=Math.floor(rand()*H), roadX=getMainRoadX(ty), dirtY=getDirtRoadY(tx); if(Math.abs(tx-roadX)<30||Math.abs(ty-dirtY)<16) continue; if(tx>OX+296&&tx<OX+488&&ty>OY+34&&ty<OY+204) continue; drawTree(tctx,tx,ty,4+Math.floor(rand()*7)); }
+        for(let i=0;i<150;i++){ const tx=Math.floor(rand()*W), ty=Math.floor(rand()*H), roadX=getMainRoadX(ty), dirtY=getDirtRoadY(tx); if(Math.abs(tx-roadX)<30||Math.abs(ty-dirtY)<16) continue; if(tx>OX+296&&tx<OX+488&&ty>OY+34&&ty<OY+204) continue; const tr = 4 + Math.floor(rand() * 7); drawTree(tctx, tx, ty, tr); addTrunk(tx, ty, tr); }
         drawRoundTank(tctx,SILO.x,SILO.y,SILO.r,'#626669','#8b9194','#b4b9bc'); drawRoundTank(tctx,WATER_TANK.x,WATER_TANK.y,WATER_TANK.r,'#5e5042','#7d6b59','#9c8670');
         for(const b of RANCH_BUILDINGS) drawAngledBuilding(tctx,b);
         drawPowerLines(tctx);
@@ -173,10 +201,24 @@
       }
       const keys={up:false,down:false,left:false,right:false};
       const joystick={active:false,dx:0,dy:0,pointerId:null};
-      function hitsRect(px,py,r,pad){ return px>r.x-pad&&px<r.x+r.w+pad&&py>r.y-pad&&py<r.y+r.h+pad; }
-      function collides(nx,ny){ for(const r of COLLIDERS) if(hitsRect(nx,ny,r,2))return true; return false; }
+      function hitsCollider(c, nx, ny) {
+        const r = PLAYER_R;
+        if (c.t === 's') {
+          if (nx < c.x0 - r || nx > c.x1b + r || ny < c.y0 - r || ny > c.y1b + r) return false;
+          const vx = c.x2 - c.x1, vy = c.y2 - c.y1;
+          const t = Math.max(0, Math.min(1, ((nx - c.x1) * vx + (ny - c.y1) * vy) / (vx * vx + vy * vy)));
+          return Math.hypot(nx - (c.x1 + vx * t), ny - (c.y1 + vy * t)) < c.half + r;
+        }
+        if (nx < c.x0 - r || nx > c.x1 + r || ny < c.y0 - r || ny > c.y1 + r) return false;
+        if (c.t === 'c') return Math.hypot(nx - c.x, ny - c.y) < c.r + r;
+        const dx = nx - c.cx, dy = ny - c.cy;
+        const lx = dx * c.ca + dy * c.sa, ly = -dx * c.sa + dy * c.ca;
+        const qx = Math.max(Math.abs(lx) - c.hw, 0), qy = Math.max(Math.abs(ly) - c.hh, 0);
+        return qx * qx + qy * qy < r * r;
+      }
+      function collides(nx, ny) { for (const c of COLLIDERS) if (hitsCollider(c, nx, ny)) return true; return false; }
       function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } const speed=28,moving=mx!==0||my!==0,lead=family[0];
-        if(moving){ const nx=lead.x+mx*speed*dt,ny=lead.y+my*speed*dt; if(!collides(nx,lead.y))lead.x=nx; if(!collides(lead.x,ny))lead.y=ny; lead.isMoving=true; lead.walkPhase+=dt*10; updateFacing(lead,mx,my); for(let i=1;i<family.length;i++){ const target=family[i-1],follower=family[i],dx=target.x-follower.x,dy=target.y-follower.y,dist=Math.hypot(dx,dy),desired=i===1?10:8.5; if(dist>desired){ const step=Math.min(dist-desired,speed*0.96*dt),vx=dx/dist,vy=dy/dist; follower.x+=vx*step; follower.y+=vy*step; follower.isMoving=true; follower.walkPhase+=dt*(i===2?12.5:10); updateFacing(follower,vx,vy); } else follower.isMoving=false; } } else for(const ch of family)ch.isMoving=false; return moving; }
+        if(moving){ const nx=lead.x+mx*speed*dt,ny=lead.y+my*speed*dt; const stuck = collides(lead.x, lead.y); if (stuck || !collides(nx, lead.y)) lead.x = nx; if (stuck || !collides(lead.x, ny)) lead.y = ny; lead.isMoving=true; lead.walkPhase+=dt*10; updateFacing(lead,mx,my); for(let i=1;i<family.length;i++){ const target=family[i-1],follower=family[i],dx=target.x-follower.x,dy=target.y-follower.y,dist=Math.hypot(dx,dy),desired=i===1?10:8.5; if(dist>desired){ const step=Math.min(dist-desired,speed*0.96*dt),vx=dx/dist,vy=dy/dist; follower.x+=vx*step; follower.y+=vy*step; follower.isMoving=true; follower.walkPhase+=dt*(i===2?12.5:10); updateFacing(follower,vx,vy); } else follower.isMoving=false; } } else for(const ch of family)ch.isMoving=false; return moving; }
       function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); const sorted=[...family].sort((a,b)=>a.y-b.y); for(const ch of sorted)drawCharacter(bctx,ch); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }

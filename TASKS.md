@@ -18,6 +18,17 @@ Ten plik jest jednym źródłem prawdy o aktualnym milestonie i zadaniach delego
 
 ## Zadania
 
+### T0.5 — Naprawa kolizji i przeszkód na ranczu
+
+**Status:** ukończone  
+**Zależności:** brak  
+**Pliki:** `index.html`
+
+Zakres:
+- Zastąpić osiowy rejestr kolizji obróconymi prostokątami (OBB), kołami i odcinkami.
+- Zarejestrować wszystkie 5 budynków, silos, zbiornik na wodę, 5 wraków, ciągnik, maszynę rolniczą, segmenty płotu (z wolnym wjazdem od drogi gruntowej) oraz pnie drzew.
+- Uwzględnić promień postaci (`PLAYER_R = 2`) i dodać zabezpieczenie przed utknięciem w `update(dt)`.
+
 ### T1 — Wyzwalacz przy drzwiach i przejście
 
 **Status:** gotowe do rozpoczęcia  
