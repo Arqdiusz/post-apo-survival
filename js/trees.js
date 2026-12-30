@@ -94,24 +94,36 @@ export function drawTreeShadow(c, t) {
   }
 }
 
-/** Drzewo (pień od (x, y) + uniesiona korona w (x, y - trunkH)) — rysowane z Y-sortingiem po t.y. */
-export function drawTree(c, t) {
+const CHAR_BODY_MID_OFFSET_Y = 4;
+
+/** Pień drzewa łączący podstawę (x, y) z uniesioną koroną (x, y - trunkH). */
+export function drawTreeTrunk(c, t) {
   const { x, y, r, trunkH } = t;
   const cy = y - trunkH;
-  const ry = r * CROWN_RY_SCALE;
   const wide = r >= TRUNK_WIDE_THRESHOLD;
   const tw = wide ? 3 : 2;
   const tx = x - Math.floor(tw / 2);
 
-  // Pień łączący podstawę (x, y) z uniesioną koroną
   c.fillStyle = TRUNK_DARK;
   c.fillRect(tx, cy, tw, trunkH + 1);
   c.fillStyle = TRUNK_MID;
   c.fillRect(tx + (wide ? 1 : 0), cy, wide ? 2 : 1, trunkH + 1);
   c.fillStyle = TRUNK_LIGHT;
   c.fillRect(tx + tw - 1, cy + 1, 1, Math.max(1, trunkH - 1));
+}
 
-  // Uniesiona korona liści (lekko spłaszczona pod kątem ~80°, odsłania pień przy podstawie)
+/** Uniesiona korona drzewa w (x, y - trunkH); obsługuje prześwitywanie (alpha < 1). */
+export function drawTreeCrown(c, t, alpha = 1) {
+  const { x, y, r, trunkH } = t;
+  const cy = y - trunkH;
+  const ry = r * CROWN_RY_SCALE;
+  const translucent = alpha < 1;
+
+  if (translucent) {
+    c.save();
+    c.globalAlpha = alpha;
+  }
+
   c.fillStyle = CROWN_DARK;
   c.beginPath();
   c.ellipse(x, cy, r, ry, 0, 0, Math.PI * 2);
@@ -124,6 +136,34 @@ export function drawTree(c, t) {
 
   c.fillStyle = CROWN_LIGHT;
   c.fillRect(x + 1, cy - Math.floor(ry * 0.55), Math.max(2, Math.floor(r * 0.4)), 2);
+
+  if (translucent) {
+    c.restore();
+  }
+}
+
+/** Drzewo (pień + uniesiona korona) — zachowane dla kompatybilności wstecznej. */
+export function drawTree(c, t) {
+  drawTreeTrunk(c, t);
+  drawTreeCrown(c, t, 1);
+}
+
+/** Sprawdza, czy punkt (px, py) lub tułów/głowa postaci (px, py - 4) znajduje się pod elipsą korony drzewa. */
+export function isUnderTreeCrown(t, px, py) {
+  const rx = t.r;
+  const ry = t.r * CROWN_RY_SCALE;
+  if (rx <= 0 || ry <= 0) return false;
+  const cx = t.x;
+  const cy = t.y - t.trunkH;
+  const nx = (px - cx) / rx;
+  const nxSq = nx * nx;
+  if (nxSq > 1) return false;
+
+  const nyFoot = (py - cy) / ry;
+  if (nxSq + nyFoot * nyFoot <= 1) return true;
+
+  const nyBody = (py - CHAR_BODY_MID_OFFSET_Y - cy) / ry;
+  return nxSq + nyBody * nyBody <= 1;
 }
 
 /** Czy drzewo (pień + uniesiona korona) może być widoczne w oknie kamery. */

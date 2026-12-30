@@ -5,8 +5,13 @@
 // - View:  drawCharacter() (wyłącznie odczyt stanu)
 
 export const PLAYER_R = 1.5;              // promień kolizji lidera (px)
+export const FOLLOWER_R = 1.4;            // promień kolizji podążających (px)
 export const FAMILY_SPEED = 28;           // prędkość marszu lidera (px/s)
 export const FOLLOWER_SPEED_SCALE = 0.96; // lekko niższa prędkość podążających
+export const FOLLOWER_CATCHUP_SCALE = 1.22; // przyspieszenie doganiania przy dużym dystansie
+export const FOLLOWER_LAG_RATIO = 3.5;    // próg dystansu (krotność desired) włączający doganianie do lidera
+export const FOLLOWER_STUCK_RATIO = 0.25; // próg postępu ruchu poniżej którego włącza się omijanie narożnika
+export const FOLLOWER_MOVE_EPS = 0.01;    // minimalne przesunięcie uznawane za ruch (px)
 export const MOTHER_FOLLOW_DIST = 6;      // dystans podążania Matki (px)
 export const CHILD_FOLLOW_DIST = 5;       // dystans podążania Dziecka (px)
 export const ADULT_WALK_RATE = 10;        // tempo cyklu kroku dorosłych
@@ -73,8 +78,8 @@ export function updateFacing(ch, dx, dy) {
   else ch.facing = dy >= 0 ? 'down' : 'up';
 }
 
-/** Aktualizuje ruch lidera (z kolizjami i zabezpieczeniem przed utknięciem) oraz orszaku rodziny. */
-export function updateFamily(family, mx, my, dt, collides) {
+/** Aktualizuje ruch lidera oraz orszaku rodziny z rozwiązywaniem kolizji i płynnym ślizgiem po przeszkodach. */
+export function updateFamily(family, mx, my, dt, resolvePos) {
   const moving = mx !== 0 || my !== 0;
   const lead = family[0];
 
@@ -85,9 +90,9 @@ export function updateFamily(family, mx, my, dt, collides) {
 
   const nx = lead.x + mx * FAMILY_SPEED * dt;
   const ny = lead.y + my * FAMILY_SPEED * dt;
-  const stuck = collides(lead.x, lead.y);
-  if (stuck || !collides(nx, lead.y)) lead.x = nx;
-  if (stuck || !collides(lead.x, ny)) lead.y = ny;
+  const resolvedLead = resolvePos(nx, ny, PLAYER_R);
+  lead.x = resolvedLead.x;
+  lead.y = resolvedLead.y;
 
   lead.isMoving = true;
   lead.walkPhase += dt * ADULT_WALK_RATE;
@@ -102,14 +107,55 @@ export function updateFamily(family, mx, my, dt, collides) {
     const desired = i === 1 ? MOTHER_FOLLOW_DIST : CHILD_FOLLOW_DIST;
 
     if (dist > desired) {
-      const step = Math.min(dist - desired, FAMILY_SPEED * FOLLOWER_SPEED_SCALE * dt);
-      const vx = dx / dist;
-      const vy = dy / dist;
-      follower.x += vx * step;
-      follower.y += vy * step;
-      follower.isMoving = true;
-      follower.walkPhase += dt * (i === 2 ? CHILD_WALK_RATE : ADULT_WALK_RATE);
-      updateFacing(follower, vx, vy);
+      const lagging = dist > desired * FOLLOWER_LAG_RATIO;
+      const speedScale = lagging ? FOLLOWER_CATCHUP_SCALE : FOLLOWER_SPEED_SCALE;
+      const step = Math.min(dist - desired, FAMILY_SPEED * speedScale * dt);
+
+      let vx = dx / dist;
+      let vy = dy / dist;
+
+      // Gdy podążający zostanie w tyle, płynnie kieruj go również w stronę lidera bez teleportacji
+      if (lagging && i > 1) {
+        const ldx = lead.x - follower.x;
+        const ldy = lead.y - follower.y;
+        const ldist = Math.hypot(ldx, ldy);
+        if (ldist > FOLLOWER_MOVE_EPS) {
+          const bx = vx + ldx / ldist;
+          const by = vy + ldy / ldist;
+          const bmag = Math.hypot(bx, by);
+          if (bmag > FOLLOWER_MOVE_EPS) {
+            vx = bx / bmag;
+            vy = by / bmag;
+          }
+        }
+      }
+
+      let res = resolvePos(follower.x + vx * step, follower.y + vy * step, FOLLOWER_R);
+      let moved = Math.hypot(res.x - follower.x, res.y - follower.y);
+
+      // Jeśli podążający utknął na narożniku i zostaje daleko w tyle, spróbuj ominąć przeszkodę stycznie
+      if (lagging && moved < step * FOLLOWER_STUCK_RATIO) {
+        const resLeft = resolvePos(follower.x - vy * step, follower.y + vx * step, FOLLOWER_R);
+        const resRight = resolvePos(follower.x + vy * step, follower.y - vx * step, FOLLOWER_R);
+        const distLeft = Math.hypot(lead.x - resLeft.x, lead.y - resLeft.y);
+        const distRight = Math.hypot(lead.x - resRight.x, lead.y - resRight.y);
+        const best = distLeft <= distRight ? resLeft : resRight;
+        const bestMoved = Math.hypot(best.x - follower.x, best.y - follower.y);
+        if (bestMoved > moved) {
+          res = best;
+          moved = bestMoved;
+        }
+      }
+
+      const mdx = res.x - follower.x;
+      const mdy = res.y - follower.y;
+      follower.x = res.x;
+      follower.y = res.y;
+      follower.isMoving = moved > FOLLOWER_MOVE_EPS;
+      if (follower.isMoving) {
+        follower.walkPhase += dt * (i === 2 ? CHILD_WALK_RATE : ADULT_WALK_RATE);
+        updateFacing(follower, mdx, mdy);
+      }
     } else {
       follower.isMoving = false;
     }

@@ -7,6 +7,7 @@
 
 export const WALL_H_TOP_DOWN = 5;        // wysokość rzutu ściany południowej w perspektywie ~80° (px)
 export const BUILDING_CULL_MARGIN = 48;  // zapas poza ekranem przy odrzucaniu budynków (px)
+export const SOUTH_FOOT_BUFFER = 2;      // bufor stóp (px) przed południową ścianą budynków prostokątnych
 
 const SHADOW_COLOR = 'rgba(0,0,0,0.42)';
 const SHADOW_SOFT = 'rgba(0,0,0,0.28)';
@@ -186,7 +187,7 @@ export function getBuildingColliders(buildings) {
     }
     const hw = Math.floor(b.w / 2);
     const hd = Math.floor(b.d / 2);
-    colliders.push(makeObb(b.x, b.y, b.angle, -hw, -hd, hw, hd));
+    colliders.push(makeObb(b.x, b.y, b.angle, -hw, -hd, hw, hd + SOUTH_FOOT_BUFFER));
 
     if (b.cellarHatch) {
       const h = b.cellarHatch;
@@ -216,7 +217,9 @@ export function getActiveEntryTrigger(buildings, px, py) {
     const lx = dx * ca + dy * sa;
     const ly = -dx * sa + dy * ca;
     const halfW = ez.w / 2;
-    if (lx >= ez.offsetX - halfW && lx <= ez.offsetX + halfW && ly >= hd && ly <= hd + ez.d) {
+    const minY = hd + SOUTH_FOOT_BUFFER - 1;
+    const maxY = hd + SOUTH_FOOT_BUFFER + ez.d;
+    if (lx >= ez.offsetX - halfW && lx <= ez.offsetX + halfW && ly >= minY && ly <= maxY) {
       return { building: b, label: ez.label };
     }
   }

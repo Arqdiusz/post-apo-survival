@@ -78,6 +78,19 @@ Zakres:
 - Strefa wejścia (`entryZone` 14×8 px) na ganku przed Domem Głównym z dyskretnym, klikalnym promptem `[E] Wejdź do domu` i przejściem `fade to black` po naciśnięciu `E` lub tapnięciu.
 - Wersja gry podbita do `v0.1.0`.
 
+### T0.10 — Naprawa fizyki kolizji, sortowania głębi i ogrodzenia Rancza
+
+**Status:** ukończone (v0.1.1)  
+**Zależności:** T0.9  
+**Pliki:** `js/engine.js`, `js/ranchProps.js`, `js/trees.js`, `js/family.js`, `js/buildings.js`, `index.html`
+
+Zakres:
+- Nowy moduł `js/engine.js`: iteracyjne wypychanie kolizji (`resolveCollision` dla OBB, kół i odcinków z płynnym ślizgiem po ukośnych ścianach) oraz sortowanie głębi DAG (`renderWorldEntities`) z dokładnym testem w układzie lokalnym obróconych budynków (koniec „połykania” postaci po prawej stronie skośnych ścian).
+- Rozdzielenie drzew (`js/trees.js`): pień sortowany po `t.y`, korona rysowana w górnej warstwie nad postaciami z prześwitywaniem (`alpha = 0.68`), gdy rodzina przechodzi pod liśćmi.
+- Pełne kolizje dla podążających członków rodziny (`js/family.js`: Matka i Dziecko również ślizgają się po przeszkodach zamiast ścinać ściany) + bufor stóp `SOUTH_FOOT_BUFFER = 2 px` w `js/buildings.js`.
+- Nowy moduł `js/ranchProps.js`: przeniesienie wraków aut, traktora, maszyny rolniczej i skrzyń z płaskiego terenu do warstwy Y-sortowanej oraz przebudowa ogrodzenia Rancza z bezpiecznym marginesem od asfaltu (min. 29 px od osi drogi) i dwiema otwartymi bramami na drodze gruntowej (zachodnią i wschodnią).
+- Wersja gry podbita do `v0.1.1`.
+
 ### T1 — Wyzwalacz przy drzwiach i przejście
 
 **Status:** gotowe do rozpoczęcia  

@@ -26,15 +26,17 @@
   <button id="entry-prompt" type="button" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>
   <script type="module">
     import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
-    import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTree, isTreeVisible } from './js/trees.js';
-    import { PLAYER_R, DEFAULT_FAMILY_VARIANT, createFamily, updateFamily, drawCharacter } from './js/family.js';
-    import { createRanchBuildings, getBuildingColliders, getActiveEntryTrigger, getBuildingSortY, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
+    import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './js/trees.js';
+    import { DEFAULT_FAMILY_VARIANT, createFamily, updateFamily, drawCharacter } from './js/family.js';
+    import { createRanchBuildings, getBuildingColliders, getActiveEntryTrigger, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
+    import { makeCircle, resolveCollision, renderWorldEntities } from './js/engine.js';
+    import { createRanchProps, createRanchFence } from './js/ranchProps.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.1.0';
+      const GAME_VERSION = 'v0.1.1';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -56,28 +58,17 @@
       const OY = 90;
       function getMainRoadX(y) { return OX + 216 + ((y - OY) / 360) * 144; }
       function getDirtRoadY(x) { return OY + 162 - (x - (OX + 216)) * 0.27; }
-      const ROAD_ANGLE = Math.atan2(360, 144) - Math.PI / 2;
       const CROSS_ANGLE = Math.atan2(-0.27, 1);
       const RANCH_BUILDINGS = createRanchBuildings(OX, OY, CROSS_ANGLE);
-      const COLLIDERS = [...getBuildingColliders(RANCH_BUILDINGS)];
-      function addCircle(x, y, r) {
-        COLLIDERS.push({ t: 'c', x, y, r, x0: x - r, y0: y - r, x1: x + r, y1: y + r });
-      }
-      // Prostokąt w układzie lokalnym obiektu (jak c.translate + c.rotate), zapisany we współrzędnych świata
-      function addObb(x, y, a, l0x, l0y, l1x, l1y) {
-        const hw = (l1x - l0x) / 2, hh = (l1y - l0y) / 2, ox = (l0x + l1x) / 2, oy = (l0y + l1y) / 2;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const cx = x + ox * ca - oy * sa, cy = y + ox * sa + oy * ca;
-        const ex = Math.abs(hw * ca) + Math.abs(hh * sa), ey = Math.abs(hw * sa) + Math.abs(hh * ca);
-        COLLIDERS.push({ t: 'o', cx, cy, hw, hh, ca, sa, x0: cx - ex, y0: cy - ey, x1: cx + ex, y1: cy + ey });
-      }
-      function addSegment(x1, y1, x2, y2, half) {
-        COLLIDERS.push({ t: 's', x1, y1, x2, y2, half,
-          x0: Math.min(x1, x2) - half, y0: Math.min(y1, y2) - half,
-          x1b: Math.max(x1, x2) + half, y1b: Math.max(y1, y2) + half });
-      }
-      const TREES = []; // wyłącznie duże drzewa (r >= 6), posortowane po Y; kolizja tylko pnia w (x, y)
-      function addTree(t) { TREES.push(t); addCircle(t.x, t.y, TREE_TRUNK_RADIUS); }
+      const RANCH_PROPS = createRanchProps(OX, OY);
+      const RANCH_FENCE = createRanchFence(OX, OY, getMainRoadX, getDirtRoadY);
+      const COLLIDERS = [
+        ...getBuildingColliders(RANCH_BUILDINGS),
+        ...RANCH_FENCE.colliders,
+        ...RANCH_PROPS.map(p => p.collider).filter(Boolean)
+      ];
+      const TREES = []; // wyłącznie duże drzewa (r >= 6), pnie w Y-sortingu, korony w warstwie górnej
+      function addTree(t) { TREES.push(t); COLLIDERS.push(makeCircle(t.x, t.y, TREE_TRUNK_RADIUS)); }
       const POWER_POLES = [];
       for (let py = 20; py <= H - 10; py += 64) POWER_POLES.push({ x: getMainRoadX(py) + 34, y: py });
       const dustMotes = [];
@@ -146,52 +137,22 @@
         }
         tctx.putImageData(img, 0, 0);
         for (let i=0;i<160;i++){ const py=Math.floor(rand()*H), rx=getMainRoadX(py), px=Math.floor(rx+(rand()-0.5)*30); tctx.fillStyle=rand()<0.72?'#42403a':'#6e6a5c'; tctx.fillRect(px,py,2+Math.floor(rand()*3),1+(rand()<0.5?1:0)); }
-        const fc=[[OX+282,OY+134],[OX+314,OY+52],[OX+462,OY+14],[OX+498,OY+128],[OX+442,OY+196],[OX+308,OY+212]];
-        for (let i = 0; i < fc.length - 1; i++) {
-          drawFence(tctx, fc[i][0], fc[i][1], fc[i+1][0], fc[i+1][1]);
-          addSegment(fc[i][0], fc[i][1], fc[i+1][0], fc[i+1][1], 1);
-        }
+        RANCH_FENCE.draw(tctx);
         tctx.strokeStyle='rgba(72,58,40,0.45)'; tctx.lineWidth=2;
         tctx.beginPath(); tctx.moveTo(OX+276,getDirtRoadY(OX+276)-2); tctx.quadraticCurveTo(OX+328,OY+140,OX+382,OY+118); tctx.stroke();
         tctx.beginPath(); tctx.moveTo(OX+276,getDirtRoadY(OX+276)+4); tctx.quadraticCurveTo(OX+330,OY+147,OX+384,OY+125); tctx.stroke();
         tctx.lineWidth=1;
-        const wreck = (x, y, a, col) => { drawCarWreck(tctx, x, y, a, col); addObb(x, y, a, -9, -5, 9, 4); };
-        wreck(OX+200, OY+156, -0.25, '#6e3d2b'); wreck(OX+244, OY+108, 0.42, '#5a615d');
-        wreck(OX+274, OY+214, 0.36, '#7a4430');  wreck(OX+326, OY+266, 0.45, '#59544e');
-        wreck(OX+344, OY+294, -0.15, '#6b3b29');
-        drawTractor(tctx, OX+398, OY+92, 0.35);   addObb(OX+398, OY+92, 0.35, -6, -5, 6, 5);
-        drawMachinery(tctx, OX+456, OY+86, -0.2); addObb(OX+456, OY+86, -0.2, -7, -4, 7, 3);
-        const debris=[[OX+344,OY+156,7,5,'#5c4632'],[OX+352,OY+158,5,4,'#7a5d42'],[OX+402,OY+146,8,5,'#6b4130'],[OX+414,OY+150,6,4,'#4f4032'],[OX+388,OY+76,6,6,'#5c5448'],[OX+442,OY+152,8,6,'#6e523a']];
-        for(const [dx,dy,dw,dh,dc] of debris){ tctx.fillStyle='rgba(0,0,0,0.42)'; tctx.fillRect(dx-1,dy+2,dw,dh); tctx.fillStyle=dc; tctx.fillRect(dx,dy,dw,dh); tctx.fillStyle='rgba(255,240,200,0.16)'; tctx.fillRect(dx,dy,dw,1); }
+        for (const p of RANCH_PROPS) p.drawShadow(tctx);
         for(let i=0;i<150;i++){ const tx=Math.floor(rand()*W), ty=Math.floor(rand()*H), roadX=getMainRoadX(ty), dirtY=getDirtRoadY(tx); if(Math.abs(tx-roadX)<30||Math.abs(ty-dirtY)<16) continue; if(tx>OX+296&&tx<OX+488&&ty>OY+34&&ty<OY+204) continue; const tr = 4 + Math.floor(rand() * 7); if (tr < TREE_MIN_RADIUS) { drawBush(tctx, tx, ty, tr); } else { const tree = createTree(tx, ty, tr); drawTreeShadow(tctx, tree); addTree(tree); } }
         TREES.sort((a, b) => a.y - b.y);
         for (const b of RANCH_BUILDINGS) drawBuildingShadow(tctx, b);
         drawPowerLines(tctx);
       }
-      function drawFence(c,x1,y1,x2,y2){ const dx=x2-x1,dy=y2-y1,steps=Math.max(1,Math.floor(Math.hypot(dx,dy)/11)); c.strokeStyle='rgba(0,0,0,0.32)'; c.beginPath(); c.moveTo(x1,y1+2); c.lineTo(x2,y2+2); c.stroke(); c.strokeStyle='#63503b'; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); for(let i=0;i<=steps;i++){ const px=Math.round(x1+dx*i/steps),py=Math.round(y1+dy*i/steps); c.fillStyle='#3d3023'; c.fillRect(px,py-2,2,4); c.fillStyle='#876d53'; c.fillRect(px,py-2,2,1); } }
-      function drawCarWreck(c,x,y,angle,color){ c.save(); c.translate(x,y); c.rotate(angle); c.fillStyle='rgba(0,0,0,0.48)'; c.fillRect(-9,-3,19,10); c.fillStyle='#29201b'; c.fillRect(-9,-5,18,9); c.fillStyle=color; c.fillRect(-8,-4,16,7); c.fillStyle='#1f2529'; c.fillRect(-3,-3,4,5); c.fillRect(3,-3,2,5); c.restore(); }
-      function drawTractor(c,x,y,angle){ c.save(); c.translate(x,y); c.rotate(angle); c.fillStyle='rgba(0,0,0,0.45)'; c.fillRect(-7,-3,14,9); c.fillStyle='#24221e'; c.fillRect(-6,-5,5,3); c.fillRect(-6,2,5,3); c.fillRect(3,-4,3,2); c.fillRect(3,2,3,2); c.fillStyle='#8a3c29'; c.fillRect(-5,-3,10,6); c.fillStyle='#b0563f'; c.fillRect(-3,-2,6,4); c.restore(); }
-      function drawMachinery(c,x,y,angle){ c.save(); c.translate(x,y); c.rotate(angle); c.fillStyle='rgba(0,0,0,0.42)'; c.fillRect(-8,-3,16,8); c.fillStyle='#5c4b3c'; c.fillRect(-7,-4,14,7); c.fillStyle='#753f2c'; c.fillRect(-5,-3,8,5); c.restore(); }
       function drawPowerLines(c){ c.strokeStyle='rgba(20,18,16,0.55)'; c.lineWidth=1; for(let i=0;i<POWER_POLES.length-1;i++){ const p1=POWER_POLES[i],p2=POWER_POLES[i+1],mx=(p1.x+p2.x)/2+4,my=(p1.y+p2.y)/2+4; c.beginPath(); c.moveTo(p1.x-4,p1.y); c.quadraticCurveTo(mx-4,my,p2.x-4,p2.y); c.stroke(); c.beginPath(); c.moveTo(p1.x+4,p1.y); c.quadraticCurveTo(mx+4,my,p2.x+4,p2.y); c.stroke(); } for(const p of POWER_POLES){ c.fillStyle='rgba(0,0,0,0.35)'; c.fillRect(p.x-8,p.y+3,12,2); c.fillStyle='#473a2d'; c.fillRect(p.x-6,p.y-1,12,2); c.fillRect(p.x-1,p.y-2,2,5); } }
       const family = createFamily(OX + 312, OY + 298);
       const keys={up:false,down:false,left:false,right:false};
       const joystick={active:false,dx:0,dy:0,pointerId:null};
-      function hitsCollider(c, nx, ny) {
-        const r = PLAYER_R;
-        if (c.t === 's') {
-          if (nx < c.x0 - r || nx > c.x1b + r || ny < c.y0 - r || ny > c.y1b + r) return false;
-          const vx = c.x2 - c.x1, vy = c.y2 - c.y1;
-          const t = Math.max(0, Math.min(1, ((nx - c.x1) * vx + (ny - c.y1) * vy) / (vx * vx + vy * vy)));
-          return Math.hypot(nx - (c.x1 + vx * t), ny - (c.y1 + vy * t)) < c.half + r;
-        }
-        if (nx < c.x0 - r || nx > c.x1 + r || ny < c.y0 - r || ny > c.y1 + r) return false;
-        if (c.t === 'c') return Math.hypot(nx - c.x, ny - c.y) < c.r + r;
-        const dx = nx - c.cx, dy = ny - c.cy;
-        const lx = dx * c.ca + dy * c.sa, ly = -dx * c.sa + dy * c.ca;
-        const qx = Math.max(Math.abs(lx) - c.hw, 0), qy = Math.max(Math.abs(ly) - c.hh, 0);
-        return qx * qx + qy * qy < r * r;
-      }
-      function collides(nx, ny) { for (const c of COLLIDERS) if (hitsCollider(c, nx, ny)) return true; return false; }
+      function resolveWorldPos(nx, ny, r) { return resolveCollision(nx, ny, r, COLLIDERS); }
       const FADE_OUT_SEC = 0.35;
       const FADE_HOLD_SEC = 0.20;
       const FADE_IN_SEC = 0.35;
@@ -235,23 +196,24 @@
       if (entryPromptBtn) {
         entryPromptBtn.addEventListener('click', () => startEntryFade(entryState.activeTrigger));
       }
-      function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } updateEntryState(dt); if(entryState.fadePhase!=='idle') return updateFamily(family, 0, 0, dt, collides); let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } return updateFamily(family, mx, my, dt, collides); }
-      // Y-sorting: budynki, drzewa i postacie rysowane razem wg współrzędnej Y (podstawy). Tylko odczyt stanu.
-      function drawWorldObjects(c, camX, camY) {
-        const items = [];
-        for (const b of RANCH_BUILDINGS) if (isBuildingVisible(b, camX, camY, W, H)) items.push({ y: getBuildingSortY(b), building: b });
-        for (const t of TREES) if (isTreeVisible(t, camX, camY, W, H)) items.push({ y: t.y, tree: t });
-        for (const ch of family) items.push({ y: ch.y, ch });
-        items.sort((a, b) => a.y - b.y);
-        for (const it of items) {
-          if (it.building) drawBuilding(c, it.building, 0, 0);
-          else if (it.tree) drawTree(c, it.tree);
-          else drawCharacter(c, it.ch, DEFAULT_FAMILY_VARIANT);
-        }
-      }
+      function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } updateEntryState(dt); if(entryState.fadePhase!=='idle') return updateFamily(family, 0, 0, dt, resolveWorldPos); let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } return updateFamily(family, mx, my, dt, resolveWorldPos); }
+      const worldScene = {
+        buildings: RANCH_BUILDINGS,
+        props: RANCH_PROPS,
+        trees: TREES,
+        family,
+        variant: DEFAULT_FAMILY_VARIANT,
+        isBuildingVisible,
+        drawBuilding,
+        isTreeVisible,
+        drawTreeTrunk,
+        drawTreeCrown,
+        isUnderTreeCrown,
+        drawCharacter
+      };
       function drawFadeOverlay(c) { if (entryState.fadeAlpha <= 0) return; c.fillStyle = `rgba(11,11,9,${entryState.fadeAlpha.toFixed(3)})`; c.fillRect(0, 0, W, H); }
       function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(GAME_VERSION, VERSION_X, VERSION_Y); }
-      function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); drawWorldObjects(bctx,camX,camY); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawFadeOverlay(bctx); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
+      function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); renderWorldEntities(bctx,worldScene,camX,camY,W,H); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawFadeOverlay(bctx); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }
       window.addEventListener('resize',resizeCanvas);
