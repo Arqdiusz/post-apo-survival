@@ -7,6 +7,7 @@ Przed rozpoczęciem pracy przeczytaj:
 1. `PROJECT_BRIEF.md` — skrót projektu i aktualny milestone.
 2. `WORLD_GENERATION.md` — kanon świata, rodziny, pogody i pętli rozgrywki.
 3. `STYLE_GUIDE.md` — styl graficzny i zasady budowy mapy.
+4. `CODING_STANDARDS.md` — standardy programistyczne, architektura modułów ES6, wersjonowanie i workflow Git.
 
 ## Zasady techniczne
 

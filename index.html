@@ -30,6 +30,11 @@
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
+      const GAME_VERSION = 'v0.0.5';
+      const VERSION_COLOR = '#7d756b';
+      const VERSION_FONT = '10px monospace';
+      const VERSION_X = 8;
+      const VERSION_Y = H - 8;
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d', { alpha: false });
       const buffer = document.createElement('canvas');
@@ -219,7 +224,8 @@
       function collides(nx, ny) { for (const c of COLLIDERS) if (hitsCollider(c, nx, ny)) return true; return false; }
       function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } const speed=28,moving=mx!==0||my!==0,lead=family[0];
         if(moving){ const nx=lead.x+mx*speed*dt,ny=lead.y+my*speed*dt; const stuck = collides(lead.x, lead.y); if (stuck || !collides(nx, lead.y)) lead.x = nx; if (stuck || !collides(lead.x, ny)) lead.y = ny; lead.isMoving=true; lead.walkPhase+=dt*10; updateFacing(lead,mx,my); for(let i=1;i<family.length;i++){ const target=family[i-1],follower=family[i],dx=target.x-follower.x,dy=target.y-follower.y,dist=Math.hypot(dx,dy),desired=i===1?10:8.5; if(dist>desired){ const step=Math.min(dist-desired,speed*0.96*dt),vx=dx/dist,vy=dy/dist; follower.x+=vx*step; follower.y+=vy*step; follower.isMoving=true; follower.walkPhase+=dt*(i===2?12.5:10); updateFacing(follower,vx,vy); } else follower.isMoving=false; } } else for(const ch of family)ch.isMoving=false; return moving; }
-      function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); const sorted=[...family].sort((a,b)=>a.y-b.y); for(const ch of sorted)drawCharacter(bctx,ch); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
+      function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(GAME_VERSION, VERSION_X, VERSION_Y); }
+      function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); const sorted=[...family].sort((a,b)=>a.y-b.y); for(const ch of sorted)drawCharacter(bctx,ch); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }
       window.addEventListener('resize',resizeCanvas);

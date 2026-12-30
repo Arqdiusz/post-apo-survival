@@ -1,6 +1,6 @@
 # TASKS — Post-Apo Road Trip
 
-Ten plik jest jednym źródłem prawdy o aktualnym milestonie i zadaniach delegowanych do osobnych czatów. Przed rozpoczęciem pracy każdy wątek musi przeczytać `PROJECT_BRIEF.md`, `WORLD_GENERATION.md`, `STYLE_GUIDE.md` i `AGENTS.md`.
+Ten plik jest jednym źródłem prawdy o aktualnym milestonie i zadaniach delegowanych do osobnych czatów. Przed rozpoczęciem pracy każdy wątek musi przeczytać `PROJECT_BRIEF.md`, `WORLD_GENERATION.md`, `STYLE_GUIDE.md`, `AGENTS.md` i `CODING_STANDARDS.md`.
 
 ## Zasady delegowania
 
