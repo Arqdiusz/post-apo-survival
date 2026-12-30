@@ -40,6 +40,17 @@ Zakres:
 - Korony nie są już malowane na terenie: cień zostaje na warstwie terenu, korona jest rysowana w pętli obiektów razem z postaciami, posortowana po Y.
 - Nowy moduł `js/trees.js` (dane, cień, korona, culling).
 
+### T0.7 — Kategoryzacja zieleni (Drzewa vs Krzaki) i geometria ~80°
+
+**Status:** ukończone (v0.0.7)  
+**Zależności:** T0.6  
+**Pliki:** `js/trees.js`, `index.html`
+
+Zakres:
+- Podział zieleni w pętli generowania: krzaki (`r < 6`, rysowane raz na terenie z płaskim cieniem, zero kolizji) vs drzewa (`r >= 6`, pień w `(x, y)` z kolizją `r = 2 px`, uniesiona korona `y - trunkH`, `trunkH = 5..7 px`).
+- Dwuczęściowy cień drzewa (smuga pnia + elipsa korony) oraz brązowy pień łączący ziemię z koroną.
+- Y-sorting drzew (pień + korona) po podstawie `t.y` oraz czyste `COLLIDERS` tylko dla dużych drzew.
+
 ### T1 — Wyzwalacz przy drzwiach i przejście
 
 **Status:** gotowe do rozpoczęcia  

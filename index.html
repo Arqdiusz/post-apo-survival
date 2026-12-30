@@ -25,13 +25,13 @@
   </div>
   <script type="module">
     import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
-    import { TREE_TRUNK_RADIUS, drawTreeShadow, drawTreeCrown, isTreeVisible } from './js/trees.js';
+    import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTree, isTreeVisible } from './js/trees.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.0.6';
+      const GAME_VERSION = 'v0.0.7';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -82,8 +82,8 @@
           x0: Math.min(x1, x2) - half, y0: Math.min(y1, y2) - half,
           x1b: Math.max(x1, x2) + half, y1b: Math.max(y1, y2) + half });
       }
-      const TREES = []; // drzewa posortowane po Y po zbudowaniu terenu; kolizja tylko pnia w (x, y)
-      function addTree(x, y, r) { TREES.push({ x, y, r }); addCircle(x, y, TREE_TRUNK_RADIUS); }
+      const TREES = []; // wyłącznie duże drzewa (r >= 6), posortowane po Y; kolizja tylko pnia w (x, y)
+      function addTree(t) { TREES.push(t); addCircle(t.x, t.y, TREE_TRUNK_RADIUS); }
 
       for (const b of RANCH_BUILDINGS) {
         const hw = Math.floor(b.w / 2), hh = Math.floor(b.h / 2);
@@ -176,7 +176,7 @@
         drawMachinery(tctx, OX+456, OY+86, -0.2); addObb(OX+456, OY+86, -0.2, -7, -4, 7, 3);
         const debris=[[OX+344,OY+156,7,5,'#5c4632'],[OX+352,OY+158,5,4,'#7a5d42'],[OX+402,OY+146,8,5,'#6b4130'],[OX+414,OY+150,6,4,'#4f4032'],[OX+388,OY+76,6,6,'#5c5448'],[OX+442,OY+152,8,6,'#6e523a']];
         for(const [dx,dy,dw,dh,dc] of debris){ tctx.fillStyle='rgba(0,0,0,0.42)'; tctx.fillRect(dx-1,dy+2,dw,dh); tctx.fillStyle=dc; tctx.fillRect(dx,dy,dw,dh); tctx.fillStyle='rgba(255,240,200,0.16)'; tctx.fillRect(dx,dy,dw,1); }
-        for(let i=0;i<150;i++){ const tx=Math.floor(rand()*W), ty=Math.floor(rand()*H), roadX=getMainRoadX(ty), dirtY=getDirtRoadY(tx); if(Math.abs(tx-roadX)<30||Math.abs(ty-dirtY)<16) continue; if(tx>OX+296&&tx<OX+488&&ty>OY+34&&ty<OY+204) continue; const tr = 4 + Math.floor(rand() * 7); const tree = { x: tx, y: ty, r: tr }; drawTreeShadow(tctx, tree); addTree(tx, ty, tr); }
+        for(let i=0;i<150;i++){ const tx=Math.floor(rand()*W), ty=Math.floor(rand()*H), roadX=getMainRoadX(ty), dirtY=getDirtRoadY(tx); if(Math.abs(tx-roadX)<30||Math.abs(ty-dirtY)<16) continue; if(tx>OX+296&&tx<OX+488&&ty>OY+34&&ty<OY+204) continue; const tr = 4 + Math.floor(rand() * 7); if (tr < TREE_MIN_RADIUS) { drawBush(tctx, tx, ty, tr); } else { const tree = createTree(tx, ty, tr); drawTreeShadow(tctx, tree); addTree(tree); } }
         TREES.sort((a, b) => a.y - b.y);
         drawRoundTank(tctx,SILO.x,SILO.y,SILO.r,'#626669','#8b9194','#b4b9bc'); drawRoundTank(tctx,WATER_TANK.x,WATER_TANK.y,WATER_TANK.r,'#5e5042','#7d6b59','#9c8670');
         for(const b of RANCH_BUILDINGS) drawAngledBuilding(tctx,b);
@@ -226,13 +226,13 @@
       function collides(nx, ny) { for (const c of COLLIDERS) if (hitsCollider(c, nx, ny)) return true; return false; }
       function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } const speed=28,moving=mx!==0||my!==0,lead=family[0];
         if(moving){ const nx=lead.x+mx*speed*dt,ny=lead.y+my*speed*dt; const stuck = collides(lead.x, lead.y); if (stuck || !collides(nx, lead.y)) lead.x = nx; if (stuck || !collides(lead.x, ny)) lead.y = ny; lead.isMoving=true; lead.walkPhase+=dt*10; updateFacing(lead,mx,my); for(let i=1;i<family.length;i++){ const target=family[i-1],follower=family[i],dx=target.x-follower.x,dy=target.y-follower.y,dist=Math.hypot(dx,dy),desired=i===1?10:8.5; if(dist>desired){ const step=Math.min(dist-desired,speed*0.96*dt),vx=dx/dist,vy=dy/dist; follower.x+=vx*step; follower.y+=vy*step; follower.isMoving=true; follower.walkPhase+=dt*(i===2?12.5:10); updateFacing(follower,vx,vy); } else follower.isMoving=false; } } else for(const ch of family)ch.isMoving=false; return moving; }
-      // Y-sorting: korony drzew i postacie rysowane razem wg współrzędnej Y (podstawy). Tylko odczyt stanu.
+      // Y-sorting: drzewa (pień + uniesiona korona) i postacie rysowane razem wg współrzędnej Y (podstawy). Tylko odczyt stanu.
       function drawWorldObjects(c, camX, camY) {
         const items = [];
         for (const t of TREES) if (isTreeVisible(t, camX, camY, W, H)) items.push({ y: t.y, tree: t });
         for (const ch of family) items.push({ y: ch.y, ch });
         items.sort((a, b) => a.y - b.y);
-        for (const it of items) { if (it.tree) drawTreeCrown(c, it.tree); else drawCharacter(c, it.ch); }
+        for (const it of items) { if (it.tree) drawTree(c, it.tree); else drawCharacter(c, it.ch); }
       }
       function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(GAME_VERSION, VERSION_X, VERSION_Y); }
       function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); drawWorldObjects(bctx,camX,camY); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
