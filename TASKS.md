@@ -197,6 +197,38 @@ Definicja ukończenia:
 - Ekwipunek jest widoczny w prosty sposób.
 - Interakcja działa z klawiatury i dotyku.
 
+### T3.6 — Styl B wnętrz (Aktywny Pokój), ładniejsze meble i realizm lootu
+
+**Status:** ukończone (v0.2.0)  
+**Zależności:** T4, T5  
+**Pliki:** `js/interiors.js`, `js/inventory.js`, `index.html`, `STYLE_GUIDE.md`
+
+Zakres:
+- Styl B: wysoka północna ściana 3D (`22 px`) ponad podłogą (zero zasłaniania), niskie cokoły działowe (`4 px`), odcięty fundament 3D (`6 px`) oraz płynny półmrok nieaktywnych pokoi (`getActiveRoomId` + `roomLight`).
+- Ludzkie proporcje postaci (`CHAR_INTERIOR_SCALE = 1.32`), mniejszy dom na desktopie (`1.35×`, więcej natury) i adaptacyjne przybliżenie na telefonie (`1.58×` przy `< 720 px`).
+- Bogatszy pixel art 1:1 mebli lat 90. (3-tonowe drewno, witryna z książkami/talerzykami, CRT, wzorzyste dywany z frędzlami, cerata w kratkę, 2 poduszki i fałdy kołdry, garnek na kuchence, lampka z abażurem).
+- 5 ogólnych pul zasobów (`food`, `water`, `meds`, `fuel`, `parts`) oraz realistyczne tabele lootu dla każdego z 5 pokoi (zero jedzenia w sypialni i łazience).
+
+### W1 — Bezszwowy generator świata (drogi, pola, lasy-klastry)
+
+**Status:** ukończone (v0.2.0)  
+**Zależności:** T0.10  
+**Pliki:** `js/world.js`, `index.html`
+
+Zakres:
+- Ciągła funkcja głównej szosy klasy C2 (`getGlobalMainRoadX(worldY)`), idealnie spasowana na granicach `y = 0` i `y = 540` z chunkiem `(0,0)`, z rowem, słupami energetycznymi z przewodami i deterministycznymi drogami bocznymi.
+- Parcelacja pól dopasowana kątem do szosy (`plowed`, `stubble`, `fallow`, `meadow`) z miedzami i krzakami oraz globalne klastry leśne (`1920×1080`) z drzewami `js/trees.js` i koliderami pni/słupów podpiętymi w `index.html` (`getVisibleTrees`, `getCollidersNear`).
+
+### G1 — Obiekty `[E] Przeszukaj` na zewnątrz i mikro-eventy ról
+
+**Status:** ukończone (v0.2.0)  
+**Zależności:** T5, T3.6  
+**Pliki:** `js/inventory.js`, `index.html`
+
+Zakres:
+- Jednorazowe przeszukiwanie 9 obiektów na podwórzu rancza (Wiata, Silos, 5 wraków, Traktor, Maszyna rolnicza) pod `[E]` / tap z deterministycznym budżetem (`empty` / `quick` / `event` z ochroną antygrindową `dryStreak >= 3`).
+- Kompaktowa karta mikro-eventu `#micro-event-card` z wyborem roli (Dziecko / Ojciec / Matka, klik/tap lub klawisze `1`/`2`/`3`).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

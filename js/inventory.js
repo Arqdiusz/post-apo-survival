@@ -1,13 +1,33 @@
-// inventory.js — prosty model ekwipunku ogólnych zasobów rodziny (Jedzenie, Woda, Leki)
-// oraz deterministyczny generator znalezisk z krótkimi opisami w klimacie lat 90.
+// inventory.js — model 5 ogólnych pul zasobów rodziny (Jedzenie, Woda, Leki, Paliwo, Części),
+// realistyczny deterministyczny generator lootu dla 5 pokoi wnętrza oraz przeszukiwania
+// obiektów zewnętrznych (`shed`, `silo`, `wreck`, `tractor`) zgodny z docs/RESOURCE_ECONOMY_SPEC.md.
 // Separacja warstw: wyłącznie State + Logic (brak zależności od DOM / Canvas).
 
-export const RESOURCE_TYPES = Object.freeze(['food', 'water', 'meds']);
+export const RESOURCE_TYPES = Object.freeze(['food', 'water', 'meds', 'fuel', 'parts']);
+export const RESOURCE_KEYS = RESOURCE_TYPES;
 
 export const RESOURCE_LABELS = Object.freeze({
   food: 'Jedzenie',
   water: 'Woda',
-  meds: 'Leki'
+  meds: 'Leki',
+  fuel: 'Paliwo',
+  parts: 'Części'
+});
+
+export const RESOURCE_META = Object.freeze({
+  food:  Object.freeze({ label: 'Jedzenie', short: 'JEDZ', max: 99, need: 'food',  points: 30 }),
+  water: Object.freeze({ label: 'Woda',     short: 'WODA', max: 99, need: 'water', points: 60 }),
+  meds:  Object.freeze({ label: 'Leki',     short: 'LEKI', max: 12, need: null,    points: 0  }),
+  fuel:  Object.freeze({ label: 'Paliwo',   short: 'PAL',  max: 24, need: null,    points: 0  }),
+  parts: Object.freeze({ label: 'Części',   short: 'CZĘŚ', max: 12, need: null,    points: 0  })
+});
+
+const INITIAL_INVENTORY = Object.freeze({
+  food: 4,
+  water: 4,
+  meds: 1,
+  fuel: 2,
+  parts: 1
 });
 
 /** Lokalny deterministyczny PRNG (mulberry32) niezależny od Math.random(). */
@@ -22,42 +42,168 @@ function mulberry32(seed) {
   };
 }
 
-/** Wybiera deterministycznie jeden element z tablicy. */
-function pick(list, rnd) {
-  return list[Math.floor(rnd() * list.length)];
+/** Deterministyczny hash FNV-1a dla pary seed + napis. */
+function hashSeed(seed, label) {
+  let h = (2166136261 ^ (seed >>> 0)) >>> 0;
+  const str = String(label || '');
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
-/** Tworzy początkowy, skromny zapas rodziny w drodze. */
-export function createInventory() {
-  return {
-    food: 2,
-    water: 2,
-    meds: 1
-  };
+/** Wybiera deterministycznie jeden element z tablicy. */
+function pick(list, rnd) {
+  if (!list || !list.length) return '';
+  const r = typeof rnd === 'function' ? rnd() : (rnd && typeof rnd.next === 'function' ? rnd.next() : 0);
+  return list[Math.floor(r * list.length) % list.length];
+}
+
+/** Losuje klucz zasobu z tablicy ważonej `[{ type, weight }]`. */
+function pickWeighted(weights, rnd) {
+  const roll = rnd();
+  let acc = 0;
+  for (let i = 0; i < weights.length; i++) {
+    acc += weights[i].weight;
+    if (roll <= acc) return weights[i].type;
+  }
+  return weights[weights.length - 1].type;
+}
+
+/** Tworzy początkowy, skromny zapas rodziny w drodze (z limitami `max` z RESOURCE_ECONOMY_SPEC.md). */
+export function createInventory(initial = null) {
+  const src = initial && typeof initial === 'object' ? initial : INITIAL_INVENTORY;
+  const inv = {};
+  for (let i = 0; i < RESOURCE_TYPES.length; i++) {
+    const key = RESOURCE_TYPES[i];
+    const fallback = INITIAL_INVENTORY[key];
+    const raw = src[key] !== undefined ? Number(src[key]) : fallback;
+    const clamped = Math.max(0, Math.min(RESOURCE_META[key].max, Math.floor(Number.isFinite(raw) ? raw : fallback)));
+    inv[key] = clamped;
+  }
+  return inv;
 }
 
 /**
- * Dodaje zasób do ogólnej puli ekwipunku (`food`, `water` lub `meds`).
+ * Dodaje zasób do ogólnej puli ekwipunku z zachowaniem limitu `RESOURCE_META[type].max`.
  * Zwraca zaktualizowaną ilość danego zasobu (lub 0 dla nieprawidłowego typu).
  */
-export function addResource(inventory, type, amount) {
+export function addResource(inventory, type, amount = 1) {
   if (!inventory || typeof inventory !== 'object') return 0;
-  if (!(type in RESOURCE_LABELS)) return 0;
+  const meta = RESOURCE_META[type];
+  if (!meta) return 0;
   const delta = Math.floor(Number(amount) || 0);
-  if (delta <= 0) return inventory[type] || 0;
-  inventory[type] = (inventory[type] || 0) + delta;
+  const current = Math.max(0, Math.floor(Number(inventory[type]) || 0));
+  if (delta <= 0) {
+    inventory[type] = Math.min(meta.max, current);
+    return inventory[type];
+  }
+  inventory[type] = Math.min(meta.max, current + delta);
   return inventory[type];
 }
 
-/** Formatuje zwięzły pasek stanu zasobów do dyskretnego HUD-u. */
-export function formatInventorySummary(inventory) {
-  const food = inventory && Number.isFinite(inventory.food) ? inventory.food : 0;
-  const water = inventory && Number.isFinite(inventory.water) ? inventory.water : 0;
-  const meds = inventory && Number.isFinite(inventory.meds) ? inventory.meds : 0;
-  return `JEDZ ${food} · WODA ${water} · LEKI ${meds}`;
+/** Odejmuje zasób z puli; zwraca `true` jeśli zasobu wystarczyło. */
+export function spendResource(inventory, type, amount = 1) {
+  if (!inventory || typeof inventory !== 'object') return false;
+  if (!RESOURCE_META[type]) return false;
+  const cost = Math.floor(Number(amount) || 0);
+  if (cost <= 0) return true;
+  const current = Math.floor(Number(inventory[type]) || 0);
+  if (current < cost) return false;
+  inventory[type] = current - cost;
+  return true;
 }
 
-// Krótkie, klimatyczne opisy znalezisk w realiach polskiego domu z lat 90. (bez patosu).
+/** Flavor text ogólny zgodny z RESOURCE_ECONOMY_SPEC.md. */
+export const FLAVOR = Object.freeze({
+  food: Object.freeze({
+    find: Object.freeze([
+      'Puszka fasoli bez etykiety. Ktoś odłożył ją na później.',
+      'Paczka krakersów, wilgotna tylko z jednej strony.',
+      'Zapakowane suchary i słoik kompotu.'
+    ]),
+    quick: Object.freeze([
+      'suchy baton i krakersy',
+      'zimna konserwa zjedzona naprędce'
+    ])
+  }),
+  water: Object.freeze({
+    find: Object.freeze([
+      'Butelka po wodzie mineralnej. Metka odpadła dawno temu.',
+      'Kanister z resztką czystej wody.',
+      'Nienaruszona butelka niegazowanej wody.'
+    ]),
+    quick: Object.freeze([
+      'letnia woda z metalowym posmakiem',
+      'łyk wody z zakurzonego kanistra'
+    ])
+  }),
+  meds: Object.freeze({
+    find: Object.freeze([
+      'Pudełko po aspirynie. Zostały trzy tabletki.',
+      'Rolka bandaża i woda utleniona.',
+      'Napoczęta apteczka z gazą i plastrami.'
+    ]),
+    quick: Object.freeze([
+      'gorzka tabletka popita resztką wody',
+      'świeży opatrunek i chwila wytchnienia'
+    ])
+  }),
+  fuel: Object.freeze({
+    find: Object.freeze([
+      'Kanister z resztką benzyny, która pachnie starą farbą.',
+      'Pół bańki ropy w zakręconym pojemniku.',
+      'Plastikowa bańka z benzyną w kącie.'
+    ]),
+    quick: Object.freeze([])
+  }),
+  parts: Object.freeze({
+    find: Object.freeze([
+      'Garść śrub i kawałek paska klinowego.',
+      'Kilka baterii, bezpieczniki i stary śrubokręt.',
+      'Taśma izolacyjna i zapasowe opaski zaciskowe.'
+    ]),
+    quick: Object.freeze([])
+  })
+});
+
+/** Deterministycznie wybiera linię flavor text dla danej puli i trybu (`find` / `quick`). */
+export function pickFlavor(key, mode, rng) {
+  const list = FLAVOR[key]?.[mode] ?? [];
+  if (!list.length) return '';
+  return pick(list, rng);
+}
+
+/** Szybkie zużycie 1 porcji zasobu w drodze na członku rodziny. */
+export function quickConsume(inventory, member, key, rng) {
+  if (!spendResource(inventory, key, 1)) return null;
+  const meta = RESOURCE_META[key];
+  if (member && meta) {
+    if (meta.need === 'food' && Number.isFinite(member.food)) {
+      member.food = Math.min(100, member.food + meta.points);
+    }
+    if (meta.need === 'water' && Number.isFinite(member.water)) {
+      member.water = Math.min(100, member.water + meta.points);
+    }
+  }
+  return {
+    key,
+    amount: 1,
+    flavor: pickFlavor(key, 'quick', rng)
+  };
+}
+
+/** Formatuje zwięzły pasek stanu 5 pul zasobów do dyskretnego HUD-u. */
+export function formatInventorySummary(inventory) {
+  const val = (k) => (inventory && Number.isFinite(inventory[k]) ? inventory[k] : 0);
+  return `JEDZ ${val('food')} · WODA ${val('water')} · LEKI ${val('meds')} · PAL ${val('fuel')} · CZĘŚ ${val('parts')}`;
+}
+
+// ============================================================================
+// REALISTYCZNY LOOT WEWNĘTRZNY (5 pokoi, klimat polskiego domu z lat 90.)
+// ============================================================================
+
 const FOUND_FLAVORS = {
   food: {
     kitchen_cupboard: [
@@ -75,19 +221,18 @@ const FOUND_FLAVORS = {
     ],
     kitchen_table: [
       'kilka kostek cukru i suchary w szufladzie',
-      'puszka pasztetu pod ceratą'
-    ],
-    child_toy_chest: [
-      'schowane herbatniki między klockami',
-      'mała puszka brzoskwiń na dnie skrzyni'
+      'puszka pasztetu w szufladzie pod ceratą'
     ],
     salon_wall_unit: [
-      'puszka szprotek za starymi szklankami',
-      'paczka sucharów w głębi barku'
+      'zapomniana puszka herbatników w głębi barku',
+      'paczka sucharów za starymi szklankami'
+    ],
+    child_toy_chest: [
+      'schowane herbatniki między drewnianymi klockami',
+      'mała paczka sucharków na dnie skrzyni'
     ],
     default: [
       'puszka konserw z zeszłej zimy',
-      'zapakowane suchary i słoik dżemu',
       'puszka fasoli z zatartą etykietą'
     ]
   },
@@ -98,11 +243,15 @@ const FOUND_FLAVORS = {
     ],
     kitchen_cupboard: [
       'półtoralitrowa butelka wody na dnie',
-      'dwie szklane butelki z wodą'
+      'szklana butelka czystej wody w głębi'
     ],
     kitchen_fridge: [
       'butelka niegazowanej na drzwiach lodówki',
       'nienaruszona woda na dolnej półce'
+    ],
+    kitchen_table: [
+      'zakręcona butelka wody w koszyku pod stołem',
+      'mała manierka z wodą obok szuflady'
     ],
     bath_sink: [
       'butelka przegotowanej wody w szafce',
@@ -112,23 +261,28 @@ const FOUND_FLAVORS = {
       'zakręcony baniak z czystą wodą obok wanny',
       'butelka wody zostawiona w rogu'
     ],
+    bath_shelf: [
+      'mała butelka wody schowana za ręcznikami'
+    ],
+    salon_wall_unit: [
+      'mała butelka niegazowanej w dolnym barku'
+    ],
     default: [
       'zakurzona butelka wody',
-      'nienaruszona butelka niegazowanej',
-      'mała manierka z czystą wodą'
+      'nienaruszona butelka niegazowanej'
     ]
   },
   meds: {
     bath_sink: [
       'bandaże i stare tabletki przeciwbólowe',
-      'woda utleniona i rolka plastra'
+      'woda utleniona i rolka plastra w szafce'
     ],
     bath_shelf: [
       'zwinięte bandaże między ręcznikami',
       'stara apteczka z gazą i jodyną'
     ],
     bath_tub: [
-      'pudełko plastrów i woda utleniona',
+      'pudełko plastrów i woda utleniona na rancie',
       'opakowanie tabletek w metalowej puszce'
     ],
     master_nightstand: [
@@ -137,21 +291,82 @@ const FOUND_FLAVORS = {
     ],
     master_dresser: [
       'zapasowe bandaże między pościelą',
-      'pudełko gazy i stara maść'
+      'pudełko gazy i stara maść w szufladzie'
+    ],
+    master_wardrobe: [
+      'mała podróżna apteczka w kieszeni płaszcza'
+    ],
+    master_bed: [
+      'pudełko tabletek wsunięte pod ramę łóżka'
     ],
     salon_wall_unit: [
       'domowa apteczka w górnej szufladzie',
-      'rolka bandaża i paracetamol'
+      'rolka bandaża i paracetamol w kredensie'
+    ],
+    salon_sofa: [
+      'rolka plastra wciśnięta za poduszkę'
+    ],
+    child_desk: [
+      'pudełko kolorowych plastrów w szufladzie biurka'
+    ],
+    child_toy_chest: [
+      'kilka plastrów i mały bandaż na dnie skrzyni'
+    ],
+    child_shelf: [
+      'małe opakowanie plastrów za książkami'
+    ],
+    child_bed: [
+      'zapasowy bandaż w schowku na pościel'
     ],
     default: [
       'bandaże i stare tabletki',
-      'rolka gazy i woda utleniona',
-      'napoczęta apteczka z plastrami'
+      'rolka gazy i woda utleniona'
+    ]
+  },
+  parts: {
+    master_wardrobe: [
+      'stara latarka, dwie baterie i śrubokręt na półce',
+      'zwój taśmy izolacyjnej i zapasowe bezpieczniki'
+    ],
+    master_dresser: [
+      'paczka baterii R6 i mały scyzoryk w szufladzie',
+      'garść śrubek, żarówka i taśma naprawcza'
+    ],
+    master_nightstand: [
+      'dwie dobre baterie z budzika i mała latarka'
+    ],
+    master_bed: [
+      'metalowe pudełko z narzędziami pod łóżkiem'
+    ],
+    salon_wall_unit: [
+      'zapasowe bezpieczniki i baterie w szufladzie',
+      'śrubokręt, drut miedziany i taśma izolacyjna'
+    ],
+    salon_sofa: [
+      'mały scyzoryk i dwie baterie pod poduszką'
+    ],
+    child_desk: [
+      'sprawne baterie wyjęte ze starej zabawki',
+      'mały śrubokręt i kilka baterii w szufladzie'
+    ],
+    child_toy_chest: [
+      'baterie z kolejki elektrycznej i garść śrubek',
+      'mały silniczek i dobre baterie w pudełku'
+    ],
+    child_shelf: [
+      'kieszonkowa latarka i dwie baterie między zeszytami'
+    ],
+    child_bed: [
+      'mała latarka schowana pod poduszką'
+    ],
+    default: [
+      'kilka baterii i rolka taśmy izolacyjnej',
+      'garść śrubek i mały śrubokręt'
     ]
   }
 };
 
-// Opisy pustych mebli (realistyczny klimat porzuconego domu z lat 90.)
+// Opisy pustych mebli (klimatyczne detale porzuconego domu z lat 90.)
 const EMPTY_FLAVORS = {
   salon_wall_unit: [
     'same stare gazety i kryształy, nic przydatnego.',
@@ -194,7 +409,7 @@ const EMPTY_FLAVORS = {
     'półka jest niemal pusta.'
   ],
   master_wardrobe: [
-    'stare płaszcze i zapach naftaliny.',
+    'stare swetry, płaszcze i zapach naftaliny.',
     'same wyblakłe ubrania na wieszakach.'
   ],
   master_nightstand: [
@@ -206,7 +421,7 @@ const EMPTY_FLAVORS = {
     'pusta przestrzeń pod materacem.'
   ],
   master_dresser: [
-    'wyblakłe obrusy i stare pocztówki.',
+    'stare swetry i wyblakłe pocztówki.',
     'tylko poskładana pościel, nic przydatnego.'
   ],
   child_shelf: [
@@ -231,68 +446,82 @@ const EMPTY_FLAVORS = {
   ]
 };
 
-// Profil prawdopodobieństw lootu według pokoju (realistyczny, bez przesady)
+// Realistyczne tabele lootu per konkretny mebel (ściśle zgodne z rolą pomieszczenia):
+// - Kuchnia: wyłącznie `food` i `water` (NIGDY `fuel`, `meds`, `parts`).
+// - Łazienka: wyłącznie `meds` lub rzadko `water` (NIGDY `food`, `parts`, `fuel`).
+// - Sypialnia rodziców: wyłącznie `meds` lub drobne `parts` (ZERO `food`, ZERO `water`, ZERO `fuel`).
+// - Salon: głównie `meds` lub `parts`; bardzo rzadko `food`/`water` wyłącznie w meblościance/barku.
+// - Pokój dziecka: głównie pusto, drobne `parts` lub rzadko `meds`; śladowa szansa na przekąskę tylko w skrzyni.
+const FURNITURE_LOOT_TABLE = {
+  // Kuchnia
+  kitchen_fridge:   { findChance: 0.56, doubleChance: 0.22, weights: [{ type: 'food', weight: 0.60 }, { type: 'water', weight: 0.40 }] },
+  kitchen_cupboard: { findChance: 0.58, doubleChance: 0.24, weights: [{ type: 'food', weight: 0.65 }, { type: 'water', weight: 0.35 }] },
+  kitchen_stove:    { findChance: 0.38, doubleChance: 0.00, weights: [{ type: 'food', weight: 1.00 }] },
+  kitchen_sink:     { findChance: 0.54, doubleChance: 0.16, weights: [{ type: 'water', weight: 1.00 }] },
+  kitchen_table:    { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.80 }, { type: 'water', weight: 0.20 }] },
+
+  // Łazienka
+  bath_sink:        { findChance: 0.56, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.84 }, { type: 'water', weight: 0.16 }] },
+  bath_shelf:       { findChance: 0.52, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.88 }, { type: 'water', weight: 0.12 }] },
+  bath_tub:         { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.65 }, { type: 'water', weight: 0.35 }] },
+
+  // Sypialnia rodziców (ZERO jedzenia!)
+  master_nightstand:{ findChance: 0.44, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.78 }, { type: 'parts', weight: 0.22 }] },
+  master_dresser:   { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.55 }, { type: 'parts', weight: 0.45 }] },
+  master_wardrobe:  { findChance: 0.36, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.70 }, { type: 'meds', weight: 0.30 }] },
+  master_bed:       { findChance: 0.22, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.55 }, { type: 'meds', weight: 0.45 }] },
+
+  // Salon
+  salon_wall_unit:  { findChance: 0.50, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.40 }, { type: 'parts', weight: 0.40 }, { type: 'food', weight: 0.12 }, { type: 'water', weight: 0.08 }] },
+  salon_sofa:       { findChance: 0.24, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.65 }, { type: 'meds', weight: 0.35 }] },
+
+  // Pokój dziecka
+  child_desk:       { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.75 }, { type: 'meds', weight: 0.25 }] },
+  child_toy_chest:  { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.66 }, { type: 'meds', weight: 0.22 }, { type: 'food', weight: 0.12 }] },
+  child_shelf:      { findChance: 0.24, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.65 }, { type: 'meds', weight: 0.35 }] },
+  child_bed:        { findChance: 0.18, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.60 }, { type: 'parts', weight: 0.40 }] }
+};
+
+// Profil zapasowy dla nieznanego `furnitureId` — nadal ściśle przestrzega reguł pokoju
 const ROOM_LOOT_PROFILE = {
   kitchen: {
-    findChance: 0.56,
-    weights: [
-      { type: 'food', weight: 0.55 },
-      { type: 'water', weight: 0.45 }
-    ],
-    doubleChance: 0.24
+    findChance: 0.52,
+    doubleChance: 0.20,
+    weights: [{ type: 'food', weight: 0.58 }, { type: 'water', weight: 0.42 }]
   },
   bathroom: {
-    findChance: 0.50,
-    weights: [
-      { type: 'meds', weight: 0.72 },
-      { type: 'water', weight: 0.28 }
-    ],
-    doubleChance: 0.0
-  },
-  salon: {
-    findChance: 0.40,
-    weights: [
-      { type: 'food', weight: 0.45 },
-      { type: 'meds', weight: 0.30 },
-      { type: 'water', weight: 0.25 }
-    ],
-    doubleChance: 0.12
+    findChance: 0.48,
+    doubleChance: 0.00,
+    weights: [{ type: 'meds', weight: 0.82 }, { type: 'water', weight: 0.18 }]
   },
   master_bedroom: {
+    findChance: 0.36,
+    doubleChance: 0.00,
+    weights: [{ type: 'meds', weight: 0.55 }, { type: 'parts', weight: 0.45 }]
+  },
+  salon: {
     findChance: 0.38,
-    weights: [
-      { type: 'meds', weight: 0.42 },
-      { type: 'water', weight: 0.30 },
-      { type: 'food', weight: 0.28 }
-    ],
-    doubleChance: 0.0
+    doubleChance: 0.00,
+    weights: [{ type: 'meds', weight: 0.48 }, { type: 'parts', weight: 0.42 }, { type: 'food', weight: 0.06 }, { type: 'water', weight: 0.04 }]
   },
   child_room: {
-    findChance: 0.36,
-    weights: [
-      { type: 'food', weight: 0.55 },
-      { type: 'water', weight: 0.35 },
-      { type: 'meds', weight: 0.10 }
-    ],
-    doubleChance: 0.0
+    findChance: 0.28,
+    doubleChance: 0.00,
+    weights: [{ type: 'parts', weight: 0.72 }, { type: 'meds', weight: 0.28 }]
   }
 };
 
 /**
  * Deterministycznie losuje zawartość przeszukiwalnego mebla na podstawie pokoju,
  * identyfikatora mebla i 32-bitowego seeda.
- * Zwraca `{ empty: boolean, resource?: 'food'|'water'|'meds', amount?: number, flavor: string }`.
+ * Zwraca `{ empty: boolean, resource?: 'food'|'water'|'meds'|'parts', amount?: number, flavor: string }`.
  */
 export function rollFurnitureLoot(roomId, furnitureId, seed) {
   const rnd = mulberry32(seed);
-  const profile = ROOM_LOOT_PROFILE[roomId] || {
-    findChance: 0.35,
-    weights: [
-      { type: 'food', weight: 0.40 },
-      { type: 'water', weight: 0.35 },
-      { type: 'meds', weight: 0.25 }
-    ],
-    doubleChance: 0.0
+  const profile = FURNITURE_LOOT_TABLE[furnitureId] || ROOM_LOOT_PROFILE[roomId] || {
+    findChance: 0.30,
+    doubleChance: 0.0,
+    weights: [{ type: 'parts', weight: 0.50 }, { type: 'meds', weight: 0.50 }]
   };
 
   if (rnd() >= profile.findChance) {
@@ -303,20 +532,9 @@ export function rollFurnitureLoot(roomId, furnitureId, seed) {
     };
   }
 
-  // Wybór rodzaju zasobu z wag pokoju
-  const roll = rnd();
-  let acc = 0;
-  let resource = profile.weights[0].type;
-  for (let i = 0; i < profile.weights.length; i++) {
-    acc += profile.weights[i].weight;
-    if (roll <= acc) {
-      resource = profile.weights[i].type;
-      break;
-    }
-  }
-
+  const resource = pickWeighted(profile.weights, rnd);
   const amount = rnd() < profile.doubleChance ? 2 : 1;
-  const resPool = FOUND_FLAVORS[resource] || FOUND_FLAVORS.food;
+  const resPool = FOUND_FLAVORS[resource] || FOUND_FLAVORS.parts;
   const textPool = resPool[furnitureId] || resPool.default;
   const desc = pick(textPool, rnd);
   const label = RESOURCE_LABELS[resource];
@@ -326,5 +544,355 @@ export function rollFurnitureLoot(roomId, furnitureId, seed) {
     resource,
     amount,
     flavor: `${desc} (+${amount} ${label})`
+  };
+}
+
+// ============================================================================
+// PRZESZUKIWANIE OBIEKTÓW ZEWNĘTRZNYCH (`shed`, `silo`, `wreck`, `tractor`)
+// Zgodne z docs/RESOURCE_ECONOMY_SPEC.md §3 i §4
+// ============================================================================
+
+export const SEARCH_TABLE = Object.freeze({
+  shed: Object.freeze({
+    empty: 0.30,
+    quick: 0.50,
+    event: 0.20,
+    budget: Object.freeze([1, 2]),
+    weights: Object.freeze([
+      { type: 'parts', weight: 0.42 },
+      { type: 'fuel',  weight: 0.28 },
+      { type: 'food',  weight: 0.18 },
+      { type: 'water', weight: 0.12 }
+    ])
+  }),
+  silo: Object.freeze({
+    empty: 0.20,
+    quick: 0.45,
+    event: 0.35,
+    budget: Object.freeze([2, 4]),
+    weights: Object.freeze([
+      { type: 'food',  weight: 0.45 },
+      { type: 'parts', weight: 0.25 },
+      { type: 'water', weight: 0.20 },
+      { type: 'fuel',  weight: 0.10 }
+    ])
+  }),
+  wreck: Object.freeze({
+    empty: 0.25,
+    quick: 0.45,
+    event: 0.30,
+    budget: Object.freeze([2, 3]),
+    weights: Object.freeze([
+      { type: 'fuel',  weight: 0.42 },
+      { type: 'parts', weight: 0.38 },
+      { type: 'meds',  weight: 0.12 },
+      { type: 'water', weight: 0.08 }
+    ])
+  }),
+  tractor: Object.freeze({
+    empty: 0.30,
+    quick: 0.50,
+    event: 0.20,
+    budget: Object.freeze([1, 3]),
+    weights: Object.freeze([
+      { type: 'fuel',  weight: 0.50 },
+      { type: 'parts', weight: 0.44 },
+      { type: 'meds',  weight: 0.06 }
+    ])
+  })
+});
+
+const EXTERIOR_EMPTY_FLAVORS = Object.freeze({
+  shed: Object.freeze([
+    'W środku tylko sznurek, szmaty i zapach starego drewna.',
+    'Zardzewiałe grabie i puste puszki po farbie.'
+  ]),
+  silo: Object.freeze([
+    'Na dnie silosu tylko stęchły pył i stare worki.',
+    'Blacha dudni głucho — wszystko dawno wywieziono.'
+  ]),
+  wreck: Object.freeze([
+    'Bak suchy jak pieprz, a w schowku tylko mapa z 1991 roku.',
+    'Rozbita szyba, stęchła tapicerka i puste pudełko po zapałkach.'
+  ]),
+  tractor: Object.freeze([
+    'Przewody sparciałe, a pod maską gniazdo myszy.',
+    'Zbiornik pusty i zapieczone śruby — nic nie da się odkręcić.'
+  ])
+});
+
+export const SEARCH_EVENTS = Object.freeze({
+  shed: Object.freeze({
+    id: 'shed_collapsed_beams',
+    objectTypes: ['shed'],
+    title: 'Zawalony kąt szopy',
+    text: 'Za zawalonymi deskami w kącie szopy widać metalową skrzynkę i kanister. Prześwit przy ścianie jest wąski, a belki ciężkie.',
+    options: Object.freeze([
+      Object.freeze({
+        id: 'child',
+        label: 'Dziecko wślizguje się między deski',
+        role: 'child',
+        reward: 1.0,
+        bonus: 1,
+        timeMin: 10,
+        risk: Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 })
+      }),
+      Object.freeze({
+        id: 'father',
+        label: 'Ojciec podważa ciężkie belki',
+        role: 'father',
+        reward: 0.75,
+        bonus: 0,
+        timeMin: 12,
+        risk: Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 })
+      }),
+      Object.freeze({
+        id: 'mother',
+        label: 'Matka ostrożnie wyciąga to, co bliżej',
+        role: 'mother',
+        reward: 0.5,
+        bonus: 0,
+        timeMin: 20,
+        risk: null
+      })
+    ])
+  }),
+  silo: Object.freeze({
+    id: 'silo_child_gap',
+    objectTypes: ['silo'],
+    title: 'Wąska szpara w silosie',
+    text: 'W silosie jest wąska szpara za starym podestem. Dziecko zmieści się tam bez problemu, ale w środku jest ciasno i zimno.',
+    options: Object.freeze([
+      Object.freeze({
+        id: 'child',
+        label: 'Dziecko wchodzi do środka',
+        role: 'child',
+        reward: 1.0,
+        bonus: 1,
+        timeMin: 10,
+        risk: Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 })
+      }),
+      Object.freeze({
+        id: 'father',
+        label: 'Ojciec wyważa zardzewiały podest',
+        role: 'father',
+        reward: 0.75,
+        bonus: 0,
+        timeMin: 12,
+        risk: Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 })
+      }),
+      Object.freeze({
+        id: 'mother',
+        label: 'Matka ocenia sytuację i bierze bezpieczną część',
+        role: 'mother',
+        reward: 0.5,
+        bonus: 0,
+        timeMin: 20,
+        risk: null
+      })
+    ])
+  }),
+  wreck: Object.freeze({
+    id: 'wreck_jammed_trunk',
+    objectTypes: ['wreck'],
+    title: 'Zakleszczony bagażnik wraku',
+    text: 'Bagażnik wraku jest wgnieciony, ale przez oparcie tylnej kanapy widać wąską szczelinę i zapasowy pojemnik w środku.',
+    options: Object.freeze([
+      Object.freeze({
+        id: 'child',
+        label: 'Dziecko przeciska się przez kanapę',
+        role: 'child',
+        reward: 1.0,
+        bonus: 1,
+        timeMin: 10,
+        risk: Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 })
+      }),
+      Object.freeze({
+        id: 'father',
+        label: 'Ojciec wyłamuje zamek łomem',
+        role: 'father',
+        reward: 0.75,
+        bonus: 0,
+        timeMin: 12,
+        risk: Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 })
+      }),
+      Object.freeze({
+        id: 'mother',
+        label: 'Matka sprawdza schowki bez ryzyka',
+        role: 'mother',
+        reward: 0.5,
+        bonus: 0,
+        timeMin: 20,
+        risk: null
+      })
+    ])
+  }),
+  tractor: Object.freeze({
+    id: 'tractor_locked_toolbox',
+    objectTypes: ['tractor'],
+    title: 'Zapieczona pokrywa przy traktorze',
+    text: 'Pod zardzewiałą osłoną traktora zachował się kanister i skrzynka narzędziowa, ale klapa zacina się na wygiętym zawiasie.',
+    options: Object.freeze([
+      Object.freeze({
+        id: 'child',
+        label: 'Dziecko sięga przez dolny prześwit',
+        role: 'child',
+        reward: 1.0,
+        bonus: 1,
+        timeMin: 10,
+        risk: Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 })
+      }),
+      Object.freeze({
+        id: 'father',
+        label: 'Ojciec odgina zardzewiałą osłonę',
+        role: 'father',
+        reward: 0.75,
+        bonus: 0,
+        timeMin: 12,
+        risk: Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 })
+      }),
+      Object.freeze({
+        id: 'mother',
+        label: 'Matka cierpliwie luzuje śruby',
+        role: 'mother',
+        reward: 0.5,
+        bonus: 0,
+        timeMin: 20,
+        risk: null
+      })
+    ])
+  })
+});
+
+function normalizeExteriorKind(propKind) {
+  const k = String(propKind || '').toLowerCase();
+  if (k in SEARCH_TABLE) return k;
+  if (k.includes('silo')) return 'silo';
+  if (k.includes('wreck') || k.includes('car') || k.includes('auto')) return 'wreck';
+  if (k.includes('tractor') || k.includes('machine') || k.includes('combine')) return 'tractor';
+  return 'shed';
+}
+
+/**
+ * Deterministycznie rozstrzyga przeszukanie obiektu zewnętrznego (`shed`, `silo`, `wreck`, `tractor`)
+ * zgodnie z tabelami i ochroną przed grindem z `docs/RESOURCE_ECONOMY_SPEC.md`.
+ *
+ * @param {'shed'|'silo'|'wreck'|'tractor'} propKind
+ * @param {string} propId
+ * @param {number} seed
+ * @param {{ dryStreak?: number, lastWasEvent?: boolean }} [state]
+ * @returns {{ outcome: 'empty'|'quick'|'event', propKind: string, propId: string, resource?: string, amount?: number, budget?: number, flavor?: string, event?: object, nextDryStreak: number, nextLastWasEvent: boolean }}
+ */
+export function rollExteriorSearch(propKind, propId, seed, state = null) {
+  const kind = normalizeExteriorKind(propKind);
+  const table = SEARCH_TABLE[kind];
+  const dryStreak = state && Number.isFinite(state.dryStreak) ? state.dryStreak : 0;
+  const lastWasEvent = Boolean(state && state.lastWasEvent);
+  const rnd = mulberry32(hashSeed(seed, `${kind}:${propId}`));
+
+  // Gwarancja znaleziska po 3 kolejnych pustych wynikach
+  if (dryStreak >= 3) {
+    const resource = pickWeighted(table.weights, rnd);
+    const amount = 1;
+    const desc = pickFlavor(resource, 'find', rnd);
+    return {
+      outcome: 'quick',
+      propKind: kind,
+      propId: String(propId || ''),
+      resource,
+      amount,
+      flavor: `${desc} (+${amount} ${RESOURCE_LABELS[resource]})`,
+      nextDryStreak: 0,
+      nextLastWasEvent: false
+    };
+  }
+
+  const roll = rnd();
+
+  if (roll < table.empty) {
+    return {
+      outcome: 'empty',
+      propKind: kind,
+      propId: String(propId || ''),
+      flavor: pick(EXTERIOR_EMPTY_FLAVORS[kind], rnd),
+      nextDryStreak: dryStreak + 1,
+      nextLastWasEvent: false
+    };
+  }
+
+  const isEvent = roll >= table.empty + table.quick && !lastWasEvent;
+  const resource = pickWeighted(table.weights, rnd);
+
+  if (!isEvent) {
+    const amount = rnd() < 0.28 ? 2 : 1;
+    const desc = pickFlavor(resource, 'find', rnd);
+    return {
+      outcome: 'quick',
+      propKind: kind,
+      propId: String(propId || ''),
+      resource,
+      amount,
+      flavor: `${desc} (+${amount} ${RESOURCE_LABELS[resource]})`,
+      nextDryStreak: 0,
+      nextLastWasEvent: false
+    };
+  }
+
+  const [minB, maxB] = table.budget;
+  const budget = minB + Math.floor(rnd() * (maxB - minB + 1));
+
+  return {
+    outcome: 'event',
+    propKind: kind,
+    propId: String(propId || ''),
+    resource,
+    budget,
+    event: SEARCH_EVENTS[kind],
+    nextDryStreak: 0,
+    nextLastWasEvent: true
+  };
+}
+
+/**
+ * Aplikuje wybór roli z mikro-eventu (`child` / `father` / `mother`) do obiektu rodziny i zwraca wynik.
+ * Nie rani ani nie wywołuje natychmiastowej choroby — kara to wyłącznie czas, ciepło lub zmęczenie.
+ */
+export function applySearchOption(option, budget, resource, family) {
+  const safeResource = RESOURCE_META[resource] ? resource : 'parts';
+  const base = Math.max(1, Math.round((Number(budget) || 1) * (option?.reward ?? 0.5)));
+  const amount = base + (option?.bonus ?? 0);
+  const appliedPenalty = { fatigue: 0, warmth: 0, timeMin: option?.timeMin ?? 10 };
+
+  if (option?.role === 'child' && family?.child && option.risk) {
+    const risky =
+      (Number.isFinite(family.child.warmth) && family.child.warmth < option.risk.coldBelow) ||
+      (Number.isFinite(family.child.fatigue) && family.child.fatigue > option.risk.fatigueAbove);
+    if (risky) {
+      if (Number.isFinite(family.child.fatigue)) {
+        family.child.fatigue = Math.min(100, family.child.fatigue + option.risk.fatigue);
+      }
+      if (Number.isFinite(family.child.warmth)) {
+        family.child.warmth = Math.max(0, family.child.warmth + option.risk.warmth);
+      }
+      appliedPenalty.fatigue = option.risk.fatigue;
+      appliedPenalty.warmth = option.risk.warmth;
+    }
+  } else if (option?.role === 'father' && family?.father && option.risk) {
+    let deltaF = option.risk.baseFatigue ?? 6;
+    if (Number.isFinite(family.father.fatigue) && family.father.fatigue > option.risk.fatigueAbove) {
+      deltaF += option.risk.extraFatigue ?? 6;
+    }
+    if (Number.isFinite(family.father.fatigue)) {
+      family.father.fatigue = Math.min(100, family.father.fatigue + deltaF);
+    }
+    appliedPenalty.fatigue = deltaF;
+  }
+
+  return {
+    resource: safeResource,
+    amount,
+    role: option?.role || 'mother',
+    penalty: appliedPenalty,
+    flavor: `+${amount} ${RESOURCE_LABELS[safeResource]}`
   };
 }

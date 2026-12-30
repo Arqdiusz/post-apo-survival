@@ -1,28 +1,38 @@
 // interiors.js — stan lokacji (exterior ↔ interior), deterministyczny seed domu,
-// 6 deterministycznych wariantów 5-pokojowego domu z lat 90. (Wariant C2: -3.5°, głębia 3D ~60°, pixel art 1:1)
-// oraz interakcja przeszukiwania mebli (bez respawnu).
+// 6 deterministycznych wariantów 5-pokojowego domu z lat 90. w Stylu B:
+// - Wysoka tylna ściana 3D (BACK_WALL_H = 22 px) WYŁĄCZNIE nad północną krawędzią domu (zero zasłaniania)
+// - Niskie architektoniczne cokoły przekroju ścian działowych (4-5 px) + wyraźny odcięty fundament 3D (6 px)
+// - Aktywny Pokój: płynny melancholijny półmrok sąsiednich pokoi
+// - Ludzkie proporcje postaci (CHAR_INTERIOR_SCALE = 1.32) i mebli + bogaty pixel art 1:1 lat 90.
+// - Przeszukiwanie mebli bez respawnu.
 // Separacja odpowiedzialności:
 // - State/Data: createLocationState(), hashLocationSeed(), mulberry32(), getVariantConfig(), buildFloor0()
-// - Logic:      enterInterior(), exitInterior(), validateInteriorReachability(), getInteriorExitTrigger(),
-//               getNearestSearchableFurniture(), getInteriorInteractionTrigger(), searchInteriorFurniture()
-// - Renderer:   renderInterior() (wyłącznie odczyt stanu)
+// - Logic:      enterInterior(), exitInterior(), validateInteriorReachability(), getActiveRoomId(),
+//               getAdaptiveInteriorZoom(), getInteriorExitTrigger(), getNearestSearchableFurniture(),
+//               getInteriorInteractionTrigger(), searchInteriorFurniture()
+// - Renderer:   renderInterior()
 
 import { makeObb, resolveCollision } from './engine.js';
 import { addResource, rollFurnitureLoot } from './inventory.js';
 
 export const INTERIOR_VIEW_W = 960;
 export const INTERIOR_VIEW_H = 540;
-export const INTERIOR_W = 328;
-export const INTERIOR_H = 212;
-export const INTERIOR_ZOOM = 1.68;
+export const INTERIOR_W = 296;
+export const INTERIOR_H = 188;
+export const INTERIOR_ZOOM = 1.35;
+export const INTERIOR_MOBILE_ZOOM = 1.58;
 export const INTERIOR_TARGET_ANGLE = -3.5 * Math.PI / 180;
 export const INTERIOR_TRANSITION_SEC = 0.45;
+export const CHAR_INTERIOR_SCALE = 1.32;
 
 export const WALL_THICKNESS = 4;
 export const INNER_WALL_THICKNESS = 4;
-export const NORTH_WALL_FACE_H = 20;
-export const INNER_NORTH_FACE_H = 18;
+export const BACK_WALL_H = 22;
+export const NORTH_WALL_FACE_H = BACK_WALL_H;
+export const INNER_NORTH_FACE_H = 4;
+export const PARTITION_CUT_H = 4;
 export const SOUTH_WALL_FACE_H = 6;
+export const FOUNDATION_H = 6;
 export const ENTRY_DOOR_W = 24;
 export const ENTRY_DOOR_SHADOW_H = 4;
 export const INTERIOR_VARIANT_COUNT = 6;
@@ -33,6 +43,8 @@ const PLANK_HEIGHT = 6;
 const TILE_SIZE = 8;
 const VALIDATOR_PLAYER_R = 1.5;
 const FURNITURE_SEARCH_RANGE = 15;
+const ROOM_DIM_ALPHA = 0.48;
+const ROOM_LIGHT_LERP = 0.14;
 
 // 6 ręcznie zatwierdzonych wariantów z INTERIORS_SPEC.md §3.2 (seed % 6)
 const INTERIOR_VARIANTS = Object.freeze([
@@ -52,65 +64,82 @@ const FLOOR_DIM_ALPHA = {
   '2': 0.92
 };
 
-// Paleta wnętrz z lat 90. zgodna z STYLE_GUIDE.md §5 (zgaszony realizm post-apo)
+// Paleta wnętrz z lat 90. zgodna z STYLE_GUIDE.md (zgaszony realizm post-apo)
 const PALETTE = {
-  outsideShadow: 'rgba(0,0,0,0.54)',
-  wallOutline: '#221e18',
+  outsideShadow: 'rgba(0,0,0,0.56)',
+  wallOutline: '#1c1814',
+  wallCutLine: '#2a2520',
   wallCap: '#342e27',
-  wallCapHi: '#494136',
-  wallCapShade: '#26211b',
+  wallCapHi: '#4a4237',
+  wallCapShade: '#24201a',
+  partitionFront: '#5a5244',
+  partitionFrontShade: '#423b31',
   wallSouthFace: '#6e6656',
+  wallSouthMid: '#5f5749',
   wallSouthBase: '#453e34',
+  foundationTop: '#47423b',
+  foundationMid: '#37332e',
+  foundationDark: '#26231f',
+  foundationSeam: '#2d2925',
+
   wallNorthPlaster: '#807764',
-  wallNorthPlasterStripe: '#756d5b',
-  wallNorthPlasterHi: '#8f8672',
+  wallNorthPlasterStripe: '#746c5a',
+  wallNorthPlasterHi: '#918873',
   wallNorthTopShade: 'rgba(0,0,0,0.22)',
   wallNorthBath: '#6c7b7d',
-  wallNorthBathTileB: '#647375',
-  wallNorthBathSeam: '#566466',
-  wallNorthBathTrim: '#4c595b',
+  wallNorthBathTileB: '#637274',
+  wallNorthBathSeam: '#546264',
+  wallNorthBathTrim: '#495658',
   wallNorthKitchenTop: '#7d7664',
   wallNorthKitchenWainscot: '#6b7265',
-  wallNorthKitchenSeam: '#5d6358',
-  wallNorthKitchenRail: '#514536',
-  baseboard: '#3a2f24',
+  wallNorthKitchenSeam: '#5c6357',
+  wallNorthKitchenRail: '#504435',
+  baseboard: '#382d22',
   baseboardHi: '#564738',
 
   woodFloorA: '#66553f',
   woodFloorB: '#5d4d3a',
-  woodSeam: '#4f4030',
+  woodSeam: '#4e3f2f',
   linoleumA: '#6e6552',
   linoleumB: '#625948',
-  linoleumSeam: '#554d3e',
+  linoleumSeam: '#544c3d',
   bathTileA: '#566466',
   bathTileB: '#4d5b5d',
-  bathSeam: '#414e50',
+  bathSeam: '#404d4f',
 
-  wallAOStrong: 'rgba(0,0,0,0.26)',
-  wallAOSoft: 'rgba(0,0,0,0.12)',
-  wallCastShadow: 'rgba(0,0,0,0.20)',
+  wallAOStrong: 'rgba(0,0,0,0.24)',
+  wallAOSoft: 'rgba(0,0,0,0.11)',
+  wallCastShadow: 'rgba(0,0,0,0.18)',
   furnitureShadow: 'rgba(0,0,0,0.34)',
-  sunlightBeam: 'rgba(232,216,172,0.14)',
-  sunlightCore: 'rgba(244,230,188,0.10)',
+  sunlightBeam: 'rgba(234,218,174,0.15)',
+  sunlightCore: 'rgba(246,232,190,0.11)',
 
   doorFrame: '#362b21',
-  doorFrameHi: '#524132',
+  doorFrameHi: '#544333',
   doorThreshold: '#4e3f31',
-  doorThresholdHi: '#62503e',
-  doorShadow: 'rgba(0,0,0,0.36)',
+  doorThresholdHi: '#63513f',
+  doorShadow: 'rgba(0,0,0,0.34)',
 
   windowFrame: '#3b3126',
-  windowFrameHi: '#544636',
+  windowFrameHi: '#564736',
   windowGlass: '#8ba09e',
-  windowGlassDeep: '#768b8a',
-  windowGlint: '#c4d4cc',
-  windowSill: '#a69b84',
+  windowGlassDeep: '#748988',
+  windowGlint: '#c8d8d0',
+  windowSill: '#aba088',
   windowSillShade: '#5d5547',
 
-  labelBg: 'rgba(18,16,13,0.80)',
+  labelBg: 'rgba(18,16,13,0.82)',
   labelBorder: 'rgba(196,178,132,0.38)',
   labelText: '#d4cab0'
 };
+
+/** Zwraca adaptacyjny zoom wnętrza dla szerokości viewportu (desktop ~1.35, mobile <720 px ~1.58). */
+export function getAdaptiveInteriorZoom(viewportWidth) {
+  if (Number.isFinite(viewportWidth) && viewportWidth > 0 && viewportWidth < 720) {
+    return INTERIOR_MOBILE_ZOOM;
+  }
+  return INTERIOR_ZOOM;
+}
 
 /** Deterministyczny generator PRNG (mulberry32). */
 export function mulberry32(seed) {
@@ -147,6 +176,31 @@ export function getActiveFloor(interior) {
   return interior.floors[interior.currentFloor] || interior.floors[0] || null;
 }
 
+/** Wyznacza identyfikator aktywnego pokoju, w którym znajduje się punkt `(px, py)`. */
+export function getActiveRoomId(floor, px, py) {
+  if (!floor || !floor.rooms) return 'hall';
+  for (let i = 0; i < floor.rooms.length; i++) {
+    const r = floor.rooms[i];
+    if (px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h) {
+      return r.id;
+    }
+  }
+  // Jeśli lider stoi dokładnie w progu drzwi, zwróć najbliższy pokój po środku progu
+  let bestId = 'hall';
+  let bestDist = Infinity;
+  for (let i = 0; i < floor.rooms.length; i++) {
+    const r = floor.rooms[i];
+    const cx = Math.max(r.x, Math.min(px, r.x + r.w));
+    const cy = Math.max(r.y, Math.min(py, r.y + r.h));
+    const d = Math.hypot(px - cx, py - cy);
+    if (d < bestDist) {
+      bestDist = d;
+      bestId = r.id;
+    }
+  }
+  return bestId;
+}
+
 /** Tworzy początkowy stan lokacji dla sesji gry. */
 export function createLocationState(worldSeed) {
   return {
@@ -174,10 +228,10 @@ function buildWoodJoints(rooms, seed) {
     const startY = room.y + room.northFaceH;
     const endY = room.y + room.h;
     for (let py = startY; py < endY; py += PLANK_HEIGHT) {
-      let px = room.x + 10 + Math.floor(rnd() * 24);
-      while (px < room.x + room.w - 8) {
+      let px = room.x + 8 + Math.floor(rnd() * 20);
+      while (px < room.x + room.w - 6) {
         joints.push({ x: px, y: py, h: Math.min(PLANK_HEIGHT, endY - py) });
-        px += 22 + Math.floor(rnd() * 30);
+        px += 18 + Math.floor(rnd() * 26);
       }
     }
   }
@@ -195,7 +249,7 @@ function mirrorX(x, itemW) {
   return INTERIOR_W - (x + itemW);
 }
 
-/** Tworzy wpis mebla z deterministycznym lootem (T4/T5). */
+/** Tworzy wpis mebla z deterministycznym lootem. */
 function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, searchedSet, locationId, worldSeed) {
   const loot = searchable
     ? rollFurnitureLoot(roomId, id, hashLocationSeed(`${locationId}:${id}`, worldSeed))
@@ -217,24 +271,34 @@ function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, s
   };
 }
 
-/** Wyznacza subtelną paletę akcentów wnętrza (dywany, obicia, plakaty) dla danego zestawu i seeda. */
+/** Wyznacza subtelną paletę akcentów wnętrza (dywany, obicia, zasłony, narzuty, plakaty). */
 function buildInteriorTheme(furnitureSet, seed) {
   const rnd = mulberry32(seed ^ 0x9E3779B9);
   const rugPalettes = [
-    ['#754b36', '#8a5a42', '#a88462', '#6b4230'], // rdzawy (klasyczny)
-    ['#545a45', '#676e54', '#8e9678', '#454a39'], // wyblakła oliwka
-    ['#4b5759', '#5c6b6e', '#849496', '#3d474a']  // przygaszony błękit/stal
+    ['#754b36', '#8a5a42', '#b08b66', '#5e3a28', '#c7b89c'], // rdzawy klasyczny
+    ['#545a45', '#676e54', '#949c7e', '#434837', '#c4bca2'], // wyblakła oliwka
+    ['#4b5759', '#5c6b6e', '#88989a', '#3a4547', '#c2c0b2']  // przygaszony błękit/stal
   ];
   const sofaPalettes = [
-    { base: '#4b4e38', back: '#5e6247', backHi: '#6f7355', cushion: '#787d5d', cushionHi: '#878c6a', front: '#565940', plinth: '#3f422f', arm: '#62664a', armFront: '#4d503a' },
-    { base: '#574837', back: '#6b5943', backHi: '#7d6950', cushion: '#877256', cushionHi: '#968062', front: '#61503c', plinth: '#45392a', arm: '#705d47', armFront: '#574736' },
-    { base: '#593e32', back: '#6e4d3e', backHi: '#7f5a49', cushion: '#8a6350', cushionHi: '#99715d', front: '#634638', plinth: '#473127', arm: '#735141', armFront: '#593e32' }
+    { base: '#494c37', back: '#5d6146', backHi: '#727757', cushion: '#787d5d', cushionHi: '#8a906c', cushionShade: '#62664b', front: '#555940', plinth: '#3c3f2d', arm: '#64694c', armFront: '#4c5039', throwMain: '#8c5a40', throwHi: '#a46d50', throwShade: '#6b432f' },
+    { base: '#574837', back: '#6b5943', backHi: '#806b52', cushion: '#877256', cushionHi: '#9a8364', cushionShade: '#6e5c45', front: '#61503c', plinth: '#45392a', arm: '#725f49', armFront: '#574736', throwMain: '#5d6b54', throwHi: '#728268', throwShade: '#475240' },
+    { base: '#593e32', back: '#6e4d3e', backHi: '#845e4c', cushion: '#8a6350', cushionHi: '#9e745f', cushionShade: '#704f3f', front: '#634638', plinth: '#473127', arm: '#755342', armFront: '#593e32', throwMain: '#9e8762', throwHi: '#b39b74', throwShade: '#7d6a4c' }
   ];
-  const quiltColors = ['#6f7355', '#5d6d70', '#7a5643'];
+  const curtainPalettes = [
+    { main: '#7a6f59', fold: '#5e5544', hi: '#968a70' },
+    { main: '#656e5c', fold: '#4d5446', hi: '#7e8873' },
+    { main: '#7a5a4a', fold: '#5e4437', hi: '#94705e' }
+  ];
+  const quiltColors = [
+    { main: '#6b7054', hi: '#7f8565', shade: '#545841' },
+    { main: '#5b6c70', hi: '#6f8286', shade: '#475559' },
+    { main: '#7a5643', hi: '#906853', shade: '#614333' }
+  ];
   const posterVariant = (furnitureSet + Math.floor(rnd() * 3)) % 3;
   return {
     rugSalon: rugPalettes[furnitureSet % rugPalettes.length],
     sofa: sofaPalettes[furnitureSet % sofaPalettes.length],
+    curtain: curtainPalettes[furnitureSet % curtainPalettes.length],
     quilt: quiltColors[furnitureSet % quiltColors.length],
     posterVariant
   };
@@ -242,19 +306,20 @@ function buildInteriorTheme(furnitureSet, seed) {
 
 /**
  * Buduje geometrię, meble, dekoracje i kolidery parteru (`floor: 0`) dla wskazanego wariantu (`0..5`).
- * Wszystkie 5 pokoi + Hall pozostają połączone przez stałe porty drzwiowe D1..D5.
+ * Styl B: północna ściana 3D (`BACK_WALL_H = 22 px`) wznosi się NAD podłogą (`y < innerY`),
+ * a wewnętrzne ściany działowe są ścięte do niskiego cokołu (`4 px`), zapewniając 0% zasłaniania.
  */
 function buildFloor0ForVariant(record, worldSeed, variantId) {
-  const w = INTERIOR_W;
-  const h = INTERIOR_H;
-  const t = WALL_THICKNESS;
+  const w = INTERIOR_W; // 296
+  const h = INTERIOR_H; // 188
+  const t = WALL_THICKNESS; // 4
   const innerX = t;
   const innerY = t;
   const innerW = w - t * 2;
   const innerH = h - t * 2;
 
-  const doorX = Math.floor((w - ENTRY_DOOR_W) / 2); // 152
-  const doorY = h - t;                              // 208
+  const doorX = Math.floor((w - ENTRY_DOOR_W) / 2); // 136
+  const doorY = h - t;                              // 184
   const searchedSet = new Set(record.searched || []);
   const variant = getVariantConfig(variantId);
   const { mirror, swapWings, furnitureSet } = variant;
@@ -266,12 +331,12 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
   };
 
   // Przypisanie funkcji pokoi w skrzydłach (przed lustrzanym odbiciem)
-  // Bazowo: lewo-góra Salon, lewo-dół Kuchnia, prawo-góra Sypialnia, prawo-dół Pokój dziecka.
-  // Przy swapWings: zamiana pionowa w obu skrzydłach (Kuchnia na górze z oknem, Salon na dole; Pokój dziecka na górze, Sypialnia na dole).
-  const leftTopSlot    = { x: 4,   y: 4,   w: 124, h: 104, northFaceH: NORTH_WALL_FACE_H,  isTop: true };
-  const leftBotSlot    = { x: 4,   y: 112, w: 124, h: 96,  northFaceH: INNER_NORTH_FACE_H, isTop: false };
-  const rightTopSlot   = { x: 200, y: 4,   w: 124, h: 104, northFaceH: NORTH_WALL_FACE_H,  isTop: true };
-  const rightBotSlot   = { x: 200, y: 112, w: 124, h: 96,  northFaceH: INNER_NORTH_FACE_H, isTop: false };
+  // Północne pokoje mają northFaceH = 0, bo wysoka ściana 3D stoi ponad y = 4 (y = -18..4).
+  // Południowe pokoje i Hall mają niski cokół przekroju northFaceH = 4 (zero zasłaniania!).
+  const leftTopSlot  = { x: 4,   y: 4,  w: 112, h: 90, northFaceH: 0,                  isTop: true };
+  const leftBotSlot  = { x: 4,   y: 98, w: 112, h: 86, northFaceH: INNER_NORTH_FACE_H, isTop: false };
+  const rightTopSlot = { x: 180, y: 4,  w: 112, h: 90, northFaceH: 0,                  isTop: true };
+  const rightBotSlot = { x: 180, y: 98, w: 112, h: 86, northFaceH: INNER_NORTH_FACE_H, isTop: false };
 
   const salonSlot   = swapWings ? leftBotSlot  : leftTopSlot;
   const kitchenSlot = swapWings ? leftTopSlot  : leftBotSlot;
@@ -281,28 +346,27 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
   const rooms = [
     { id: 'salon',          name: 'Salon',              ...salonSlot,   floorType: 'wood',     wallStyle: 'plaster' },
     { id: 'kitchen',        name: 'Kuchnia',            ...kitchenSlot, floorType: 'linoleum', wallStyle: 'kitchen' },
-    { id: 'bathroom',       name: 'Łazienka',           x: 132, y: 4,   w: 64,  h: 58,  floorType: 'tile', wallStyle: 'bath',    northFaceH: NORTH_WALL_FACE_H },
-    { id: 'hall',           name: 'Hall',               x: 132, y: 66,  w: 64,  h: 142, floorType: 'wood', wallStyle: 'plaster', northFaceH: INNER_NORTH_FACE_H },
+    { id: 'bathroom',       name: 'Łazienka',           x: 120, y: 4,   w: 56, h: 50,  floorType: 'tile', wallStyle: 'bath',    northFaceH: 0,                  isTop: true },
+    { id: 'hall',           name: 'Hall',               x: 120, y: 58,  w: 56, h: 126, floorType: 'wood', wallStyle: 'plaster', northFaceH: INNER_NORTH_FACE_H, isTop: false },
     { id: 'master_bedroom', name: 'Sypialnia rodziców', ...masterSlot,  floorType: 'wood',     wallStyle: 'plaster' },
     { id: 'child_room',     name: 'Pokój dziecka',      ...childSlot,   floorType: 'wood',     wallStyle: 'plaster' }
   ];
 
-  // Okna na północnej ścianie zewnętrznej (w bazowej orientacji przed mirror)
+  // Okna WYŁĄCZNIE na wysokiej północnej ścianie zewnętrznej (y = -18 .. 4)
   const windows = [
-    { x: 46,  y: 7, w: 32, h: 12, beamLen: 46, floorY: 24, roomYMax: 106 },
-    { x: 136, y: 8, w: 14, h: 10, beamLen: 22, floorY: 24, roomYMax: 60 },
-    { x: 224, y: 7, w: 32, h: 12, beamLen: 46, floorY: 24, roomYMax: 106 }
+    { x: 38,  y: -14, w: 32, h: 13, beamLen: 44, floorY: 4, roomYMax: 92, hasCurtains: true,  roomId: swapWings ? 'kitchen' : 'salon' },
+    { x: 124, y: -13, w: 14, h: 11, beamLen: 22, floorY: 4, roomYMax: 52, hasCurtains: false, roomId: 'bathroom' },
+    { x: 214, y: -14, w: 32, h: 13, beamLen: 44, floorY: 4, roomYMax: 92, hasCurtains: true,  roomId: swapWings ? 'child_room' : 'master_bedroom' }
   ];
 
+  // Dekoracje WYŁĄCZNIE na wysokiej tylnej ścianie północnej (zero zasłaniania niższych pokoi)
   const wallDecors = [
-    { kind: 'mirror',    x: 155, y: 7,  w: 14, h: 12 },
-    { kind: 'coat_rack', x: 136, y: 72, w: 14, h: 6 },
-    { kind: 'barometer', x: 179, y: 69, w: 11, h: 11 }
+    { kind: 'mirror', x: 144, y: -14, w: 14, h: 12, roomId: 'bathroom' }
   ];
 
   const floorProps = [
-    { kind: 'hall_runner', x: 155, y: 96,  w: 18, h: 90 },
-    { kind: 'doormat',     x: 152, y: 198, w: 24, h: 8 }
+    { kind: 'hall_runner', x: 139, y: 74,  w: 18, h: 92 },
+    { kind: 'doormat',     x: 136, y: 174, w: 24, h: 8 }
   ];
 
   const furniture = [];
@@ -312,37 +376,32 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     const s = salonSlot;
     const fy = s.y + s.northFaceH;
     const botY = s.y + s.h;
-    const sofaY = botY - (s.isTop ? 28 : 25);
-    const midTableY = s.isTop ? fy + 32 : fy + 26;
-    const midChairY = s.isTop ? fy + 28 : fy + 24;
 
     if (s.isTop) {
-      wallDecors.push({ kind: 'picture', x: s.x + 88, y: s.y + 3, w: 18, h: 12 });
-    } else {
-      wallDecors.push({ kind: 'picture', x: s.x + 44, y: s.y + 3, w: 18, h: 12 });
+      wallDecors.push({ kind: 'picture', x: s.x + 78, y: -14, w: 18, h: 12, roomId: 'salon' });
     }
 
     if (furnitureSet === 0) {
-      floorProps.push({ kind: 'rug_salon', x: s.x + 28, y: s.isTop ? fy + 24 : fy + 20, w: 56, h: 36 });
-      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 6,  fy,        66, 19, 9, true);
-      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 80, fy,        24, 18, 8, false);
-      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 6,  midChairY, 20, 20, 6, false);
-      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 38, midTableY, 32, 16, 5, false);
-      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 30, sofaY,     50, 22, 7, true);
+      floorProps.push({ kind: 'rug_salon', x: s.x + 22, y: fy + 24, w: 50, h: 32 });
+      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 6,  fy + 1,   48, 15, 7, true);
+      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 62, fy + 1,   18, 14, 7, false);
+      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 6,  fy + 30,  15, 15, 5, false);
+      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 34, fy + 32,  24, 13, 4, false);
+      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 28, botY - 20, 38, 16, 6, true);
     } else if (furnitureSet === 1) {
-      floorProps.push({ kind: 'rug_salon', x: s.x + 32, y: s.isTop ? fy + 24 : fy + 20, w: 54, h: 36 });
-      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 6,  fy,        24, 18, 8, false);
-      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 36, fy,        66, 19, 9, true);
-      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 6,  botY - 26, 20, 20, 6, false);
-      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 42, midTableY, 32, 16, 5, false);
-      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 34, sofaY,     50, 22, 7, true);
+      floorProps.push({ kind: 'rug_salon', x: s.x + 26, y: fy + 24, w: 48, h: 32 });
+      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 6,  fy + 1,   18, 14, 7, false);
+      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 30, fy + 1,   48, 15, 7, true);
+      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 6,  botY - 20, 15, 15, 5, false);
+      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 38, fy + 32,  24, 13, 4, false);
+      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 32, botY - 20, 38, 16, 6, true);
     } else {
-      floorProps.push({ kind: 'rug_salon', x: s.x + 20, y: s.isTop ? fy + 24 : fy + 20, w: 54, h: 36 });
-      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 8,  fy,        66, 19, 9, true);
-      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 80, fy,        24, 18, 8, false);
-      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 30, midTableY, 32, 16, 5, false);
-      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 76, midChairY, 20, 20, 6, false);
-      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 22, sofaY,     50, 22, 7, true);
+      floorProps.push({ kind: 'rug_salon', x: s.x + 18, y: fy + 24, w: 48, h: 32 });
+      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 8,  fy + 1,   48, 15, 7, true);
+      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 62, fy + 1,   18, 14, 7, false);
+      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 28, fy + 32,  24, 13, 4, false);
+      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 64, fy + 30,  15, 15, 5, false);
+      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 22, botY - 20, 38, 16, 6, true);
     }
   }
 
@@ -351,55 +410,52 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     const k = kitchenSlot;
     const fy = k.y + k.northFaceH;
     const botY = k.y + k.h;
-    const tableY = botY - 40;
+    const tableY = botY - 34;
 
     if (k.isTop) {
-      // Okno na północy (x = 46..78): wiszące szafki po bokach okna
-      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 8,  y: k.y + 4, w: 26, h: 11 });
-      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 80, y: k.y + 4, w: 28, h: 11 });
-      floorProps.push({ kind: 'cellar_hatch', x: k.x + 82, y: fy + 28, w: 24, h: 18 });
+      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 6,  y: -15, w: 22, h: 11, roomId: 'kitchen' });
+      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 76, y: -15, w: 24, h: 11, roomId: 'kitchen' });
+      floorProps.push({ kind: 'cellar_hatch', x: k.x + 76, y: fy + 26, w: 20, h: 15 });
     } else {
-      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 28, y: k.y + 2, w: 26, h: 11 });
-      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 58, y: k.y + 2, w: 28, h: 11 });
-      floorProps.push({ kind: 'cellar_hatch', x: k.x + 88, y: botY - 26, w: 24, h: 18 });
+      floorProps.push({ kind: 'cellar_hatch', x: k.x + 80, y: botY - 22, w: 20, h: 15 });
     }
 
     if (furnitureSet === 0) {
-      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 6,  fy - 2,     17, 20, 9, true);
-      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 27, fy,         22, 18, 7, true);
-      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 51, fy,         22, 17, 6, true);
-      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 76, fy - 1,     32, 18, 8, true);
-      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 22, tableY,     38, 24, 7, true);
-      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 10, tableY + 6, 10, 12, 4, false);
-      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 62, tableY + 6, 10, 12, 4, false);
+      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 6,  fy + 1,     14, 16, 7, true);
+      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 24, fy + 1,     18, 15, 6, true);
+      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 46, fy + 1,     18, 14, 5, true);
+      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 68, fy + 1,     26, 15, 7, true);
+      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 24, tableY,     30, 20, 6, true);
+      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 12, tableY + 5,  9, 10, 4, false);
+      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 57, tableY + 5,  9, 10, 4, false);
     } else if (furnitureSet === 1) {
-      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 6,  fy - 1,     32, 18, 8, true);
-      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 42, fy,         22, 17, 6, true);
-      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 68, fy,         22, 18, 7, true);
-      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 93, fy - 2,     17, 20, 9, true);
-      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 28, tableY,     38, 24, 7, true);
-      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 16, tableY + 6, 10, 12, 4, false);
-      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 68, tableY + 6, 10, 12, 4, false);
+      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 6,  fy + 1,     26, 15, 7, true);
+      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 36, fy + 1,     18, 14, 5, true);
+      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 58, fy + 1,     18, 15, 6, true);
+      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 80, fy + 1,     14, 16, 7, true);
+      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 28, tableY,     30, 20, 6, true);
+      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 16, tableY + 5,  9, 10, 4, false);
+      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 61, tableY + 5,  9, 10, 4, false);
     } else {
-      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 6,  fy - 2,      17, 20, 9, true);
-      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 27, fy,          22, 17, 6, true);
-      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 53, fy,          22, 18, 7, true);
-      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 79, fy - 1,      32, 18, 8, true);
-      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 22, tableY,      38, 24, 7, true);
-      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 10, tableY + 6,  10, 12, 4, false);
-      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 62, tableY + 6,  10, 12, 4, false);
-      addF(furniture, 'kitchen_chair_b',  'kitchen', 'chair',          'Krzesło',       k.x + 36, tableY + 25, 10, 11, 4, false);
+      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 6,  fy + 1,      14, 16, 7, true);
+      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 24, fy + 1,      18, 14, 5, true);
+      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 46, fy + 1,      18, 15, 6, true);
+      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 68, fy + 1,      26, 15, 7, true);
+      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 24, tableY,      30, 20, 6, true);
+      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 12, tableY + 5,   9, 10, 4, false);
+      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 57, tableY + 5,   9, 10, 4, false);
+      addF(furniture, 'kitchen_chair_b',  'kitchen', 'chair',          'Krzesło',       k.x + 34, tableY + 22,  9, 10, 4, false);
     }
   }
 
   // --- ŁAZIENKA ---
   {
-    const sinkX = furnitureSet === 1 ? 154 : 155;
-    const toiletX = furnitureSet === 1 ? 178 : 179;
-    addF(furniture, 'bath_tub',    'bathroom', 'bathtub',     'Wanna',    133,     26, 17, 33, 6, true);
-    addF(furniture, 'bath_sink',   'bathroom', 'bath_sink',   'Umywalka', sinkX,   24, 14, 13, 5, true);
-    addF(furniture, 'bath_toilet', 'bathroom', 'toilet',      'Toaleta',  toiletX, 24, 13, 15, 5, false);
-    addF(furniture, 'bath_shelf',  'bathroom', 'towel_shelf', 'Półka',    183,     44, 11, 15, 5, true);
+    const sinkX = furnitureSet === 1 ? 140 : 141;
+    const toiletX = furnitureSet === 1 ? 160 : 161;
+    addF(furniture, 'bath_tub',    'bathroom', 'bathtub',     'Wanna',    121,     6,  15, 28, 6, true);
+    addF(furniture, 'bath_sink',   'bathroom', 'bath_sink',   'Umywalka', sinkX,   5,  13, 11, 5, true);
+    addF(furniture, 'bath_toilet', 'bathroom', 'toilet',      'Toaleta',  toiletX, 5,  12, 13, 5, false);
+    addF(furniture, 'bath_shelf',  'bathroom', 'towel_shelf', 'Półka',    163,     28, 11, 14, 5, true);
   }
 
   // --- SYPIALNIA RODZICÓW ---
@@ -407,26 +463,29 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     const m = masterSlot;
     const fy = m.y + m.northFaceH;
     const botY = m.y + m.h;
-    const bedH = m.isTop ? 52 : 46;
+
+    if (m.isTop) {
+      wallDecors.push({ kind: 'picture', x: m.x + 76, y: -14, w: 16, h: 11, roomId: 'master_bedroom' });
+    }
 
     if (furnitureSet === 0) {
-      floorProps.push({ kind: 'rug_master', x: m.x + 14, y: fy + 34, w: 48, h: 30 });
-      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 5,  fy - 2,    42, 20,   9, true);
-      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 53, fy,        16, 16,   6, true);
-      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 73, fy - 1,    44, bedH, 8, true);
-      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 76, botY - 22, 40, 18,   8, true);
+      floorProps.push({ kind: 'rug_master', x: m.x + 14, y: fy + 28, w: 38, h: 24 });
+      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 6,  fy + 1,    32, 16, 7, true);
+      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 56, fy + 1,    13, 13, 5, true);
+      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 73, fy + 1,    28, 34, 7, true);
+      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 72, botY - 19, 28, 15, 7, true);
     } else if (furnitureSet === 1) {
-      floorProps.push({ kind: 'rug_master', x: m.x + 14, y: fy + 28, w: 40, h: 28 });
-      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 36, fy,        16, 16,   6, true);
-      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 56, fy - 1,    44, bedH, 8, true);
-      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 28, botY - 21, 38, 18,   8, true);
-      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 74, botY - 22, 42, 20,   9, true);
+      floorProps.push({ kind: 'rug_master', x: m.x + 16, y: fy + 26, w: 36, h: 24 });
+      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 42, fy + 1,    13, 13, 5, true);
+      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 59, fy + 1,    28, 34, 7, true);
+      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 30, botY - 19, 28, 15, 7, true);
+      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 72, botY - 20, 32, 16, 7, true);
     } else {
-      floorProps.push({ kind: 'rug_master', x: m.x + 16, y: fy + 32, w: 46, h: 28 });
-      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 5,  fy - 2,             42, 20,        9, true);
-      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 52, fy,                 36, 18,        8, true);
-      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 96, fy,                 16, 16,        6, true);
-      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 74, botY - (bedH + 2),  44, bedH - 2,  8, true);
+      floorProps.push({ kind: 'rug_master', x: m.x + 16, y: fy + 28, w: 36, h: 24 });
+      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 8,  fy + 1,    32, 16, 7, true);
+      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 48, fy + 1,    28, 15, 7, true);
+      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 86, fy + 1,    13, 13, 5, true);
+      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 74, botY - 38, 28, 34, 7, true);
     }
   }
 
@@ -437,36 +496,34 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     const botY = c.y + c.h;
 
     if (c.isTop) {
-      wallDecors.push({ kind: 'poster', x: c.x + 80, y: c.y + 3, w: 22, h: 12 });
-    } else {
-      wallDecors.push({ kind: 'poster', x: c.x + 36, y: c.y + 2, w: 22, h: 12 });
+      wallDecors.push({ kind: 'poster', x: c.x + 74, y: -14, w: 20, h: 12, roomId: 'child_room' });
     }
 
     if (furnitureSet === 0) {
-      floorProps.push({ kind: 'rug_child', x: c.x + 24, y: fy + 32, w: 42, h: 22 });
-      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 4,  fy - 1,    26, 16, 7, true);
-      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 34, fy,        34, 18, 7, true);
-      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 46, fy + 20,   10, 11, 4, false);
-      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 88, fy,        28, 52, 7, true);
-      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 32, botY - 20, 26, 16, 7, true);
+      floorProps.push({ kind: 'rug_child', x: c.x + 22, y: fy + 34, w: 38, h: 20 });
+      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 6,  fy + 1,    22, 14, 6, true);
+      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 34, fy + 1,    26, 15, 6, true);
+      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 42, fy + 18,    9, 10, 4, false);
+      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 82, fy + 1,    20, 32, 6, true);
+      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 36, botY - 17, 20, 13, 6, true);
     } else if (furnitureSet === 1) {
-      floorProps.push({ kind: 'rug_child', x: c.x + 30, y: fy + 32, w: 42, h: 22 });
-      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 8,  fy,        34, 18, 7, true);
-      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 20, fy + 20,   10, 11, 4, false);
-      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 48, fy - 1,    26, 16, 7, true);
-      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 88, fy,        28, 52, 7, true);
-      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 48, botY - 20, 26, 16, 7, true);
+      floorProps.push({ kind: 'rug_child', x: c.x + 26, y: fy + 34, w: 36, h: 20 });
+      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 8,  fy + 1,    26, 15, 6, true);
+      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 16, fy + 18,    9, 10, 4, false);
+      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 44, fy + 1,    22, 14, 6, true);
+      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 82, fy + 1,    20, 32, 6, true);
+      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 48, botY - 17, 20, 13, 6, true);
     } else {
-      floorProps.push({ kind: 'rug_child', x: c.x + 22, y: fy + 32, w: 42, h: 22 });
-      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 22, fy,        34, 18, 7, true);
-      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 34, fy + 20,   10, 11, 4, false);
-      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 60, fy + 1,    24, 16, 7, true);
-      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 88, fy + 1,    28, 52, 7, true);
-      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 34, botY - 19, 28, 16, 7, true);
+      floorProps.push({ kind: 'rug_child', x: c.x + 22, y: fy + 34, w: 36, h: 20 });
+      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 18, fy + 1,    26, 15, 6, true);
+      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 26, fy + 18,    9, 10, 4, false);
+      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 54, fy + 1,    20, 13, 6, true);
+      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 82, fy + 1,    20, 32, 6, true);
+      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 36, botY - 18, 22, 14, 6, true);
     }
   }
 
-  // Lustrzane odbicie względem osi pionowej domu (x = INTERIOR_W / 2 = 164)
+  // Lustrzane odbicie względem osi pionowej domu (x = INTERIOR_W / 2 = 148)
   if (mirror) {
     for (let i = 0; i < rooms.length; i++) rooms[i].x = mirrorX(rooms[i].x, rooms[i].w);
     for (let i = 0; i < windows.length; i++) windows[i].x = mirrorX(windows[i].x, windows[i].w);
@@ -484,41 +541,41 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     return 'hall';
   };
   const doors = [
-    { id: 'D1', orientation: 'vertical',   x: 128, y: 85,  w: 4,  h: 20, rooms: [roomAt(120, 95),  'hall'] },
-    { id: 'D2', orientation: 'vertical',   x: 128, y: 152, w: 4,  h: 20, rooms: [roomAt(120, 162), 'hall'] },
-    { id: 'D3', orientation: 'vertical',   x: 196, y: 85,  w: 4,  h: 20, rooms: ['hall', roomAt(208, 95)] },
-    { id: 'D4', orientation: 'vertical',   x: 196, y: 152, w: 4,  h: 20, rooms: ['hall', roomAt(208, 162)] },
-    { id: 'D5', orientation: 'horizontal', x: 154, y: 62,  w: 20, h: 4,  rooms: ['bathroom', 'hall'] }
+    { id: 'D1', orientation: 'vertical',   x: 116, y: 66,  w: 4,  h: 20, rooms: [roomAt(108, 76),  'hall'] },
+    { id: 'D2', orientation: 'vertical',   x: 116, y: 132, w: 4,  h: 20, rooms: [roomAt(108, 142), 'hall'] },
+    { id: 'D3', orientation: 'vertical',   x: 176, y: 66,  w: 4,  h: 20, rooms: ['hall', roomAt(188, 76)] },
+    { id: 'D4', orientation: 'vertical',   x: 176, y: 132, w: 4,  h: 20, rooms: ['hall', roomAt(188, 142)] },
+    { id: 'D5', orientation: 'horizontal', x: 138, y: 54,  w: 20, h: 4,  rooms: ['bathroom', 'hall'] }
   ];
 
-  // Szczelne kolidery ścian zewnętrznych, działowych (z otworami drzwiowymi) oraz mebli
+  // Szczelne kolidery ścian zewnętrznych, niskich ścian działowych oraz mebli
   const guard = 12;
   const colliders = [
-    // Ściany zewnętrzne (północna obejmuje koronę 4 px + lico 20 px do y=23, 1 px bufor przy listwie)
-    makeWallCollider(-guard, -guard, w + guard, 23),
+    // Ściany zewnętrzne (północna krawędź podłogi to y = 4)
+    makeWallCollider(-guard, -guard, w + guard, innerY),
     makeWallCollider(-guard, -guard, innerX, h + guard),
     makeWallCollider(w - t, -guard, w + guard, h + guard),
     makeWallCollider(-guard, doorY, doorX, h + guard),
     makeWallCollider(doorX + ENTRY_DOOR_W, doorY, w + guard, h + guard),
     makeWallCollider(doorX, h - 3, doorX + ENTRY_DOOR_W, h + guard),
 
-    // Lewa ściana działowa (x = 128..132) z drzwiami D1 (85..105) i D2 (152..172)
-    makeWallCollider(128, 4,   132, 85),
-    makeWallCollider(128, 105, 132, 152),
-    makeWallCollider(128, 172, 132, 208),
+    // Lewa ściana działowa (x = 116..120) z drzwiami D1 (66..86) i D2 (132..152)
+    makeWallCollider(116, 4,   120, 66),
+    makeWallCollider(116, 86,  120, 132),
+    makeWallCollider(116, 152, 120, 184),
 
-    // Prawa ściana działowa (x = 196..200) z drzwiami D3 (85..105) i D4 (152..172)
-    makeWallCollider(196, 4,   200, 85),
-    makeWallCollider(196, 105, 200, 152),
-    makeWallCollider(196, 172, 200, 208),
+    // Prawa ściana działowa (x = 176..180) z drzwiami D3 (66..86) i D4 (132..152)
+    makeWallCollider(176, 4,   180, 66),
+    makeWallCollider(176, 86,  180, 132),
+    makeWallCollider(176, 152, 180, 184),
 
-    // Poziome ściany działowe (korona 4 px + widoczna ściana północna 18 px, do y=129)
-    makeWallCollider(4,   108, 128, 129),
-    makeWallCollider(200, 108, 324, 129),
+    // Poziome ściany działowe (niski cokół 4 px + front 4 px -> y = 94..102)
+    makeWallCollider(4,   94, 116, 102),
+    makeWallCollider(180, 94, 292, 102),
 
-    // Ściana Łazienka / Hall (y = 62..83) z drzwiami D5 (x = 154..174)
-    makeWallCollider(132, 62, 154, 83),
-    makeWallCollider(174, 62, 196, 83)
+    // Ściana Łazienka / Hall (y = 54..62) z drzwiami D5 (x = 138..158)
+    makeWallCollider(120, 54, 138, 62),
+    makeWallCollider(158, 54, 176, 62)
   ];
 
   // Kolidery nieprzechodnich mebli
@@ -527,8 +584,14 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     colliders.push(makeWallCollider(f.x, f.y + 1, f.x + f.w, f.y + f.h));
   }
 
-  const spawn = { x: doorX + ENTRY_DOOR_W / 2, y: doorY - 18 };
+  const spawn = { x: doorX + ENTRY_DOOR_W / 2, y: doorY - 16 };
   const exitZone = { x: doorX - 4, y: doorY - 14, w: ENTRY_DOOR_W + 8, h: 14 + t };
+
+  // Stan płynnego doświetlenia Aktywnego Pokoju (Styl B)
+  const roomLight = {};
+  for (let i = 0; i < rooms.length; i++) {
+    roomLight[rooms[i].id] = rooms[i].id === 'hall' ? 1 : 0;
+  }
 
   return {
     level: 0,
@@ -538,9 +601,11 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     dimAlpha: getFloorDimAlpha(0),
     w,
     h,
+    backWallH: BACK_WALL_H,
     wallThickness: t,
     innerWallThickness: INNER_WALL_THICKNESS,
     southWallFaceH: SOUTH_WALL_FACE_H,
+    foundationH: FOUNDATION_H,
     innerX,
     innerY,
     innerW,
@@ -553,6 +618,7 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
       shadowH: ENTRY_DOOR_SHADOW_H
     },
     rooms,
+    roomLight,
     doors,
     windows,
     wallDecors,
@@ -605,7 +671,6 @@ export function validateInteriorReachability(floor, step = 4) {
     const wx = cx * step;
     const wy = cy * step;
 
-    // Detekcja przecieku poza obrys murów zewnętrznych
     const inEntryThreshold = wx >= floor.door.x && wx <= floor.door.x + floor.door.w && wy >= floor.door.y && wy <= floor.h - 3;
     const outsideBounds =
       wx < floor.innerX ||
@@ -616,7 +681,6 @@ export function validateInteriorReachability(floor, step = 4) {
       leaked = true;
     }
 
-    // Zliczanie osiągniętych pokoi
     for (let i = 0; i < floor.rooms.length; i++) {
       const r = floor.rooms[i];
       if (wx >= r.x + 2 && wx <= r.x + r.w - 2 && wy >= r.y + r.northFaceH + 2 && wy <= r.y + r.h - 2) {
@@ -658,10 +722,7 @@ export function validateInteriorReachability(floor, step = 4) {
   };
 }
 
-/**
- * Buduje parter (`floor: 0`) z gwarancją przechodniości BFS.
- * Jeśli wygenerowany wariant nie przechodzi walidacji, bezpiecznie cofa się do bazowego wariantu `0`.
- */
+/** Buduje parter (`floor: 0`) z gwarancją przechodniości BFS. */
 function buildFloor0(record, worldSeed) {
   const candidate = buildFloor0ForVariant(record, worldSeed, record.variantId);
   const check = validateInteriorReachability(candidate, 4);
@@ -683,7 +744,6 @@ function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TAR
     angle,
     currentFloor: 0,
     floors: { 0: floor0 },
-    // Skróty na aktywne piętro (spójność z T2 i logiką kolizji/spawnu)
     w: floor0.w,
     h: floor0.h,
     innerX: floor0.innerX,
@@ -696,10 +756,7 @@ function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TAR
   };
 }
 
-/**
- * Przełącza stan lokacji w tryb `interior`, zapamiętuje pozycję powrotu oraz
- * utrwala wpis o odwiedzonym budynku w pamięci sesji (`visited`).
- */
+/** Przełącza stan lokacji w tryb `interior`, zapamiętuje pozycję powrotu oraz utrwala odwiedzony budynek. */
 export function enterInterior(locationState, buildingId, returnX, returnY, angle = INTERIOR_TARGET_ANGLE) {
   const locationId = `interior:${buildingId}`;
   if (!locationState.visited[locationId]) {
@@ -721,10 +778,7 @@ export function enterInterior(locationState, buildingId, returnX, returnY, angle
   return locationState.activeInterior;
 }
 
-/**
- * Przełącza stan lokacji z powrotem w tryb `exterior`, zeruje `activeInterior`
- * i zwraca zapisaną pozycję powrotu (zachowując pamięć sesji `visited`).
- */
+/** Przełącza stan lokacji z powrotem w tryb `exterior` i zwraca zapisaną pozycję powrotu. */
 export function exitInterior(locationState) {
   const returnPos = locationState.returnPos
     ? { x: locationState.returnPos.x, y: locationState.returnPos.y }
@@ -748,10 +802,7 @@ export function getInteriorExitTrigger(interior, px, py) {
   return null;
 }
 
-/**
- * Zwraca najbliższy nieprzeszukany mebel (`searchable && !searched`) w promieniu `maxDist` px
- * od punktu `(px, py)` lidera rodziny.
- */
+/** Zwraca najbliższy nieprzeszukany mebel w promieniu `maxDist` px od punktu `(px, py)`. */
 export function getNearestSearchableFurniture(floor, px, py, maxDist = FURNITURE_SEARCH_RANGE) {
   if (!floor || !floor.furniture) return null;
   let best = null;
@@ -770,10 +821,7 @@ export function getNearestSearchableFurniture(floor, px, py, maxDist = FURNITURE
   return best;
 }
 
-/**
- * Zwraca aktywną interakcję we wnętrzu dla pozycji lidera:
- * priorytet 1 — wyjście z domu (`exitZone`), priorytet 2 — najbliższy nieprzeszukany mebel.
- */
+/** Zwraca aktywną interakcję we wnętrzu (priorytet 1: wyjście, priorytet 2: najbliższy nieprzeszukany mebel). */
 export function getInteriorInteractionTrigger(interior, px, py) {
   const exitTrigger = getInteriorExitTrigger(interior, px, py);
   if (exitTrigger) return exitTrigger;
@@ -788,10 +836,7 @@ export function getInteriorInteractionTrigger(interior, px, py) {
   };
 }
 
-/**
- * Przeszukuje wskazany mebel w aktywnym wnętrzu, trwale zapisuje jego `id` w `visited[locationId].searched`
- * (zero respawnu) i dodaje znaleziony zasób do ekwipunku rodziny.
- */
+/** Przeszukuje wskazany mebel, trwale zapisuje jego `id` (zero respawnu) i dodaje znaleziony zasób. */
 export function searchInteriorFurniture(locationState, furnitureId, inventory) {
   if (!locationState || locationState.mode !== 'interior' || !locationState.activeInterior) {
     return null;
@@ -828,16 +873,22 @@ export function searchInteriorFurniture(locationState, furnitureId, inventory) {
 }
 
 // ============================================================================
-// RENDERER WNĘTRZA (wyłącznie odczyt stanu, pixel art 1:1, głębia 3D ~60°)
+// RENDERER WNĘTRZA — STYL B (Aktywny Pokój + wysoka tylna ściana 3D + pixel art 1:1)
 // ============================================================================
 
-/** Rysuje zewnętrzny cień rzucany przez bryłę domu i jej ciemny obrys. */
+/** Rysuje rzucony cień całej makiety domu na przyciemnione podwórko oraz jej ciemny obrys. */
 function drawExteriorFrame(ctx, floor) {
-  const { w, h, southWallFaceH } = floor;
+  const { w, h, backWallH, wallThickness: t, southWallFaceH, foundationH } = floor;
+  const topY = t - backWallH - t; // -22
+  const totalH = (h + southWallFaceH + foundationH) - topY;
+  // Miękki, podwójny cień rzucany przez bryłę przekroju na podwórko
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.fillRect(-10, topY + 10, w + 14, totalH + 6);
   ctx.fillStyle = PALETTE.outsideShadow;
-  ctx.fillRect(-6, 6, w + 7, h + southWallFaceH + 3);
+  ctx.fillRect(-6, topY + 6, w + 8, totalH + 3);
+  // Ostry obrys makiety
   ctx.fillStyle = PALETTE.wallOutline;
-  ctx.fillRect(-1, -1, w + 2, h + southWallFaceH + 2);
+  ctx.fillRect(-1, topY - 1, w + 2, totalH + 2);
 }
 
 /** Rysuje podłogi wszystkich 6 pomieszczeń z odrębnymi fakturami (deski, linoleum, kafelki). */
@@ -877,7 +928,6 @@ function drawRoomsFloors(ctx, floor) {
       for (let py = fy; py < fy + fh; py += TILE_SIZE) ctx.fillRect(r.x, py, r.w, 1);
       for (let px = r.x; px < r.x + r.w; px += TILE_SIZE) ctx.fillRect(px, fy, 1, fh);
     } else {
-      // Płytki łazienkowe 6×6
       const step = 6;
       for (let py = fy; py < fy + fh; py += step) {
         const th = Math.min(step, fy + fh - py);
@@ -893,13 +943,13 @@ function drawRoomsFloors(ctx, floor) {
       for (let px = r.x; px < r.x + r.w; px += step) ctx.fillRect(px, fy, 1, fh);
     }
 
-    // Cień kontaktowy (ambient occlusion) przy listwie przypodłogowej i prawej ścianie
+    // Cień kontaktowy (AO) pod ścianą północną / cokołem oraz wzdłuż prawej ściany
     ctx.fillStyle = PALETTE.wallAOStrong;
     ctx.fillRect(r.x, fy, r.w, 2);
     ctx.fillStyle = PALETTE.wallAOSoft;
-    ctx.fillRect(r.x, fy + 2, r.w, 3);
+    ctx.fillRect(r.x, fy + 2, r.w, 2);
     ctx.fillStyle = PALETTE.wallCastShadow;
-    ctx.fillRect(r.x + r.w - 3, fy + 2, 3, fh - 2);
+    ctx.fillRect(r.x + r.w - 2, fy + 2, 2, fh - 2);
   }
 
   // Deterministyczne łączenia desek
@@ -918,46 +968,46 @@ function drawRoomsFloors(ctx, floor) {
     if (d.orientation === 'vertical') {
       ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
     } else {
-      // Drzwi poziome D5 (Łazienka ↔ Hall): próg ciągnie się przez widoczną ściankę północną Hallu
       ctx.fillRect(d.x + 1, d.y, d.w - 2, d.h + INNER_NORTH_FACE_H);
       ctx.fillStyle = PALETTE.doorShadow;
-      ctx.fillRect(d.x, d.y + d.h + INNER_NORTH_FACE_H, d.w, 3);
+      ctx.fillRect(d.x, d.y + d.h + INNER_NORTH_FACE_H, d.w, 2);
     }
   }
 }
 
-/** Rysuje wysokie wewnętrzne ściany północne (18–20 px), tapetę/lamperię, okna i dekoracje lat 90. */
-function drawNorthInnerWalls(ctx, floor) {
-  const { rooms, windows, wallDecors, doors } = floor;
+/** Rysuje wysoką tylną ścianę 3D (`BACK_WALL_H = 22 px`) WYŁĄCZNIE nad północną krawędzią domu,
+ *  wielkie okna z zasłonkami, lustro, obrazki, szafki oraz niskie cokoły (4 px) ścian działowych. */
+function drawNorthBackWallAndPartitions(ctx, floor) {
+  const { rooms, windows, wallDecors, doors, backWallH, innerY, theme } = floor;
+  const wallTopY = innerY - backWallH; // -18
 
+  // 1. Wysoka tylna ściana 3D (y = -18 .. 4) — osobne wykończenie dla każdego z 3 północnych pokoi
   for (let i = 0; i < rooms.length; i++) {
     const r = rooms[i];
-    const nh = r.northFaceH;
+    if (!r.isTop) continue;
 
     if (r.wallStyle === 'bath') {
-      // Łazienka: płytki ścienne 6×5 + pas dekoracyjny
       ctx.fillStyle = PALETTE.wallNorthBath;
-      ctx.fillRect(r.x, r.y, r.w, nh);
-      for (let py = r.y; py < r.y + nh - 2; py += 5) {
+      ctx.fillRect(r.x, wallTopY, r.w, backWallH);
+      for (let py = wallTopY; py < innerY - 2; py += 5) {
         for (let px = r.x; px < r.x + r.w; px += 6) {
-          const odd = ((Math.floor((px - r.x) / 6) + Math.floor((py - r.y) / 5)) & 1) === 1;
+          const odd = ((Math.floor((px - r.x) / 6) + Math.floor((py - wallTopY) / 5)) & 1) === 1;
           if (odd) {
             ctx.fillStyle = PALETTE.wallNorthBathTileB;
-            ctx.fillRect(px, py, Math.min(6, r.x + r.w - px), Math.min(5, r.y + nh - 2 - py));
+            ctx.fillRect(px, py, Math.min(6, r.x + r.w - px), Math.min(5, innerY - 2 - py));
           }
         }
       }
       ctx.fillStyle = PALETTE.wallNorthBathSeam;
-      for (let px = r.x + 6; px < r.x + r.w; px += 6) ctx.fillRect(px, r.y, 1, nh - 2);
-      for (let py = r.y + 5; py < r.y + nh - 2; py += 5) ctx.fillRect(r.x, py, r.w, 1);
+      for (let px = r.x + 6; px < r.x + r.w; px += 6) ctx.fillRect(px, wallTopY, 1, backWallH - 2);
+      for (let py = wallTopY + 5; py < innerY - 2; py += 5) ctx.fillRect(r.x, py, r.w, 1);
       ctx.fillStyle = PALETTE.wallNorthBathTrim;
-      ctx.fillRect(r.x, r.y + 5, r.w, 1);
+      ctx.fillRect(r.x, wallTopY + 5, r.w, 1);
     } else if (r.wallStyle === 'kitchen') {
-      // Kuchnia: górny tynk + dolna lamperia/płytki kuchenne z listwą dzielącą
-      const wainscotH = 8;
-      const splitY = r.y + nh - 2 - wainscotH;
+      const wainscotH = 9;
+      const splitY = innerY - 2 - wainscotH;
       ctx.fillStyle = PALETTE.wallNorthKitchenTop;
-      ctx.fillRect(r.x, r.y, r.w, splitY - r.y);
+      ctx.fillRect(r.x, wallTopY, r.w, splitY - wallTopY);
       ctx.fillStyle = PALETTE.wallNorthKitchenWainscot;
       ctx.fillRect(r.x, splitY, r.w, wainscotH);
       ctx.fillStyle = PALETTE.wallNorthKitchenSeam;
@@ -966,63 +1016,69 @@ function drawNorthInnerWalls(ctx, floor) {
       ctx.fillStyle = PALETTE.wallNorthKitchenRail;
       ctx.fillRect(r.x, splitY, r.w, 1);
     } else {
-      // Salon, Sypialnie, Hall: wyblakła tapeta z pionowym deseniem z lat 90.
       ctx.fillStyle = PALETTE.wallNorthPlaster;
-      ctx.fillRect(r.x, r.y, r.w, nh);
+      ctx.fillRect(r.x, wallTopY, r.w, backWallH);
       ctx.fillStyle = PALETTE.wallNorthPlasterStripe;
       for (let px = r.x + 3; px < r.x + r.w; px += 6) {
-        ctx.fillRect(px, r.y + 2, 2, nh - 4);
+        ctx.fillRect(px, wallTopY + 2, 2, backWallH - 4);
       }
       ctx.fillStyle = PALETTE.wallNorthPlasterHi;
-      ctx.fillRect(r.x, r.y + 2, r.w, 1);
+      ctx.fillRect(r.x, wallTopY + 2, r.w, 1);
     }
 
-    // Cień pod górną krawędzią muru (depth under wall cap)
+    // Cień pod koroną północnego muru
     ctx.fillStyle = PALETTE.wallNorthTopShade;
-    ctx.fillRect(r.x, r.y, r.w, 2);
-
+    ctx.fillRect(r.x, wallTopY, r.w, 2);
     // Listwa przypodłogowa (2 px)
     ctx.fillStyle = PALETTE.baseboardHi;
+    ctx.fillRect(r.x, innerY - 2, r.w, 1);
+    ctx.fillStyle = PALETTE.baseboard;
+    ctx.fillRect(r.x, innerY - 1, r.w, 1);
+  }
+
+  // Pionowe przekroje ścian działowych na tylnej ścianie północnej (x = 116..120, x = 176..180)
+  ctx.fillStyle = PALETTE.wallCap;
+  ctx.fillRect(116, wallTopY, 4, backWallH);
+  ctx.fillRect(176, wallTopY, 4, backWallH);
+  ctx.fillStyle = PALETTE.wallCutLine;
+  ctx.fillRect(117, wallTopY, 2, backWallH);
+  ctx.fillRect(177, wallTopY, 2, backWallH);
+
+  // 2. Niskie 3D fronty wewnętrznych ścian działowych (4 px — zero zasłaniania pokoi!)
+  for (let i = 0; i < rooms.length; i++) {
+    const r = rooms[i];
+    if (r.isTop || r.northFaceH <= 0) continue;
+    const nh = r.northFaceH;
+    ctx.fillStyle = PALETTE.partitionFront;
+    ctx.fillRect(r.x, r.y, r.w, nh);
+    ctx.fillStyle = PALETTE.partitionFrontShade;
     ctx.fillRect(r.x, r.y + nh - 2, r.w, 1);
     ctx.fillStyle = PALETTE.baseboard;
     ctx.fillRect(r.x, r.y + nh - 1, r.w, 1);
   }
 
-  // Wycięcie i drewniana futryna z nadprożem dla drzwi poziomych D5 (Łazienka ↔ Hall)
+  // Przejście drzwiowe D5 w niskim cokole między Łazienką a Hallem
   for (let i = 0; i < doors.length; i++) {
     const d = doors[i];
     if (d.orientation !== 'horizontal') continue;
     const faceTop = d.y + d.h;
-    // Prześwit podłogi i progu w otworze drzwiowym
-    ctx.fillStyle = PALETTE.woodFloorA;
-    ctx.fillRect(d.x + 1, faceTop, d.w - 2, INNER_NORTH_FACE_H);
     ctx.fillStyle = PALETTE.doorThreshold;
-    ctx.fillRect(d.x + 1, faceTop, d.w - 2, 5);
+    ctx.fillRect(d.x + 1, faceTop, d.w - 2, INNER_NORTH_FACE_H);
     ctx.fillStyle = PALETTE.doorThresholdHi;
-    ctx.fillRect(d.x + 2, faceTop + 1, d.w - 4, 3);
-    // Pionowe futryny po bokach otworu
+    ctx.fillRect(d.x + 2, faceTop, d.w - 4, INNER_NORTH_FACE_H - 1);
     ctx.fillStyle = PALETTE.doorFrame;
-    ctx.fillRect(d.x - 1, faceTop, 3, INNER_NORTH_FACE_H);
-    ctx.fillRect(d.x + d.w - 2, faceTop, 3, INNER_NORTH_FACE_H);
-    ctx.fillStyle = PALETTE.doorFrameHi;
-    ctx.fillRect(d.x, faceTop + 2, 1, INNER_NORTH_FACE_H - 3);
-    ctx.fillRect(d.x + d.w - 1, faceTop + 2, 1, INNER_NORTH_FACE_H - 3);
-    // Drewniane nadproże na górze przejścia (3D otwór w ścianie)
-    ctx.fillStyle = PALETTE.doorFrame;
-    ctx.fillRect(d.x - 1, faceTop, d.w + 2, 3);
-    ctx.fillStyle = PALETTE.doorFrameHi;
-    ctx.fillRect(d.x, faceTop + 1, d.w, 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.fillRect(d.x + 2, faceTop + 3, d.w - 4, 2);
+    ctx.fillRect(d.x - 1, faceTop, 2, INNER_NORTH_FACE_H);
+    ctx.fillRect(d.x + d.w - 1, faceTop, 2, INNER_NORTH_FACE_H);
   }
 
-  // Okna na północnej ścianie zewnętrznej (rama, podział szyb, blik, jasny parapet)
+  // 3. Wielkie okna na północnej tylnej ścianie (z parapetami, blikami i zasłonkami)
+  const curt = (theme && theme.curtain) || { main: '#7a6f59', fold: '#5e5544', hi: '#968a70' };
   for (let i = 0; i < windows.length; i++) {
     const win = windows[i];
     // Cień wnęki okiennej
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
     ctx.fillRect(win.x - 1, win.y + 1, win.w + 2, win.h + 2);
-    // Drewniana rama zewnętrzna
+    // Rama okienna
     ctx.fillStyle = PALETTE.windowFrame;
     ctx.fillRect(win.x, win.y, win.w, win.h);
     ctx.fillStyle = PALETTE.windowFrameHi;
@@ -1032,7 +1088,7 @@ function drawNorthInnerWalls(ctx, floor) {
     ctx.fillRect(win.x + 2, win.y + 2, win.w - 4, win.h - 4);
     ctx.fillStyle = PALETTE.windowGlassDeep;
     ctx.fillRect(win.x + 2, win.y + 2, win.w - 4, 2);
-    // Podział szyb (szpros pionowy i poziomy)
+    // Szprosy
     ctx.fillStyle = PALETTE.windowFrame;
     const midX = win.x + Math.floor(win.w / 2);
     const midY = win.y + Math.floor(win.h / 2);
@@ -1040,7 +1096,7 @@ function drawNorthInnerWalls(ctx, floor) {
     if (win.w >= 20) {
       ctx.fillRect(win.x + 2, midY, win.w - 4, 1);
     }
-    // Skośne bliki na szybach
+    // Bliki na szybach
     ctx.fillStyle = PALETTE.windowGlint;
     ctx.fillRect(win.x + 3, win.y + 3, 4, 1);
     ctx.fillRect(win.x + 4, win.y + 4, 3, 1);
@@ -1048,53 +1104,69 @@ function drawNorthInnerWalls(ctx, floor) {
       ctx.fillRect(midX + 2, win.y + 3, 4, 1);
       ctx.fillRect(midX + 3, win.y + 4, 3, 1);
     }
-    // Jasny parapet wystający pod oknem
+    // Zasłonki po bokach dużych okien + karnisz
+    if (win.hasCurtains) {
+      ctx.fillStyle = '#3b2f24';
+      ctx.fillRect(win.x - 5, win.y - 2, win.w + 10, 1);
+      // Lewa zasłonka
+      ctx.fillStyle = curt.main;
+      ctx.fillRect(win.x - 4, win.y - 1, 6, win.h + 2);
+      ctx.fillStyle = curt.fold;
+      ctx.fillRect(win.x - 3, win.y, 1, win.h + 1);
+      ctx.fillRect(win.x, win.y, 1, win.h + 1);
+      ctx.fillStyle = curt.hi;
+      ctx.fillRect(win.x - 2, win.y, 1, win.h);
+      // Prawa zasłonka
+      ctx.fillStyle = curt.main;
+      ctx.fillRect(win.x + win.w - 2, win.y - 1, 6, win.h + 2);
+      ctx.fillStyle = curt.fold;
+      ctx.fillRect(win.x + win.w - 1, win.y, 1, win.h + 1);
+      ctx.fillRect(win.x + win.w + 2, win.y, 1, win.h + 1);
+      ctx.fillStyle = curt.hi;
+      ctx.fillRect(win.x + win.w, win.y, 1, win.h);
+    }
+    // Jasny parapet 3D
     ctx.fillStyle = PALETTE.windowSill;
     ctx.fillRect(win.x - 1, win.y + win.h, win.w + 2, 2);
     ctx.fillStyle = PALETTE.windowSillShade;
     ctx.fillRect(win.x - 1, win.y + win.h + 2, win.w + 2, 1);
   }
 
-  // Dekoracje na wysokich ścianach północnych
+  // 4. Dekoracje na wysokiej tylnej ścianie północnej
   for (let i = 0; i < wallDecors.length; i++) {
     const d = wallDecors[i];
     if (d.kind === 'picture') {
-      // Salon: drewniana ramka ze zdjęciem/obrazkiem (krajobraz lat 90.)
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
       ctx.fillRect(d.x - 1, d.y + 1, d.w + 1, d.h);
       ctx.fillStyle = '#473626';
       ctx.fillRect(d.x, d.y, d.w, d.h);
-      ctx.fillStyle = '#634c35';
+      ctx.fillStyle = '#685038';
       ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
-      // Płótno: wyblakłe niebo, wzgórze i dom
       ctx.fillStyle = '#9aa8a0';
       ctx.fillRect(d.x + 2, d.y + 2, d.w - 4, 4);
       ctx.fillStyle = '#6f7858';
       ctx.fillRect(d.x + 2, d.y + 6, d.w - 4, d.h - 8);
       ctx.fillStyle = '#8a5a42';
-      ctx.fillRect(d.x + 6, d.y + 5, 4, 3);
+      ctx.fillRect(d.x + 5, d.y + 5, 4, 3);
       ctx.fillStyle = '#d4c8a8';
-      ctx.fillRect(d.x + 12, d.y + 3, 2, 2);
+      ctx.fillRect(d.x + d.w - 5, d.y + 3, 2, 2);
     } else if (d.kind === 'kitchen_cabinet') {
-      // Kuchnia: wisząca szafka kuchenna z 2 drzwiczkami i uchwytami
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(d.x - 1, d.y + 2, d.w + 1, d.h);
       ctx.fillStyle = '#5c4b39';
       ctx.fillRect(d.x, d.y, d.w, d.h);
-      ctx.fillStyle = '#705c47';
+      ctx.fillStyle = '#735f49';
       ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 3);
       ctx.fillStyle = '#3d3124';
       ctx.fillRect(d.x, d.y + d.h - 2, d.w, 2);
-      // Podział drzwiczek + uchwyty
       const mid = d.x + Math.floor(d.w / 2);
       ctx.fillStyle = '#3a2e22';
       ctx.fillRect(mid, d.y + 1, 1, d.h - 3);
-      ctx.fillStyle = '#c4b89b';
+      ctx.fillStyle = '#c9b892';
       ctx.fillRect(mid - 3, d.y + d.h - 5, 1, 2);
       ctx.fillRect(mid + 2, d.y + d.h - 5, 1, 2);
     } else if (d.kind === 'mirror') {
-      // Łazienka: wyraźne lustro z ramą i małą półeczką nad umywalką
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
       ctx.fillRect(d.x - 1, d.y + 1, d.w + 1, d.h + 1);
       ctx.fillStyle = '#394345';
       ctx.fillRect(d.x, d.y, d.w, d.h);
@@ -1104,52 +1176,10 @@ function drawNorthInnerWalls(ctx, floor) {
       ctx.fillRect(d.x + 2, d.y + 2, 3, 2);
       ctx.fillRect(d.x + 4, d.y + 4, 2, 3);
       ctx.fillRect(d.x + 8, d.y + 2, 2, 2);
-      // Półeczka pod lustrem
       ctx.fillStyle = '#b7b09c';
       ctx.fillRect(d.x, d.y + d.h, d.w, 1);
-    } else if (d.kind === 'barometer') {
-      // Hall: okrągły barometr / zegar ścienny (gotowy wizualnie pod system pogody)
-      const cx = d.x + Math.floor(d.w / 2);
-      const cy = d.y + Math.floor(d.h / 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.26)';
-      ctx.fillRect(d.x, d.y + 2, d.w, d.h - 2);
-      // Mosiężno-drewniana okrągła obudowa (pixel-art circle)
-      ctx.fillStyle = '#473626';
-      ctx.fillRect(d.x + 2, d.y, d.w - 4, d.h);
-      ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
-      ctx.fillRect(d.x, d.y + 2, d.w, d.h - 4);
-      // Złotawy pierścień
-      ctx.fillStyle = '#9c8354';
-      ctx.fillRect(d.x + 2, d.y + 1, d.w - 4, d.h - 2);
-      ctx.fillRect(d.x + 1, d.y + 2, d.w - 2, d.h - 4);
-      // Kremowa tarcza
-      ctx.fillStyle = '#d4cab0';
-      ctx.fillRect(d.x + 2, d.y + 2, d.w - 4, d.h - 4);
-      // Podziałka (12, 3, 6, 9) i wskazówka barometru
-      ctx.fillStyle = '#5c5244';
-      ctx.fillRect(cx, d.y + 2, 1, 1);
-      ctx.fillRect(cx, d.y + d.h - 3, 1, 1);
-      ctx.fillRect(d.x + 2, cy, 1, 1);
-      ctx.fillRect(d.x + d.w - 3, cy, 1, 1);
-      // Wskazówka
-      ctx.fillStyle = '#24201a';
-      ctx.fillRect(cx, cy - 2, 1, 3);
-      ctx.fillRect(cx + 1, cy - 1, 2, 1);
-      ctx.fillStyle = '#8a3e30';
-      ctx.fillRect(cx, cy, 1, 1);
-    } else if (d.kind === 'coat_rack') {
-      // Hall: mały drewniany wieszak ścienny z haczykami
-      ctx.fillStyle = '#473626';
-      ctx.fillRect(d.x, d.y, d.w, 3);
-      ctx.fillStyle = '#5e4935';
-      ctx.fillRect(d.x + 1, d.y, d.w - 2, 1);
-      ctx.fillStyle = '#8c8374';
-      ctx.fillRect(d.x + 2, d.y + 2, 1, 2);
-      ctx.fillRect(d.x + 6, d.y + 2, 1, 2);
-      ctx.fillRect(d.x + 11, d.y + 2, 1, 2);
     } else if (d.kind === 'poster') {
-      // Pokój dziecka: plakat z lat 90. (3 warianty tematyczne z floor.theme.posterVariant)
-      const pv = floor.theme ? floor.theme.posterVariant : 0;
+      const pv = theme ? theme.posterVariant : 0;
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.fillRect(d.x - 1, d.y + 1, d.w + 1, d.h);
       ctx.fillStyle = '#2e3638';
@@ -1160,84 +1190,140 @@ function drawNorthInnerWalls(ctx, floor) {
         ctx.fillStyle = '#c9a66b';
         ctx.fillRect(d.x + 3, d.y + 2, 4, 4);
         ctx.fillStyle = '#8a5a42';
-        ctx.fillRect(d.x + 9, d.y + 4, 8, 5);
+        ctx.fillRect(d.x + 9, d.y + 4, 7, 5);
         ctx.fillStyle = '#d4cab0';
-        ctx.fillRect(d.x + 11, d.y + 2, 4, 3);
-        ctx.fillStyle = '#6f7d69';
-        ctx.fillRect(d.x + 2, d.y + 8, d.w - 4, 2);
+        ctx.fillRect(d.x + 10, d.y + 2, 4, 3);
       } else if (pv === 1) {
         ctx.fillStyle = '#5c5448';
         ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
         ctx.fillStyle = '#8a5a42';
-        ctx.fillRect(d.x + 4, d.y + 4, 12, 4);
+        ctx.fillRect(d.x + 4, d.y + 4, 11, 4);
         ctx.fillStyle = '#2b2824';
-        ctx.fillRect(d.x + 6, d.y + 8, 3, 2);
-        ctx.fillRect(d.x + 12, d.y + 8, 3, 2);
-        ctx.fillStyle = '#c9bfa4';
-        ctx.fillRect(d.x + 7, d.y + 5, 5, 2);
+        ctx.fillRect(d.x + 5, d.y + 8, 3, 2);
+        ctx.fillRect(d.x + 11, d.y + 8, 3, 2);
       } else {
         ctx.fillStyle = '#3d4a4d';
         ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
         ctx.fillStyle = '#d4cab0';
-        ctx.fillRect(d.x + 14, d.y + 2, 4, 4);
+        ctx.fillRect(d.x + 13, d.y + 2, 4, 4);
         ctx.fillStyle = '#4e5c47';
         ctx.fillRect(d.x + 2, d.y + 6, d.w - 4, 4);
-        ctx.fillStyle = '#68785e';
-        ctx.fillRect(d.x + 4, d.y + 4, 5, 4);
       }
     }
   }
 }
 
-/** Rysuje płaskie elementy na podłodze (dywany, chodnik, wycieraczka, właz do piwnicy). */
+/** Rysuje ozdobne dywany z bordiurą, wzorem geometrycznym lat 90. i frędzlami po bokach oraz właz do piwnicy. */
 function drawFloorProps(ctx, floor) {
   const { floorProps } = floor;
-  const rugCol = (floor.theme && floor.theme.rugSalon) || ['#754b36', '#8a5a42', '#a88462', '#6b4230'];
+  const rugCol = (floor.theme && floor.theme.rugSalon) || ['#754b36', '#8a5a42', '#b08b66', '#5e3a28', '#c7b89c'];
+
+  const drawFringe = (rx, ry, rw, rh, col) => {
+    ctx.fillStyle = col;
+    for (let fy = ry + 1; fy < ry + rh - 1; fy += 2) {
+      ctx.fillRect(rx - 2, fy, 2, 1);
+      ctx.fillRect(rx + rw, fy, 2, 1);
+    }
+  };
+
   for (let i = 0; i < floorProps.length; i++) {
     const p = floorProps[i];
     if (p.kind === 'rug_salon') {
-      ctx.fillStyle = rugCol[0];
+      drawFringe(p.x, p.y, p.w, p.h, rugCol[4] || '#c4b89c');
+      // Zewnętrzna ciemna ramka i główne tło
+      ctx.fillStyle = rugCol[3];
       ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = rugCol[0];
+      ctx.fillRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
       ctx.fillStyle = rugCol[1];
-      ctx.fillRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
+      ctx.fillRect(p.x + 3, p.y + 3, p.w - 6, p.h - 6);
+      // Bordiura geometryczna lat 90.
       ctx.fillStyle = rugCol[2];
       ctx.fillRect(p.x + 4, p.y + 4, p.w - 8, 1);
       ctx.fillRect(p.x + 4, p.y + p.h - 5, p.w - 8, 1);
       ctx.fillRect(p.x + 4, p.y + 4, 1, p.h - 8);
       ctx.fillRect(p.x + p.w - 5, p.y + 4, 1, p.h - 8);
+      // Pikselowy ornament w narożnikach i centralny romb/medalion
+      const mx = p.x + Math.floor(p.w / 2);
+      const my = p.y + Math.floor(p.h / 2);
       ctx.fillStyle = rugCol[3];
-      ctx.fillRect(p.x + Math.floor(p.w / 2) - 6, p.y + Math.floor(p.h / 2) - 4, 12, 8);
+      ctx.fillRect(mx - 8, my - 4, 16, 8);
+      ctx.fillRect(mx - 5, my - 6, 10, 12);
+      ctx.fillStyle = rugCol[2];
+      ctx.fillRect(mx - 6, my - 3, 12, 6);
+      ctx.fillStyle = rugCol[0];
+      ctx.fillRect(mx - 4, my - 2, 8, 4);
+      ctx.fillStyle = rugCol[4] || '#c4b89c';
+      ctx.fillRect(mx - 1, my - 1, 2, 2);
+      // Narożne akcenty
+      ctx.fillStyle = rugCol[2];
+      ctx.fillRect(p.x + 6, p.y + 6, 2, 2);
+      ctx.fillRect(p.x + p.w - 8, p.y + 6, 2, 2);
+      ctx.fillRect(p.x + 6, p.y + p.h - 8, 2, 2);
+      ctx.fillRect(p.x + p.w - 8, p.y + p.h - 8, 2, 2);
     } else if (p.kind === 'rug_master') {
-      ctx.fillStyle = '#685944';
+      drawFringe(p.x, p.y, p.w, p.h, '#bfb397');
+      ctx.fillStyle = '#574a38';
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = '#7a6a52';
-      ctx.fillRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
-      ctx.fillStyle = '#99876b';
+      ctx.fillStyle = '#6c5d47';
+      ctx.fillRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+      ctx.fillStyle = '#7d6c54';
+      ctx.fillRect(p.x + 3, p.y + 3, p.w - 6, p.h - 6);
+      ctx.fillStyle = '#a39173';
       ctx.fillRect(p.x + 4, p.y + 4, p.w - 8, 1);
       ctx.fillRect(p.x + 4, p.y + p.h - 5, p.w - 8, 1);
+      ctx.fillRect(p.x + 4, p.y + 4, 1, p.h - 8);
+      ctx.fillRect(p.x + p.w - 5, p.y + 4, 1, p.h - 8);
+      // Delikatne romby w środku
+      const my = p.y + Math.floor(p.h / 2);
+      ctx.fillStyle = '#5e503d';
+      for (let rx = p.x + 9; rx < p.x + p.w - 9; rx += 8) {
+        ctx.fillRect(rx, my - 2, 4, 4);
+        ctx.fillStyle = '#a39173';
+        ctx.fillRect(rx + 1, my - 1, 2, 2);
+        ctx.fillStyle = '#5e503d';
+      }
     } else if (p.kind === 'rug_child') {
-      ctx.fillStyle = '#687461';
+      drawFringe(p.x, p.y, p.w, p.h, '#c4bca0');
+      ctx.fillStyle = '#596653';
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = '#7e8b76';
+      ctx.fillStyle = '#6f7d68';
       ctx.fillRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
-      ctx.fillStyle = '#a69e7d';
-      ctx.fillRect(p.x + 5, p.y + 5, p.w - 10, p.h - 10);
-      ctx.fillStyle = '#7e8b76';
-      ctx.fillRect(p.x + 7, p.y + 7, p.w - 14, p.h - 14);
+      // Zgaszone pasy / kolorowa ramka lat 90.
+      ctx.fillStyle = '#a89a74';
+      ctx.fillRect(p.x + 4, p.y + 4, p.w - 8, p.h - 8);
+      ctx.fillStyle = '#7c8a74';
+      ctx.fillRect(p.x + 6, p.y + 6, p.w - 12, p.h - 12);
+      ctx.fillStyle = '#91634c';
+      ctx.fillRect(p.x + 8, p.y + Math.floor(p.h / 2) - 1, p.w - 16, 2);
     } else if (p.kind === 'hall_runner') {
-      ctx.fillStyle = '#6b4938';
+      ctx.fillStyle = '#593c2d';
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = '#825a44';
-      ctx.fillRect(p.x + 2, p.y + 1, p.w - 4, p.h - 2);
-      ctx.fillStyle = '#9e7c5e';
+      ctx.fillStyle = '#754e3a';
+      ctx.fillRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+      ctx.fillStyle = '#9c7858';
       ctx.fillRect(p.x + 3, p.y + 2, 1, p.h - 4);
       ctx.fillRect(p.x + p.w - 4, p.y + 2, 1, p.h - 4);
+      // Frędzle na końcach chodnika
+      ctx.fillStyle = '#bfb397';
+      for (let fx = p.x + 1; fx < p.x + p.w - 1; fx += 2) {
+        ctx.fillRect(fx, p.y - 2, 1, 2);
+        ctx.fillRect(fx, p.y + p.h, 1, 2);
+      }
+      // Delikatny wzorek wzdłuż środka
+      ctx.fillStyle = '#5e3d2d';
+      for (let ry = p.y + 6; ry < p.y + p.h - 6; ry += 10) {
+        ctx.fillRect(p.x + Math.floor(p.w / 2) - 2, ry, 4, 4);
+        ctx.fillStyle = '#b08e6b';
+        ctx.fillRect(p.x + Math.floor(p.w / 2) - 1, ry + 1, 2, 2);
+        ctx.fillStyle = '#5e3d2d';
+      }
     } else if (p.kind === 'doormat') {
-      ctx.fillStyle = '#4a3d2d';
+      ctx.fillStyle = '#423628';
       ctx.fillRect(p.x, p.y, p.w, p.h);
       ctx.fillStyle = '#69563f';
       ctx.fillRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
-      ctx.fillStyle = '#4a3d2d';
+      ctx.fillStyle = '#4d3e2d';
       for (let py = p.y + 2; py < p.y + p.h - 1; py += 2) ctx.fillRect(p.x + 2, py, p.w - 4, 1);
     } else if (p.kind === 'cellar_hatch') {
       ctx.fillStyle = '#33281e';
@@ -1249,7 +1335,7 @@ function drawFloorProps(ctx, floor) {
       ctx.fillStyle = '#252320';
       ctx.fillRect(p.x + 2, p.y + 2, 3, 2);
       ctx.fillRect(p.x + 2, p.y + p.h - 4, 3, 2);
-      ctx.fillStyle = '#7c766b';
+      ctx.fillStyle = '#857e72';
       ctx.fillRect(p.x + p.w - 6, p.y + Math.floor(p.h / 2) - 1, 3, 3);
       ctx.fillStyle = '#33281e';
       ctx.fillRect(p.x + p.w - 5, p.y + Math.floor(p.h / 2), 1, 1);
@@ -1257,14 +1343,14 @@ function drawFloorProps(ctx, floor) {
   }
 }
 
-/** Rysuje dłuższe, skośne smugi bladego światła dziennego wpadające z północnych okien na podłogę. */
+/** Rysuje skośne smugi bladego światła dziennego wpadające z północnych okien w dół na podłogę. */
 function drawWindowLightBeams(ctx, floor) {
   const { windows } = floor;
   for (let i = 0; i < windows.length; i++) {
     const win = windows[i];
-    const topY = win.floorY !== undefined ? win.floorY : (win.y + win.h + 3);
+    const topY = win.floorY !== undefined ? win.floorY : 4;
     const botY = Math.min(win.roomYMax, topY + win.beamLen);
-    const slant = -Math.round((botY - topY) * 0.36);
+    const slant = -Math.round((botY - topY) * 0.34);
 
     ctx.fillStyle = PALETTE.sunlightBeam;
     ctx.beginPath();
@@ -1286,337 +1372,465 @@ function drawWindowLightBeams(ctx, floor) {
   }
 }
 
-/** Rysuje pojedynczy mebel w rzucie 3/4 (~60°): cień, blat górny, przednia ścianka 3D, stan przeszukania i podświetlenie. */
+/**
+ * Rysuje pojedynczy mebel w rzucie 3/4 (~60°) w bogatym pixel arcie 1:1 lat 90.:
+ * 3-tonowe cieniowanie, słoje drewna, witryny, cerata w kratkę, narzucony koc, detale i stan przeszukania.
+ */
 function drawFurnitureItem(ctx, f, floor, isHighlighted) {
   const { x, y, w, h, faceH, kind } = f;
-  const topH = Math.max(5, h - faceH);
+  const topH = Math.max(4, h - faceH);
   const fy = y + topH;
   const theme = floor ? floor.theme : null;
 
   // Spójny cień rzucany w lewo-dół
   ctx.fillStyle = PALETTE.furnitureShadow;
-  ctx.fillRect(x - 2, y + 3, w + 1, h - 1);
+  ctx.fillRect(x - 2, y + 2, w + 1, h - 1);
 
   switch (kind) {
     case 'wall_unit': {
-      // Meblościanka z lat 90.: wysoki regał, szuflady z uchwytami i jasna witryna z szybkami
-      ctx.fillStyle = '#5c4a39';
+      // Meblościanka z lat 90.: 3-tonowe drewno ze słojami, przeszklona witryna z talerzykami/książkami, mosiężne uchwyty
+      ctx.fillStyle = '#5c4937';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#705b46';
+      ctx.fillStyle = '#735c46';
       ctx.fillRect(x + 1, y + 1, w - 2, 2);
-      // Przednia ścianka 3D
-      ctx.fillStyle = '#423426';
+      ctx.fillStyle = '#4f3e2e';
+      ctx.fillRect(x + 2, y + 4, w - 4, 1);
+      // Front 3D
+      ctx.fillStyle = '#423325';
       ctx.fillRect(x, fy, w, faceH);
-      ctx.fillStyle = '#2d231a';
+      ctx.fillStyle = '#292017';
       ctx.fillRect(x, y + h - 1, w, 1);
-      // Podziały 4 segmentów
+      // 4 segmenty
       const segW = Math.floor(w / 4);
       for (let s = 1; s < 4; s++) {
-        ctx.fillStyle = '#292018';
+        ctx.fillStyle = '#261d15';
         ctx.fillRect(x + s * segW, y, 1, h);
       }
-      // Segment 0 i 3: fronty szuflad z uchwytami
-      ctx.fillStyle = '#33281d';
-      ctx.fillRect(x + 2, fy + 4, segW - 4, 1);
-      ctx.fillRect(x + 3 * segW + 2, fy + 4, w - 3 * segW - 4, 1);
-      ctx.fillStyle = '#c4b89b';
-      ctx.fillRect(x + 6, fy + 2, 3, 1);
-      ctx.fillRect(x + 6, fy + 6, 3, 1);
-      ctx.fillRect(x + 3 * segW + 6, fy + 2, 3, 1);
-      ctx.fillRect(x + 3 * segW + 6, fy + 6, 3, 1);
-      // Segment 1 i 2: jasna witryna z szybkami i półką w środku
+      // Segment 0 i 3: szuflady/szafki z ramką i mosiężnymi uchwytami
+      for (const sIdx of [0, 3]) {
+        const sx = x + sIdx * segW + 1;
+        const sw = sIdx === 3 ? (w - 3 * segW - 2) : (segW - 2);
+        ctx.fillStyle = '#524030';
+        ctx.fillRect(sx, fy + 1, sw, faceH - 2);
+        ctx.fillStyle = '#2e241a';
+        ctx.fillRect(sx, fy + 3, sw, 1);
+        ctx.fillStyle = '#c9b27a';
+        ctx.fillRect(sx + Math.floor(sw / 2) - 1, fy + 1, 3, 1);
+        ctx.fillRect(sx + Math.floor(sw / 2) - 1, fy + 5, 3, 1);
+      }
+      // Segment 1 i 2: przeszklona witryna z połyskiem i drobniutkimi talerzykami / książkami
       for (let s = 1; s <= 2; s++) {
         const sx = x + s * segW + 2;
-        const sw = segW - 4;
-        ctx.fillStyle = '#8b9996';
-        ctx.fillRect(sx, fy + 1, sw, faceH - 3);
-        ctx.fillStyle = '#b4c2be';
-        ctx.fillRect(sx + 1, fy + 1, 3, 1);
-        ctx.fillStyle = '#4a3b2c';
+        const sw = segW - 3;
+        ctx.fillStyle = '#6f7e7c';
+        ctx.fillRect(sx, fy + 1, sw, faceH - 2);
+        // Drobniutkie talerzyki (seg 1) lub kolorowe książki (seg 2) w witrynie
+        if (s === 1) {
+          ctx.fillStyle = '#c7bfa8';
+          ctx.fillRect(sx + 1, fy + 2, 2, 2);
+          ctx.fillRect(sx + 4, fy + 2, 2, 2);
+          ctx.fillStyle = '#9aa8a4';
+          ctx.fillRect(sx + 7, fy + 2, 2, 2);
+        } else {
+          ctx.fillStyle = '#8a523c';
+          ctx.fillRect(sx + 1, fy + 2, 2, 3);
+          ctx.fillStyle = '#55695b';
+          ctx.fillRect(sx + 3, fy + 2, 2, 3);
+          ctx.fillStyle = '#b59d6b';
+          ctx.fillRect(sx + 6, fy + 2, 2, 3);
+        }
+        // Półka + ukośny blik szyby
+        ctx.fillStyle = '#3b2e22';
         ctx.fillRect(sx, fy + 4, sw, 1);
+        ctx.fillStyle = 'rgba(210,224,218,0.45)';
+        ctx.fillRect(sx + 1, fy + 1, 3, 1);
+        ctx.fillRect(sx + 2, fy + 2, 2, 1);
       }
       break;
     }
     case 'tv_crt': {
-      // Szafka RTV + obudowa TV CRT z ciemnym wypukłym kineskopem i czerwoną diodą
-      ctx.fillStyle = '#47392b';
+      // Szafka RTV z magnetowidem + obudowa TV CRT z ciemnozielonkawym wypukłym ekranem i czerwoną diodą
+      ctx.fillStyle = '#47382a';
       ctx.fillRect(x, y + 3, w, h - 3);
-      ctx.fillStyle = '#362b20';
-      ctx.fillRect(x, fy + 4, w, faceH - 4);
+      ctx.fillStyle = '#33281e';
+      ctx.fillRect(x, fy + 3, w, faceH - 3);
+      // Magnetowid na dolnej półce (z zielonym punktem zegara)
+      ctx.fillStyle = '#232220';
+      ctx.fillRect(x + 2, fy + faceH - 3, w - 4, 2);
+      ctx.fillStyle = '#5fa36c';
+      ctx.fillRect(x + w - 5, fy + faceH - 2, 2, 1);
       // Obudowa CRT
       ctx.fillStyle = '#b8ac8d';
-      ctx.fillRect(x + 2, y, w - 4, topH);
-      ctx.fillStyle = '#cbc0a1';
-      ctx.fillRect(x + 3, y + 1, w - 6, 2);
-      ctx.fillStyle = '#998e72';
-      ctx.fillRect(x + 2, fy, w - 4, faceH - 2);
-      // Ciemny wypukły kineskop
-      ctx.fillStyle = '#2d312e';
-      ctx.fillRect(x + 4, fy + 1, w - 11, faceH - 4);
-      ctx.fillStyle = '#495450';
-      ctx.fillRect(x + 5, fy + 1, w - 13, 1);
-      ctx.fillRect(x + 5, fy + 2, 3, 1);
-      // Panel przycisków i czerwona dioda zasilania
-      ctx.fillStyle = '#38342e';
-      ctx.fillRect(x + w - 6, fy + 1, 3, faceH - 4);
-      ctx.fillStyle = '#b84234';
-      ctx.fillRect(x + w - 5, fy + faceH - 4, 1, 1);
-      // Antenka na górze
+      ctx.fillRect(x + 1, y, w - 2, topH);
+      ctx.fillStyle = '#cfc4a5';
+      ctx.fillRect(x + 2, y + 1, w - 4, 2);
+      ctx.fillStyle = '#94896e';
+      ctx.fillRect(x + 1, fy, w - 2, faceH - 2);
+      // Wypukły ciemnozielonkawy ekran CRT
+      ctx.fillStyle = '#1f2824';
+      ctx.fillRect(x + 3, fy + 1, w - 9, faceH - 4);
+      ctx.fillStyle = '#2d3b35';
+      ctx.fillRect(x + 4, fy + 1, w - 11, faceH - 5);
+      ctx.fillStyle = '#4f635a';
+      ctx.fillRect(x + 4, fy + 1, 3, 1);
+      ctx.fillRect(x + 4, fy + 2, 2, 1);
+      // Panel + czerwona dioda standby
+      ctx.fillStyle = '#36322c';
+      ctx.fillRect(x + w - 5, fy + 1, 3, faceH - 4);
+      ctx.fillStyle = '#c44234';
+      ctx.fillRect(x + w - 4, fy + faceH - 4, 1, 1);
+      // Antenka V na górze
       ctx.fillStyle = '#2b2824';
-      ctx.fillRect(x + Math.floor(w / 2) - 3, y + 3, 6, 1);
-      ctx.fillRect(x + Math.floor(w / 2) - 4, y + 2, 2, 1);
-      ctx.fillRect(x + Math.floor(w / 2) + 2, y + 2, 2, 1);
+      ctx.fillRect(x + Math.floor(w / 2) - 2, y + 2, 4, 1);
+      ctx.fillRect(x + Math.floor(w / 2) - 3, y + 1, 1, 1);
+      ctx.fillRect(x + Math.floor(w / 2) + 2, y + 1, 1, 1);
       break;
     }
     case 'sofa': {
-      // Sofa z oparciem, siedziskiem, 3 poduszkami, podłokietnikami i frontem (paleta wariantu)
+      // Sofa: zaokrąglone pikselowe podłokietniki, 3 poduchy z cieniowaniem fałd, narzucony koc w innym odcieniu
       const sp = (theme && theme.sofa) || {
-        base: '#4b4e38', back: '#5e6247', backHi: '#6f7355', cushion: '#787d5d',
-        cushionHi: '#878c6a', front: '#565940', plinth: '#3f422f', arm: '#62664a', armFront: '#4d503a'
+        base: '#494c37', back: '#5d6146', backHi: '#727757', cushion: '#787d5d', cushionHi: '#8a906c',
+        cushionShade: '#62664b', front: '#555940', plinth: '#3c3f2d', arm: '#64694c', armFront: '#4c5039',
+        throwMain: '#8c5a40', throwHi: '#a46d50', throwShade: '#6b432f'
       };
+      // Główna bryła (zaokrąglone rogi podłokietników)
       ctx.fillStyle = sp.base;
-      ctx.fillRect(x, y, w, h);
+      ctx.fillRect(x + 1, y, w - 2, h);
+      ctx.fillRect(x, y + 1, w, h - 2);
+      // Oparcie 3-tonowe
       ctx.fillStyle = sp.back;
-      ctx.fillRect(x + 3, y, w - 6, 5);
+      ctx.fillRect(x + 3, y, w - 6, 4);
       ctx.fillStyle = sp.backHi;
-      ctx.fillRect(x + 4, y + 1, w - 8, 2);
-      ctx.fillStyle = sp.cushion;
-      const cushionW = Math.floor((w - 10) / 3);
+      ctx.fillRect(x + 4, y + 1, w - 8, 1);
+      // 3 wyraźne poduchy siedziska z cieniami szwów i fałd
+      const innerW = w - 8;
+      const cushionW = Math.floor(innerW / 3);
       for (let i = 0; i < 3; i++) {
-        const cx = x + 5 + i * cushionW;
-        ctx.fillRect(cx, y + 5, cushionW - 1, topH - 5);
-        ctx.fillStyle = sp.cushionHi;
-        ctx.fillRect(cx + 1, y + 6, cushionW - 3, 2);
+        const cx = x + 4 + i * cushionW;
+        const cw = i === 2 ? (innerW - 2 * cushionW) : cushionW;
         ctx.fillStyle = sp.cushion;
+        ctx.fillRect(cx, y + 4, cw - 1, topH - 4);
+        ctx.fillStyle = sp.cushionHi;
+        ctx.fillRect(cx + 1, y + 5, cw - 3, 2);
+        ctx.fillStyle = sp.cushionShade;
+        ctx.fillRect(cx + 1, fy - 1, cw - 3, 1);
       }
+      // Narzucony koc przewieszony przez prawą część oparcia i siedziska
+      const tx = x + w - 13;
+      ctx.fillStyle = sp.throwMain;
+      ctx.fillRect(tx, y + 1, 7, topH);
+      ctx.fillStyle = sp.throwHi;
+      ctx.fillRect(tx + 1, y + 2, 2, topH - 2);
+      ctx.fillRect(tx + 4, y + 3, 2, topH - 4);
+      ctx.fillStyle = sp.throwShade;
+      ctx.fillRect(tx, fy, 7, 2);
+      // Front i cokół
       ctx.fillStyle = sp.front;
       ctx.fillRect(x + 4, fy, w - 8, faceH - 2);
       ctx.fillStyle = sp.plinth;
-      ctx.fillRect(x, fy + faceH - 2, w, 2);
+      ctx.fillRect(x + 1, fy + faceH - 2, w - 2, 2);
+      // Zaokrąglone podłokietniki
       ctx.fillStyle = sp.arm;
-      ctx.fillRect(x, y + 1, 4, h - 3);
-      ctx.fillRect(x + w - 4, y + 1, 4, h - 3);
+      ctx.fillRect(x, y + 1, 4, h - 4);
+      ctx.fillRect(x + w - 4, y + 1, 4, h - 4);
+      ctx.fillStyle = sp.backHi;
+      ctx.fillRect(x + 1, y + 2, 2, topH - 3);
+      ctx.fillRect(x + w - 3, y + 2, 2, topH - 3);
       ctx.fillStyle = sp.armFront;
-      ctx.fillRect(x, fy, 4, faceH - 1);
-      ctx.fillRect(x + w - 4, fy, 4, faceH - 1);
-      ctx.fillStyle = '#33281d';
+      ctx.fillRect(x, fy, 4, faceH - 2);
+      ctx.fillRect(x + w - 4, fy, 4, faceH - 2);
+      // Nóżki drewniane
+      ctx.fillStyle = '#2d231a';
       ctx.fillRect(x + 2, y + h - 1, 2, 1);
       ctx.fillRect(x + w - 4, y + h - 1, 2, 1);
       break;
     }
     case 'armchair': {
-      // Fotel: oparcie, poduszka, podłokietniki, przednia ścianka
-      ctx.fillStyle = '#544838';
-      ctx.fillRect(x, y, w, h);
-      // Oparcie
+      // Fotel z zaokrąglonymi podłokietnikami, 3-tonową poduchą i małym jaśkiem
+      ctx.fillStyle = '#524636';
+      ctx.fillRect(x + 1, y, w - 2, h);
+      ctx.fillRect(x, y + 1, w, h - 2);
       ctx.fillStyle = '#6b5c46';
-      ctx.fillRect(x + 3, y, w - 6, 5);
-      // Siedzisko + poduszka
+      ctx.fillRect(x + 3, y, w - 6, 4);
+      ctx.fillStyle = '#7f6e54';
+      ctx.fillRect(x + 4, y + 1, w - 8, 1);
+      // Poduszka siedziska
       ctx.fillStyle = '#7d6c54';
-      ctx.fillRect(x + 4, y + 5, w - 8, topH - 5);
-      ctx.fillStyle = '#8c7a60';
-      ctx.fillRect(x + 5, y + 6, w - 10, 3);
-      // Front
+      ctx.fillRect(x + 3, y + 4, w - 6, topH - 4);
+      ctx.fillStyle = '#917e63';
+      ctx.fillRect(x + 4, y + 5, w - 8, 2);
+      // Mała poduszka dekoracyjna
+      ctx.fillStyle = '#8a5a42';
+      ctx.fillRect(x + 4, y + 4, 4, 3);
+      // Front i podłokietniki
       ctx.fillStyle = '#594c3a';
       ctx.fillRect(x + 3, fy, w - 6, faceH - 1);
-      ctx.fillStyle = '#3f3528';
-      ctx.fillRect(x, fy + faceH - 2, w, 2);
-      // Podłokietniki
+      ctx.fillStyle = '#3d3326';
+      ctx.fillRect(x + 1, fy + faceH - 2, w - 2, 2);
       ctx.fillStyle = '#665843';
       ctx.fillRect(x, y + 1, 3, h - 3);
       ctx.fillRect(x + w - 3, y + 1, 3, h - 3);
       break;
     }
     case 'coffee_table': {
-      // Ława z blatem, gazetą, kubkiem i widocznymi nogami + cieniem pod spodem
+      // Ława ze słojami drewna, dolną półką, gazetą, kubkiem i widocznymi nogami
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(x + 2, fy + 2, w - 4, faceH - 2);
-      ctx.fillStyle = '#6b5a43';
+      ctx.fillRect(x + 2, fy + 2, w - 4, faceH - 1);
+      ctx.fillStyle = '#5e4e3a';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#7d6a50';
+      ctx.fillStyle = '#78644b';
       ctx.fillRect(x + 1, y + 1, w - 2, topH - 2);
-      // Listwa pod blatem i 2 przednie nogi
-      ctx.fillStyle = '#4a3d2d';
+      ctx.fillStyle = '#6b5842';
+      ctx.fillRect(x + 2, y + 4, w - 4, 1);
+      // Listwa i 2 przednie nogi
+      ctx.fillStyle = '#473a2b';
       ctx.fillRect(x, fy, w, 2);
-      ctx.fillStyle = '#3b2f23';
+      ctx.fillStyle = '#362b20';
       ctx.fillRect(x + 1, fy + 2, 2, faceH - 2);
       ctx.fillRect(x + w - 3, fy + 2, 2, faceH - 2);
-      // Gazeta i kubek
-      ctx.fillStyle = '#c9bfa4';
-      ctx.fillRect(x + 5, y + 3, 8, 5);
-      ctx.fillStyle = '#8a5a42';
-      ctx.fillRect(x + 20, y + 4, 3, 3);
+      // Gazeta + kubek
+      ctx.fillStyle = '#cfc5ab';
+      ctx.fillRect(x + 3, y + 2, 7, 5);
+      ctx.fillStyle = '#7a7364';
+      ctx.fillRect(x + 4, y + 3, 5, 1);
+      ctx.fillRect(x + 4, y + 5, 4, 1);
+      ctx.fillStyle = '#8c553e';
+      ctx.fillRect(x + w - 7, y + 3, 3, 3);
+      ctx.fillStyle = '#c4b89b';
+      ctx.fillRect(x + w - 6, y + 3, 1, 1);
       break;
     }
     case 'fridge': {
-      // Wysoka lodówka z podziałem na zamrażalnik i chłodziarkę + uchwyty
+      // Lodówka z zaokrągloną górą, ciemną uszczelką, uchwytami i kolorowym magnesem
       ctx.fillStyle = '#d8d2bf';
-      ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#eae5d4';
-      ctx.fillRect(x + 1, y + 1, w - 2, 2);
-      // Przedni front (zamrażalnik góra + chłodziarka dół)
-      ctx.fillStyle = '#beb8a5';
+      ctx.fillRect(x + 1, y, w - 2, topH);
+      ctx.fillRect(x, y + 1, w, topH - 1);
+      ctx.fillStyle = '#ede8d8';
+      ctx.fillRect(x + 2, y + 1, w - 4, 2);
+      // Front drzwi
+      ctx.fillStyle = '#c2bcab';
       ctx.fillRect(x, fy, w, faceH);
-      ctx.fillStyle = '#9c9685';
-      ctx.fillRect(x, y + h - 1, w, 1);
-      // Linia podziału drzwi zamrażalnika
-      ctx.fillStyle = '#787366';
+      // Ciemna uszczelka krawędziowa i podział zamrażalnika
+      ctx.fillStyle = '#6e6a5f';
+      ctx.fillRect(x, fy, w, 1);
       ctx.fillRect(x, fy + 3, w, 1);
-      // Uchwyty
-      ctx.fillStyle = '#635f54';
+      ctx.fillStyle = '#8f897a';
+      ctx.fillRect(x, y + h - 1, w, 1);
+      // Uchwyty metalowe
+      ctx.fillStyle = '#57534a';
       ctx.fillRect(x + w - 3, fy + 1, 1, 2);
-      ctx.fillRect(x + w - 3, fy + 5, 1, 3);
+      ctx.fillRect(x + w - 3, fy + 4, 1, 3);
+      // Mały magnes / karteczka na drzwiach
+      ctx.fillStyle = '#a85240';
+      ctx.fillRect(x + 3, fy + 4, 2, 2);
+      ctx.fillStyle = '#dfd8c3';
+      ctx.fillRect(x + 6, fy + 4, 2, 2);
       break;
     }
     case 'stove': {
-      // Kuchenka: 4 palniki na górze + panel pokręteł + ciemna szyba piekarnika na froncie
-      ctx.fillStyle = '#a89f8b';
+      // Kuchenka: 4 palniki, garnek z pokrywką + czajnik, pokrętła, szyba piekarnika z uchwytem
+      ctx.fillStyle = '#aba28e';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#bab19d';
+      ctx.fillStyle = '#c2b9a5';
       ctx.fillRect(x + 1, y + 1, w - 2, 1);
       // 4 palniki
-      ctx.fillStyle = '#2d2a26';
-      ctx.fillRect(x + 3, y + 2, 5, 3);
-      ctx.fillRect(x + 13, y + 2, 5, 3);
-      ctx.fillRect(x + 3, y + 7, 5, 3);
-      ctx.fillRect(x + 13, y + 7, 5, 3);
-      // Przednia ścianka
-      ctx.fillStyle = '#827a68';
-      ctx.fillRect(x, fy, w, faceH);
-      // Panel pokręteł
-      ctx.fillStyle = '#3b3730';
-      ctx.fillRect(x + 3, fy + 1, 2, 1);
-      ctx.fillRect(x + 7, fy + 1, 2, 1);
-      ctx.fillRect(x + 12, fy + 1, 2, 1);
-      ctx.fillRect(x + 16, fy + 1, 2, 1);
-      // Szyba piekarnika + uchwyt
+      ctx.fillStyle = '#292622';
+      ctx.fillRect(x + 2, y + 2, 4, 3);
+      ctx.fillRect(x + 11, y + 2, 4, 3);
+      ctx.fillRect(x + 2, y + 6, 4, 3);
+      ctx.fillRect(x + 11, y + 6, 4, 3);
+      // Garnek na lewym górnym palniku
+      ctx.fillStyle = '#6e7678';
+      ctx.fillRect(x + 2, y + 1, 5, 4);
+      ctx.fillStyle = '#9aa3a6';
+      ctx.fillRect(x + 3, y + 1, 3, 2);
       ctx.fillStyle = '#2b2824';
+      ctx.fillRect(x + 4, y + 2, 1, 1);
+      // Czajnik (rdzawy emaliowany) na prawym dolnym palniku
+      ctx.fillStyle = '#8f4d3b';
+      ctx.fillRect(x + 11, y + 5, 4, 4);
+      ctx.fillStyle = '#b0644f';
+      ctx.fillRect(x + 12, y + 5, 2, 2);
+      // Przednia ścianka piekarnika
+      ctx.fillStyle = '#857d6b';
+      ctx.fillRect(x, fy, w, faceH);
+      // Pokrętła
+      ctx.fillStyle = '#2e2b26';
+      for (let kx = 3; kx <= 13; kx += 3) ctx.fillRect(x + kx, fy + 1, 2, 1);
+      // Szyba piekarnika + uchwyt
+      ctx.fillStyle = '#c9bda2';
+      ctx.fillRect(x + 3, fy + 2, w - 6, 1);
+      ctx.fillStyle = '#24221f';
       ctx.fillRect(x + 3, fy + 3, w - 6, faceH - 4);
-      ctx.fillStyle = '#484d4b';
-      ctx.fillRect(x + 4, fy + 4, 4, 1);
-      ctx.fillStyle = '#c4b89b';
-      ctx.fillRect(x + 4, fy + 2, w - 8, 1);
+      ctx.fillStyle = '#48504e';
+      ctx.fillRect(x + 4, fy + 3, 4, 1);
       break;
     }
     case 'sink': {
-      // Zlew z komorą, kranem i szafką pod spodem
+      // Zlew: stalowa komora z głębią, ociekacz z rowkami, chromowany kran i szafka
       ctx.fillStyle = '#b7ab8b';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#6f7778';
-      ctx.fillRect(x + 3, y + 2, w - 6, topH - 4);
-      ctx.fillStyle = '#535a5b';
-      ctx.fillRect(x + 4, y + 3, w - 8, 2);
-      ctx.fillStyle = '#a8b2b3';
-      ctx.fillRect(x + Math.floor(w / 2) - 1, y + 1, 2, 3);
-      // Szafka z drzwiczkami
+      // Ociekacz po lewej
+      ctx.fillStyle = '#939b9c';
+      ctx.fillRect(x + 1, y + 1, 6, topH - 2);
+      ctx.fillStyle = '#737b7c';
+      ctx.fillRect(x + 2, y + 2, 4, 1);
+      ctx.fillRect(x + 2, y + 4, 4, 1);
+      ctx.fillRect(x + 2, y + 6, 4, 1);
+      // Stalowa komora po prawej
+      ctx.fillStyle = '#687173';
+      ctx.fillRect(x + 8, y + 2, w - 10, topH - 3);
+      ctx.fillStyle = '#4d5557';
+      ctx.fillRect(x + 9, y + 2, w - 12, 2);
+      ctx.fillStyle = '#2b3031';
+      ctx.fillRect(x + 12, y + 5, 2, 1); // odpływ
+      // Chromowany kran
+      ctx.fillStyle = '#c2cccd';
+      ctx.fillRect(x + 11, y + 1, 2, 3);
+      // Szafka pod zlewem
       ctx.fillStyle = '#5a4938';
       ctx.fillRect(x, fy, w, faceH);
       ctx.fillStyle = '#3b2f23';
       ctx.fillRect(x + Math.floor(w / 2), fy, 1, faceH);
-      ctx.fillStyle = '#c4b89b';
+      ctx.fillStyle = '#c9b27a';
       ctx.fillRect(x + Math.floor(w / 2) - 3, fy + 2, 1, 2);
       ctx.fillRect(x + Math.floor(w / 2) + 2, fy + 2, 1, 2);
       break;
     }
     case 'cupboard': {
-      // Kredens kuchenny: blat + szuflady + drzwiczki z uchwytami
-      ctx.fillStyle = '#6b5a43';
+      // Kredens kuchenny: blat ze słojami, 2 szuflady, 2 drzwiczki z mosiężnymi uchwytami
+      ctx.fillStyle = '#6b5942';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#7d694f';
+      ctx.fillStyle = '#806b50';
       ctx.fillRect(x + 1, y + 1, w - 2, 2);
+      ctx.fillStyle = '#594a36';
+      ctx.fillRect(x + 2, y + 4, w - 4, 1);
       ctx.fillStyle = '#4d3e2d';
       ctx.fillRect(x, fy, w, faceH);
-      ctx.fillStyle = '#362b1f';
+      ctx.fillStyle = '#33281d';
       ctx.fillRect(x, fy + 3, w, 1);
       ctx.fillRect(x + Math.floor(w / 2), fy, 1, faceH);
-      ctx.fillStyle = '#c4b89b';
-      ctx.fillRect(x + 6, fy + 1, 3, 1);
-      ctx.fillRect(x + w - 9, fy + 1, 3, 1);
-      ctx.fillRect(x + Math.floor(w / 2) - 3, fy + 5, 1, 2);
-      ctx.fillRect(x + Math.floor(w / 2) + 2, fy + 5, 1, 2);
+      ctx.fillStyle = '#c9b27a';
+      ctx.fillRect(x + 5, fy + 1, 3, 1);
+      ctx.fillRect(x + w - 8, fy + 1, 3, 1);
+      ctx.fillRect(x + Math.floor(w / 2) - 3, fy + 4, 1, 2);
+      ctx.fillRect(x + Math.floor(w / 2) + 2, fy + 4, 1, 2);
       break;
     }
     case 'oilcloth_table': {
-      // Stół kuchenny z zielonkawą ceratą w kratkę + drewniane nogi i cień pod spodem
+      // Stół kuchenny z ceratą w drobną kratkę, falującym brzegiem, wyraźnymi nogami i talerzykiem
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(x + 2, fy + 2, w - 4, faceH - 2);
-      // Blat z ceratą
-      ctx.fillStyle = '#7e8b76';
+      // Blat z ceratą w drobną kratkę 3×3
+      ctx.fillStyle = '#85917a';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#6b7864';
-      for (let tx = x + 4; tx < x + w; tx += 6) ctx.fillRect(tx, y, 1, topH);
-      for (let ty = y + 4; ty < y + topH; ty += 6) ctx.fillRect(x, ty, w, 1);
+      ctx.fillStyle = '#6e7a65';
+      for (let tx = x + 3; tx < x + w; tx += 4) ctx.fillRect(tx, y, 1, topH);
+      for (let ty = y + 3; ty < y + topH; ty += 4) ctx.fillRect(x, ty, w, 1);
+      ctx.fillStyle = '#9ca890';
+      for (let ty = y + 1; ty < y + topH - 1; ty += 4) {
+        for (let tx = x + 1; tx < x + w - 1; tx += 4) {
+          ctx.fillRect(tx, ty, 1, 1);
+        }
+      }
+      // Talerzyk i kubek na stole
+      ctx.fillStyle = '#dcd6c4';
+      ctx.fillRect(x + 6, y + 4, 5, 4);
+      ctx.fillStyle = '#b5af9d';
+      ctx.fillRect(x + 7, y + 5, 3, 2);
+      ctx.fillStyle = '#8a5a42';
+      ctx.fillRect(x + w - 9, y + 6, 3, 3);
       // Zwisający brzeg ceraty + drewniana oskrzynia
-      ctx.fillStyle = '#66735f';
+      ctx.fillStyle = '#66735e';
       ctx.fillRect(x, fy, w, 2);
       ctx.fillStyle = '#5a4938';
       ctx.fillRect(x + 1, fy + 2, w - 2, 1);
-      // Widoczne nogi stołu
+      // 4 drewniane nogi
       ctx.fillStyle = '#3d3024';
       ctx.fillRect(x + 2, fy + 2, 2, faceH - 2);
       ctx.fillRect(x + w - 4, fy + 2, 2, faceH - 2);
-      ctx.fillStyle = '#2e241b';
-      ctx.fillRect(x + 5, fy + 3, 2, faceH - 4);
-      ctx.fillRect(x + w - 7, fy + 3, 2, faceH - 4);
+      ctx.fillStyle = '#2b2219';
+      ctx.fillRect(x + 5, fy + 3, 2, faceH - 3);
+      ctx.fillRect(x + w - 7, fy + 3, 2, faceH - 3);
       break;
     }
     case 'chair': {
-      // Drewniane krzesło z oparciem, siedziskiem i nogami
       ctx.fillStyle = '#4a3c2d';
       ctx.fillRect(x, y, w, 2);
-      ctx.fillStyle = '#6e5b47';
+      ctx.fillStyle = '#735f4a';
       ctx.fillRect(x + 1, y + 2, w - 2, topH - 2);
       ctx.fillStyle = '#524334';
       ctx.fillRect(x, fy, w, 2);
-      ctx.fillStyle = '#3b2f24';
+      ctx.fillStyle = '#382c21';
       ctx.fillRect(x + 1, fy + 2, 2, faceH - 2);
       ctx.fillRect(x + w - 3, fy + 2, 2, faceH - 2);
       break;
     }
     case 'bathtub': {
-      // Wanna: gruby rant, cieniowane wnętrze, kran i przednia obudowa
-      ctx.fillStyle = '#ded8c5';
-      ctx.fillRect(x, y, w, h - faceH + 2);
-      ctx.fillStyle = '#b5af9d';
+      // Wanna z zaokrąglonym wnętrzem, 3-tonowym połyskiem emalii, odpływem i chromowanym kranem
+      ctx.fillStyle = '#e0dac7';
+      ctx.fillRect(x + 1, y, w - 2, h - faceH + 2);
+      ctx.fillRect(x, y + 1, w, h - faceH);
+      ctx.fillStyle = '#b8b29f';
       ctx.fillRect(x, y + h - faceH, w, faceH);
-      ctx.fillStyle = '#948e7e';
+      ctx.fillStyle = '#918b7b';
       ctx.fillRect(x, y + h - 1, w, 1);
-      // Wnętrze wanny
-      ctx.fillStyle = '#8fa0a3';
-      ctx.fillRect(x + 3, y + 3, w - 6, h - faceH - 4);
-      ctx.fillStyle = '#7c8d90';
+      // Zaokrąglone wnętrze wanny
+      const inH = h - faceH - 4;
+      ctx.fillStyle = '#8b9da0';
+      ctx.fillRect(x + 3, y + 3, w - 6, inH);
+      ctx.fillRect(x + 2, y + 4, w - 4, inH - 2);
+      // Cień i połysk emalii
+      ctx.fillStyle = '#76878a';
       ctx.fillRect(x + 3, y + 3, w - 6, 3);
-      ctx.fillStyle = '#a8b8ba';
-      ctx.fillRect(x + 4, y + 7, w - 8, 4);
-      // Kran na północnym rancie
-      ctx.fillStyle = '#9aa6a8';
+      ctx.fillStyle = '#b2c4c7';
+      ctx.fillRect(x + 4, y + 7, w - 8, 5);
+      ctx.fillStyle = '#d4e2e3';
+      ctx.fillRect(x + 5, y + 8, 2, 3);
+      // Odpływ i chromowany kran z kurkami
+      ctx.fillStyle = '#3c4547';
+      ctx.fillRect(x + Math.floor(w / 2), y + inH, 1, 1);
+      ctx.fillStyle = '#c2cccd';
       ctx.fillRect(x + Math.floor(w / 2) - 1, y + 1, 3, 3);
+      ctx.fillStyle = '#7a8688';
+      ctx.fillRect(x + Math.floor(w / 2) - 3, y + 1, 1, 1);
+      ctx.fillRect(x + Math.floor(w / 2) + 3, y + 1, 1, 1);
       break;
     }
     case 'bath_sink': {
-      // Umywalka z niecką, kranem i ceramiczną przednią ścianką / postumentem
-      ctx.fillStyle = '#d4cab0';
-      ctx.fillRect(x, y, w, topH);
+      // Umywalka z niecką, kranem, mydelniczką z mydłem i postumentem
+      ctx.fillStyle = '#dcd4bd';
+      ctx.fillRect(x + 1, y, w - 2, topH);
+      ctx.fillRect(x, y + 1, w, topH - 1);
       ctx.fillStyle = '#738285';
       ctx.fillRect(x + 3, y + 2, w - 6, topH - 3);
-      ctx.fillStyle = '#a8b2b3';
+      ctx.fillStyle = '#9aaab0';
+      ctx.fillRect(x + 4, y + 3, 3, 1);
+      // Kran + różowo-beżowe mydło na rogu
+      ctx.fillStyle = '#c2cccd';
       ctx.fillRect(x + Math.floor(w / 2) - 1, y + 1, 2, 2);
-      ctx.fillStyle = '#a8a08a';
+      ctx.fillStyle = '#c29b8a';
+      ctx.fillRect(x + w - 4, y + 1, 2, 2);
+      // Postument
+      ctx.fillStyle = '#ada58e';
       ctx.fillRect(x + 1, fy, w - 2, 2);
-      ctx.fillStyle = '#968f7b';
+      ctx.fillStyle = '#948d79';
       ctx.fillRect(x + 4, fy + 2, w - 8, faceH - 2);
       break;
     }
     case 'toilet': {
-      ctx.fillStyle = '#ded8c5';
+      // Toaleta ze spłuczką, przyciskiem i wyprofilowaną deską
+      ctx.fillStyle = '#e0dac7';
       ctx.fillRect(x + 1, y, w - 2, 4);
-      ctx.fillStyle = '#cfc5ab';
+      ctx.fillStyle = '#b5c0c2';
+      ctx.fillRect(x + Math.floor(w / 2), y + 1, 2, 1); // przycisk spłuczki
+      ctx.fillStyle = '#d4ccb4';
       ctx.fillRect(x + 2, y + 4, w - 4, topH - 4);
-      ctx.fillStyle = '#788487';
+      ctx.fillStyle = '#758285';
       ctx.fillRect(x + 4, y + 5, w - 8, 3);
-      ctx.fillStyle = '#ada590';
+      ctx.fillStyle = '#b0a892';
       ctx.fillRect(x + 2, fy, w - 4, 2);
-      ctx.fillStyle = '#99927e';
+      ctx.fillStyle = '#968f7b';
       ctx.fillRect(x + 4, fy + 2, w - 8, faceH - 2);
       break;
     }
@@ -1627,165 +1841,191 @@ function drawFurnitureItem(ctx, f, floor, isHighlighted) {
       ctx.fillRect(x, fy, w, faceH);
       ctx.fillStyle = '#362c1f';
       ctx.fillRect(x + 1, fy + 2, w - 2, 1);
-      ctx.fillStyle = '#c9bfa4';
-      ctx.fillRect(x + 2, y + 2, w - 4, 4);
-      ctx.fillStyle = '#5f6f72';
-      ctx.fillRect(x + 2, y + 7, w - 4, 3);
+      // Poskładane ręczniki (kremowy i stalowy)
+      ctx.fillStyle = '#cfc5ab';
+      ctx.fillRect(x + 2, y + 1, w - 4, 3);
+      ctx.fillStyle = '#5c6f73';
+      ctx.fillRect(x + 2, y + 5, w - 4, 3);
       break;
     }
     case 'wardrobe': {
-      // Wysoka szafa dwudrzwiowa z pionowym podziałem, uchwytami i cokołem
+      // Szafa dwudrzwiowa z płycinami, słojami, uchwytami i cokołem
       ctx.fillStyle = '#4c3d2f';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#5e4c3b';
+      ctx.fillStyle = '#614e3d';
       ctx.fillRect(x + 1, y + 1, w - 2, 2);
       ctx.fillStyle = '#382c21';
       ctx.fillRect(x, fy, w, faceH);
-      // Panele drzwi i podział
-      ctx.fillStyle = '#45372a';
       const half = Math.floor(w / 2);
+      ctx.fillStyle = '#4a3b2d';
       ctx.fillRect(x + 2, fy + 1, half - 3, faceH - 3);
       ctx.fillRect(x + half + 1, fy + 1, w - half - 3, faceH - 3);
       ctx.fillStyle = '#241c15';
       ctx.fillRect(x + half, fy, 1, faceH);
       ctx.fillRect(x, y + h - 2, w, 2);
-      // Uchwyty
-      ctx.fillStyle = '#c4b89b';
-      ctx.fillRect(x + half - 3, fy + 3, 1, 3);
-      ctx.fillRect(x + half + 2, fy + 3, 1, 3);
+      ctx.fillStyle = '#c9b27a';
+      ctx.fillRect(x + half - 3, fy + 2, 1, 3);
+      ctx.fillRect(x + half + 2, fy + 2, 1, 3);
       break;
     }
     case 'nightstand': {
-      ctx.fillStyle = '#5a4938';
+      // Stolik nocny z 2 szufladami i wyraźną lampką z abażurem na blacie
+      ctx.fillStyle = '#5e4c3a';
       ctx.fillRect(x, y, w, topH);
+      ctx.fillStyle = '#705b46';
+      ctx.fillRect(x + 1, y + 1, w - 2, 2);
       ctx.fillStyle = '#403327';
       ctx.fillRect(x, fy, w, faceH);
-      ctx.fillStyle = '#2e241b';
-      ctx.fillRect(x + 2, fy + 3, w - 4, 1);
-      ctx.fillStyle = '#c4b89b';
+      ctx.fillStyle = '#2b2219';
+      ctx.fillRect(x + 1, fy + 2, w - 2, 1);
+      ctx.fillStyle = '#c9b27a';
       ctx.fillRect(x + Math.floor(w / 2) - 1, fy + 1, 2, 1);
-      ctx.fillRect(x + Math.floor(w / 2) - 1, fy + 4, 2, 1);
-      // Lampka nocna
-      ctx.fillStyle = '#c9bfa4';
-      ctx.fillRect(x + 5, y + 2, 6, 5);
-      ctx.fillStyle = '#e3d9bc';
-      ctx.fillRect(x + 6, y + 3, 4, 3);
+      ctx.fillRect(x + Math.floor(w / 2) - 1, fy + 3, 2, 1);
+      // Lampka nocna z jasnym abażurem
+      ctx.fillStyle = '#473a2b';
+      ctx.fillRect(x + 4, y + 5, 3, 2); // podstawa
+      ctx.fillStyle = '#d4c8a6';
+      ctx.fillRect(x + 3, y + 1, 5, 4); // abażur
+      ctx.fillStyle = '#efe5c7';
+      ctx.fillRect(x + 4, y + 2, 3, 2); // rozświetlony środek abażuru
       break;
     }
     case 'double_bed': {
-      // Łóżko małżeńskie: wyraźny drewniany zagłówek, 2 poduszki, wywinięta kołdra i przednia rama
-      ctx.fillStyle = '#4a3b2e';
+      // Łóżko małżeńskie w ludzkich proporcjach (~28×34): drewniany zagłówek, 2 poduszki, wywinięte prześcieradło, pognieciona kołdra
+      const q = (theme && theme.quilt) || { main: '#6b7054', hi: '#7f8565', shade: '#545841' };
+      ctx.fillStyle = '#47382b';
       ctx.fillRect(x, y, w, h);
-      // Wyraźny zagłówek
-      ctx.fillStyle = '#5e4c3b';
-      ctx.fillRect(x + 1, y + 1, w - 2, 4);
-      ctx.fillStyle = '#362b21';
-      ctx.fillRect(x + 1, y + 5, w - 2, 1);
-      // Prześcieradło i 2 poduszki
-      ctx.fillStyle = '#c9bfa4';
-      ctx.fillRect(x + 2, y + 6, w - 4, topH - 7);
-      ctx.fillStyle = '#ded6c1';
-      ctx.fillRect(x + 4, y + 7, 16, 9);
-      ctx.fillRect(x + w - 20, y + 7, 16, 9);
-      ctx.fillStyle = '#ebe4d1';
-      ctx.fillRect(x + 5, y + 8, 14, 2);
-      ctx.fillRect(x + w - 19, y + 8, 14, 2);
-      // Wywinięty brzeg kołdry + kołdra w kolorze wariantu
-      ctx.fillStyle = '#d4cab0';
-      ctx.fillRect(x + 2, y + 18, w - 4, 3);
-      ctx.fillStyle = (theme && theme.quilt) || '#6f7355';
-      ctx.fillRect(x + 2, y + 21, w - 4, topH - 21);
-      ctx.fillStyle = 'rgba(0,0,0,0.14)';
-      ctx.fillRect(x + 2, y + 21, w - 4, 2);
-      // Przednia rama łóżka (8 px) + nóżki
-      ctx.fillStyle = '#524132';
+      // Rzeźbiony drewniany zagłówek (3-tonowy)
+      ctx.fillStyle = '#634f3d';
+      ctx.fillRect(x + 1, y + 1, w - 2, 3);
+      ctx.fillStyle = '#755e49';
+      ctx.fillRect(x + 2, y + 1, w - 4, 1);
+      ctx.fillStyle = '#33281e';
+      ctx.fillRect(x + 1, y + 4, w - 2, 1);
+      // Prześcieradło
+      ctx.fillStyle = '#cfc5ab';
+      ctx.fillRect(x + 2, y + 5, w - 4, topH - 6);
+      // 2 wyraźne poduszki z wgłębieniem i blikiem
+      const pw = Math.floor((w - 8) / 2);
+      ctx.fillStyle = '#e0d8c3';
+      ctx.fillRect(x + 3, y + 6, pw, 6);
+      ctx.fillRect(x + w - 3 - pw, y + 6, pw, 6);
+      ctx.fillStyle = '#f0e9d8';
+      ctx.fillRect(x + 4, y + 7, pw - 2, 2);
+      ctx.fillRect(x + w - 2 - pw, y + 7, pw - 2, 2);
+      ctx.fillStyle = '#bfb69e';
+      ctx.fillRect(x + 4, y + 10, pw - 2, 1);
+      ctx.fillRect(x + w - 2 - pw, y + 10, pw - 2, 1);
+      // Wywinięty jasny brzeg prześcieradła
+      ctx.fillStyle = '#dcd4bd';
+      ctx.fillRect(x + 2, y + 13, w - 4, 2);
+      // Kołdra z subtelnymi fałdami/zagnieceniami
+      ctx.fillStyle = q.main;
+      ctx.fillRect(x + 2, y + 15, w - 4, topH - 15);
+      ctx.fillStyle = q.shade;
+      ctx.fillRect(x + 2, y + 15, w - 4, 1);
+      ctx.fillRect(x + 6, y + 19, w - 12, 1);
+      ctx.fillRect(x + 4, y + 23, w - 10, 1);
+      ctx.fillStyle = q.hi;
+      ctx.fillRect(x + 4, y + 17, Math.floor((w - 8) / 2), 2);
+      ctx.fillRect(x + Math.floor(w / 2), y + 20, Math.floor((w - 8) / 2), 2);
+      // Przednia rama łóżka + nóżki
+      ctx.fillStyle = '#544333';
       ctx.fillRect(x, fy, w, 2);
       ctx.fillStyle = '#3b2e23';
       ctx.fillRect(x, fy + 2, w, faceH - 3);
-      ctx.fillStyle = '#292018';
+      ctx.fillStyle = '#261e16';
       ctx.fillRect(x + 2, y + h - 1, 3, 1);
       ctx.fillRect(x + w - 5, y + h - 1, 3, 1);
       break;
     }
     case 'dresser': {
-      // Komoda z 3 rzędami szuflad i drobnymi uchwytami
       ctx.fillStyle = '#6b5a43';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#7d6a50';
+      ctx.fillStyle = '#806b50';
       ctx.fillRect(x + 1, y + 1, w - 2, 2);
       ctx.fillStyle = '#4d402f';
       ctx.fillRect(x, fy, w, faceH);
-      ctx.fillStyle = '#362c20';
+      ctx.fillStyle = '#33291e';
       ctx.fillRect(x + 2, fy + 2, w - 4, 1);
-      ctx.fillRect(x + 2, fy + 5, w - 4, 1);
-      ctx.fillStyle = '#c4b89b';
-      for (const dy of [1, 3, 6]) {
-        ctx.fillRect(x + 10, fy + dy, 3, 1);
-        ctx.fillRect(x + w - 13, fy + dy, 3, 1);
+      ctx.fillRect(x + 2, fy + 4, w - 4, 1);
+      ctx.fillStyle = '#c9b27a';
+      for (const dy of [1, 3, 5]) {
+        ctx.fillRect(x + 7, fy + dy, 3, 1);
+        ctx.fillRect(x + w - 10, fy + dy, 3, 1);
       }
       break;
     }
     case 'bookshelf': {
-      ctx.fillStyle = '#4a3b2e';
+      ctx.fillStyle = '#4d3d2f';
       ctx.fillRect(x, y, w, topH);
+      ctx.fillStyle = '#614e3d';
+      ctx.fillRect(x + 1, y + 1, w - 2, 2);
       ctx.fillStyle = '#362b21';
       ctx.fillRect(x, fy, w, faceH);
-      // 2 półki z kolorowymi grzbietami książek na przedniej ściance
-      ctx.fillStyle = '#261e17';
+      ctx.fillStyle = '#241c15';
       ctx.fillRect(x + 2, fy + 1, w - 4, 2);
       ctx.fillRect(x + 2, fy + 4, w - 4, 2);
+      // Kolorowe (zgaszone) grzbiety książek
       ctx.fillStyle = '#8a5a42';
-      ctx.fillRect(x + 3, fy + 1, 4, 2);
-      ctx.fillRect(x + 14, fy + 4, 5, 2);
-      ctx.fillStyle = '#5f6f72';
-      ctx.fillRect(x + 8, fy + 1, 5, 2);
-      ctx.fillRect(x + 3, fy + 4, 4, 2);
+      ctx.fillRect(x + 3, fy + 1, 3, 2);
+      ctx.fillRect(x + 11, fy + 4, 4, 2);
+      ctx.fillStyle = '#5c6f73';
+      ctx.fillRect(x + 7, fy + 1, 4, 2);
+      ctx.fillRect(x + 3, fy + 4, 3, 2);
       ctx.fillStyle = '#c9bfa4';
-      ctx.fillRect(x + 15, fy + 1, 6, 2);
-      ctx.fillRect(x + 8, fy + 4, 5, 2);
+      ctx.fillRect(x + 12, fy + 1, 5, 2);
+      ctx.fillRect(x + 7, fy + 4, 3, 2);
       break;
     }
     case 'desk': {
-      // Biurko z szufladami po prawej i wolną wnęką na nogi po lewej
+      // Biurko z kartką z rysunkiem, małą lampką biurkową i szufladami
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(x + 2, fy + 2, w - 14, faceH - 2);
+      ctx.fillRect(x + 2, fy + 2, w - 12, faceH - 2);
       ctx.fillStyle = '#6b5a43';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#7d6a50';
+      ctx.fillStyle = '#7f6b50';
       ctx.fillRect(x + 1, y + 1, w - 2, topH - 2);
-      // Przedni pas pod blatem + lewa noga + prawa szafka z szufladami
       ctx.fillStyle = '#4a3d2d';
       ctx.fillRect(x, fy, w, 2);
       ctx.fillRect(x + 1, fy + 2, 2, faceH - 2);
-      ctx.fillRect(x + w - 12, fy, 12, faceH);
+      ctx.fillRect(x + w - 10, fy, 10, faceH);
       ctx.fillStyle = '#33291e';
-      ctx.fillRect(x + w - 11, fy + 3, 10, 1);
-      ctx.fillStyle = '#c4b89b';
-      ctx.fillRect(x + w - 7, fy + 1, 2, 1);
-      ctx.fillRect(x + w - 7, fy + 5, 2, 1);
-      // Zeszyt i piórnik na blacie
-      ctx.fillStyle = '#d8d2bf';
-      ctx.fillRect(x + 6, y + 3, 9, 6);
-      ctx.fillStyle = '#5f6f72';
-      ctx.fillRect(x + 18, y + 4, 5, 2);
+      ctx.fillRect(x + w - 9, fy + 3, 8, 1);
+      ctx.fillStyle = '#c9b27a';
+      ctx.fillRect(x + w - 6, fy + 1, 2, 1);
+      ctx.fillRect(x + w - 6, fy + 4, 2, 1);
+      // Kartka z rysunkiem + mała lampka biurkowa
+      ctx.fillStyle = '#e0d9c5';
+      ctx.fillRect(x + 4, y + 2, 7, 5);
+      ctx.fillStyle = '#8a5a42';
+      ctx.fillRect(x + 5, y + 4, 3, 2);
+      ctx.fillStyle = '#5c6f73';
+      ctx.fillRect(x + w - 7, y + 2, 4, 3);
+      ctx.fillStyle = '#e8dfc2';
+      ctx.fillRect(x + w - 6, y + 3, 2, 1);
       break;
     }
     case 'child_bed': {
-      // Łóżko dziecka: zagłówek, poduszka, wywinięta kołdra w pasy, przednia rama
+      // Łóżko dziecka (~20×32): drewniany zagłówek, poduszka, zgaszona kolorowa narzuta w pasy
       ctx.fillStyle = '#5a4938';
       ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = '#6e5a45';
-      ctx.fillRect(x + 1, y + 1, w - 2, 4);
-      ctx.fillStyle = '#c9bfa4';
-      ctx.fillRect(x + 2, y + 5, w - 4, topH - 6);
-      ctx.fillStyle = '#ded6c1';
-      ctx.fillRect(x + 4, y + 6, w - 8, 9);
-      ctx.fillStyle = '#d4cab0';
-      ctx.fillRect(x + 2, y + 16, w - 4, 2);
-      ctx.fillStyle = '#6f7d69';
-      ctx.fillRect(x + 2, y + 18, w - 4, topH - 18);
-      ctx.fillStyle = '#8a5a42';
-      ctx.fillRect(x + 2, y + 26, w - 4, 3);
+      ctx.fillStyle = '#705c47';
+      ctx.fillRect(x + 1, y + 1, w - 2, 3);
+      ctx.fillStyle = '#cfc5ab';
+      ctx.fillRect(x + 2, y + 4, w - 4, topH - 5);
+      // Poduszka
+      ctx.fillStyle = '#e0d8c3';
+      ctx.fillRect(x + 4, y + 5, w - 8, 6);
+      ctx.fillStyle = '#f0e9d8';
+      ctx.fillRect(x + 5, y + 6, w - 10, 2);
+      // Narzuta w zgaszone pasy
+      ctx.fillStyle = '#687862';
+      ctx.fillRect(x + 2, y + 12, w - 4, topH - 12);
+      ctx.fillStyle = '#91604a';
+      ctx.fillRect(x + 2, y + 16, w - 4, 3);
+      ctx.fillStyle = '#a89668';
+      ctx.fillRect(x + 2, y + 21, w - 4, 2);
       ctx.fillStyle = '#47392b';
       ctx.fillRect(x, fy, w, 2);
       ctx.fillStyle = '#382c21';
@@ -1793,15 +2033,22 @@ function drawFurnitureItem(ctx, f, floor, isHighlighted) {
       break;
     }
     case 'toy_chest': {
-      ctx.fillStyle = '#8a5a42';
+      // Drewniana skrzynia z zabawkami z metalowymi okuciami i deskowaniem
+      ctx.fillStyle = '#85573f';
       ctx.fillRect(x, y, w, topH);
-      ctx.fillStyle = '#9e6a4f';
+      ctx.fillStyle = '#9c684d';
       ctx.fillRect(x + 1, y + 1, w - 2, 2);
-      ctx.fillStyle = '#66412f';
+      ctx.fillStyle = '#6e4733';
+      ctx.fillRect(x + 1, y + 4, w - 2, 1);
+      ctx.fillStyle = '#613e2c';
       ctx.fillRect(x, fy, w, faceH);
-      ctx.fillStyle = '#4f3223';
-      ctx.fillRect(x + 2, fy + 2, w - 4, faceH - 4);
-      ctx.fillStyle = '#c4b89b';
+      ctx.fillStyle = '#4a2f21';
+      ctx.fillRect(x + 2, fy + 2, w - 4, faceH - 3);
+      // Metalowe okucia narożne + mosiężna klamra
+      ctx.fillStyle = '#3b3833';
+      ctx.fillRect(x, y, 2, h);
+      ctx.fillRect(x + w - 2, y, 2, h);
+      ctx.fillStyle = '#c9b27a';
       ctx.fillRect(x + Math.floor(w / 2) - 2, fy + 1, 4, 2);
       break;
     }
@@ -1814,122 +2061,170 @@ function drawFurnitureItem(ctx, f, floor, isHighlighted) {
     }
   }
 
-  // Subtelna zmiana wyglądu po przeszukaniu (wysunięta szuflada / uchylone drzwiczki / przygaszenie)
+  // Wyraźny, estetyczny stan po przeszukaniu (wysunięta szuflada / uchylone drzwiczki / odchylona narzuta/wieko)
   if (f.searched) {
-    ctx.fillStyle = 'rgba(18,16,12,0.18)';
+    ctx.fillStyle = 'rgba(18,16,12,0.16)';
     ctx.fillRect(x, y, w, h);
 
     if (kind === 'wall_unit' || kind === 'cupboard' || kind === 'dresser' || kind === 'nightstand' || kind === 'desk') {
-      // Lekko wysunięta szuflada z ciemną szczeliną na froncie
-      const dw = Math.min(12, Math.max(6, w - 8));
-      const dx = kind === 'desk' ? (x + w - 11) : (x + 4);
-      const dy = fy + Math.max(1, Math.min(3, faceH - 4));
-      ctx.fillStyle = '#1c1610';
+      const dw = Math.min(10, Math.max(6, w - 6));
+      const dx = kind === 'desk' ? (x + w - 9) : (x + 3);
+      const dy = fy + Math.max(1, Math.min(2, faceH - 4));
+      ctx.fillStyle = '#18130e';
       ctx.fillRect(dx, dy, dw, 2);
-      ctx.fillStyle = '#695742';
+      ctx.fillStyle = '#6e5b44';
       ctx.fillRect(dx, dy + 2, dw, 2);
-      ctx.fillStyle = '#b5a98c';
+      ctx.fillStyle = '#c9b27a';
       ctx.fillRect(dx + Math.floor(dw / 2) - 1, dy + 2, 2, 1);
     } else if (kind === 'wardrobe' || kind === 'fridge' || kind === 'sink' || kind === 'stove') {
-      // Lekko uchylone drzwiczki / piekarnik (ciemna szczelina)
       const ox = x + Math.floor(w / 2) - 2;
-      ctx.fillStyle = '#1a1612';
+      ctx.fillStyle = '#181410';
       ctx.fillRect(ox, fy + 1, 3, Math.max(3, faceH - 2));
-      ctx.fillStyle = '#4f4438';
+      ctx.fillStyle = '#52463a';
       ctx.fillRect(ox + 3, fy + 1, 2, Math.max(3, faceH - 2));
     } else if (kind === 'toy_chest') {
-      // Uchylone wieko skrzyni
-      ctx.fillStyle = '#241a12';
+      // Odchylone wieko skrzyni z ciemną szczeliną
+      ctx.fillStyle = '#1e1610';
       ctx.fillRect(x + 2, fy - 1, w - 4, 2);
+      ctx.fillStyle = '#9c684d';
+      ctx.fillRect(x + 2, fy - 2, w - 4, 1);
     } else if (kind === 'sofa' || kind === 'double_bed' || kind === 'child_bed') {
-      // Naruszona poduszka / odsunięty róg kołdry
+      // Odchylony róg narzuty / naruszona poduszka
+      ctx.fillStyle = '#ded6c1';
+      ctx.fillRect(x + 4, y + 13, 6, 4);
       ctx.fillStyle = 'rgba(26,22,16,0.34)';
-      ctx.fillRect(x + 4, y + 6, Math.min(10, w - 8), 3);
+      ctx.fillRect(x + 4, y + 16, 6, 2);
     } else {
-      // Pozostałe pojemniki (wanna, umywalka, półki): subtelna ciemna linia sprawdzenia
       ctx.fillStyle = '#241f18';
       ctx.fillRect(x + 2, fy + 1, Math.max(4, w - 4), 1);
     }
   }
 
-  // Dyskretne podświetlenie aktywnego nieprzeszukany mebla w zasięgu interakcji (ciepła paleta #d4c39a, zero neonu)
+  // Dyskretne podświetlenie aktywnego nieprzeszukany mebla w zasięgu interakcji (ciepła paleta #d4c39a)
   if (isHighlighted && !f.searched) {
-    ctx.strokeStyle = 'rgba(212,195,154,0.72)';
+    ctx.strokeStyle = 'rgba(212,195,154,0.75)';
     ctx.lineWidth = 1;
     ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
     const dotX = x + Math.floor(w / 2) - 1;
     const dotY = y - 3;
-    ctx.fillStyle = 'rgba(18,16,12,0.75)';
+    ctx.fillStyle = 'rgba(18,16,12,0.78)';
     ctx.fillRect(dotX - 1, dotY - 1, 4, 4);
     ctx.fillStyle = '#d4c39a';
     ctx.fillRect(dotX, dotY, 2, 2);
   }
 }
 
-/** Rysuje górne krawędzie murów (wall cap 4 px #342e27), ściany działowe, futryny oraz front południowy. */
+/**
+ * Aktualizuje i rysuje płynny półmrok sąsiednich pokoi (Aktywny Pokój — znak rozpoznawczy Stylu B).
+ * Pokój z liderem rodziny jest w pełni rozświetlony, sąsiednie pokoje toną w ciepłym półmroku.
+ */
+function drawActiveRoomLighting(ctx, floor, family) {
+  const lead = family && family[0];
+  const activeRoomId = lead ? getActiveRoomId(floor, lead.x, lead.y) : 'hall';
+
+  if (!floor.roomLight) floor.roomLight = {};
+  const wallTopY = floor.innerY - floor.backWallH;
+
+  for (let i = 0; i < floor.rooms.length; i++) {
+    const r = floor.rooms[i];
+    const target = r.id === activeRoomId ? 1 : 0;
+    const prev = floor.roomLight[r.id] !== undefined ? floor.roomLight[r.id] : target;
+    let next = prev + (target - prev) * ROOM_LIGHT_LERP;
+    if (Math.abs(target - next) < 0.005) next = target;
+    floor.roomLight[r.id] = next;
+
+    const dim = ROOM_DIM_ALPHA * (1 - next);
+    if (dim <= 0.005) continue;
+
+    ctx.fillStyle = `rgba(11,11,9,${dim.toFixed(3)})`;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+
+    // Delikatniejsze przygaszenie tylnej ściany północnej nad nieaktywnym pokojem (okna lekko połyskują)
+    if (r.isTop) {
+      ctx.fillStyle = `rgba(11,11,9,${(dim * 0.78).toFixed(3)})`;
+      ctx.fillRect(r.x, wallTopY, r.w, floor.backWallH);
+    }
+  }
+}
+
+/** Rysuje korony murów zewnętrznych, niskie przekroje ścian działowych (#2a2520), front południowy i odcięty fundament 3D (6 px). */
 function drawWallCapsAndEntry(ctx, floor) {
-  const { w, h, wallThickness: t, southWallFaceH, door } = floor;
+  const { w, h, backWallH, wallThickness: t, southWallFaceH, foundationH, door } = floor;
+  const northCapY = t - backWallH - t; // -22
   const southRightX = door.x + door.w;
   const southRightW = w - southRightX;
 
-  // Górne powierzchnie murów zewnętrznych (4 px #342e27)
+  // Górna powierzchnia murów zewnętrznych (północna ponad tylną ścianą 3D, zachodnia, wschodnia, południowa)
   ctx.fillStyle = PALETTE.wallCap;
-  ctx.fillRect(0, 0, w, t);                          // północna
-  ctx.fillRect(0, 0, t, h);                          // zachodnia
-  ctx.fillRect(w - t, 0, t, h);                      // wschodnia
-  ctx.fillRect(0, door.y, door.x, t);                // południowa (lewa)
-  ctx.fillRect(southRightX, door.y, southRightW, t); // południowa (prawa)
+  ctx.fillRect(0, northCapY, w, t);                         // północna korona nad tylną ścianą 3D
+  ctx.fillRect(0, northCapY, t, h - northCapY);             // zachodnia
+  ctx.fillRect(w - t, northCapY, t, h - northCapY);         // wschodnia
+  ctx.fillRect(0, door.y, door.x, t);                       // południowa (lewa)
+  ctx.fillRect(southRightX, door.y, southRightW, t);        // południowa (prawa)
 
-  // Górne powierzchnie murów działowych (4 px, z przerwami na drzwi D1..D5)
-  ctx.fillRect(128, 4,   4, 81);   // lewa działowa góra (4..85)
-  ctx.fillRect(128, 105, 4, 47);   // lewa działowa środek (105..152)
-  ctx.fillRect(128, 172, 4, 36);   // lewa działowa dół (172..208)
+  // Niskie cokoły przekroju ścian działowych (4 px z ostrą ciemną linią cięcia #2a2520 na górze)
+  ctx.fillStyle = PALETTE.wallCap;
+  // Lewa działowa (x = 116..120)
+  ctx.fillRect(116, 4,   4, 62);
+  ctx.fillRect(116, 86,  4, 46);
+  ctx.fillRect(116, 152, 4, 32);
+  // Prawa działowa (x = 176..180)
+  ctx.fillRect(176, 4,   4, 62);
+  ctx.fillRect(176, 86,  4, 46);
+  ctx.fillRect(176, 152, 4, 32);
+  // Poziome działowe
+  ctx.fillRect(4,   94, 112, 4);
+  ctx.fillRect(180, 94, 112, 4);
+  ctx.fillRect(120, 54, 18,  4);
+  ctx.fillRect(158, 54, 18,  4);
 
-  ctx.fillRect(196, 4,   4, 81);   // prawa działowa góra
-  ctx.fillRect(196, 105, 4, 47);   // prawa działowa środek
-  ctx.fillRect(196, 172, 4, 36);   // prawa działowa dół
+  // Ostra ciemna linia cięcia przekroju (#2a2520) na górze murów działowych
+  ctx.fillStyle = PALETTE.wallCutLine;
+  ctx.fillRect(117, 4,   2, 62);
+  ctx.fillRect(117, 86,  2, 46);
+  ctx.fillRect(117, 152, 2, 32);
+  ctx.fillRect(177, 4,   2, 62);
+  ctx.fillRect(177, 86,  2, 46);
+  ctx.fillRect(177, 152, 2, 32);
+  ctx.fillRect(4,   95, 112, 2);
+  ctx.fillRect(180, 95, 112, 2);
+  ctx.fillRect(120, 55, 18,  2);
+  ctx.fillRect(158, 55, 18,  2);
 
-  ctx.fillRect(4,   108, 124, 4);  // Salon / Kuchnia
-  ctx.fillRect(200, 108, 124, 4);  // Sypialnia / Pokój dziecka
-  ctx.fillRect(132, 62,  22,  4);  // Łazienka / Hall (lewa)
-  ctx.fillRect(174, 62,  22,  4);  // Łazienka / Hall (prawa)
-
-  // Subtelny highlight na górnych krawędziach murów
+  // Subtelny highlight na zewnętrznych krawędziach murów
   ctx.fillStyle = PALETTE.wallCapHi;
-  ctx.fillRect(1, 1, w - 2, 1);
-  ctx.fillRect(1, 1, 1, h - 2);
-  ctx.fillRect(w - t + 1, 1, 1, h - 2);
-  ctx.fillRect(4,   109, 124, 1);
-  ctx.fillRect(200, 109, 124, 1);
-  ctx.fillRect(132, 63,  22,  1);
-  ctx.fillRect(174, 63,  22,  1);
+  ctx.fillRect(1, northCapY + 1, w - 2, 1);
+  ctx.fillRect(1, northCapY + 1, 1, h - northCapY - 2);
+  ctx.fillRect(w - t + 1, northCapY + 1, 1, h - northCapY - 2);
 
-  // Futryny drzwi wewnętrznych D1..D4 (pionowych)
+  // Futryny drzwi wewnętrznych D1..D4 i D5
   ctx.fillStyle = PALETTE.doorFrame;
   const vDoors = [
-    [128, 85, 20], [128, 152, 20],
-    [196, 85, 20], [196, 152, 20]
+    [116, 66, 20], [116, 132, 20],
+    [176, 66, 20], [176, 132, 20]
   ];
   for (let i = 0; i < vDoors.length; i++) {
     const [dx, dy, dh] = vDoors[i];
     ctx.fillRect(dx, dy - 1, 4, 2);
     ctx.fillRect(dx, dy + dh - 1, 4, 2);
   }
-  // Futryny D5 na koronie muru
-  ctx.fillRect(153, 62, 2, 4);
-  ctx.fillRect(173, 62, 2, 4);
+  ctx.fillRect(137, 54, 2, 4);
+  ctx.fillRect(157, 54, 2, 4);
 
   // Południowa ścianka frontowa zewnętrzna (6 px)
   const faceY = h;
   ctx.fillStyle = PALETTE.wallSouthFace;
   ctx.fillRect(0, faceY, door.x, southWallFaceH);
   ctx.fillRect(southRightX, faceY, southRightW, southWallFaceH);
+  ctx.fillStyle = PALETTE.wallSouthMid;
+  ctx.fillRect(0, faceY + 3, door.x, 2);
+  ctx.fillRect(southRightX, faceY + 3, southRightW, 2);
   ctx.fillStyle = PALETTE.wallSouthBase;
   ctx.fillRect(0, faceY + southWallFaceH - 1, door.x, 1);
   ctx.fillRect(southRightX, faceY + southWallFaceH - 1, southRightW, 1);
 
-  // Dwa okna na południowej elewacji (spójne z fasadą Domu Głównego na zewnątrz)
-  const southWinXs = [54, w - 76];
+  // Dwa okna na południowej elewacji
+  const southWinXs = [44, w - 66];
   for (let i = 0; i < southWinXs.length; i++) {
     const wx = southWinXs[i];
     ctx.fillStyle = PALETTE.windowFrame;
@@ -1937,6 +2232,21 @@ function drawWallCapsAndEntry(ctx, floor) {
     ctx.fillStyle = '#252c2e';
     ctx.fillRect(wx + 1, faceY + 1, 20, 3);
   }
+
+  // Wyraźna grubość odciętego fundamentu 3D poniżej południowej ściany (6 px)
+  const foundY = faceY + southWallFaceH;
+  ctx.fillStyle = PALETTE.foundationTop;
+  ctx.fillRect(0, foundY, w, 2);
+  ctx.fillStyle = PALETTE.foundationMid;
+  ctx.fillRect(0, foundY + 2, w, foundationH - 3);
+  ctx.fillStyle = PALETTE.foundationDark;
+  ctx.fillRect(0, foundY + foundationH - 1, w, 1);
+  // Kamienne/betonowe łączenia bloków fundamentu
+  ctx.fillStyle = PALETTE.foundationSeam;
+  for (let bx = 14; bx < w - 4; bx += 18) {
+    ctx.fillRect(bx, foundY + 1, 1, foundationH - 2);
+  }
+  ctx.fillRect(0, foundY + 3, w, 1);
 
   // Drzwi wejściowe (24 px na dole po środku Hallu) + próg i cień
   ctx.fillStyle = PALETTE.doorFrame;
@@ -1950,9 +2260,15 @@ function drawWallCapsAndEntry(ctx, floor) {
 
   ctx.fillStyle = PALETTE.doorFrame;
   ctx.fillRect(door.x + 1, faceY, door.w - 2, southWallFaceH);
+  // Stopień wejściowy na fundamencie
+  ctx.fillStyle = '#5c5448';
+  ctx.fillRect(door.x - 2, foundY, door.w + 4, 3);
+  ctx.fillStyle = '#403a32';
+  ctx.fillRect(door.x - 2, foundY + 3, door.w + 4, 2);
+
   ctx.fillStyle = PALETTE.doorShadow;
   ctx.fillRect(door.x, door.y - door.shadowH, door.w, door.shadowH);
-  ctx.fillRect(door.x - 1, faceY + southWallFaceH, door.w + 2, door.shadowH);
+  ctx.fillRect(door.x - 2, foundY + foundationH, door.w + 4, door.shadowH);
 }
 
 /** Rysuje dyskretną etykietę aktywnej lokacji w przestrzeni ekranu 960×540. */
@@ -1982,8 +2298,8 @@ function drawInteriorHeader(ctx, interior, alpha) {
 }
 
 /**
- * Renderuje wnętrze budynku (Wariant C2: -3.5° + głębia 3D ~60° na przyciemnionym tle podwórza).
- * Funkcja wyłącznie odczytuje stan (nie modyfikuje obiektów `interior` ani `family`).
+ * Renderuje wnętrze budynku w Stylu B (wysoka północna ściana 3D bez zasłaniania,
+ * niskie przekroje działowe, płynny półmrok sąsiednich pokoi i ludzkie proporcje postaci `1.32×`).
  */
 export function renderInterior(ctx, interior, family, variant, drawCharacter, options = null) {
   const floor = getActiveFloor(interior);
@@ -2004,15 +2320,16 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   ctx.translate(centerX, centerY);
   if (angle !== 0) ctx.rotate(angle);
   if (zoom !== 1) ctx.scale(zoom, zoom);
-  ctx.translate(-floor.w / 2, -floor.h / 2);
+  // Wycentrowanie makiety z uwzględnieniem wysokiej tylnej ściany północnej i fundamentu
+  ctx.translate(-floor.w / 2, -(floor.h - floor.backWallH + floor.foundationH) / 2);
 
   drawExteriorFrame(ctx, floor);
   drawRoomsFloors(ctx, floor);
   drawFloorProps(ctx, floor);
-  drawNorthInnerWalls(ctx, floor);
+  drawNorthBackWallAndPartitions(ctx, floor);
   drawWindowLightBeams(ctx, floor);
 
-  // Y-sorting brył mebli razem z 3 członkami rodziny (bez mutacji stanu)
+  // Y-sorting brył mebli razem z 3 członkami rodziny w ludzkiej skali CHAR_INTERIOR_SCALE (1.32×)
   const renderList = [];
   for (let i = 0; i < floor.furniture.length; i++) {
     const item = floor.furniture[i];
@@ -2029,10 +2346,16 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
     if (entry.type === 'furniture') {
       drawFurnitureItem(ctx, entry.item, floor, entry.item.id === highlightedFurnitureId);
     } else {
-      drawCharacter(ctx, entry.ch, variant);
+      ctx.save();
+      ctx.translate(entry.ch.x, entry.ch.y);
+      ctx.scale(CHAR_INTERIOR_SCALE, CHAR_INTERIOR_SCALE);
+      drawCharacter(ctx, { ...entry.ch, x: 0, y: 0 }, variant);
+      ctx.restore();
     }
   }
 
+  // Aktywny Pokój: ciepły półmrok sąsiednich pokoi przed narysowaniem korony ścian
+  drawActiveRoomLighting(ctx, floor, family);
   drawWallCapsAndEntry(ctx, floor);
   ctx.restore();
 

@@ -25,6 +25,13 @@
   </div>
   <button id="entry-prompt" type="button" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>
   <div id="search-toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/88 border border-[#c4b284]/45 rounded-sm pointer-events-none max-w-[90vw] truncate"></div>
+  <div id="micro-event-backdrop" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 bg-[#0b0b09]/45">
+    <div id="micro-event-card" role="dialog" aria-modal="true" class="w-[min(92vw,340px)] bg-[#14120e]/95 border border-[#c4b284]/55 rounded-sm p-3 font-mono text-[#e2d5b5] shadow-xl">
+      <div id="micro-event-title" class="text-xs font-bold tracking-wide text-[#e2d5b5] mb-1"></div>
+      <p id="micro-event-text" class="text-[11px] leading-snug text-[#d4cab0] mb-2.5"></p>
+      <div id="micro-event-options" class="flex flex-col gap-1.5"></div>
+    </div>
+  </div>
   <div id="inventory-hud" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 px-2.5 py-1 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm pointer-events-none">JEDZ 2 · WODA 2 · LEKI 1</div>
   <script type="module">
     import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
@@ -33,14 +40,14 @@
     import { createRanchBuildings, getBuildingColliders, getActiveEntryTrigger, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
     import { makeCircle, resolveCollision, renderWorldEntities } from './js/engine.js';
     import { createRanchProps, createRanchFence } from './js/ranchProps.js';
-    import { createInventory, formatInventorySummary } from './js/inventory.js';
-    import { createLocationState, enterInterior, exitInterior, getInteriorInteractionTrigger, searchInteriorFurniture, renderInterior, getFloorDimAlpha, INTERIOR_ZOOM, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
+    import { createInventory, addResource, formatInventorySummary, rollExteriorSearch, applySearchOption } from './js/inventory.js';
+    import { createLocationState, hashLocationSeed, enterInterior, exitInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, searchInteriorFurniture, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.1.5';
+      const GAME_VERSION = 'v0.2.0';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -154,13 +161,44 @@
       }
       function drawPowerLines(c){ c.strokeStyle='rgba(20,18,16,0.55)'; c.lineWidth=1; for(let i=0;i<POWER_POLES.length-1;i++){ const p1=POWER_POLES[i],p2=POWER_POLES[i+1],mx=(p1.x+p2.x)/2+4,my=(p1.y+p2.y)/2+4; c.beginPath(); c.moveTo(p1.x-4,p1.y); c.quadraticCurveTo(mx-4,my,p2.x-4,p2.y); c.stroke(); c.beginPath(); c.moveTo(p1.x+4,p1.y); c.quadraticCurveTo(mx+4,my,p2.x+4,p2.y); c.stroke(); } for(const p of POWER_POLES){ c.fillStyle='rgba(0,0,0,0.35)'; c.fillRect(p.x-8,p.y+3,12,2); c.fillStyle='#473a2d'; c.fillRect(p.x-6,p.y-1,12,2); c.fillRect(p.x-1,p.y-2,2,5); } }
       const family = createFamily(OX + 312, OY + 298);
+      for (const m of family) {
+        if (m && !Number.isFinite(m.fatigue)) m.fatigue = 20;
+        if (m && !Number.isFinite(m.warmth)) m.warmth = 75;
+      }
+      const familyByRole = {
+        father: family.find(m => m.role === 'father') || null,
+        mother: family.find(m => m.role === 'mother') || null,
+        child: family.find(m => m.role === 'child') || null
+      };
+      const EXTERIOR_SEARCHABLES = [];
+      for (const b of RANCH_BUILDINGS) {
+        if (b.id === 'ranch_tool_shed') {
+          EXTERIOR_SEARCHABLES.push({ id: b.id, kind: 'shed', label: 'Wiata narzędziowa', x: b.x, y: b.y, radius: 28 });
+        } else if (b.id === 'ranch_silo') {
+          EXTERIOR_SEARCHABLES.push({ id: b.id, kind: 'silo', label: 'Silos', x: b.x, y: b.y, radius: 23 });
+        }
+      }
+      for (const p of RANCH_PROPS) {
+        if (p.kind === 'wreck') {
+          EXTERIOR_SEARCHABLES.push({ id: p.id, kind: 'wreck', label: 'Wrak auta', x: p.x, y: p.y, radius: 22 });
+        } else if (p.kind === 'tractor') {
+          EXTERIOR_SEARCHABLES.push({ id: p.id, kind: 'tractor', label: 'Traktor', x: p.x, y: p.y, radius: 22 });
+        } else if (p.kind === 'machinery') {
+          EXTERIOR_SEARCHABLES.push({ id: p.id, kind: 'tractor', label: 'Maszyna rolnicza', x: p.x, y: p.y, radius: 22 });
+        }
+      }
+      const exteriorSearchState = { searchedIds: new Set(), dryStreak: 0, lastWasEvent: false, activeEvent: null };
       const keys={up:false,down:false,left:false,right:false};
       const joystick={active:false,dx:0,dy:0,pointerId:null};
       const locationState = createLocationState(WORLD_CONFIG.seed);
       const inventory = createInventory();
       const SEARCH_TOAST_SEC = 3.2;
       const toastState = { text: '', timer: 0 };
-      function resolveWorldPos(nx, ny, r) { return resolveCollision(nx, ny, r, COLLIDERS); }
+      function resolveWorldPos(nx, ny, r) {
+        const extra = chunkManager ? chunkManager.getCollidersNear(nx, ny, 48) : [];
+        const colliders = extra.length ? COLLIDERS.concat(extra) : COLLIDERS;
+        return resolveCollision(nx, ny, r, colliders);
+      }
       function resolveActivePos(nx, ny, r) {
         if (locationState.mode === 'interior' && locationState.activeInterior) {
           return resolveCollision(nx, ny, r, locationState.activeInterior.colliders);
@@ -203,6 +241,10 @@
       const entryPromptBtn = document.getElementById('entry-prompt');
       const searchToastEl = document.getElementById('search-toast');
       const inventoryHudEl = document.getElementById('inventory-hud');
+      const microEventBackdropEl = document.getElementById('micro-event-backdrop');
+      const microEventTitleEl = document.getElementById('micro-event-title');
+      const microEventTextEl = document.getElementById('micro-event-text');
+      const microEventOptionsEl = document.getElementById('micro-event-options');
       function smoothstep(t) {
         const x = Math.max(0, Math.min(1, t));
         return x * x * (3 - 2 * x);
@@ -226,15 +268,65 @@
           searchToastEl.classList.add('hidden');
         }
       }
+      function closeMicroEventCard() {
+        exteriorSearchState.activeEvent = null;
+        if (microEventBackdropEl) microEventBackdropEl.classList.add('hidden');
+        if (microEventOptionsEl) microEventOptionsEl.innerHTML = '';
+      }
+      function chooseMicroEventOption(index) {
+        const active = exteriorSearchState.activeEvent;
+        if (!active || !active.event || !Array.isArray(active.event.options)) return;
+        const option = active.event.options[index];
+        if (!option) return;
+        const applied = applySearchOption(option, active.budget, active.resource, familyByRole);
+        addResource(inventory, applied.resource, applied.amount);
+        syncInventoryHud();
+        closeMicroEventCard();
+        const details = [applied.flavor];
+        if (applied.penalty && applied.penalty.fatigue > 0) details.push(`zmęczenie +${applied.penalty.fatigue}`);
+        if (applied.penalty && applied.penalty.warmth < 0) details.push(`ciepło ${applied.penalty.warmth}`);
+        showSearchToast(`${option.label}: ${details.join(' · ')}`);
+      }
+      function openMicroEventCard(searchRes) {
+        exteriorSearchState.activeEvent = searchRes;
+        keys.up = keys.down = keys.left = keys.right = false;
+        releaseKnob();
+        if (!microEventBackdropEl || !microEventTitleEl || !microEventTextEl || !microEventOptionsEl) return;
+        microEventTitleEl.textContent = searchRes.event.title;
+        microEventTextEl.textContent = searchRes.event.text;
+        microEventOptionsEl.innerHTML = '';
+        searchRes.event.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left px-2 py-1.5 text-[11px] leading-snug text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer';
+          btn.textContent = `[${idx + 1}] ${opt.label}`;
+          btn.addEventListener('click', () => chooseMicroEventOption(idx));
+          microEventOptionsEl.appendChild(btn);
+        });
+        microEventBackdropEl.classList.remove('hidden');
+      }
+      function getNearestExteriorSearchable(px, py) {
+        let bestProp = null;
+        let bestDist = Infinity;
+        for (const prop of EXTERIOR_SEARCHABLES) {
+          if (exteriorSearchState.searchedIds.has(prop.id)) continue;
+          const d = Math.hypot(px - prop.x, py - prop.y);
+          if (d <= prop.radius && d < bestDist) {
+            bestDist = d;
+            bestProp = prop;
+          }
+        }
+        return bestProp;
+      }
       syncInventoryHud();
       function syncEntryPrompt() {
         if (!entryPromptBtn) return;
-        const visible = entryState.activeTrigger !== null && entryState.transition === 'idle';
+        const visible = entryState.activeTrigger !== null && entryState.transition === 'idle' && exteriorSearchState.activeEvent === null;
         entryPromptBtn.classList.toggle('hidden', !visible);
         if (visible) entryPromptBtn.textContent = entryState.activeTrigger.label;
       }
       function startEntryTransition(trigger) {
-        if (!trigger || entryState.transition !== 'idle') return;
+        if (!trigger || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
         if (trigger.action === 'search' && trigger.furniture) {
           const result = searchInteriorFurniture(locationState, trigger.furniture.id, inventory);
           if (result) {
@@ -244,6 +336,25 @@
           entryState.activeTrigger = locationState.mode === 'interior'
             ? getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y)
             : null;
+          syncEntryPrompt();
+          return;
+        }
+        if (trigger.action === 'ext_search' && trigger.prop) {
+          const prop = trigger.prop;
+          exteriorSearchState.searchedIds.add(prop.id);
+          const res = rollExteriorSearch(prop.kind, prop.id, hashLocationSeed('ext:' + prop.id, WORLD_CONFIG.seed), exteriorSearchState);
+          exteriorSearchState.dryStreak = res.nextDryStreak;
+          exteriorSearchState.lastWasEvent = res.nextLastWasEvent;
+          entryState.activeTrigger = null;
+          if (res.outcome === 'empty') {
+            showSearchToast(res.flavor);
+          } else if (res.outcome === 'quick') {
+            addResource(inventory, res.resource, res.amount);
+            syncInventoryHud();
+            showSearchToast(res.flavor);
+          } else if (res.outcome === 'event' && res.event) {
+            openMicroEventCard(res);
+          }
           syncEntryPrompt();
           return;
         }
@@ -290,7 +401,14 @@
           entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
         } else {
           const extTrigger = getActiveEntryTrigger(RANCH_BUILDINGS, family[0].x, family[0].y);
-          entryState.activeTrigger = extTrigger ? { ...extTrigger, action: 'enter' } : null;
+          if (extTrigger) {
+            entryState.activeTrigger = { ...extTrigger, action: 'enter' };
+          } else if (exteriorSearchState.activeEvent === null) {
+            const prop = getNearestExteriorSearchable(family[0].x, family[0].y);
+            entryState.activeTrigger = prop ? { action: 'ext_search', prop, label: '[E] Przeszukaj: ' + prop.label } : null;
+          } else {
+            entryState.activeTrigger = null;
+          }
         }
         syncEntryPrompt();
       }
@@ -300,7 +418,7 @@
       function update(dt){
         for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; }
         updateEntryState(dt);
-        if(entryState.transition!=='idle') return updateFamily(family, 0, 0, dt, resolveActivePos);
+        if(entryState.transition!=='idle'||exteriorSearchState.activeEvent) return updateFamily(family, 0, 0, dt, resolveActivePos);
         let mx=0,my=0;
         if(joystick.active){ mx=joystick.dx; my=joystick.dy; }
         else {
@@ -383,7 +501,8 @@
           }
 
           const interiorAlpha = ease <= 0.12 ? 0 : Math.min(1, (ease - 0.12) / 0.48);
-          const interiorZoom = lerp(INTERIOR_ZOOM * 0.56, INTERIOR_ZOOM, ease);
+          const targetInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
+          const interiorZoom = lerp(targetInteriorZoom * 0.56, targetInteriorZoom, ease);
           const interiorAngle = lerp(house.angle, INTERIOR_TARGET_ANGLE, ease);
           const highlightedFurnitureId =
             entryState.transition === 'idle' &&
@@ -410,12 +529,12 @@
           ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
           return;
         }
-        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); renderWorldEntities(bctx,worldScene,camX,camY,W,H); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
+        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); const extraTrees=chunkManager?chunkManager.getVisibleTrees(camX,camY):[]; worldScene.trees=extraTrees.length?TREES.concat(extraTrees):TREES; if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); renderWorldEntities(bctx,worldScene,camX,camY,W,H); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
       }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }
       window.addEventListener('resize',resizeCanvas);
-      window.addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if(k==='w'||k==='arrowup')keys.up=true; if(k==='s'||k==='arrowdown')keys.down=true; if(k==='a'||k==='arrowleft')keys.left=true; if(k==='d'||k==='arrowright')keys.right=true; if(k==='e'&&!e.repeat)startEntryTransition(entryState.activeTrigger); });
+      window.addEventListener('keydown',e=>{ if(exteriorSearchState.activeEvent){ if(!e.repeat&&(e.key==='1'||e.key==='2'||e.key==='3'))chooseMicroEventOption(Number(e.key)-1); return; } const k=e.key.toLowerCase(); if(k==='w'||k==='arrowup')keys.up=true; if(k==='s'||k==='arrowdown')keys.down=true; if(k==='a'||k==='arrowleft')keys.left=true; if(k==='d'||k==='arrowright')keys.right=true; if(k==='e'&&!e.repeat)startEntryTransition(entryState.activeTrigger); });
       window.addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if(k==='w'||k==='arrowup')keys.up=false; if(k==='s'||k==='arrowdown')keys.down=false; if(k==='a'||k==='arrowleft')keys.left=false; if(k==='d'||k==='arrowright')keys.right=false; });
       const joystickBase=document.getElementById('joystick-base'),joystickKnob=document.getElementById('joystick-knob');
       function moveKnob(clientX,clientY){ const rect=joystickBase.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,maxR=rect.width*0.34; let dx=clientX-cx,dy=clientY-cy; const d=Math.hypot(dx,dy); if(d>maxR){ dx=dx/d*maxR; dy=dy/d*maxR; } joystickKnob.style.transform=`translate(${dx}px, ${dy}px)`; joystick.dx=dx/maxR; joystick.dy=dy/maxR; }

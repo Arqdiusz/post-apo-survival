@@ -36,8 +36,8 @@
 - **Animacja:** kierunek ruchu (`up`/`down`/`left`/`right`), naprzemienny krok nóg i rąk, subtelny pionowy ruch podczas chodu oraz spójny cień na ziemi.
 - **Formacja:** poruszają się jako 3-osobowa grupa (lider + 2 podążających za nim).
 
-## 5. Wnętrza budynków (kanon — Wariant C2: -3.5° + głębia 3D ~60°)
+## 5. Wnętrza budynków (kanon — Styl B: Aktywny Pokój + Diorama `-3.5°`)
 - **Wejście bez czarnego cięcia:** płynne zbliżenie kamery wprost z mapy na budynek, zdjęcie dachu (*roof cutaway*) i przyciemnienie podwórza w tle (~70% na parterze, ~82% na piętrze, ~92% na strychu, 100% w piwnicy) — podwórko pozostaje widoczne wokół domu.
-- **Kąt wnętrza `-3.5°` vs skośne tło `-15.1°`:** podwórko w tle zachowuje naturalny skos drogi (`CROSS_ANGLE`), a sam dom przy zbliżeniu łagodnie prostuje się do `-3.5°` (komfort dla oczu + brak sztywności), z intuicyjnym mapowaniem sterowania.
-- **Mocniejszy efekt 3D w pomieszczeniach (~60°, klasyczny 3/4 top-down):** wysokie wewnętrzne ściany północne (~20–24 px z tapetą/lamperią, listwą przypodłogową, oknami z parapetami i smugami światła, wiszącymi szafkami, obrazkami i barometrem w hallu) oraz pełniejsze bryły mebli z lat 90. (wyraźne fronty z szufladami, witrynami, ekranem CRT, nogami stołów i zagłówkami łóżek) w Y-sortingu z powiększoną rodziną.
-- **Wielokondygnacyjność i proceduralność:** architektura danych gotowa na `floors` (piwnica `-1`, parter `0`, piętro `1`, strych `2`); układ 5 pokoi losowany deterministycznie i zapamiętywany po `locationId` / `seed`.
+- **Kąt wnętrza `-3.5°` + adaptacyjny zoom:** podwórko w tle zachowuje skos drogi (`-15.1°`), dom prostuje się do `-3.5°`; mniejszy, bardziej klimatyczny zoom na desktopie (`1.35×` — więcej natury wokół) i automatyczne przybliżenie na wąskich ekranach telefonów (`1.58×`), z ludzkimi proporcjami postaci (`1.32×`) wobec mebli.
+- **Głębia 3D bez zasłaniania (nie izometria):** wysoka północna ściana 3D (`22 px`) stoi wyłącznie nad górną krawędzią podłogi (okna z parapetami, zasłonki, smugi światła, lustro, obrazki), wewnętrzne ścianki działowe ścięte na niski cokół przekroju (`4 px`), a odcięty fundament (`6 px`) zamyka bryłę u dołu.
+- **Aktywny Pokój:** pokój z rodziną jest w pełni rozświetlony, a sąsiednie pokoje toną w płynnie przechodzącym melancholijnym półmroku. Architektura gotowa na wielokondygnacyjność (`floors`: `-1`, `0`, `1`, `2`) i 6 deterministycznych wariantów.
