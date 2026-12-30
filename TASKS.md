@@ -66,17 +66,17 @@ Zakres:
 - Fizyka i orszak: `PLAYER_R = 1.5`, dystanse podążania `6 px` (Matka) i `5 px` (Dziecko), małe cienie pod stopami (4–5 px).
 - Przełączanie na żywo: klawisze `1`, `2`, `3` na klawiaturze lub dyskretny przycisk `[A1] A1/A2/A3` w lewym dolnym rogu obok etykiety `v0.0.8 [Wariant X]`.
 
-### T0.9 — Nowa architektura budynków i przerysowanie Rancza pod skalę A1
+### T0.9 — Korekta perspektywy budynków (~80°), szczelne kolizje i strefa wejścia `[E]`
 
-**Status:** ukończone (v0.0.9)  
+**Status:** ukończone (v0.1.0)  
 **Zależności:** T0.8  
 **Pliki:** `js/buildings.js`, `index.html`
 
 Zakres:
-- Nowy moduł ES6 `js/buildings.js`: struktury danych budynków, `createRanchBuildings()`, `drawBuildingShadow()`, `drawBuilding(ctx, b, camX, camY)`, `getBuildingColliders()`, `getBuildingDoorPoint()`, `getBuildingSortY()`, `isBuildingVisible()`.
-- Nowy zestaw zabudowań Rancza w rzucie ~80° (wysokość ścian 10–11 px na kondygnację): Dom Główny (ganek, dwuspadowy dach z kominem, drzwi 6 px, skośny właz do piwnicy), dwupoziomowa Stodoła/Warsztat z poddaszem i wrotami, Wiata narzędziowa z blachy falistej, Silos oraz Wieża ciśnień z pompą wody.
-- Kolizje wyłącznie na rzeczywistym fundamencie (bez okapu dachu i bez cienia) z przerwami na drzwi wejściowe (gotowe pod wyzwalacz T1) oraz Y-sorting budynków względem rodziny i drzew.
-- Utrwalony wariant rodziny A1 jako domyślny (usunięty tymczasowy przełącznik testowy), wersja gry `v0.0.9`.
+- Zredukowana wysokość ściany południowej do `wallH = 5 px` (rzut ~80°, dominująca połać dachu i kalenica; proporcjonalnie skrócone silos i wieża ciśnień).
+- Usunięte wycięcia wnęk drzwiowych (`DOOR_RECESS_DEPTH`): każdy budynek ma jeden szczelny kolider fundamentu OBB.
+- Strefa wejścia (`entryZone` 14×8 px) na ganku przed Domem Głównym z dyskretnym, klikalnym promptem `[E] Wejdź do domu` i przejściem `fade to black` po naciśnięciu `E` lub tapnięciu.
+- Wersja gry podbita do `v0.1.0`.
 
 ### T1 — Wyzwalacz przy drzwiach i przejście
 

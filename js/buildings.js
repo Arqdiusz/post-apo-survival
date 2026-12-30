@@ -1,16 +1,16 @@
-// buildings.js — modułowy system budynków Rancza w rzucie ~80° dopasowany do skali mikro A1 (~8 px).
+// buildings.js — modułowy system budynków Rancza w rzucie ~80° (dominująca połać dachu, wąski pas ściany 5 px),
+// szczelne kolizje fundamentów oraz strefa wejścia (Trigger Zone) przed Domem Głównym.
 // Separacja odpowiedzialności:
 // - State/Data: createRanchBuildings()
-// - Logic:      getBuildingColliders(), getBuildingDoorWorldRect(), isBuildingVisible()
+// - Logic:      getBuildingColliders(), getActiveEntryTrigger(), getBuildingSortY(), isBuildingVisible()
 // - View:       drawBuildingShadow(), drawBuilding(ctx, b, camX, camY) (wyłącznie odczyt danych)
 
-export const FLOOR_WALL_H = 11;          // standardowa wysokość rzutu ściany 1 kondygnacji (10–12 px)
-export const DOOR_RECESS_DEPTH = 4;      // głębokość wnęki drzwiowej w kolizji fundamentu (px)
+export const WALL_H_TOP_DOWN = 5;        // wysokość rzutu ściany południowej w perspektywie ~80° (px)
 export const BUILDING_CULL_MARGIN = 48;  // zapas poza ekranem przy odrzucaniu budynków (px)
 
 const SHADOW_COLOR = 'rgba(0,0,0,0.42)';
 const SHADOW_SOFT = 'rgba(0,0,0,0.28)';
-const SHADOW_DX = -6;
+const SHADOW_DX = -5;
 const SHADOW_DY = 5;
 
 const DOOR_FRAME = '#2e241c';
@@ -30,7 +30,7 @@ const HOLE_COLOR = '#1f1a16';
 const CHIMNEY_BRICK = '#5c463d';
 const CHIMNEY_FLUE = '#211b18';
 
-/** Tworzy deterministyczny zestaw budynków Rancza dopasowany do osi dróg i skali mikro A1. */
+/** Tworzy deterministyczny zestaw budynków Rancza dopasowany do osi dróg, rzutu ~80° i skali A1. */
 export function createRanchBuildings(ox, oy, crossAngle) {
   return [
     {
@@ -40,10 +40,9 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       x: ox + 324,
       y: oy + 106,
       w: 58,
-      d: 26,
+      d: 28,
       angle: crossAngle,
-      floors: 1,
-      wallH: 11,
+      wallH: WALL_H_TOP_DOWN,
       wall: '#8f8b7d',
       wallShade: '#726e62',
       roofTop: '#5e6b73',
@@ -53,10 +52,11 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       overhang: 2,
       hasChimney: true,
       porch: { w: 34, d: 6, offsetX: 0 },
-      door: { offsetX: 0, w: 6, h: 9, style: 'house' },
-      windows: [{ offsetX: -16, yOff: 3, w: 6, h: 4 }, { offsetX: 16, yOff: 3, w: 6, h: 4 }],
+      door: { offsetX: 0, w: 6, h: 4, style: 'house' },
+      entryZone: { offsetX: 0, w: 14, d: 8, label: '[E] Wejdź do domu' },
+      windows: [{ offsetX: -16, yOff: 1, w: 6, h: 3 }, { offsetX: 16, yOff: 1, w: 6, h: 3 }],
       cellarHatch: { side: 'right', offsetY: 2, w: 9, d: 10 },
-      holes: [[12, 5, 6, 4]]
+      holes: [[12, 6, 6, 4]]
     },
     {
       id: 'ranch_barn',
@@ -65,10 +65,9 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       x: ox + 378,
       y: oy + 58,
       w: 60,
-      d: 24,
+      d: 28,
       angle: crossAngle,
-      floors: 2,
-      wallH: 10,
+      wallH: WALL_H_TOP_DOWN,
       wall: '#78685a',
       wallShade: '#5c4f44',
       roofTop: '#6e655a',
@@ -77,13 +76,12 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       roofStyle: 'gable',
       overhang: 2,
       hasChimney: false,
-      door: { offsetX: 0, w: 14, h: 10, style: 'barn' },
+      door: { offsetX: 0, w: 14, h: 5, style: 'barn' },
       windows: [
-        { offsetX: -20, yOff: 4, w: 5, h: 4 },
-        { offsetX: 20, yOff: 4, w: 5, h: 4 },
-        { offsetX: 0, yOff: 12, w: 8, h: 5 } // okno poddasza (strych)
+        { offsetX: -20, yOff: 1, w: 5, h: 3 },
+        { offsetX: 20, yOff: 1, w: 5, h: 3 }
       ],
-      holes: [[38, 13, 7, 5]]
+      holes: [[38, 15, 7, 5]]
     },
     {
       id: 'ranch_tool_shed',
@@ -92,10 +90,9 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       x: ox + 422,
       y: oy + 132,
       w: 46,
-      d: 20,
+      d: 22,
       angle: crossAngle,
-      floors: 1,
-      wallH: 10,
+      wallH: WALL_H_TOP_DOWN,
       wall: '#635347',
       wallShade: '#4a3d34',
       roofTop: '#704230',
@@ -104,8 +101,8 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       roofStyle: 'corrugated',
       overhang: 1,
       hasChimney: false,
-      door: { offsetX: -6, w: 8, h: 9, style: 'shed' },
-      windows: [{ offsetX: 12, yOff: 3, w: 6, h: 4 }],
+      door: { offsetX: -6, w: 8, h: 4, style: 'shed' },
+      windows: [{ offsetX: 12, yOff: 1, w: 6, h: 3 }],
       holes: [[16, 4, 7, 3]]
     },
     {
@@ -116,7 +113,7 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       y: oy + 80,
       r: 11,
       colliderR: 11,
-      wallH: 22,
+      wallH: 8,
       wall: '#777c80',
       wallShade: '#575b5e',
       roofBase: '#626669',
@@ -131,7 +128,7 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       y: oy + 150,
       r: 7,
       colliderR: 6,
-      wallH: 18,
+      wallH: 9,
       legColor: '#4f3f30',
       tankBase: '#5e5042',
       tankMid: '#7d6b59',
@@ -152,8 +149,7 @@ export function getBuildingSortY(b) {
 /** Czy budynek jest potencjalnie widoczny w oknie kamery. */
 export function isBuildingVisible(b, camX, camY, viewW, viewH) {
   const span = b.kind === 'rect' ? Math.max(b.w, b.d) : b.r * 2;
-  const totalH = (b.floors || 1) * (b.wallH || FLOOR_WALL_H);
-  const m = span + totalH + BUILDING_CULL_MARGIN;
+  const m = span + (b.wallH || WALL_H_TOP_DOWN) + BUILDING_CULL_MARGIN;
   return b.x > camX - m && b.x < camX + viewW + m && b.y > camY - m && b.y < camY + viewH + m;
 }
 
@@ -178,8 +174,8 @@ function makeCircle(x, y, r) {
 }
 
 /**
- * Zwraca listę koliderów obejmujących WYŁĄCZNIE rzeczywisty fundament (styk ścian z gruntem),
- * bez zwisającego okapu dachu i bez cienia. Drzwi wejściowe tworzą przerwę w kolizji ściany południowej.
+ * Zwraca szczelne kolidery fundamentów: jeden pełny prostokąt OBB na każdy budynek
+ * w miejscu styku ścian z ziemią (bez wycięć na wnęki, bez okapu i bez cienia).
  */
 export function getBuildingColliders(buildings) {
   const colliders = [];
@@ -190,22 +186,8 @@ export function getBuildingColliders(buildings) {
     }
     const hw = Math.floor(b.w / 2);
     const hd = Math.floor(b.d / 2);
+    colliders.push(makeObb(b.x, b.y, b.angle, -hw, -hd, hw, hd));
 
-    if (b.door) {
-      const doorL = b.door.offsetX - b.door.w / 2;
-      const doorR = b.door.offsetX + b.door.w / 2;
-      const recessY = hd - DOOR_RECESS_DEPTH;
-      // Główny fundament za wnęką drzwiową
-      colliders.push(makeObb(b.x, b.y, b.angle, -hw, -hd, hw, recessY));
-      // Ściana południowa po lewej stronie drzwi
-      if (doorL > -hw) colliders.push(makeObb(b.x, b.y, b.angle, -hw, recessY, doorL, hd));
-      // Ściana południowa po prawej stronie drzwi
-      if (doorR < hw) colliders.push(makeObb(b.x, b.y, b.angle, doorR, recessY, hw, hd));
-    } else {
-      colliders.push(makeObb(b.x, b.y, b.angle, -hw, -hd, hw, hd));
-    }
-
-    // Zewnętrzny skośny właz do piwnicy przy ścianie szczytowej
     if (b.cellarHatch) {
       const h = b.cellarHatch;
       const hx0 = h.side === 'right' ? hw : -hw - h.w;
@@ -218,19 +200,27 @@ export function getBuildingColliders(buildings) {
   return colliders;
 }
 
-/** Zwraca punkt środka progu drzwi w układzie świata (pomocniczo pod wyzwalacz T1). */
-export function getBuildingDoorPoint(b) {
-  if (!b || b.kind !== 'rect' || !b.door) return null;
-  const hd = Math.floor(b.d / 2);
-  const lx = b.door.offsetX;
-  const ly = hd;
-  const ca = Math.cos(b.angle);
-  const sa = Math.sin(b.angle);
-  return {
-    x: b.x + lx * ca - ly * sa,
-    y: b.y + lx * sa + ly * ca,
-    w: b.door.w
-  };
+/**
+ * Sprawdza, czy punkt (px, py) znajduje się w strefie wejścia (entryZone) któregoś budynku.
+ * Zwraca obiekt wyzwalacza { building, label } albo null.
+ */
+export function getActiveEntryTrigger(buildings, px, py) {
+  for (const b of buildings) {
+    if (b.kind !== 'rect' || !b.entryZone) continue;
+    const hd = Math.floor(b.d / 2);
+    const ez = b.entryZone;
+    const dx = px - b.x;
+    const dy = py - b.y;
+    const ca = Math.cos(b.angle);
+    const sa = Math.sin(b.angle);
+    const lx = dx * ca + dy * sa;
+    const ly = -dx * sa + dy * ca;
+    const halfW = ez.w / 2;
+    if (lx >= ez.offsetX - halfW && lx <= ez.offsetX + halfW && ly >= hd && ly <= hd + ez.d) {
+      return { building: b, label: ez.label };
+    }
+  }
+  return null;
 }
 
 /** Rysuje cień budynku na warstwie terenu (zawsze pod postaciami). */
@@ -238,26 +228,25 @@ export function drawBuildingShadow(ctx, b) {
   if (b.kind === 'silo') {
     ctx.fillStyle = SHADOW_COLOR;
     ctx.beginPath();
-    ctx.ellipse(b.x - 6, b.y + 4, b.r + 3, b.r * 0.8, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(b.x - 4, b.y + 4, b.r + 2, b.r * 0.85, -0.25, 0, Math.PI * 2);
     ctx.fill();
     return;
   }
   if (b.kind === 'water_tower') {
     ctx.fillStyle = SHADOW_SOFT;
     ctx.beginPath();
-    ctx.ellipse(b.x - 7, b.y + 4, b.r + 2, b.r * 0.65, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(b.x - 5, b.y + 4, b.r + 1, b.r * 0.7, -0.25, 0, Math.PI * 2);
     ctx.fill();
     return;
   }
 
   const hw = Math.floor(b.w / 2);
   const hd = Math.floor(b.d / 2);
-  const totalH = (b.floors || 1) * b.wallH;
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle);
   ctx.fillStyle = SHADOW_COLOR;
-  ctx.fillRect(-hw + SHADOW_DX, -hd - Math.floor(totalH * 0.45) + SHADOW_DY, b.w + 2, b.d + Math.floor(totalH * 0.45));
+  ctx.fillRect(-hw + SHADOW_DX, -hd - b.wallH + SHADOW_DY, b.w + 2, b.d + b.wallH);
   if (b.porch) {
     ctx.fillStyle = SHADOW_SOFT;
     ctx.fillRect(b.porch.offsetX - Math.floor(b.porch.w / 2) - 2, hd + 1, b.porch.w + 2, b.porch.d);
@@ -286,60 +275,47 @@ function drawCellarHatch(c, b, hw) {
   const h = b.cellarHatch;
   const hx = h.side === 'right' ? hw : -hw - h.w;
   const hy = h.offsetY - Math.floor(h.d / 2);
-  // Cień włazu
   c.fillStyle = SHADOW_SOFT;
   c.fillRect(hx - 1, hy + 2, h.w + 2, h.d);
-  // Obudowa betonowa/drewniana
   c.fillStyle = CELLAR_DARK;
   c.fillRect(hx, hy, h.w, h.d);
-  // Dwa skośne skrzydła klapy
   c.fillStyle = CELLAR_WOOD;
   c.fillRect(hx + 1, hy + 1, h.w - 2, h.d - 2);
   c.fillStyle = CELLAR_DARK;
   c.fillRect(hx + 1, hy + Math.floor(h.d / 2), h.w - 2, 1);
-  // Żelazne zawiasy i uchwyt
   c.fillStyle = CELLAR_IRON;
   c.fillRect(hx + 1, hy + 2, 2, 1);
   c.fillRect(hx + 1, hy + h.d - 3, 2, 1);
   c.fillRect(hx + h.w - 3, hy + Math.floor(h.d / 2) - 1, 1, 3);
 }
 
-/** Rysuje prostokątny budynek w rzucie ~80° (ściany kondygnacji, okna, drzwi, dach, komin). */
+/** Rysuje prostokątny budynek w rzucie ~80° (wąska ściana południowa 5 px + dominująca połać dachu). */
 function drawRectBuilding(c, b) {
   const hw = Math.floor(b.w / 2);
   const hd = Math.floor(b.d / 2);
-  const floors = b.floors || 1;
-  const totalH = floors * b.wallH;
+  const wallH = b.wallH || WALL_H_TOP_DOWN;
   const ov = b.overhang || 1;
 
   c.save();
   c.translate(b.x, b.y);
   c.rotate(b.angle);
 
-  // Ganek (na poziomie gruntu przed ścianą południową)
   if (b.porch) drawPorch(c, b, hd);
-
-  // Zewnętrzny właz do piwnicy przy ścianie szczytowej
   if (b.cellarHatch) drawCellarHatch(c, b, hw);
 
-  // Ściana południowa (wznosi się od gruntu y = hd w górę o totalH)
-  const wallTop = hd - totalH;
+  // Wąski pas ściany południowej (5 px) tuż pod okapem dachu
+  const wallTop = hd - wallH;
   c.fillStyle = b.wall;
-  c.fillRect(-hw, wallTop, b.w, totalH);
-  // Delikatny pas cienia pod okapem oraz podział kondygnacji
+  c.fillRect(-hw, wallTop, b.w, wallH);
   c.fillStyle = b.wallShade;
-  c.fillRect(-hw, wallTop, b.w, 2);
+  c.fillRect(-hw, wallTop, b.w, 1);
   c.fillRect(-hw, hd - 1, b.w, 1);
-  if (floors > 1) {
-    c.fillRect(-hw, hd - b.wallH, b.w, 1);
-  }
-  // Falista blacha na ścianach wiaty
   if (b.roofStyle === 'corrugated') {
     c.fillStyle = 'rgba(0,0,0,0.18)';
-    for (let rx = -hw + 2; rx < hw; rx += 3) c.fillRect(rx, wallTop + 2, 1, totalH - 2);
+    for (let rx = -hw + 2; rx < hw; rx += 3) c.fillRect(rx, wallTop + 1, 1, wallH - 1);
   }
 
-  // Okna na ścianie południowej (i ewentualnie na piętrze/poddaszu)
+  // Okna w pasie ściany
   if (b.windows) {
     for (const win of b.windows) {
       const wx = Math.round(win.offsetX - win.w / 2);
@@ -353,40 +329,34 @@ function drawRectBuilding(c, b) {
     }
   }
 
-  // Drzwi wejściowe / wrota na linii fundamentu (y = hd)
+  // Drzwi wejściowe / wrota na linii fundamentu
   if (b.door) {
     const dx = Math.round(b.door.offsetX - b.door.w / 2);
     const dy = hd - b.door.h;
     c.fillStyle = DOOR_FRAME;
     c.fillRect(dx - 1, dy - 1, b.door.w + 2, b.door.h + 1);
     if (b.door.style === 'barn') {
-      // Duże dwuskrzydłowe wrota gospodarcze z krzyżulcami
       c.fillStyle = DOOR_WOOD;
       c.fillRect(dx, dy, b.door.w, b.door.h);
       c.fillStyle = DOOR_DARK;
       c.fillRect(dx + Math.floor(b.door.w / 2), dy, 1, b.door.h);
-      c.fillRect(dx, dy + Math.floor(b.door.h / 2), b.door.w, 1);
     } else {
-      // Czytelna wnęka wejściowa (6 px w Domu Głównym, 8 px w wiacie)
       c.fillStyle = DOOR_DARK;
       c.fillRect(dx, dy, b.door.w, b.door.h);
       c.fillStyle = DOOR_WOOD;
-      c.fillRect(dx + 1, dy + 1, Math.max(2, b.door.w - 2), b.door.h - 2);
-      c.fillStyle = DOOR_DARK;
-      c.fillRect(dx + 1, hd - 2, Math.max(2, b.door.w - 2), 2);
+      c.fillRect(dx + 1, dy + 1, Math.max(2, b.door.w - 2), Math.max(1, b.door.h - 2));
     }
   }
 
-  // Dach uniesiony o totalH względem fundamentu (z okapem ov)
-  const roofTopY = -hd - totalH;
-  const roofMidY = -totalH;
+  // Dominująca połać dachu w rzucie ~80° (uniesiona tylko o wallH = 5 px)
+  const roofTopY = -hd - wallH;
+  const roofMidY = -wallH;
   const roofW = b.w + ov * 2;
   c.fillStyle = b.roofTop;
   c.fillRect(-hw - ov, roofTopY, roofW, hd);
   c.fillStyle = b.roofBot;
   c.fillRect(-hw - ov, roofMidY, roofW, hd);
 
-  // Żebrowanie dachu (gont / blacha falista)
   const ribStep = b.roofStyle === 'corrugated' ? 3 : 6;
   c.fillStyle = 'rgba(0,0,0,0.18)';
   for (let rx = -hw + 2; rx < hw; rx += ribStep) c.fillRect(rx, roofTopY, 1, b.d);
@@ -400,7 +370,7 @@ function drawRectBuilding(c, b) {
   c.fillRect(-hw + 5, roofTopY + 3, 8, 4);
   c.fillRect(hw - 15, roofMidY + hd - 8, 9, 5);
 
-  // Ubytki / dziury w poszyciu
+  // Ubytki w poszyciu
   if (b.holes) {
     c.fillStyle = HOLE_COLOR;
     for (const [hx, hy, hwH, hhH] of b.holes) {
@@ -419,80 +389,74 @@ function drawRectBuilding(c, b) {
   c.restore();
 }
 
-/** Rysuje wysoki cylindryczny silos dopasowany do skali A1. */
+/** Rysuje silos w rzucie ~80° (dominująca okrągła kopuła + krótki walec 8 px). */
 function drawSilo(c, b) {
   const { x, y, r, wallH } = b;
   const topY = y - wallH;
 
-  // Walec ściany
   c.fillStyle = b.wallShade;
   c.fillRect(x - r, topY, r * 2, wallH);
   c.fillStyle = b.wall;
   c.fillRect(x - r + 3, topY, Math.floor(r * 1.4), wallH);
 
-  // Dolna krawędź fundamentu
   c.fillStyle = b.wallShade;
   c.beginPath();
-  c.ellipse(x, y, r, r * 0.52, 0, 0, Math.PI);
+  c.ellipse(x, y, r, r * 0.72, 0, 0, Math.PI);
   c.fill();
 
-  // Pierścienie stalowe co 6 px
   c.fillStyle = 'rgba(0,0,0,0.22)';
-  for (let ry = topY + 5; ry < y; ry += 6) c.fillRect(x - r, ry, r * 2, 1);
+  c.fillRect(x - r, topY + Math.floor(wallH / 2), r * 2, 1);
 
-  // Kopuła dachu silosu
+  // Kopuła dachu silosu (widziana z góry ~80°)
   c.fillStyle = b.roofBase;
   c.beginPath();
-  c.ellipse(x, topY, r, r * 0.62, 0, 0, Math.PI * 2);
+  c.ellipse(x, topY, r, r * 0.85, 0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = b.roofMid;
   c.beginPath();
-  c.ellipse(x + 1, topY - 1, r * 0.72, r * 0.45, 0, 0, Math.PI * 2);
+  c.ellipse(x + 1, topY - 1, r * 0.74, r * 0.64, 0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = b.roofTop;
   c.fillRect(x, topY - 3, 3, 2);
 }
 
-/** Rysuje wieżę ciśnień / pompę wody na drewnianych podporach. */
+/** Rysuje wieżę ciśnień / pompę wody w rzucie ~80°. */
 function drawWaterTower(c, b) {
   const { x, y, r, wallH } = b;
   const tankY = y - wallH;
 
-  // Skrzynka pompy przy gruncie
   c.fillStyle = '#3b3732';
-  c.fillRect(x - 2, y - 3, 4, 4);
+  c.fillRect(x - 2, y - 2, 4, 3);
 
-  // Drewniane nogi wieży + krzyżulce
   c.strokeStyle = b.legColor;
   c.lineWidth = 1.5;
   c.beginPath();
-  c.moveTo(x - 5, y + 1); c.lineTo(x - 4, tankY + 2);
-  c.moveTo(x + 5, y + 1); c.lineTo(x + 4, tankY + 2);
-  c.moveTo(x - 4, y - 4); c.lineTo(x + 4, tankY + 5);
-  c.moveTo(x + 4, y - 4); c.lineTo(x - 4, tankY + 5);
+  c.moveTo(x - 4, y + 1); c.lineTo(x - 3, tankY + 2);
+  c.moveTo(x + 4, y + 1); c.lineTo(x + 3, tankY + 2);
+  c.moveTo(x - 3, y - 2); c.lineTo(x + 3, tankY + 3);
+  c.moveTo(x + 3, y - 2); c.lineTo(x - 3, tankY + 3);
   c.stroke();
   c.lineWidth = 1;
 
-  // Zbiornik na górze
   c.fillStyle = b.tankBase;
-  c.fillRect(x - r, tankY - 4, r * 2, 7);
+  c.fillRect(x - r, tankY - 2, r * 2, 4);
   c.fillStyle = b.tankMid;
-  c.fillRect(x - r + 2, tankY - 4, Math.floor(r * 1.4), 7);
+  c.fillRect(x - r + 2, tankY - 2, Math.floor(r * 1.4), 4);
   c.fillStyle = b.tankBase;
   c.beginPath();
-  c.ellipse(x, tankY - 4, r, r * 0.55, 0, 0, Math.PI * 2);
+  c.ellipse(x, tankY - 2, r, r * 0.78, 0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = b.tankMid;
   c.beginPath();
-  c.ellipse(x + 1, tankY - 5, r * 0.72, r * 0.4, 0, 0, Math.PI * 2);
+  c.ellipse(x + 1, tankY - 3, r * 0.74, r * 0.58, 0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = b.tankTop;
-  c.fillRect(x, tankY - 6, 3, 2);
+  c.fillRect(x, tankY - 4, 3, 2);
 }
 
 /**
  * Rysuje budynek na kontekście `ctx` w układzie kamery `(camX, camY)`.
- * Dla warstwy terenu lub kontekstu już przesuniętego o `(-camX, -camY)` przekaż `0, 0`.
+ * Dla kontekstu już przesuniętego o `(-camX, -camY)` przekaż `0, 0`.
  */
 export function drawBuilding(ctx, b, camX = 0, camY = 0) {
   ctx.save();
