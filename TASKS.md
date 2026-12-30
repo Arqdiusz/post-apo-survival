@@ -140,26 +140,24 @@ Definicja ukończenia:
 
 ### T3 — Wnętrze domu z pięciu pokoi
 
-**Status:** gotowe do rozpoczęcia  
+**Status:** ukończone (v0.1.3 — Wariant C)  
 **Zależności:** T2  
-**Pliki:** `js/interiors.js`, `index.html`
+**Pliki:** `js/interiors.js`, `index.html`, `STYLE_GUIDE.md`
 
 Zakres:
-- Zbudować wnętrze w klimacie lat 90.
-- Pięć pokoi: salon, kuchnia, łazienka, sypialnia rodziców, pokój dziecka.
-- Zachować kamerę ~80° i pixel art 1:1.
-- Dodać ściany, drzwi, meble i cienie.
-- Zapewnić czytelne przejścia między pokojami.
+- Płynne przejście w Wariancie C bez czarnego ekranu: zoom zewnętrzny (`1.0 → 2.6×`) na Dom Główny, zdjęcie dachu (*roof cutaway*), przyciemnione podwórko widoczne w tle (`0.70` parter / `0.82` piętro / `0.92` strych / `1.0` piwnica) i wnętrze pod kątem `CROSS_ANGLE` (`1.72×`).
+- Intuicyjne sterowanie pod skosem (obrót wektora wejścia o `-house.angle`), architektura gotowa na wielokondygnacyjność (`floors: { 0 }`, wizualny właz do piwnicy w kuchni).
+- Pięć pokoi + centralny Hall (`320×184 px` lokalnie): salon, kuchnia, łazienka, sypialnia rodziców, pokój dziecka — różne faktury podłóg, widoczne ściany północne (~80°) z oknami i smugami światła, 25 mebli z lat 90. z Y-sortingiem i szczelnymi kolizjami OBB (zweryfikowane testem BFS).
 
 Definicja ukończenia:
 - Wszystkie pięć pokoi jest dostępnych.
 - Rodzina nie przechodzi przez ściany.
-- Wnętrze mieści się w `960×540` lub płynnie się przewija.
+- Wnętrze mieści się w `960×540` z widocznym przyciemnionym podwórkiem.
 - Wygląd pasuje do `STYLE_GUIDE.md`.
 
 ### T4 — Proceduralny układ wnętrz
 
-**Status:** oczekuje na T3  
+**Status:** gotowe do rozpoczęcia  
 **Zależności:** T3  
 **Pliki:** `js/interiors.js`, `index.html`
 

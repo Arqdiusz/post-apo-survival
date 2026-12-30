@@ -36,8 +36,8 @@
 - **Animacja:** kierunek ruchu (`up`/`down`/`left`/`right`), naprzemienny krok nóg i rąk, subtelny pionowy ruch podczas chodu oraz spójny cień na ziemi.
 - **Formacja:** poruszają się jako 3-osobowa grupa (lider + 2 podążających za nim).
 
-## 5. Przyszłe wnętrza budynków (ustalenia do wdrożenia)
-- Po wejściu do domu świat zewnętrzny wokół zostaje wyczerniony/przyciemniony.
-- **Ten sam kąt kamery (~80°)** i zbliżona gęstość pikseli co na zewnątrz.
-- Delikatnie trójwymiarowe meble w klimacie lat 90. (wyraźna górna płaszczyzna + cienka południowa ścianka + cień).
-- Układ losowany proceduralnie (np. salon, kuchnia, łazienka + 1–3 sypialnie) i zapamiętywany po ID/seedzie domu.
+## 5. Wnętrza budynków (kanon — Wariant C)
+- **Wejście bez czarnego cięcia:** płynne zbliżenie kamery wprost z mapy na budynek, zdjęcie dachu (*roof cutaway*) i przyciemnienie podwórza w tle (~70% na parterze, ~82% na piętrze, ~92% na strychu, 100% w piwnicy) — podwórko pozostaje widoczne wokół domu.
+- **Zgodność kątowa:** wnętrze zachowuje skos budynku względem drogi (`CROSS_ANGLE`), a sterowanie mapuje kierunek ekranu na ruch w lokalnej przestrzeni domu.
+- **Poczucie 3D w rzucie ~80°:** widoczne wewnętrzne ściany północne (~10–12 px wysokości z tapetą/tynkiem, listwą, oknami i smugami światła dziennego na podłodze), meble w klimacie lat 90. z górną płaszczyzną, przednią ścianką i cieniem oraz Y-sorting mebli z lekko powiększoną rodziną (~1.6–2× bliżej niż na mapie).
+- **Wielokondygnacyjność i proceduralność:** architektura danych gotowa na `floors` (piwnica `-1`, parter `0`, piętro `1`, strych `2`); układ 5 pokoi losowany deterministycznie i zapamiętywany po `locationId` / `seed`.
