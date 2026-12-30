@@ -29,6 +29,17 @@ Zakres:
 - Zarejestrować wszystkie 5 budynków, silos, zbiornik na wodę, 5 wraków, ciągnik, maszynę rolniczą, segmenty płotu (z wolnym wjazdem od drogi gruntowej) oraz pnie drzew.
 - Uwzględnić promień postaci (`PLAYER_R = 2`) i dodać zabezpieczenie przed utknięciem w `update(dt)`.
 
+### T0.6 — Kolizja pni i Y-sorting drzew
+
+**Status:** ukończone (v0.0.6)  
+**Zależności:** T0.5  
+**Pliki:** `index.html`, `js/trees.js`
+
+Zakres:
+- Kolizja drzewa tylko na pniu (koło r=2,5 w punkcie `(x, y)`); obszar pod koroną jest przejezdny.
+- Korony nie są już malowane na terenie: cień zostaje na warstwie terenu, korona jest rysowana w pętli obiektów razem z postaciami, posortowana po Y.
+- Nowy moduł `js/trees.js` (dane, cień, korona, culling).
+
 ### T1 — Wyzwalacz przy drzwiach i przejście
 
 **Status:** gotowe do rozpoczęcia  
