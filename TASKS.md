@@ -66,6 +66,18 @@ Zakres:
 - Fizyka i orszak: `PLAYER_R = 1.5`, dystanse podążania `6 px` (Matka) i `5 px` (Dziecko), małe cienie pod stopami (4–5 px).
 - Przełączanie na żywo: klawisze `1`, `2`, `3` na klawiaturze lub dyskretny przycisk `[A1] A1/A2/A3` w lewym dolnym rogu obok etykiety `v0.0.8 [Wariant X]`.
 
+### T0.9 — Nowa architektura budynków i przerysowanie Rancza pod skalę A1
+
+**Status:** ukończone (v0.0.9)  
+**Zależności:** T0.8  
+**Pliki:** `js/buildings.js`, `index.html`
+
+Zakres:
+- Nowy moduł ES6 `js/buildings.js`: struktury danych budynków, `createRanchBuildings()`, `drawBuildingShadow()`, `drawBuilding(ctx, b, camX, camY)`, `getBuildingColliders()`, `getBuildingDoorPoint()`, `getBuildingSortY()`, `isBuildingVisible()`.
+- Nowy zestaw zabudowań Rancza w rzucie ~80° (wysokość ścian 10–11 px na kondygnację): Dom Główny (ganek, dwuspadowy dach z kominem, drzwi 6 px, skośny właz do piwnicy), dwupoziomowa Stodoła/Warsztat z poddaszem i wrotami, Wiata narzędziowa z blachy falistej, Silos oraz Wieża ciśnień z pompą wody.
+- Kolizje wyłącznie na rzeczywistym fundamencie (bez okapu dachu i bez cienia) z przerwami na drzwi wejściowe (gotowe pod wyzwalacz T1) oraz Y-sorting budynków względem rodziny i drzew.
+- Utrwalony wariant rodziny A1 jako domyślny (usunięty tymczasowy przełącznik testowy), wersja gry `v0.0.9`.
+
 ### T1 — Wyzwalacz przy drzwiach i przejście
 
 **Status:** gotowe do rozpoczęcia  

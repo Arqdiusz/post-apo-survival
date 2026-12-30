@@ -23,17 +23,17 @@
       <div id="joystick-knob" class="joystick-knob w-8 h-8 sm:w-9 sm:h-9 rounded-full"></div>
     </div>
   </div>
-  <button id="variant-btn" type="button" title="Przełącz wariant rodziny (klawisze 1 / 2 / 3)" class="fixed bottom-1.5 left-44 sm:left-48 z-20 px-1.5 py-0.5 text-[10px] font-mono text-[#7d756b] bg-[#100f0b]/60 border border-[#c4b284]/25 rounded cursor-pointer hover:text-[#c4b284] hover:border-[#c4b284]/50">[A1] A1/A2/A3</button>
   <script type="module">
     import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
     import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTree, isTreeVisible } from './js/trees.js';
-    import { PLAYER_R, DEFAULT_FAMILY_VARIANT, FAMILY_VARIANT_COUNT, getVariantLabel, createFamily, updateFamily, drawCharacter } from './js/family.js';
+    import { PLAYER_R, DEFAULT_FAMILY_VARIANT, createFamily, updateFamily, drawCharacter } from './js/family.js';
+    import { createRanchBuildings, getBuildingColliders, getBuildingSortY, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.0.8';
+      const GAME_VERSION = 'v0.0.9';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -57,16 +57,8 @@
       function getDirtRoadY(x) { return OY + 162 - (x - (OX + 216)) * 0.27; }
       const ROAD_ANGLE = Math.atan2(360, 144) - Math.PI / 2;
       const CROSS_ANGLE = Math.atan2(-0.27, 1);
-      const RANCH_BUILDINGS = [
-        { x: OX + 326, y: OY + 102, w: 54, h: 30, wallH: 7, angle: CROSS_ANGLE, roofTop: '#5e6b73', roofBot: '#434d54', ridge: '#8c979e', wall: '#8f8b7d', hasChimney: true, holes: [[12,6,6,4]] },
-        { x: OX + 368, y: OY + 48, w: 62, h: 34, wallH: 8, angle: CROSS_ANGLE, roofTop: '#6e655a', roofBot: '#4f4840', ridge: '#8f8578', wall: '#78685a', hasChimney: false, holes: [[40,18,7,5]] },
-        { x: OX + 416, y: OY + 120, w: 56, h: 22, wallH: 6, angle: CROSS_ANGLE, roofTop: '#704230', roofBot: '#522e20', ridge: '#915b45', wall: '#634f3f', hasChimney: false, holes: [[18,5,8,3]] },
-        { x: OX + 312, y: OY + 156, w: 24, h: 16, wallH: 5, angle: CROSS_ANGLE, roofTop: '#635c4e', roofBot: '#474238', ridge: '#827a68', wall: '#756857', hasChimney: false, holes: [] },
-        { x: OX + 364, y: OY + 168, w: 38, h: 22, wallH: 6, angle: ROAD_ANGLE, roofTop: '#5c554d', roofBot: '#423c36', ridge: '#7d756b', wall: '#6e6459', hasChimney: false, holes: [[24,10,5,4]] }
-      ];
-      const SILO = { x: OX + 422, y: OY + 72, r: 10 };
-      const WATER_TANK = { x: OX + 356, y: OY + 132, r: 6 };
-      const COLLIDERS = [];
+      const RANCH_BUILDINGS = createRanchBuildings(OX, OY, CROSS_ANGLE);
+      const COLLIDERS = [...getBuildingColliders(RANCH_BUILDINGS)];
       function addCircle(x, y, r) {
         COLLIDERS.push({ t: 'c', x, y, r, x0: x - r, y0: y - r, x1: x + r, y1: y + r });
       }
@@ -85,13 +77,6 @@
       }
       const TREES = []; // wyłącznie duże drzewa (r >= 6), posortowane po Y; kolizja tylko pnia w (x, y)
       function addTree(t) { TREES.push(t); addCircle(t.x, t.y, TREE_TRUNK_RADIUS); }
-
-      for (const b of RANCH_BUILDINGS) {
-        const hw = Math.floor(b.w / 2), hh = Math.floor(b.h / 2);
-        addObb(b.x, b.y, b.angle, -hw, -hh, hw, hh + b.wallH - 1); // dach + ściana, bez cienia
-      }
-      addCircle(SILO.x, SILO.y, SILO.r);
-      addCircle(WATER_TANK.x, WATER_TANK.y, WATER_TANK.r);
       const POWER_POLES = [];
       for (let py = 20; py <= H - 10; py += 64) POWER_POLES.push({ x: getMainRoadX(py) + 34, y: py });
       const dustMotes = [];
@@ -179,26 +164,15 @@
         for(const [dx,dy,dw,dh,dc] of debris){ tctx.fillStyle='rgba(0,0,0,0.42)'; tctx.fillRect(dx-1,dy+2,dw,dh); tctx.fillStyle=dc; tctx.fillRect(dx,dy,dw,dh); tctx.fillStyle='rgba(255,240,200,0.16)'; tctx.fillRect(dx,dy,dw,1); }
         for(let i=0;i<150;i++){ const tx=Math.floor(rand()*W), ty=Math.floor(rand()*H), roadX=getMainRoadX(ty), dirtY=getDirtRoadY(tx); if(Math.abs(tx-roadX)<30||Math.abs(ty-dirtY)<16) continue; if(tx>OX+296&&tx<OX+488&&ty>OY+34&&ty<OY+204) continue; const tr = 4 + Math.floor(rand() * 7); if (tr < TREE_MIN_RADIUS) { drawBush(tctx, tx, ty, tr); } else { const tree = createTree(tx, ty, tr); drawTreeShadow(tctx, tree); addTree(tree); } }
         TREES.sort((a, b) => a.y - b.y);
-        drawRoundTank(tctx,SILO.x,SILO.y,SILO.r,'#626669','#8b9194','#b4b9bc'); drawRoundTank(tctx,WATER_TANK.x,WATER_TANK.y,WATER_TANK.r,'#5e5042','#7d6b59','#9c8670');
-        for(const b of RANCH_BUILDINGS) drawAngledBuilding(tctx,b);
+        for (const b of RANCH_BUILDINGS) drawBuildingShadow(tctx, b);
         drawPowerLines(tctx);
       }
       function drawFence(c,x1,y1,x2,y2){ const dx=x2-x1,dy=y2-y1,steps=Math.max(1,Math.floor(Math.hypot(dx,dy)/11)); c.strokeStyle='rgba(0,0,0,0.32)'; c.beginPath(); c.moveTo(x1,y1+2); c.lineTo(x2,y2+2); c.stroke(); c.strokeStyle='#63503b'; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); for(let i=0;i<=steps;i++){ const px=Math.round(x1+dx*i/steps),py=Math.round(y1+dy*i/steps); c.fillStyle='#3d3023'; c.fillRect(px,py-2,2,4); c.fillStyle='#876d53'; c.fillRect(px,py-2,2,1); } }
       function drawCarWreck(c,x,y,angle,color){ c.save(); c.translate(x,y); c.rotate(angle); c.fillStyle='rgba(0,0,0,0.48)'; c.fillRect(-9,-3,19,10); c.fillStyle='#29201b'; c.fillRect(-9,-5,18,9); c.fillStyle=color; c.fillRect(-8,-4,16,7); c.fillStyle='#1f2529'; c.fillRect(-3,-3,4,5); c.fillRect(3,-3,2,5); c.restore(); }
       function drawTractor(c,x,y,angle){ c.save(); c.translate(x,y); c.rotate(angle); c.fillStyle='rgba(0,0,0,0.45)'; c.fillRect(-7,-3,14,9); c.fillStyle='#24221e'; c.fillRect(-6,-5,5,3); c.fillRect(-6,2,5,3); c.fillRect(3,-4,3,2); c.fillRect(3,2,3,2); c.fillStyle='#8a3c29'; c.fillRect(-5,-3,10,6); c.fillStyle='#b0563f'; c.fillRect(-3,-2,6,4); c.restore(); }
       function drawMachinery(c,x,y,angle){ c.save(); c.translate(x,y); c.rotate(angle); c.fillStyle='rgba(0,0,0,0.42)'; c.fillRect(-8,-3,16,8); c.fillStyle='#5c4b3c'; c.fillRect(-7,-4,14,7); c.fillStyle='#753f2c'; c.fillRect(-5,-3,8,5); c.restore(); }
-      function drawRoundTank(c,x,y,r,baseCol,midCol,topCol){ c.fillStyle='rgba(0,0,0,0.46)'; c.beginPath(); c.ellipse(x-3,y+4,r+1,r-1,0,0,Math.PI*2); c.fill(); c.fillStyle=baseCol; c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill(); c.fillStyle=midCol; c.beginPath(); c.arc(x+1,y-1,r*0.76,0,Math.PI*2); c.fill(); c.fillStyle=topCol; c.fillRect(x+1,y-Math.floor(r*0.45),3,2); }
-      function drawAngledBuilding(c,b){ c.save(); c.translate(b.x,b.y); c.rotate(b.angle); const hw=Math.floor(b.w/2),hh=Math.floor(b.h/2); c.fillStyle='rgba(0,0,0,0.48)'; c.fillRect(-hw-4,-hh+5,b.w+2,b.h+b.wallH-1); c.fillStyle=b.wall; c.fillRect(-hw,hh-1,b.w,b.wallH); c.fillStyle='#24221e'; c.fillRect(-hw+6,hh+1,5,3); c.fillRect(hw-11,hh+1,5,3); c.fillRect(-4,hh+1,8,b.wallH-1); c.fillStyle=b.roofTop; c.fillRect(-hw-1,-hh,b.w+2,hh); c.fillStyle=b.roofBot; c.fillRect(-hw-1,0,b.w+2,hh); c.fillStyle='rgba(0,0,0,0.16)'; for(let rx=-hw+4;rx<hw;rx+=6)c.fillRect(rx,-hh,1,b.h); c.fillStyle=b.ridge; c.fillRect(-hw-1,-1,b.w+2,2); c.fillStyle='#754632'; c.fillRect(-hw+5,-hh+3,9,5); c.fillRect(hw-16,hh-9,10,6); for(const [hx,hy,hwH,hhH] of b.holes){ c.fillStyle='#211c18'; c.fillRect(-hw+hx,-hh+hy,hwH,hhH); } if(b.hasChimney){ c.fillStyle='#5c463d'; c.fillRect(hw-14,-hh+4,6,7); c.fillStyle='#241e1b'; c.fillRect(hw-13,-hh+5,4,5); } c.restore(); }
       function drawPowerLines(c){ c.strokeStyle='rgba(20,18,16,0.55)'; c.lineWidth=1; for(let i=0;i<POWER_POLES.length-1;i++){ const p1=POWER_POLES[i],p2=POWER_POLES[i+1],mx=(p1.x+p2.x)/2+4,my=(p1.y+p2.y)/2+4; c.beginPath(); c.moveTo(p1.x-4,p1.y); c.quadraticCurveTo(mx-4,my,p2.x-4,p2.y); c.stroke(); c.beginPath(); c.moveTo(p1.x+4,p1.y); c.quadraticCurveTo(mx+4,my,p2.x+4,p2.y); c.stroke(); } for(const p of POWER_POLES){ c.fillStyle='rgba(0,0,0,0.35)'; c.fillRect(p.x-8,p.y+3,12,2); c.fillStyle='#473a2d'; c.fillRect(p.x-6,p.y-1,12,2); c.fillRect(p.x-1,p.y-2,2,5); } }
       const family = createFamily(OX + 312, OY + 298);
-      let activeVariant = DEFAULT_FAMILY_VARIANT;
-      const variantBtn = document.getElementById('variant-btn');
-      function updateVariantButton() { if (variantBtn) variantBtn.textContent = `[A${activeVariant}] A1/A2/A3`; }
-      function setFamilyVariant(v) { activeVariant = v; updateVariantButton(); }
-      if (variantBtn) {
-        updateVariantButton();
-        variantBtn.addEventListener('click', () => setFamilyVariant((activeVariant % FAMILY_VARIANT_COUNT) + 1));
-      }
       const keys={up:false,down:false,left:false,right:false};
       const joystick={active:false,dx:0,dy:0,pointerId:null};
       function hitsCollider(c, nx, ny) {
@@ -218,20 +192,25 @@
       }
       function collides(nx, ny) { for (const c of COLLIDERS) if (hitsCollider(c, nx, ny)) return true; return false; }
       function update(dt){ for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; } let mx=0,my=0; if(joystick.active){ mx=joystick.dx; my=joystick.dy; } else { if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1; const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; } } return updateFamily(family, mx, my, dt, collides); }
-      // Y-sorting: drzewa (pień + uniesiona korona) i postacie rysowane razem wg współrzędnej Y (podstawy). Tylko odczyt stanu.
+      // Y-sorting: budynki, drzewa i postacie rysowane razem wg współrzędnej Y (podstawy). Tylko odczyt stanu.
       function drawWorldObjects(c, camX, camY) {
         const items = [];
+        for (const b of RANCH_BUILDINGS) if (isBuildingVisible(b, camX, camY, W, H)) items.push({ y: getBuildingSortY(b), building: b });
         for (const t of TREES) if (isTreeVisible(t, camX, camY, W, H)) items.push({ y: t.y, tree: t });
         for (const ch of family) items.push({ y: ch.y, ch });
         items.sort((a, b) => a.y - b.y);
-        for (const it of items) { if (it.tree) drawTree(c, it.tree); else drawCharacter(c, it.ch, activeVariant); }
+        for (const it of items) {
+          if (it.building) drawBuilding(c, it.building, 0, 0);
+          else if (it.tree) drawTree(c, it.tree);
+          else drawCharacter(c, it.ch, DEFAULT_FAMILY_VARIANT);
+        }
       }
-      function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(`${GAME_VERSION} [${getVariantLabel(activeVariant)}]`, VERSION_X, VERSION_Y); }
+      function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(GAME_VERSION, VERSION_X, VERSION_Y); }
       function render(){ const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); drawWorldObjects(bctx,camX,camY); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height); }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }
       window.addEventListener('resize',resizeCanvas);
-      window.addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if(k==='w'||k==='arrowup')keys.up=true; if(k==='s'||k==='arrowdown')keys.down=true; if(k==='a'||k==='arrowleft')keys.left=true; if(k==='d'||k==='arrowright')keys.right=true; if(k==='1'||k==='2'||k==='3')setFamilyVariant(Number(k)); });
+      window.addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if(k==='w'||k==='arrowup')keys.up=true; if(k==='s'||k==='arrowdown')keys.down=true; if(k==='a'||k==='arrowleft')keys.left=true; if(k==='d'||k==='arrowright')keys.right=true; });
       window.addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if(k==='w'||k==='arrowup')keys.up=false; if(k==='s'||k==='arrowdown')keys.down=false; if(k==='a'||k==='arrowleft')keys.left=false; if(k==='d'||k==='arrowright')keys.right=false; });
       const joystickBase=document.getElementById('joystick-base'),joystickKnob=document.getElementById('joystick-knob');
       function moveKnob(clientX,clientY){ const rect=joystickBase.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,maxR=rect.width*0.34; let dx=clientX-cx,dy=clientY-cy; const d=Math.hypot(dx,dy); if(d>maxR){ dx=dx/d*maxR; dy=dy/d*maxR; } joystickKnob.style.transform=`translate(${dx}px, ${dy}px)`; joystick.dx=dx/maxR; joystick.dy=dy/maxR; }
