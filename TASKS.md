@@ -51,6 +51,21 @@ Zakres:
 - Dwuczęściowy cień drzewa (smuga pnia + elipsa korony) oraz brązowy pień łączący ziemię z koroną.
 - Y-sorting drzew (pień + korona) po podstawie `t.y` oraz czyste `COLLIDERS` tylko dla dużych drzew.
 
+### T0.8 — Mikro-warianty rodziny (Wariant A ~8 px) i wydzielenie `js/family.js`
+
+**Status:** ukończone (v0.0.8)  
+**Zależności:** T0.7  
+**Pliki:** `js/family.js`, `index.html`
+
+Zakres:
+- Wydzielenie stanu, ruchu orszaku i rysowania rodziny do osobnego modułu ES6 `js/family.js`.
+- 3 autorskie mikro-warianty sylwetek (Ojciec ~8–9 px, Matka ~7–8 px, Dziecko ~5–6 px):
+  - **Wariant 1 (A1):** czysty pikselowy minimalizm (wyraziste plamy barwne, zwarty obrys, duży czytelny plecak).
+  - **Wariant 2 (A2):** realistyczny rzut ~80° (nacisk na czubek głowy i ramiona, subtelne stopy, dynamiczny bobbing).
+  - **Wariant 3 (A3):** wzbogacony detal survivalowy (stelaż plecaka Ojca, chlebak Matki, jasna musztardowa kurtka Dziecka).
+- Fizyka i orszak: `PLAYER_R = 1.5`, dystanse podążania `6 px` (Matka) i `5 px` (Dziecko), małe cienie pod stopami (4–5 px).
+- Przełączanie na żywo: klawisze `1`, `2`, `3` na klawiaturze lub dyskretny przycisk `[A1] A1/A2/A3` w lewym dolnym rogu obok etykiety `v0.0.8 [Wariant X]`.
+
 ### T1 — Wyzwalacz przy drzwiach i przejście
 
 **Status:** gotowe do rozpoczęcia  
