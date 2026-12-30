@@ -167,15 +167,13 @@ Zakres:
 
 ### T4 — Proceduralny układ wnętrz
 
-**Status:** gotowe do rozpoczęcia  
+**Status:** ukończone (v0.1.5)  
 **Zależności:** T3  
 **Pliki:** `js/interiors.js`, `index.html`
 
 Zakres:
-- Deterministycznie rozmieścić pokoje i meble na podstawie `locationId` i `seed`.
-- Zachować stały układ po ponownym wejściu.
-- Ograniczyć liczbę wariantów do kilku czytelnych schematów.
-- Nie generować przejść zablokowanych przez meble.
+- 6 deterministycznych wariantów (`variantId = seed % 6` przez `mulberry32`: `mirror`, `swapWings`, `furnitureSet`).
+- Walidator przechodniości `validateInteriorReachability` z bezpiecznym fallbackiem do wariantu `0` (wszystkie 6 wariantów zweryfikowane BFS na siatce 2 px: 0 przecieków, 0 kolizji między meblami, 100% osiągalności mebli).
 
 Definicja ukończenia:
 - Ten sam dom zawsze wygląda tak samo.
@@ -184,16 +182,14 @@ Definicja ukończenia:
 
 ### T5 — Przeszukiwanie mebli i ekwipunek
 
-**Status:** oczekuje na T3  
+**Status:** ukończone (v0.1.5)  
 **Zależności:** T3  
-**Pliki:** `index.html`, opcjonalnie `js/inventory.js`
+**Pliki:** `js/inventory.js`, `js/interiors.js`, `index.html`
 
 Zakres:
-- Dodać interakcję z wybranymi meblami.
-- Dodać prosty ekwipunek: konserwy, woda, bandaże.
-- Zasoby są ograniczone i nie respawnują się.
-- Po przeszukaniu mebel zmienia stan.
-- Pokazać krótki komunikat zamiast pełnego panelu.
+- Nowy moduł `js/inventory.js`: proste, ogólne pule zasobów (`food` / `water` / `meds`, zero rozdrabniania na 100 przedmiotów) + deterministyczny `rollFurnitureLoot` z krótkimi polskimi opisami lat 90.
+- Interakcja `[E]` / tap na `#entry-prompt` z najbliższym nieprzeszukany meblem (priorytet progu wyjścia), subtelne podświetlenie aktywnego mebla (`#d4c39a`), zmiana wyglądu po przeszukaniu i trwały zapis w `visited[locationId].searched` (zero respawnu).
+- Krótki 1-linijkowy komunikat `#search-toast` (`3.2 s`) oraz dyskretny pasek zasobów `#inventory-hud` w prawym dolnym rogu.
 
 Definicja ukończenia:
 - Gracz może przeszukać mebel i coś znaleźć.

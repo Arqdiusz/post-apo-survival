@@ -24,6 +24,8 @@
     </div>
   </div>
   <button id="entry-prompt" type="button" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>
+  <div id="search-toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/88 border border-[#c4b284]/45 rounded-sm pointer-events-none max-w-[90vw] truncate"></div>
+  <div id="inventory-hud" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 px-2.5 py-1 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm pointer-events-none">JEDZ 2 · WODA 2 · LEKI 1</div>
   <script type="module">
     import { WORLD_CONFIG, ChunkManager, updateCamera } from './js/world.js';
     import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './js/trees.js';
@@ -31,13 +33,14 @@
     import { createRanchBuildings, getBuildingColliders, getActiveEntryTrigger, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
     import { makeCircle, resolveCollision, renderWorldEntities } from './js/engine.js';
     import { createRanchProps, createRanchFence } from './js/ranchProps.js';
-    import { createLocationState, enterInterior, exitInterior, getInteriorExitTrigger, renderInterior, getFloorDimAlpha, INTERIOR_ZOOM, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
+    import { createInventory, formatInventorySummary } from './js/inventory.js';
+    import { createLocationState, enterInterior, exitInterior, getInteriorInteractionTrigger, searchInteriorFurniture, renderInterior, getFloorDimAlpha, INTERIOR_ZOOM, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.1.4';
+      const GAME_VERSION = 'v0.1.5';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -154,6 +157,9 @@
       const keys={up:false,down:false,left:false,right:false};
       const joystick={active:false,dx:0,dy:0,pointerId:null};
       const locationState = createLocationState(WORLD_CONFIG.seed);
+      const inventory = createInventory();
+      const SEARCH_TOAST_SEC = 3.2;
+      const toastState = { text: '', timer: 0 };
       function resolveWorldPos(nx, ny, r) { return resolveCollision(nx, ny, r, COLLIDERS); }
       function resolveActivePos(nx, ny, r) {
         if (locationState.mode === 'interior' && locationState.activeInterior) {
@@ -195,11 +201,32 @@
         baseCamCenterY: H / 2
       };
       const entryPromptBtn = document.getElementById('entry-prompt');
+      const searchToastEl = document.getElementById('search-toast');
+      const inventoryHudEl = document.getElementById('inventory-hud');
       function smoothstep(t) {
         const x = Math.max(0, Math.min(1, t));
         return x * x * (3 - 2 * x);
       }
       function lerp(a, b, t) { return a + (b - a) * t; }
+      function syncInventoryHud() {
+        if (inventoryHudEl) inventoryHudEl.textContent = formatInventorySummary(inventory);
+      }
+      function showSearchToast(message) {
+        toastState.text = message || '';
+        toastState.timer = message ? SEARCH_TOAST_SEC : 0;
+        if (!searchToastEl) return;
+        searchToastEl.textContent = toastState.text;
+        searchToastEl.classList.toggle('hidden', !toastState.text);
+      }
+      function updateSearchToast(dt) {
+        if (toastState.timer <= 0) return;
+        toastState.timer = Math.max(0, toastState.timer - dt);
+        if (toastState.timer <= 0 && searchToastEl) {
+          toastState.text = '';
+          searchToastEl.classList.add('hidden');
+        }
+      }
+      syncInventoryHud();
       function syncEntryPrompt() {
         if (!entryPromptBtn) return;
         const visible = entryState.activeTrigger !== null && entryState.transition === 'idle';
@@ -208,6 +235,18 @@
       }
       function startEntryTransition(trigger) {
         if (!trigger || entryState.transition !== 'idle') return;
+        if (trigger.action === 'search' && trigger.furniture) {
+          const result = searchInteriorFurniture(locationState, trigger.furniture.id, inventory);
+          if (result) {
+            syncInventoryHud();
+            showSearchToast(result.message);
+          }
+          entryState.activeTrigger = locationState.mode === 'interior'
+            ? getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y)
+            : null;
+          syncEntryPrompt();
+          return;
+        }
         if (trigger.action === 'enter' && trigger.building) {
           const house = trigger.building;
           const baseCam = updateCamera(family[0], WORLD_CONFIG);
@@ -229,6 +268,7 @@
         syncEntryPrompt();
       }
       function updateEntryState(dt) {
+        updateSearchToast(dt);
         if (entryState.transition === 'entering') {
           entryState.interiorBlend = Math.min(1, entryState.interiorBlend + dt / INTERIOR_TRANSITION_SEC);
           if (entryState.interiorBlend >= 1) {
@@ -247,7 +287,7 @@
           return;
         }
         if (locationState.mode === 'interior') {
-          entryState.activeTrigger = getInteriorExitTrigger(locationState.activeInterior, family[0].x, family[0].y);
+          entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
         } else {
           const extTrigger = getActiveEntryTrigger(RANCH_BUILDINGS, family[0].x, family[0].y);
           entryState.activeTrigger = extTrigger ? { ...extTrigger, action: 'enter' } : null;
@@ -345,12 +385,20 @@
           const interiorAlpha = ease <= 0.12 ? 0 : Math.min(1, (ease - 0.12) / 0.48);
           const interiorZoom = lerp(INTERIOR_ZOOM * 0.56, INTERIOR_ZOOM, ease);
           const interiorAngle = lerp(house.angle, INTERIOR_TARGET_ANGLE, ease);
+          const highlightedFurnitureId =
+            entryState.transition === 'idle' &&
+            entryState.activeTrigger &&
+            entryState.activeTrigger.action === 'search' &&
+            entryState.activeTrigger.furniture
+              ? entryState.activeTrigger.furniture.id
+              : null;
           renderInterior(bctx, interior, family, DEFAULT_FAMILY_VARIANT, drawCharacter, {
             centerX: W / 2,
             centerY: H / 2,
             angle: interiorAngle,
             zoom: interiorZoom,
-            alpha: interiorAlpha
+            alpha: interiorAlpha,
+            highlightedFurnitureId
           });
 
           for (const m of dustMotes) {

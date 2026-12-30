@@ -1,11 +1,14 @@
-// interiors.js — stan lokacji (exterior ↔ interior), deterministyczny seed domu
-// oraz wielokondygnacyjne wnętrze 5-pokojowego domu z lat 90. (Wariant C2: -3.5°, głębia 3D ~60°, pixel art 1:1).
+// interiors.js — stan lokacji (exterior ↔ interior), deterministyczny seed domu,
+// 6 deterministycznych wariantów 5-pokojowego domu z lat 90. (Wariant C2: -3.5°, głębia 3D ~60°, pixel art 1:1)
+// oraz interakcja przeszukiwania mebli (bez respawnu).
 // Separacja odpowiedzialności:
-// - State/Data: createLocationState(), hashLocationSeed(), mulberry32(), buildFloor0()
-// - Logic:      enterInterior(), exitInterior(), getInteriorExitTrigger(), getActiveFloor(), getFloorDimAlpha()
+// - State/Data: createLocationState(), hashLocationSeed(), mulberry32(), getVariantConfig(), buildFloor0()
+// - Logic:      enterInterior(), exitInterior(), validateInteriorReachability(), getInteriorExitTrigger(),
+//               getNearestSearchableFurniture(), getInteriorInteractionTrigger(), searchInteriorFurniture()
 // - Renderer:   renderInterior() (wyłącznie odczyt stanu)
 
-import { makeObb } from './engine.js';
+import { makeObb, resolveCollision } from './engine.js';
+import { addResource, rollFurnitureLoot } from './inventory.js';
 
 export const INTERIOR_VIEW_W = 960;
 export const INTERIOR_VIEW_H = 540;
@@ -28,6 +31,18 @@ const EXTERIOR_DEFAULT_ID = 'exterior:0,0';
 const EXIT_TRIGGER_LABEL = '[E] Wyjdź na zewnątrz';
 const PLANK_HEIGHT = 6;
 const TILE_SIZE = 8;
+const VALIDATOR_PLAYER_R = 1.5;
+const FURNITURE_SEARCH_RANGE = 15;
+
+// 6 ręcznie zatwierdzonych wariantów z INTERIORS_SPEC.md §3.2 (seed % 6)
+const INTERIOR_VARIANTS = Object.freeze([
+  Object.freeze({ id: 0, mirror: false, swapWings: false, furnitureSet: 0 }),
+  Object.freeze({ id: 1, mirror: true,  swapWings: false, furnitureSet: 0 }),
+  Object.freeze({ id: 2, mirror: false, swapWings: true,  furnitureSet: 1 }),
+  Object.freeze({ id: 3, mirror: true,  swapWings: true,  furnitureSet: 1 }),
+  Object.freeze({ id: 4, mirror: false, swapWings: false, furnitureSet: 2 }),
+  Object.freeze({ id: 5, mirror: true,  swapWings: true,  furnitureSet: 2 })
+]);
 
 // Przyciemnienie podwórza w tle zależnie od kondygnacji (kanon STYLE_GUIDE.md §5)
 const FLOOR_DIM_ALPHA = {
@@ -169,8 +184,22 @@ function buildWoodJoints(rooms, seed) {
   return joints;
 }
 
-/** Tworzy wpis mebla w formacie wspólnym pod T3 i przyszłe T5 (przeszukiwanie). */
-function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, searchedSet) {
+/** Zwraca konfigurację jednego z 6 deterministycznych wariantów wnętrza. */
+export function getVariantConfig(variantId) {
+  const idx = ((Math.floor(variantId) % INTERIOR_VARIANT_COUNT) + INTERIOR_VARIANT_COUNT) % INTERIOR_VARIANT_COUNT;
+  return INTERIOR_VARIANTS[idx];
+}
+
+/** Odbija współrzędną X prostokąta o szerokości `itemW` względem pionowej osi symetrii domu. */
+function mirrorX(x, itemW) {
+  return INTERIOR_W - (x + itemW);
+}
+
+/** Tworzy wpis mebla z deterministycznym lootem (T4/T5). */
+function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, searchedSet, locationId, worldSeed) {
+  const loot = searchable
+    ? rollFurnitureLoot(roomId, id, hashLocationSeed(`${locationId}:${id}`, worldSeed))
+    : null;
   return {
     id,
     roomId,
@@ -183,12 +212,39 @@ function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, s
     faceH,
     sortY: y + h,
     searchable,
-    searched: searchedSet.has(id)
+    searched: searchable ? searchedSet.has(id) : false,
+    loot
   };
 }
 
-/** Buduje parter (`floor: 0`) 5-pokojowego domu wiejskiego z lat 90. + centralny Hall (głębia 3D ~60°). */
-function buildFloor0(record) {
+/** Wyznacza subtelną paletę akcentów wnętrza (dywany, obicia, plakaty) dla danego zestawu i seeda. */
+function buildInteriorTheme(furnitureSet, seed) {
+  const rnd = mulberry32(seed ^ 0x9E3779B9);
+  const rugPalettes = [
+    ['#754b36', '#8a5a42', '#a88462', '#6b4230'], // rdzawy (klasyczny)
+    ['#545a45', '#676e54', '#8e9678', '#454a39'], // wyblakła oliwka
+    ['#4b5759', '#5c6b6e', '#849496', '#3d474a']  // przygaszony błękit/stal
+  ];
+  const sofaPalettes = [
+    { base: '#4b4e38', back: '#5e6247', backHi: '#6f7355', cushion: '#787d5d', cushionHi: '#878c6a', front: '#565940', plinth: '#3f422f', arm: '#62664a', armFront: '#4d503a' },
+    { base: '#574837', back: '#6b5943', backHi: '#7d6950', cushion: '#877256', cushionHi: '#968062', front: '#61503c', plinth: '#45392a', arm: '#705d47', armFront: '#574736' },
+    { base: '#593e32', back: '#6e4d3e', backHi: '#7f5a49', cushion: '#8a6350', cushionHi: '#99715d', front: '#634638', plinth: '#473127', arm: '#735141', armFront: '#593e32' }
+  ];
+  const quiltColors = ['#6f7355', '#5d6d70', '#7a5643'];
+  const posterVariant = (furnitureSet + Math.floor(rnd() * 3)) % 3;
+  return {
+    rugSalon: rugPalettes[furnitureSet % rugPalettes.length],
+    sofa: sofaPalettes[furnitureSet % sofaPalettes.length],
+    quilt: quiltColors[furnitureSet % quiltColors.length],
+    posterVariant
+  };
+}
+
+/**
+ * Buduje geometrię, meble, dekoracje i kolidery parteru (`floor: 0`) dla wskazanego wariantu (`0..5`).
+ * Wszystkie 5 pokoi + Hall pozostają połączone przez stałe porty drzwiowe D1..D5.
+ */
+function buildFloor0ForVariant(record, worldSeed, variantId) {
   const w = INTERIOR_W;
   const h = INTERIOR_H;
   const t = WALL_THICKNESS;
@@ -200,97 +256,245 @@ function buildFloor0(record) {
   const doorX = Math.floor((w - ENTRY_DOOR_W) / 2); // 152
   const doorY = h - t;                              // 208
   const searchedSet = new Set(record.searched || []);
+  const variant = getVariantConfig(variantId);
+  const { mirror, swapWings, furnitureSet } = variant;
+  const locationId = record.locationId;
+  const theme = buildInteriorTheme(furnitureSet, record.seed);
 
-  // 5 pokoi + centralny Hall (wszystkie pokoje otwierają się bezpośrednio na Hall)
-  // Kolumny: lewa 4..128 (124), środek 132..196 (64), prawa 200..324 (124)
+  const addF = (list, id, roomId, kind, label, x, y, fw, fh, faceH, searchable) => {
+    list.push(makeFurniture(id, roomId, kind, label, x, y, fw, fh, faceH, searchable, searchedSet, locationId, worldSeed));
+  };
+
+  // Przypisanie funkcji pokoi w skrzydłach (przed lustrzanym odbiciem)
+  // Bazowo: lewo-góra Salon, lewo-dół Kuchnia, prawo-góra Sypialnia, prawo-dół Pokój dziecka.
+  // Przy swapWings: zamiana pionowa w obu skrzydłach (Kuchnia na górze z oknem, Salon na dole; Pokój dziecka na górze, Sypialnia na dole).
+  const leftTopSlot    = { x: 4,   y: 4,   w: 124, h: 104, northFaceH: NORTH_WALL_FACE_H,  isTop: true };
+  const leftBotSlot    = { x: 4,   y: 112, w: 124, h: 96,  northFaceH: INNER_NORTH_FACE_H, isTop: false };
+  const rightTopSlot   = { x: 200, y: 4,   w: 124, h: 104, northFaceH: NORTH_WALL_FACE_H,  isTop: true };
+  const rightBotSlot   = { x: 200, y: 112, w: 124, h: 96,  northFaceH: INNER_NORTH_FACE_H, isTop: false };
+
+  const salonSlot   = swapWings ? leftBotSlot  : leftTopSlot;
+  const kitchenSlot = swapWings ? leftTopSlot  : leftBotSlot;
+  const masterSlot  = swapWings ? rightBotSlot : rightTopSlot;
+  const childSlot   = swapWings ? rightTopSlot : rightBotSlot;
+
   const rooms = [
-    { id: 'salon',          name: 'Salon',              x: 4,   y: 4,   w: 124, h: 104, floorType: 'wood',     wallStyle: 'plaster', northFaceH: NORTH_WALL_FACE_H },
-    { id: 'kitchen',        name: 'Kuchnia',            x: 4,   y: 112, w: 124, h: 96,  floorType: 'linoleum', wallStyle: 'kitchen', northFaceH: INNER_NORTH_FACE_H },
-    { id: 'bathroom',       name: 'Łazienka',           x: 132, y: 4,   w: 64,  h: 58,  floorType: 'tile',     wallStyle: 'bath',    northFaceH: NORTH_WALL_FACE_H },
-    { id: 'hall',           name: 'Hall',               x: 132, y: 66,  w: 64,  h: 142, floorType: 'wood',     wallStyle: 'plaster', northFaceH: INNER_NORTH_FACE_H },
-    { id: 'master_bedroom', name: 'Sypialnia rodziców', x: 200, y: 4,   w: 124, h: 104, floorType: 'wood',     wallStyle: 'plaster', northFaceH: NORTH_WALL_FACE_H },
-    { id: 'child_room',     name: 'Pokój dziecka',      x: 200, y: 112, w: 124, h: 96,  floorType: 'wood',     wallStyle: 'plaster', northFaceH: INNER_NORTH_FACE_H }
+    { id: 'salon',          name: 'Salon',              ...salonSlot,   floorType: 'wood',     wallStyle: 'plaster' },
+    { id: 'kitchen',        name: 'Kuchnia',            ...kitchenSlot, floorType: 'linoleum', wallStyle: 'kitchen' },
+    { id: 'bathroom',       name: 'Łazienka',           x: 132, y: 4,   w: 64,  h: 58,  floorType: 'tile', wallStyle: 'bath',    northFaceH: NORTH_WALL_FACE_H },
+    { id: 'hall',           name: 'Hall',               x: 132, y: 66,  w: 64,  h: 142, floorType: 'wood', wallStyle: 'plaster', northFaceH: INNER_NORTH_FACE_H },
+    { id: 'master_bedroom', name: 'Sypialnia rodziców', ...masterSlot,  floorType: 'wood',     wallStyle: 'plaster' },
+    { id: 'child_room',     name: 'Pokój dziecka',      ...childSlot,   floorType: 'wood',     wallStyle: 'plaster' }
   ];
 
-  // Otwory drzwiowe (wewnętrzne 20 px, zewnętrzne 24 px)
-  const doors = [
-    { id: 'D1', orientation: 'vertical',   x: 128, y: 85,  w: 4,  h: 20, rooms: ['salon', 'hall'] },
-    { id: 'D2', orientation: 'vertical',   x: 128, y: 152, w: 4,  h: 20, rooms: ['kitchen', 'hall'] },
-    { id: 'D3', orientation: 'vertical',   x: 196, y: 85,  w: 4,  h: 20, rooms: ['hall', 'master_bedroom'] },
-    { id: 'D4', orientation: 'vertical',   x: 196, y: 152, w: 4,  h: 20, rooms: ['hall', 'child_room'] },
-    { id: 'D5', orientation: 'horizontal', x: 154, y: 62,  w: 20, h: 4,  rooms: ['bathroom', 'hall'] }
-  ];
-
-  // Okna na północnej ścianie zewnętrznej (rama, podział szyb, parapet, skośna smuga światła)
+  // Okna na północnej ścianie zewnętrznej (w bazowej orientacji przed mirror)
   const windows = [
     { x: 46,  y: 7, w: 32, h: 12, beamLen: 46, floorY: 24, roomYMax: 106 },
     { x: 136, y: 8, w: 14, h: 10, beamLen: 22, floorY: 24, roomYMax: 60 },
     { x: 224, y: 7, w: 32, h: 12, beamLen: 46, floorY: 24, roomYMax: 106 }
   ];
 
-  // Detale na wysokich ścianach północnych (klimat lat 90. i głębia 3D)
   const wallDecors = [
-    { kind: 'picture',         x: 92,  y: 7,   w: 18, h: 12 }, // ramka ze zdjęciem/obrazkiem w salonie
-    { kind: 'kitchen_cabinet', x: 32,  y: 114, w: 26, h: 11 }, // wisząca szafka kuchenna (lewa)
-    { kind: 'kitchen_cabinet', x: 62,  y: 114, w: 28, h: 11 }, // wisząca szafka kuchenna (prawa)
-    { kind: 'mirror',          x: 155, y: 7,   w: 14, h: 12 }, // lustro z ramą nad umywalką w łazience
-    { kind: 'coat_rack',       x: 136, y: 72,  w: 14, h: 6  }, // wieszak ścienny w hallu
-    { kind: 'barometer',       x: 179, y: 69,  w: 11, h: 11 }, // okrągły barometr / zegar ścienny w hallu
-    { kind: 'poster',          x: 236, y: 114, w: 22, h: 12 }  // plakat w pokoju dziecka
+    { kind: 'mirror',    x: 155, y: 7,  w: 14, h: 12 },
+    { kind: 'coat_rack', x: 136, y: 72, w: 14, h: 6 },
+    { kind: 'barometer', x: 179, y: 69, w: 11, h: 11 }
   ];
 
-  // Płaskie elementy podłogowe bez kolizji (dywany, chodnik, wycieraczka, właz do piwnicy)
   const floorProps = [
-    { kind: 'rug_salon',    x: 32,  y: 48,  w: 56, h: 36 },
-    { kind: 'rug_master',   x: 214, y: 58,  w: 48, h: 30 },
-    { kind: 'rug_child',    x: 224, y: 162, w: 42, h: 22 },
-    { kind: 'hall_runner',  x: 155, y: 96,  w: 18, h: 90 },
-    { kind: 'doormat',      x: 152, y: 198, w: 24, h: 8  },
-    { kind: 'cellar_hatch', x: 92,  y: 182, w: 24, h: 18 } // wizualny właz do piwnicy (pod przyszły floor: -1)
+    { kind: 'hall_runner', x: 155, y: 96,  w: 18, h: 90 },
+    { kind: 'doormat',     x: 152, y: 198, w: 24, h: 8 }
   ];
 
-  // Katalog mebli z lat 90. (pełniejsze bryły 3D: większa przednia ścianka 6–9 px + detale + kolizje)
-  const furniture = [
-    // SALON
-    makeFurniture('salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  10, 24, 66, 19, 9, true,  searchedSet),
-    makeFurniture('salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', 84, 24, 24, 18, 8, false, searchedSet),
-    makeFurniture('salon_armchair',  'salon', 'armchair',     'Fotel',         10, 52, 20, 20, 6, false, searchedSet),
-    makeFurniture('salon_table',     'salon', 'coffee_table', 'Ława',          42, 56, 32, 16, 5, false, searchedSet),
-    makeFurniture('salon_sofa',      'salon', 'sofa',         'Sofa',          34, 80, 50, 22, 7, true,  searchedSet),
+  const furniture = [];
 
-    // KUCHNIA
-    makeFurniture('kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       10, 128, 17, 20, 9, true,  searchedSet),
-    makeFurniture('kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      31, 130, 22, 18, 7, true,  searchedSet),
-    makeFurniture('kitchen_sink',     'kitchen', 'sink',           'Zlew',          55, 130, 22, 17, 6, true,  searchedSet),
-    makeFurniture('kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       80, 129, 32, 18, 8, true,  searchedSet),
-    makeFurniture('kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', 26, 168, 38, 24, 7, true,  searchedSet),
-    makeFurniture('kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       14, 174, 10, 12, 4, false, searchedSet),
-    makeFurniture('kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       66, 174, 10, 12, 4, false, searchedSet),
+  // --- SALON ---
+  {
+    const s = salonSlot;
+    const fy = s.y + s.northFaceH;
+    const botY = s.y + s.h;
+    const sofaY = botY - (s.isTop ? 28 : 25);
+    const midTableY = s.isTop ? fy + 32 : fy + 26;
+    const midChairY = s.isTop ? fy + 28 : fy + 24;
 
-    // ŁAZIENKA
-    makeFurniture('bath_tub',    'bathroom', 'bathtub',     'Wanna',    133, 26, 17, 33, 6, true,  searchedSet),
-    makeFurniture('bath_sink',   'bathroom', 'bath_sink',   'Umywalka', 155, 24, 14, 13, 5, true,  searchedSet),
-    makeFurniture('bath_toilet', 'bathroom', 'toilet',      'Toaleta',  179, 24, 13, 15, 5, false, searchedSet),
-    makeFurniture('bath_shelf',  'bathroom', 'towel_shelf', 'Półka',    183, 44, 11, 15, 5, true,  searchedSet),
+    if (s.isTop) {
+      wallDecors.push({ kind: 'picture', x: s.x + 88, y: s.y + 3, w: 18, h: 12 });
+    } else {
+      wallDecors.push({ kind: 'picture', x: s.x + 44, y: s.y + 3, w: 18, h: 12 });
+    }
 
-    // SYPIALNIA RODZICÓW
-    makeFurniture('master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            205, 22, 42, 20, 9, true, searchedSet),
-    makeFurniture('master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     253, 24, 16, 16, 6, true, searchedSet),
-    makeFurniture('master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', 273, 23, 44, 52, 8, true, searchedSet),
-    makeFurniture('master_dresser',    'master_bedroom', 'dresser',    'Komoda',           276, 86, 40, 18, 8, true, searchedSet),
+    if (furnitureSet === 0) {
+      floorProps.push({ kind: 'rug_salon', x: s.x + 28, y: s.isTop ? fy + 24 : fy + 20, w: 56, h: 36 });
+      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 6,  fy,        66, 19, 9, true);
+      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 80, fy,        24, 18, 8, false);
+      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 6,  midChairY, 20, 20, 6, false);
+      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 38, midTableY, 32, 16, 5, false);
+      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 30, sofaY,     50, 22, 7, true);
+    } else if (furnitureSet === 1) {
+      floorProps.push({ kind: 'rug_salon', x: s.x + 32, y: s.isTop ? fy + 24 : fy + 20, w: 54, h: 36 });
+      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 6,  fy,        24, 18, 8, false);
+      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 36, fy,        66, 19, 9, true);
+      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 6,  botY - 26, 20, 20, 6, false);
+      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 42, midTableY, 32, 16, 5, false);
+      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 34, sofaY,     50, 22, 7, true);
+    } else {
+      floorProps.push({ kind: 'rug_salon', x: s.x + 20, y: s.isTop ? fy + 24 : fy + 20, w: 54, h: 36 });
+      addF(furniture, 'salon_wall_unit', 'salon', 'wall_unit',    'Meblościanka',  s.x + 8,  fy,        66, 19, 9, true);
+      addF(furniture, 'salon_tv_crt',    'salon', 'tv_crt',       'Telewizor CRT', s.x + 80, fy,        24, 18, 8, false);
+      addF(furniture, 'salon_table',     'salon', 'coffee_table', 'Ława',          s.x + 30, midTableY, 32, 16, 5, false);
+      addF(furniture, 'salon_armchair',  'salon', 'armchair',     'Fotel',         s.x + 76, midChairY, 20, 20, 6, false);
+      addF(furniture, 'salon_sofa',      'salon', 'sofa',         'Sofa',          s.x + 22, sofaY,     50, 22, 7, true);
+    }
+  }
 
-    // POKÓJ DZIECKA
-    makeFurniture('child_shelf',     'child_room', 'bookshelf', 'Półka',                204, 129, 26, 16, 7, true,  searchedSet),
-    makeFurniture('child_desk',      'child_room', 'desk',      'Biurko',               234, 130, 34, 18, 7, true,  searchedSet),
-    makeFurniture('child_chair',     'child_room', 'chair',     'Krzesło',              246, 150, 10, 11, 4, false, searchedSet),
-    makeFurniture('child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        288, 130, 28, 52, 7, true,  searchedSet),
-    makeFurniture('child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', 232, 188, 26, 16, 7, true,  searchedSet)
+  // --- KUCHNIA ---
+  {
+    const k = kitchenSlot;
+    const fy = k.y + k.northFaceH;
+    const botY = k.y + k.h;
+    const tableY = botY - 40;
+
+    if (k.isTop) {
+      // Okno na północy (x = 46..78): wiszące szafki po bokach okna
+      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 8,  y: k.y + 4, w: 26, h: 11 });
+      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 80, y: k.y + 4, w: 28, h: 11 });
+      floorProps.push({ kind: 'cellar_hatch', x: k.x + 82, y: fy + 28, w: 24, h: 18 });
+    } else {
+      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 28, y: k.y + 2, w: 26, h: 11 });
+      wallDecors.push({ kind: 'kitchen_cabinet', x: k.x + 58, y: k.y + 2, w: 28, h: 11 });
+      floorProps.push({ kind: 'cellar_hatch', x: k.x + 88, y: botY - 26, w: 24, h: 18 });
+    }
+
+    if (furnitureSet === 0) {
+      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 6,  fy - 2,     17, 20, 9, true);
+      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 27, fy,         22, 18, 7, true);
+      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 51, fy,         22, 17, 6, true);
+      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 76, fy - 1,     32, 18, 8, true);
+      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 22, tableY,     38, 24, 7, true);
+      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 10, tableY + 6, 10, 12, 4, false);
+      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 62, tableY + 6, 10, 12, 4, false);
+    } else if (furnitureSet === 1) {
+      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 6,  fy - 1,     32, 18, 8, true);
+      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 42, fy,         22, 17, 6, true);
+      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 68, fy,         22, 18, 7, true);
+      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 93, fy - 2,     17, 20, 9, true);
+      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 28, tableY,     38, 24, 7, true);
+      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 16, tableY + 6, 10, 12, 4, false);
+      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 68, tableY + 6, 10, 12, 4, false);
+    } else {
+      addF(furniture, 'kitchen_fridge',   'kitchen', 'fridge',         'Lodówka',       k.x + 6,  fy - 2,      17, 20, 9, true);
+      addF(furniture, 'kitchen_sink',     'kitchen', 'sink',           'Zlew',          k.x + 27, fy,          22, 17, 6, true);
+      addF(furniture, 'kitchen_stove',    'kitchen', 'stove',          'Kuchenka',      k.x + 53, fy,          22, 18, 7, true);
+      addF(furniture, 'kitchen_cupboard', 'kitchen', 'cupboard',       'Kredens',       k.x + 79, fy - 1,      32, 18, 8, true);
+      addF(furniture, 'kitchen_table',    'kitchen', 'oilcloth_table', 'Stół z ceratą', k.x + 22, tableY,      38, 24, 7, true);
+      addF(furniture, 'kitchen_chair_l',  'kitchen', 'chair',          'Krzesło',       k.x + 10, tableY + 6,  10, 12, 4, false);
+      addF(furniture, 'kitchen_chair_r',  'kitchen', 'chair',          'Krzesło',       k.x + 62, tableY + 6,  10, 12, 4, false);
+      addF(furniture, 'kitchen_chair_b',  'kitchen', 'chair',          'Krzesło',       k.x + 36, tableY + 25, 10, 11, 4, false);
+    }
+  }
+
+  // --- ŁAZIENKA ---
+  {
+    const sinkX = furnitureSet === 1 ? 154 : 155;
+    const toiletX = furnitureSet === 1 ? 178 : 179;
+    addF(furniture, 'bath_tub',    'bathroom', 'bathtub',     'Wanna',    133,     26, 17, 33, 6, true);
+    addF(furniture, 'bath_sink',   'bathroom', 'bath_sink',   'Umywalka', sinkX,   24, 14, 13, 5, true);
+    addF(furniture, 'bath_toilet', 'bathroom', 'toilet',      'Toaleta',  toiletX, 24, 13, 15, 5, false);
+    addF(furniture, 'bath_shelf',  'bathroom', 'towel_shelf', 'Półka',    183,     44, 11, 15, 5, true);
+  }
+
+  // --- SYPIALNIA RODZICÓW ---
+  {
+    const m = masterSlot;
+    const fy = m.y + m.northFaceH;
+    const botY = m.y + m.h;
+    const bedH = m.isTop ? 52 : 46;
+
+    if (furnitureSet === 0) {
+      floorProps.push({ kind: 'rug_master', x: m.x + 14, y: fy + 34, w: 48, h: 30 });
+      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 5,  fy - 2,    42, 20,   9, true);
+      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 53, fy,        16, 16,   6, true);
+      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 73, fy - 1,    44, bedH, 8, true);
+      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 76, botY - 22, 40, 18,   8, true);
+    } else if (furnitureSet === 1) {
+      floorProps.push({ kind: 'rug_master', x: m.x + 14, y: fy + 28, w: 40, h: 28 });
+      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 36, fy,        16, 16,   6, true);
+      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 56, fy - 1,    44, bedH, 8, true);
+      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 28, botY - 21, 38, 18,   8, true);
+      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 74, botY - 22, 42, 20,   9, true);
+    } else {
+      floorProps.push({ kind: 'rug_master', x: m.x + 16, y: fy + 32, w: 46, h: 28 });
+      addF(furniture, 'master_wardrobe',   'master_bedroom', 'wardrobe',   'Szafa',            m.x + 5,  fy - 2,             42, 20,        9, true);
+      addF(furniture, 'master_dresser',    'master_bedroom', 'dresser',    'Komoda',           m.x + 52, fy,                 36, 18,        8, true);
+      addF(furniture, 'master_nightstand', 'master_bedroom', 'nightstand', 'Stolik nocny',     m.x + 96, fy,                 16, 16,        6, true);
+      addF(furniture, 'master_bed',        'master_bedroom', 'double_bed', 'Łóżko małżeńskie', m.x + 74, botY - (bedH + 2),  44, bedH - 2,  8, true);
+    }
+  }
+
+  // --- POKÓJ DZIECKA ---
+  {
+    const c = childSlot;
+    const fy = c.y + c.northFaceH;
+    const botY = c.y + c.h;
+
+    if (c.isTop) {
+      wallDecors.push({ kind: 'poster', x: c.x + 80, y: c.y + 3, w: 22, h: 12 });
+    } else {
+      wallDecors.push({ kind: 'poster', x: c.x + 36, y: c.y + 2, w: 22, h: 12 });
+    }
+
+    if (furnitureSet === 0) {
+      floorProps.push({ kind: 'rug_child', x: c.x + 24, y: fy + 32, w: 42, h: 22 });
+      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 4,  fy - 1,    26, 16, 7, true);
+      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 34, fy,        34, 18, 7, true);
+      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 46, fy + 20,   10, 11, 4, false);
+      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 88, fy,        28, 52, 7, true);
+      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 32, botY - 20, 26, 16, 7, true);
+    } else if (furnitureSet === 1) {
+      floorProps.push({ kind: 'rug_child', x: c.x + 30, y: fy + 32, w: 42, h: 22 });
+      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 8,  fy,        34, 18, 7, true);
+      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 20, fy + 20,   10, 11, 4, false);
+      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 48, fy - 1,    26, 16, 7, true);
+      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 88, fy,        28, 52, 7, true);
+      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 48, botY - 20, 26, 16, 7, true);
+    } else {
+      floorProps.push({ kind: 'rug_child', x: c.x + 22, y: fy + 32, w: 42, h: 22 });
+      addF(furniture, 'child_desk',      'child_room', 'desk',      'Biurko',               c.x + 22, fy,        34, 18, 7, true);
+      addF(furniture, 'child_chair',     'child_room', 'chair',     'Krzesło',              c.x + 34, fy + 20,   10, 11, 4, false);
+      addF(furniture, 'child_toy_chest', 'child_room', 'toy_chest', 'Skrzynia z zabawkami', c.x + 60, fy + 1,    24, 16, 7, true);
+      addF(furniture, 'child_bed',       'child_room', 'child_bed', 'Łóżko dziecka',        c.x + 88, fy + 1,    28, 52, 7, true);
+      addF(furniture, 'child_shelf',     'child_room', 'bookshelf', 'Półka',                c.x + 34, botY - 19, 28, 16, 7, true);
+    }
+  }
+
+  // Lustrzane odbicie względem osi pionowej domu (x = INTERIOR_W / 2 = 164)
+  if (mirror) {
+    for (let i = 0; i < rooms.length; i++) rooms[i].x = mirrorX(rooms[i].x, rooms[i].w);
+    for (let i = 0; i < windows.length; i++) windows[i].x = mirrorX(windows[i].x, windows[i].w);
+    for (let i = 0; i < wallDecors.length; i++) wallDecors[i].x = mirrorX(wallDecors[i].x, wallDecors[i].w);
+    for (let i = 0; i < floorProps.length; i++) floorProps[i].x = mirrorX(floorProps[i].x, floorProps[i].w);
+    for (let i = 0; i < furniture.length; i++) furniture[i].x = mirrorX(furniture[i].x, furniture[i].w);
+  }
+
+  // Otwory drzwiowe (stałe symetryczne porty D1..D5 — nazwy połączonych pokoi wyznaczane dynamicznie)
+  const roomAt = (px, py) => {
+    for (let i = 0; i < rooms.length; i++) {
+      const r = rooms[i];
+      if (px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h) return r.id;
+    }
+    return 'hall';
+  };
+  const doors = [
+    { id: 'D1', orientation: 'vertical',   x: 128, y: 85,  w: 4,  h: 20, rooms: [roomAt(120, 95),  'hall'] },
+    { id: 'D2', orientation: 'vertical',   x: 128, y: 152, w: 4,  h: 20, rooms: [roomAt(120, 162), 'hall'] },
+    { id: 'D3', orientation: 'vertical',   x: 196, y: 85,  w: 4,  h: 20, rooms: ['hall', roomAt(208, 95)] },
+    { id: 'D4', orientation: 'vertical',   x: 196, y: 152, w: 4,  h: 20, rooms: ['hall', roomAt(208, 162)] },
+    { id: 'D5', orientation: 'horizontal', x: 154, y: 62,  w: 20, h: 4,  rooms: ['bathroom', 'hall'] }
   ];
 
   // Szczelne kolidery ścian zewnętrznych, działowych (z otworami drzwiowymi) oraz mebli
   const guard = 12;
   const colliders = [
-    // Ściany zewnętrzne (północna obejmuje korona 4 px + lico 20 px do y=23, 1 px bufor przy listwie)
+    // Ściany zewnętrzne (północna obejmuje koronę 4 px + lico 20 px do y=23, 1 px bufor przy listwie)
     makeWallCollider(-guard, -guard, w + guard, 23),
     makeWallCollider(-guard, -guard, innerX, h + guard),
     makeWallCollider(w - t, -guard, w + guard, h + guard),
@@ -328,6 +532,9 @@ function buildFloor0(record) {
 
   return {
     level: 0,
+    variantId: variant.id,
+    variant,
+    theme,
     dimAlpha: getFloorDimAlpha(0),
     w,
     h,
@@ -358,14 +565,120 @@ function buildFloor0(record) {
   };
 }
 
+/**
+ * Walidator przechodniości wnętrza (BFS / flood fill na siatce `step` px z promieniem gracza `PLAYER_R = 1.5`).
+ * Sprawdza, czy ze spawnu w Hallu można dojść do wszystkich 5 pokoi + Hallu oraz czy nie ma przecieku przez ściany.
+ */
+export function validateInteriorReachability(floor, step = 4) {
+  if (!floor || !floor.colliders || !floor.rooms || !floor.spawn) {
+    return { ok: false, reachableRooms: [], missingRooms: [], leaked: true };
+  }
+
+  const cols = Math.floor(floor.w / step) + 1;
+  const rows = Math.floor(floor.h / step) + 1;
+  const visited = new Uint8Array(cols * rows);
+
+  const isFree = (gx, gy) => {
+    const res = resolveCollision(gx, gy, VALIDATOR_PLAYER_R, floor.colliders);
+    return Math.abs(res.x - gx) < 0.05 && Math.abs(res.y - gy) < 0.05;
+  };
+
+  const startCol = Math.round(floor.spawn.x / step);
+  const startRow = Math.round(floor.spawn.y / step);
+  if (startCol < 0 || startCol >= cols || startRow < 0 || startRow >= rows) {
+    return { ok: false, reachableRooms: [], missingRooms: floor.rooms.map(r => r.id), leaked: true };
+  }
+
+  const queue = [];
+  if (isFree(startCol * step, startRow * step)) {
+    visited[startRow * cols + startCol] = 1;
+    queue.push(startCol, startRow);
+  }
+
+  const roomHits = new Map();
+  let leaked = false;
+  let head = 0;
+
+  while (head < queue.length) {
+    const cx = queue[head++];
+    const cy = queue[head++];
+    const wx = cx * step;
+    const wy = cy * step;
+
+    // Detekcja przecieku poza obrys murów zewnętrznych
+    const inEntryThreshold = wx >= floor.door.x && wx <= floor.door.x + floor.door.w && wy >= floor.door.y && wy <= floor.h - 3;
+    const outsideBounds =
+      wx < floor.innerX ||
+      wx > floor.w - floor.wallThickness ||
+      wy < floor.innerY ||
+      (wy > floor.h - floor.wallThickness && !inEntryThreshold);
+    if (outsideBounds) {
+      leaked = true;
+    }
+
+    // Zliczanie osiągniętych pokoi
+    for (let i = 0; i < floor.rooms.length; i++) {
+      const r = floor.rooms[i];
+      if (wx >= r.x + 2 && wx <= r.x + r.w - 2 && wy >= r.y + r.northFaceH + 2 && wy <= r.y + r.h - 2) {
+        roomHits.set(r.id, (roomHits.get(r.id) || 0) + 1);
+        break;
+      }
+    }
+
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let d = 0; d < 4; d++) {
+      const nx = cx + dirs[d][0];
+      const ny = cy + dirs[d][1];
+      if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) {
+        leaked = true;
+        continue;
+      }
+      const idx = ny * cols + nx;
+      if (visited[idx]) continue;
+      if (isFree(nx * step, ny * step)) {
+        visited[idx] = 1;
+        queue.push(nx, ny);
+      }
+    }
+  }
+
+  const reachableRooms = [];
+  const missingRooms = [];
+  for (let i = 0; i < floor.rooms.length; i++) {
+    const id = floor.rooms[i].id;
+    if ((roomHits.get(id) || 0) > 0) reachableRooms.push(id);
+    else missingRooms.push(id);
+  }
+
+  return {
+    ok: !leaked && missingRooms.length === 0,
+    reachableRooms,
+    missingRooms,
+    leaked
+  };
+}
+
+/**
+ * Buduje parter (`floor: 0`) z gwarancją przechodniości BFS.
+ * Jeśli wygenerowany wariant nie przechodzi walidacji, bezpiecznie cofa się do bazowego wariantu `0`.
+ */
+function buildFloor0(record, worldSeed) {
+  const candidate = buildFloor0ForVariant(record, worldSeed, record.variantId);
+  const check = validateInteriorReachability(candidate, 4);
+  if (check.ok || record.variantId === 0) {
+    return candidate;
+  }
+  return buildFloor0ForVariant(record, worldSeed, 0);
+}
+
 /** Buduje obiekt aktywnego wnętrza (struktura wielokondygnacyjna gotowa na -1/0/1/2). */
-function buildActiveInterior(record, buildingId, angle = INTERIOR_TARGET_ANGLE) {
-  const floor0 = buildFloor0(record);
+function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TARGET_ANGLE) {
+  const floor0 = buildFloor0(record, worldSeed);
   return {
     buildingId,
     locationId: record.locationId,
     seed: record.seed,
-    variantId: record.variantId,
+    variantId: floor0.variantId,
     label: 'DOM GŁÓWNY',
     angle,
     currentFloor: 0,
@@ -402,7 +715,7 @@ export function enterInterior(locationState, buildingId, returnX, returnY, angle
   const record = locationState.visited[locationId];
   locationState.returnPos = { x: returnX, y: returnY };
   locationState.locationId = locationId;
-  locationState.activeInterior = buildActiveInterior(record, buildingId, angle);
+  locationState.activeInterior = buildActiveInterior(record, buildingId, locationState.worldSeed, angle);
   locationState.mode = 'interior';
 
   return locationState.activeInterior;
@@ -433,6 +746,85 @@ export function getInteriorExitTrigger(interior, px, py) {
     return { action: 'exit', label: EXIT_TRIGGER_LABEL };
   }
   return null;
+}
+
+/**
+ * Zwraca najbliższy nieprzeszukany mebel (`searchable && !searched`) w promieniu `maxDist` px
+ * od punktu `(px, py)` lidera rodziny.
+ */
+export function getNearestSearchableFurniture(floor, px, py, maxDist = FURNITURE_SEARCH_RANGE) {
+  if (!floor || !floor.furniture) return null;
+  let best = null;
+  let bestDist = maxDist;
+  for (let i = 0; i < floor.furniture.length; i++) {
+    const f = floor.furniture[i];
+    if (!f.searchable || f.searched) continue;
+    const clampedX = Math.max(f.x, Math.min(px, f.x + f.w));
+    const clampedY = Math.max(f.y, Math.min(py, f.y + f.h));
+    const dist = Math.hypot(px - clampedX, py - clampedY);
+    if (dist <= bestDist) {
+      bestDist = dist;
+      best = f;
+    }
+  }
+  return best;
+}
+
+/**
+ * Zwraca aktywną interakcję we wnętrzu dla pozycji lidera:
+ * priorytet 1 — wyjście z domu (`exitZone`), priorytet 2 — najbliższy nieprzeszukany mebel.
+ */
+export function getInteriorInteractionTrigger(interior, px, py) {
+  const exitTrigger = getInteriorExitTrigger(interior, px, py);
+  if (exitTrigger) return exitTrigger;
+
+  const floor = getActiveFloor(interior);
+  const item = getNearestSearchableFurniture(floor, px, py, FURNITURE_SEARCH_RANGE);
+  if (!item) return null;
+  return {
+    action: 'search',
+    furniture: item,
+    label: `[E] Przeszukaj: ${item.label}`
+  };
+}
+
+/**
+ * Przeszukuje wskazany mebel w aktywnym wnętrzu, trwale zapisuje jego `id` w `visited[locationId].searched`
+ * (zero respawnu) i dodaje znaleziony zasób do ekwipunku rodziny.
+ */
+export function searchInteriorFurniture(locationState, furnitureId, inventory) {
+  if (!locationState || locationState.mode !== 'interior' || !locationState.activeInterior) {
+    return null;
+  }
+  const interior = locationState.activeInterior;
+  const floor = getActiveFloor(interior);
+  if (!floor || !floor.furniture) return null;
+
+  let item = null;
+  for (let i = 0; i < floor.furniture.length; i++) {
+    if (floor.furniture[i].id === furnitureId) {
+      item = floor.furniture[i];
+      break;
+    }
+  }
+  if (!item || !item.searchable || item.searched) return null;
+
+  item.searched = true;
+  const record = locationState.visited[interior.locationId];
+  if (record && Array.isArray(record.searched) && !record.searched.includes(item.id)) {
+    record.searched.push(item.id);
+  }
+
+  const loot = item.loot || { empty: true, flavor: 'nic przydatnego.' };
+  if (!loot.empty && loot.resource && loot.amount > 0 && inventory) {
+    addResource(inventory, loot.resource, loot.amount);
+  }
+
+  return {
+    item,
+    loot,
+    message: `${item.label}: ${loot.flavor}`
+  };
 }
 
 // ============================================================================
@@ -756,22 +1148,43 @@ function drawNorthInnerWalls(ctx, floor) {
       ctx.fillRect(d.x + 6, d.y + 2, 1, 2);
       ctx.fillRect(d.x + 11, d.y + 2, 1, 2);
     } else if (d.kind === 'poster') {
-      // Pokój dziecka: wyraźny plakat z lat 90. (góry / niebo / rakieta)
+      // Pokój dziecka: plakat z lat 90. (3 warianty tematyczne z floor.theme.posterVariant)
+      const pv = floor.theme ? floor.theme.posterVariant : 0;
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.fillRect(d.x - 1, d.y + 1, d.w + 1, d.h);
       ctx.fillStyle = '#2e3638';
       ctx.fillRect(d.x, d.y, d.w, d.h);
-      ctx.fillStyle = '#4f6266';
-      ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
-      // Grafika na plakacie
-      ctx.fillStyle = '#c9a66b';
-      ctx.fillRect(d.x + 3, d.y + 2, 4, 4);
-      ctx.fillStyle = '#8a5a42';
-      ctx.fillRect(d.x + 9, d.y + 4, 8, 5);
-      ctx.fillStyle = '#d4cab0';
-      ctx.fillRect(d.x + 11, d.y + 2, 4, 3);
-      ctx.fillStyle = '#6f7d69';
-      ctx.fillRect(d.x + 2, d.y + 8, d.w - 4, 2);
+      if (pv === 0) {
+        ctx.fillStyle = '#4f6266';
+        ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
+        ctx.fillStyle = '#c9a66b';
+        ctx.fillRect(d.x + 3, d.y + 2, 4, 4);
+        ctx.fillStyle = '#8a5a42';
+        ctx.fillRect(d.x + 9, d.y + 4, 8, 5);
+        ctx.fillStyle = '#d4cab0';
+        ctx.fillRect(d.x + 11, d.y + 2, 4, 3);
+        ctx.fillStyle = '#6f7d69';
+        ctx.fillRect(d.x + 2, d.y + 8, d.w - 4, 2);
+      } else if (pv === 1) {
+        ctx.fillStyle = '#5c5448';
+        ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
+        ctx.fillStyle = '#8a5a42';
+        ctx.fillRect(d.x + 4, d.y + 4, 12, 4);
+        ctx.fillStyle = '#2b2824';
+        ctx.fillRect(d.x + 6, d.y + 8, 3, 2);
+        ctx.fillRect(d.x + 12, d.y + 8, 3, 2);
+        ctx.fillStyle = '#c9bfa4';
+        ctx.fillRect(d.x + 7, d.y + 5, 5, 2);
+      } else {
+        ctx.fillStyle = '#3d4a4d';
+        ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, d.h - 2);
+        ctx.fillStyle = '#d4cab0';
+        ctx.fillRect(d.x + 14, d.y + 2, 4, 4);
+        ctx.fillStyle = '#4e5c47';
+        ctx.fillRect(d.x + 2, d.y + 6, d.w - 4, 4);
+        ctx.fillStyle = '#68785e';
+        ctx.fillRect(d.x + 4, d.y + 4, 5, 4);
+      }
     }
   }
 }
@@ -779,19 +1192,20 @@ function drawNorthInnerWalls(ctx, floor) {
 /** Rysuje płaskie elementy na podłodze (dywany, chodnik, wycieraczka, właz do piwnicy). */
 function drawFloorProps(ctx, floor) {
   const { floorProps } = floor;
+  const rugCol = (floor.theme && floor.theme.rugSalon) || ['#754b36', '#8a5a42', '#a88462', '#6b4230'];
   for (let i = 0; i < floorProps.length; i++) {
     const p = floorProps[i];
     if (p.kind === 'rug_salon') {
-      ctx.fillStyle = '#754b36';
+      ctx.fillStyle = rugCol[0];
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = '#8a5a42';
+      ctx.fillStyle = rugCol[1];
       ctx.fillRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
-      ctx.fillStyle = '#a88462';
+      ctx.fillStyle = rugCol[2];
       ctx.fillRect(p.x + 4, p.y + 4, p.w - 8, 1);
       ctx.fillRect(p.x + 4, p.y + p.h - 5, p.w - 8, 1);
       ctx.fillRect(p.x + 4, p.y + 4, 1, p.h - 8);
       ctx.fillRect(p.x + p.w - 5, p.y + 4, 1, p.h - 8);
-      ctx.fillStyle = '#6b4230';
+      ctx.fillStyle = rugCol[3];
       ctx.fillRect(p.x + Math.floor(p.w / 2) - 6, p.y + Math.floor(p.h / 2) - 4, 12, 8);
     } else if (p.kind === 'rug_master') {
       ctx.fillStyle = '#685944';
@@ -872,11 +1286,12 @@ function drawWindowLightBeams(ctx, floor) {
   }
 }
 
-/** Rysuje pojedynczy mebel w rzucie 3/4 (~60°): cień, blat górny, pełna przednia ścianka 3D (6–9 px) i detale lat 90. */
-function drawFurnitureItem(ctx, f) {
+/** Rysuje pojedynczy mebel w rzucie 3/4 (~60°): cień, blat górny, przednia ścianka 3D, stan przeszukania i podświetlenie. */
+function drawFurnitureItem(ctx, f, floor, isHighlighted) {
   const { x, y, w, h, faceH, kind } = f;
   const topH = Math.max(5, h - faceH);
   const fy = y + topH;
+  const theme = floor ? floor.theme : null;
 
   // Spójny cień rzucany w lewo-dół
   ctx.fillStyle = PALETTE.furnitureShadow;
@@ -954,37 +1369,36 @@ function drawFurnitureItem(ctx, f) {
       break;
     }
     case 'sofa': {
-      // Oliwkowa sofa z oparciem, siedziskiem, 3 poduszkami, podłokietnikami i frontem
-      ctx.fillStyle = '#4b4e38';
+      // Sofa z oparciem, siedziskiem, 3 poduszkami, podłokietnikami i frontem (paleta wariantu)
+      const sp = (theme && theme.sofa) || {
+        base: '#4b4e38', back: '#5e6247', backHi: '#6f7355', cushion: '#787d5d',
+        cushionHi: '#878c6a', front: '#565940', plinth: '#3f422f', arm: '#62664a', armFront: '#4d503a'
+      };
+      ctx.fillStyle = sp.base;
       ctx.fillRect(x, y, w, h);
-      // Oparcie tylne
-      ctx.fillStyle = '#5e6247';
+      ctx.fillStyle = sp.back;
       ctx.fillRect(x + 3, y, w - 6, 5);
-      ctx.fillStyle = '#6f7355';
+      ctx.fillStyle = sp.backHi;
       ctx.fillRect(x + 4, y + 1, w - 8, 2);
-      // Poduszki siedziska
-      ctx.fillStyle = '#787d5d';
+      ctx.fillStyle = sp.cushion;
       const cushionW = Math.floor((w - 10) / 3);
       for (let i = 0; i < 3; i++) {
         const cx = x + 5 + i * cushionW;
         ctx.fillRect(cx, y + 5, cushionW - 1, topH - 5);
-        ctx.fillStyle = '#878c6a';
+        ctx.fillStyle = sp.cushionHi;
         ctx.fillRect(cx + 1, y + 6, cushionW - 3, 2);
-        ctx.fillStyle = '#787d5d';
+        ctx.fillStyle = sp.cushion;
       }
-      // Front siedziska i cokołu
-      ctx.fillStyle = '#565940';
+      ctx.fillStyle = sp.front;
       ctx.fillRect(x + 4, fy, w - 8, faceH - 2);
-      ctx.fillStyle = '#3f422f';
+      ctx.fillStyle = sp.plinth;
       ctx.fillRect(x, fy + faceH - 2, w, 2);
-      // Podłokietniki
-      ctx.fillStyle = '#62664a';
+      ctx.fillStyle = sp.arm;
       ctx.fillRect(x, y + 1, 4, h - 3);
       ctx.fillRect(x + w - 4, y + 1, 4, h - 3);
-      ctx.fillStyle = '#4d503a';
+      ctx.fillStyle = sp.armFront;
       ctx.fillRect(x, fy, 4, faceH - 1);
       ctx.fillRect(x + w - 4, fy, 4, faceH - 1);
-      // Nóżki drewniane
       ctx.fillStyle = '#33281d';
       ctx.fillRect(x + 2, y + h - 1, 2, 1);
       ctx.fillRect(x + w - 4, y + h - 1, 2, 1);
@@ -1276,12 +1690,12 @@ function drawFurnitureItem(ctx, f) {
       ctx.fillStyle = '#ebe4d1';
       ctx.fillRect(x + 5, y + 8, 14, 2);
       ctx.fillRect(x + w - 19, y + 8, 14, 2);
-      // Wywinięty brzeg kołdry + oliwkowa kołdra
+      // Wywinięty brzeg kołdry + kołdra w kolorze wariantu
       ctx.fillStyle = '#d4cab0';
       ctx.fillRect(x + 2, y + 18, w - 4, 3);
-      ctx.fillStyle = '#6f7355';
+      ctx.fillStyle = (theme && theme.quilt) || '#6f7355';
       ctx.fillRect(x + 2, y + 21, w - 4, topH - 21);
-      ctx.fillStyle = '#5e6247';
+      ctx.fillStyle = 'rgba(0,0,0,0.14)';
       ctx.fillRect(x + 2, y + 21, w - 4, 2);
       // Przednia rama łóżka (8 px) + nóżki
       ctx.fillStyle = '#524132';
@@ -1398,6 +1812,57 @@ function drawFurnitureItem(ctx, f) {
       ctx.fillRect(x, fy, w, faceH);
       break;
     }
+  }
+
+  // Subtelna zmiana wyglądu po przeszukaniu (wysunięta szuflada / uchylone drzwiczki / przygaszenie)
+  if (f.searched) {
+    ctx.fillStyle = 'rgba(18,16,12,0.18)';
+    ctx.fillRect(x, y, w, h);
+
+    if (kind === 'wall_unit' || kind === 'cupboard' || kind === 'dresser' || kind === 'nightstand' || kind === 'desk') {
+      // Lekko wysunięta szuflada z ciemną szczeliną na froncie
+      const dw = Math.min(12, Math.max(6, w - 8));
+      const dx = kind === 'desk' ? (x + w - 11) : (x + 4);
+      const dy = fy + Math.max(1, Math.min(3, faceH - 4));
+      ctx.fillStyle = '#1c1610';
+      ctx.fillRect(dx, dy, dw, 2);
+      ctx.fillStyle = '#695742';
+      ctx.fillRect(dx, dy + 2, dw, 2);
+      ctx.fillStyle = '#b5a98c';
+      ctx.fillRect(dx + Math.floor(dw / 2) - 1, dy + 2, 2, 1);
+    } else if (kind === 'wardrobe' || kind === 'fridge' || kind === 'sink' || kind === 'stove') {
+      // Lekko uchylone drzwiczki / piekarnik (ciemna szczelina)
+      const ox = x + Math.floor(w / 2) - 2;
+      ctx.fillStyle = '#1a1612';
+      ctx.fillRect(ox, fy + 1, 3, Math.max(3, faceH - 2));
+      ctx.fillStyle = '#4f4438';
+      ctx.fillRect(ox + 3, fy + 1, 2, Math.max(3, faceH - 2));
+    } else if (kind === 'toy_chest') {
+      // Uchylone wieko skrzyni
+      ctx.fillStyle = '#241a12';
+      ctx.fillRect(x + 2, fy - 1, w - 4, 2);
+    } else if (kind === 'sofa' || kind === 'double_bed' || kind === 'child_bed') {
+      // Naruszona poduszka / odsunięty róg kołdry
+      ctx.fillStyle = 'rgba(26,22,16,0.34)';
+      ctx.fillRect(x + 4, y + 6, Math.min(10, w - 8), 3);
+    } else {
+      // Pozostałe pojemniki (wanna, umywalka, półki): subtelna ciemna linia sprawdzenia
+      ctx.fillStyle = '#241f18';
+      ctx.fillRect(x + 2, fy + 1, Math.max(4, w - 4), 1);
+    }
+  }
+
+  // Dyskretne podświetlenie aktywnego nieprzeszukany mebla w zasięgu interakcji (ciepła paleta #d4c39a, zero neonu)
+  if (isHighlighted && !f.searched) {
+    ctx.strokeStyle = 'rgba(212,195,154,0.72)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+    const dotX = x + Math.floor(w / 2) - 1;
+    const dotY = y - 3;
+    ctx.fillStyle = 'rgba(18,16,12,0.75)';
+    ctx.fillRect(dotX - 1, dotY - 1, 4, 4);
+    ctx.fillStyle = '#d4c39a';
+    ctx.fillRect(dotX, dotY, 2, 2);
   }
 }
 
@@ -1530,6 +1995,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   const angle = opts.angle !== undefined ? opts.angle : (interior.angle !== undefined ? interior.angle : INTERIOR_TARGET_ANGLE);
   const zoom = opts.zoom !== undefined ? opts.zoom : INTERIOR_ZOOM;
   const alpha = opts.alpha !== undefined ? opts.alpha : 1;
+  const highlightedFurnitureId = opts.highlightedFurnitureId || null;
 
   if (alpha <= 0.01) return;
 
@@ -1561,7 +2027,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   for (let i = 0; i < renderList.length; i++) {
     const entry = renderList[i];
     if (entry.type === 'furniture') {
-      drawFurnitureItem(ctx, entry.item);
+      drawFurnitureItem(ctx, entry.item, floor, entry.item.id === highlightedFurnitureId);
     } else {
       drawCharacter(ctx, entry.ch, variant);
     }
