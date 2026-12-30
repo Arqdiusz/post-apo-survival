@@ -31,13 +31,13 @@
     import { createRanchBuildings, getBuildingColliders, getActiveEntryTrigger, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
     import { makeCircle, resolveCollision, renderWorldEntities } from './js/engine.js';
     import { createRanchProps, createRanchFence } from './js/ranchProps.js';
-    import { createLocationState, enterInterior, exitInterior, getInteriorExitTrigger, renderInterior, getFloorDimAlpha, INTERIOR_ZOOM, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
+    import { createLocationState, enterInterior, exitInterior, getInteriorExitTrigger, renderInterior, getFloorDimAlpha, INTERIOR_ZOOM, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.1.3';
+      const GAME_VERSION = 'v0.1.4';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -215,7 +215,7 @@
           entryState.baseCamCenterY = baseCam.camY + H / 2;
           entryState.targetBuilding = house;
           entryState.transition = 'entering';
-          const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, house.angle);
+          const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, INTERIOR_TARGET_ANGLE);
           placeFamilyAt(interior.spawn.x, interior.spawn.y, 'up', resolveActivePos, [[-7, 5], [7, 5]]);
         } else if (trigger.action === 'exit') {
           if (locationState.returnPos) {
@@ -268,7 +268,7 @@
           const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; }
         }
         if (locationState.mode === 'interior' && locationState.activeInterior && (mx !== 0 || my !== 0)) {
-          const a = locationState.activeInterior.angle || 0;
+          const a = INTERIOR_TARGET_ANGLE;
           if (a !== 0) {
             const ca = Math.cos(a), sa = Math.sin(a);
             const lmx = mx * ca + my * sa;
@@ -344,10 +344,11 @@
 
           const interiorAlpha = ease <= 0.12 ? 0 : Math.min(1, (ease - 0.12) / 0.48);
           const interiorZoom = lerp(INTERIOR_ZOOM * 0.56, INTERIOR_ZOOM, ease);
+          const interiorAngle = lerp(house.angle, INTERIOR_TARGET_ANGLE, ease);
           renderInterior(bctx, interior, family, DEFAULT_FAMILY_VARIANT, drawCharacter, {
             centerX: W / 2,
             centerY: H / 2,
-            angle: house.angle,
+            angle: interiorAngle,
             zoom: interiorZoom,
             alpha: interiorAlpha
           });

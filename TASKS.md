@@ -155,6 +155,16 @@ Definicja ukończenia:
 - Wnętrze mieści się w `960×540` z widocznym przyciemnionym podwórkiem.
 - Wygląd pasuje do `STYLE_GUIDE.md`.
 
+### T3.5 — Wariant C2 wnętrza (`-3.5°` + głębia 3D ~60°)
+
+**Status:** ukończone (v0.1.4)  
+**Zależności:** T3  
+**Pliki:** `js/interiors.js`, `index.html`, `STYLE_GUIDE.md`
+
+Zakres:
+- Kąt wnętrza `-3.5°` (`INTERIOR_TARGET_ANGLE`): płynne odkręcanie domu z `CROSS_ANGLE` (`-15.1°`) do `-3.5°` przy wejściu, podczas gdy przyciemnione podwórko w tle zachowuje `-15.1°`; sterowanie mapowane pod `-3.5°`.
+- Mocniejsza głębia 3D (~60°, 3/4 top-down): podwyższone ściany północne (`18–20 px`) z tapetą/lamperią/płytkami, oknami z parapetami i smugami światła, detalami lat 90. (wiszące szafki, obrazek, lustro, plakat, okrągły barometr w hallu), futryną 3D do łazienki oraz pełniejszymi bryłami 25 mebli (18 przeszukiwalnych) zweryfikowanymi testem BFS.
+
 ### T4 — Proceduralny układ wnętrz
 
 **Status:** gotowe do rozpoczęcia  
