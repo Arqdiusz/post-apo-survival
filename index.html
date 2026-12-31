@@ -34,6 +34,7 @@
   </div>
   <div id="inventory-hud" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 px-2.5 py-1 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm pointer-events-none">JEDZ 2 · WODA 2 · LEKI 1</div>
   <button id="reset-save-btn" type="button" class="fixed bottom-1 left-[54px] z-20 px-1 py-0.5 text-[10px] leading-none font-mono text-[#7d756b] hover:text-[#e2d5b5] bg-transparent border-0 cursor-pointer">Nowa gra</button>
+  <button id="fullscreen-btn" type="button" aria-label="Pełny ekran" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 px-2.5 py-1.5 text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">[⛶] Pełny ekran</button>
   <script type="module">
     import { WORLD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, buildChunkData, renderChunkCanvas, ChunkManager, updateCamera } from './js/world.js';
     import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './js/trees.js';
@@ -53,7 +54,7 @@
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.2.3';
+      const GAME_VERSION = 'v0.2.4';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -866,6 +867,47 @@
           window.location.reload();
         });
       }
+      const fullscreenBtn = document.getElementById('fullscreen-btn');
+      function isFullscreenActive() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+      function syncFullscreenBtn() {
+        if (!fullscreenBtn) return;
+        fullscreenBtn.textContent = isFullscreenActive() ? '[×] Okno' : '[⛶] Pełny ekran';
+      }
+      async function toggleFullscreen() {
+        const root = document.documentElement;
+        try {
+          if (!isFullscreenActive()) {
+            const req = root.requestFullscreen || root.webkitRequestFullscreen;
+            if (!req) {
+              showSearchToast('Pełny ekran: w Safari użyj „Dodaj do ekranu początkowego”.');
+              return;
+            }
+            await req.call(root);
+            if (screen.orientation && typeof screen.orientation.lock === 'function') {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          } else {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exit) await exit.call(document);
+          }
+        } catch (_err) {
+          showSearchToast('Przeglądarka zablokowała pełny ekran.');
+        } finally {
+          syncFullscreenBtn();
+          setTimeout(resizeCanvas, 60);
+        }
+      }
+      if (fullscreenBtn) {
+        fullscreenBtn.addEventListener('click', () => {
+          fullscreenBtn.blur();
+          toggleFullscreen();
+        });
+      }
+      document.addEventListener('fullscreenchange', () => { syncFullscreenBtn(); setTimeout(resizeCanvas, 60); });
+      document.addEventListener('webkitfullscreenchange', () => { syncFullscreenBtn(); setTimeout(resizeCanvas, 60); });
+      window.addEventListener('orientationchange', () => { setTimeout(resizeCanvas, 120); });
       window.addEventListener('beforeunload', () => {
         persistGameState();
       });
