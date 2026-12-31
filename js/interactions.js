@@ -14,6 +14,7 @@ import {
   nextBlockerRoll,
   openInteriorLink,
   getInteriorInteractionTrigger,
+  getLinkUnderfoot,
   searchInteriorFurniture,
   INTERIOR_TARGET_ANGLE,
   INTERIOR_TRANSITION_SEC
@@ -31,6 +32,8 @@ import { AXE_STATE, NIGHT_WOOD, getNightWood, SHORE_WATER, chopWoodByFather, get
 import { GENERATOR, canFuelGenerator, fixGenerator, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, resolveBlocker, resolveGap } from './verticalAccess.js';
+
+const LINK_WALK_SEC = 0.25;
 
 /**
  * Tworzy kontroler interakcji świata i wnętrz (wyzwalacze [E], przejścia, loot, mikro-eventy).
@@ -595,6 +598,7 @@ export function createInteractionController(ctx) {
       const spot = switchInteriorFloor(interior, link.to);
       if (!spot) return;
       interior.switchFade = 1;
+      linkWalk.isReady = false;
       placeFamilyAt(spot.x, spot.y, 'down', resolveActivePos, [[-6, 4], [6, 4]]);
       entryState.activeTrigger = null;
       hud.syncEntryPrompt();
@@ -673,7 +677,7 @@ export function createInteractionController(ctx) {
           entryState.activeTrigger = { action: 'generator', generator, label: '[E] Agregat' };
         } else if (prop) {
           entryState.activeTrigger = prop.searchableWood
-            ? { action: 'collect_wood', prop, label: '[E] Zbierz opał: ' + (prop.label || 'Sterta drewna') }
+            ? { action: 'collect_wood', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Sterta drewna') }
             : { action: 'ext_search', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Obiekt') };
         } else {
           // Przy brzegu woda jest ważniejsza niż drzewo: tych nad rzeką rośnie mnóstwo
@@ -689,6 +693,21 @@ export function createInteractionController(ctx) {
       }
     }
     hud.syncEntryPrompt();
+  }
+
+  // Wejście na schody samym marszem. Po zmianie kondygnacji trzeba puścić kierunek, żeby od razu nie wrócić.
+  const linkWalk = { sec: 0, isReady: true };
+  function walkIntoLink(dirX, dirY, dt) {
+    const push = Math.hypot(dirX, dirY);
+    if (push < 0.05) linkWalk.isReady = true;
+    const { x, y } = family[0];
+    const link = push < 0.05 || !linkWalk.isReady ? null : getLinkUnderfoot(locationState.activeInterior, x, y, dirX / push, dirY / push);
+    linkWalk.sec = link ? linkWalk.sec + dt : 0;
+    if (linkWalk.sec < LINK_WALK_SEC) return false;
+    linkWalk.sec = 0;
+    linkWalk.isReady = false; // także gdy piwnica jest zalana, żeby komunikat nie migał
+    startEntryTransition({ action: 'floor', link });
+    return true;
   }
 
   function getTriggerCenter(trigger) {
@@ -773,21 +792,30 @@ export function createInteractionController(ctx) {
     ctx.restore();
   }
 
-  // Przyciski wyzwalania akcji [E] / mobile Akcja
-  if (hud.els.entryPromptBtn) {
-    hud.els.entryPromptBtn.addEventListener('click', () => {
-      hud.els.entryPromptBtn.blur();
-      startEntryTransition(entryState.activeTrigger);
+  /** Dotyk działa od razu: przeglądarka nie wysyła `click` drugiego palca, gdy pierwszy trzyma joystick. */
+  function onPress(button, act) {
+    let touchedAt = -Infinity;
+    button.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      touchedAt = e.timeStamp;
+      act();
     });
-  }
-  if (hud.els.mobileActionBtn) {
-    hud.els.mobileActionBtn.addEventListener('click', () => {
-      hud.els.mobileActionBtn.blur();
-      startEntryTransition(entryState.activeTrigger);
+    button.addEventListener('click', (e) => {
+      button.blur();
+      if (e.timeStamp - touchedAt > 1000) act();
     });
   }
 
+  // Przyciski wyzwalania akcji [E] / mobile Akcja
+  if (hud.els.entryPromptBtn) {
+    onPress(hud.els.entryPromptBtn, () => startEntryTransition(entryState.activeTrigger));
+  }
+  if (hud.els.mobileActionBtn) {
+    onPress(hud.els.mobileActionBtn, () => startEntryTransition(entryState.activeTrigger));
+  }
+
   return {
+    walkIntoLink,
     openRoadEvent,
     openEventCard,
     closeMicroEventCard,

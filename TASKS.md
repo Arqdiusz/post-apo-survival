@@ -708,6 +708,16 @@ Zakres:
 - Panel Testowy: „Uraz (kolejny)”. Scenariusz `hazards`.
 - Zostaje: nagrody lasu z §6 raportu (osłona od wiatru, opał z wiatrołomów, jagody).
 
+### Poprawki ze zrzutu Arka (`v0.5.35`)
+
+**Status:** ukończone  
+**Pliki:** `js/interactions.js`, `js/interiors.js`, `js/game.js`, `js/hud.js`
+
+- Schody, drabina i zejście do piwnicy działają też samym marszem (`walkIntoLink`). Po zmianie kondygnacji trzeba puścić kierunek, żeby nie wrócić od razu.
+- Przycisk akcji reaguje na dotknięcie drugim palcem, gdy pierwszy trzyma joystick, i mówi „Przeszukaj” zamiast „Opał”, „Szczelina”, „Agregat”.
+- Napisy o znaleziskach rysują się nad ciemnością, także na zewnątrz. Scenariusz `stairs`.
+- W zalanym domu można spać na suchym piętrze lub poddaszu.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

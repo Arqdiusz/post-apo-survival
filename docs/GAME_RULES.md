@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.34`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.35`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -28,6 +28,10 @@ Zmienia je tylko Arek.
 | Zagrożenia w lesie | Rzadkie, zawsze z ostrzeżeniem, najwyżej dwa urazy na dobę. Większość leczy odpoczynek, sam uraz nie zabija. |
 | Ekran | Mało i drobno. Opis zasobu dopiero po dotknięciu. |
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
+| Przycisk akcji | Mówi, co się robi („Przeszukaj”), nigdy nie zdradza, co tam leży. |
+| Schody, drabiny, włazy | Przechodzi się nimi w obie strony: marszem, stuknięciem albo przyciskiem. |
+| Zalany dom | Można spać na suchym piętrze lub poddaszu, bez gotowania. |
+| Wyrwy w drogach (jeszcze nie w grze) | Zostają do końca gry, zawsze z obejściem. |
 | Stare zapisy | Nie trzeba ich utrzymywać. |
 
 ## 2. Zasady w liczbach
@@ -68,7 +72,7 @@ Latarka zużywa 12,5% na godzinę, 1 Część ładuje 30%. Pochodnia Matki pali 
 
 Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko po froncie przeczekanym pod dachem (`worldCondition.js`).
 
-- **Podtopienia**, 36–60 h: rozlana woda nie zamyka drogi. Zalany dom można przeszukać, ale nie da się w nim spać ani gotować.
+- **Podtopienia**, 36–60 h: rozlana woda nie zamyka drogi. Zalany dom można przeszukać, spać tylko na suchym piętrze lub poddaszu, gotować nie.
 - **Śnieg**, 48–72 h: rzeki i jeziora są przejściem, ciepło ucieka o 40% szybciej, głód na dworze rośnie o 20% szybciej, wodę można topić.
 
 ### Zagrożenia w głębi lasu (`forestHazards.js`, `injuries.js`)
@@ -121,6 +125,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.30`, `v0.5.32` | Łagodne wzniesienia i skarpy |
 | `v0.5.33` | Prawdziwe lasy |
 | `v0.5.34` | Zagrożenia w lesie, urazy i leczenie odpoczynkiem |
+| `v0.5.35` | Schody marszem w obie strony, napisy nad ciemnością, sen na suchym piętrze zalanego domu |
 
 ## 5. Znane braki
 

@@ -173,9 +173,7 @@ Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa) i przed bil
 
 | Nr | Pytanie | Rekomendacja |
 |---|---|---|
-| D1 | Czy robić losowane scenariusze testowe z numerem? | Tak, jako pierwszy krok |
-| D2 | Czy wyrwa w drodze zostaje do końca gry? | Tak, zawsze z obejściem |
-| D3 | Czy w zalanym domu można spać na suchym piętrze? | Tak, bez gotowania |
+| D1–D3 | Losowane scenariusze, trwałe wyrwy z obejściem, sen na suchym piętrze zalanego domu | **Zgoda Arka 2026-12-31** (sen w `v0.5.35`) |
 | D4 | Przed wilkiem: czy przegrana to „Zły sen”, czy wilk może zginąć, czy Dziecko może zostać ranne, czy lis jest tylko znajomym? | „Zły sen”; wilk nie ginie, tylko odchodzi; Dziecko może zostać ranne, ale nie ginie; lis tylko znajomym |
 | D5 | Czy pierwszy pojazd to stary diesel pod plandeką, bez śladów niedawnych ludzi? | Tak |
 | D6 | Czy podróż ma cel, czy to sandbox? | Bez pośpiechu, ale przed `v0.6.0` |

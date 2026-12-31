@@ -52,7 +52,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.34';
+  const GAME_VERSION = 'v0.5.35';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -1358,6 +1358,9 @@ import { createInteractionController } from './interactions.js';
       }
     }
     const isInterior = locationState.mode === 'interior';
+    if (isInterior && interactions.walkIntoLink(usingTarget ? 0 : mx, usingTarget ? 0 : my, dt)) {
+      return updateFamily(family, 0, 0, dt, resolveActivePos);
+    }
     if (Math.hypot(mx, my) > 0.05) {
       lastAimAngle = Math.atan2(my, mx);
     }
@@ -1602,7 +1605,8 @@ import { createInteractionController } from './interactions.js';
         bctx.fillRect(0, 0, W, H);
       }
 
-      if (interiorAlpha > 0.01) {
+      /** Układ współrzędnych pokoju; po rysowaniu potrzebne jest `restore`. */
+      const useRoomSpace = () => {
         const activeFloor = interior.floors && interior.floors[interior.currentFloor];
         const originX = activeFloor ? activeFloor.w / 2 : interior.w / 2;
         const originY = activeFloor ? (activeFloor.h - activeFloor.backWallH + activeFloor.foundationH) / 2 : interior.h / 2;
@@ -1612,8 +1616,10 @@ import { createInteractionController } from './interactions.js';
         if (interiorAngle !== 0) bctx.rotate(interiorAngle);
         if (interiorZoom !== 1) bctx.scale(interiorZoom, interiorZoom);
         bctx.translate(-originX, -originY);
+      };
+      if (interiorAlpha > 0.01) {
+        useRoomSpace();
         drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'interior');
-        renderFloatingTexts(bctx, floatingTextState, 'interior');
         bctx.restore();
       }
 
@@ -1624,6 +1630,12 @@ import { createInteractionController } from './interactions.js';
       const inside = entryState.interiorBlend >= 1;
       const lightInfo = { ...getCurrentLightInfo(), room: inside ? getRoomLight(interior, interiorZoom) : null };
       renderWeatherAtmosphere(bctx, weatherState, W, H, inside, getSpeakerScreenPos('father'), lightInfo);
+      // Napisy nad ciemnością: znalezisko trzeba przeczytać także w piwnicy
+      if (interiorAlpha > 0.01) {
+        useRoomSpace();
+        renderFloatingTexts(bctx, floatingTextState, 'interior');
+        bctx.restore();
+      }
       renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
       drawVersion(bctx);
       ctx.imageSmoothingEnabled = false;
@@ -1650,7 +1662,6 @@ import { createInteractionController } from './interactions.js';
     renderWorldEntities(bctx, worldScene, camX, camY, W, H);
     interactions.renderActiveTriggerHighlight(bctx, gameElapsedSec);
     renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
-    renderFloatingTexts(bctx, floatingTextState, 'exterior');
     bctx.restore();
     for (const m of dustMotes) {
       bctx.fillStyle = `rgba(232,220,185,${m.alpha.toFixed(2)})`;
@@ -1658,6 +1669,10 @@ import { createInteractionController } from './interactions.js';
     }
     const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
     renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), lamps: getLamps(camX, camY) });
+    bctx.save();
+    bctx.translate(-camX, -camY);
+    renderFloatingTexts(bctx, floatingTextState, 'exterior');
+    bctx.restore();
     const isInterior = locationState.mode === 'interior';
     const severity = getWeatherSeverityInfo(weatherState);
     if (!isInterior) renderDarknessSensoryCues(bctx, focusPos, collectCues(camX, camY, severity.isLowVisibility), gameElapsedSec, W, H);
