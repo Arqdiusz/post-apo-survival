@@ -17,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
 import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
-import { buildChunkData, setActiveWorldSeed } from '../js/world.js';
+import { buildChunkData, getGlobalMainRoadX, setActiveWorldSeed } from '../js/world.js';
+import { getWaterAt } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -351,6 +352,33 @@ const scenarios = {
     const after = await saved(page);
     assert.ok(after.weather.gameHours - before.weather.gameHours >= 1);
     assert.equal(after.inventory.water, before.inventory.water - 1);
+
+    // Brzeg rzeki albo stawu: przegotowana woda, a w ulewie tylko surowa
+    const seed = after.worldSeed;
+    let bank = null;
+    for (let y = 700; y < 6000 && !bank; y += 20) {
+      for (let dx = 120; dx < 420 && !bank; dx += 10) {
+        const x = getGlobalMainRoadX(y) + dx;
+        if (!getWaterAt(seed, x, y).isWater && getWaterAt(seed, x + 14, y).depth > 0.05) bank = [x, y];
+      }
+    }
+    assert.ok(bank, 'Przy szosie jest woda');
+    await loadModified(page, (s) => {
+      placeFamily(s, ...bank);
+      Object.assign(s.inventory, { water: 0, wood: 2 });
+    });
+    const choice = page.locator('#micro-event-card');
+    await page.keyboard.press('e');
+    await shot(page, 'woda-z-brzegu');
+    await choice.getByText('Przegotuj i nabierz').click();
+    assert.deepEqual((({ water, wood }) => [water, wood])((await saved(page)).inventory), [3, 1]);
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:downpour"]').click());
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+    assert.ok(await choice.getByText('Przegotuj i nabierz').isDisabled(), 'W ulewie nie ma ognia');
+    await choice.getByText('Napij się i nabierz').click();
+    const drunk = await saved(page);
+    assert.ok(drunk.inventory.water === 6 && drunk.survivalState.members.child.water > 85);
 
     // Szopa: zbliżenie i menu, czas płynie, odpoczynek z zapisem, przeszukanie, wyjście
     const dev = (action) => page.evaluate((a) => document.querySelector(`[data-dev-action="${a}"]`).click(), action);

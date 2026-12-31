@@ -32,7 +32,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.17';
+  const GAME_VERSION = 'v0.5.18';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#b3a98f';
   const VERSION_FONT = '10px monospace';
@@ -294,10 +294,12 @@ import { createInteractionController } from './interactions.js';
     saveGame(getSavePayload());
     saveCheckpoint(getSavePayload());
   }
-  /** Upływ czasu przy dłuższej czynności w domu: idzie pogoda i rosną potrzeby. */
+  /** Upływ czasu przy dłuższej czynności: idzie pogoda i rosną potrzeby. */
   function passTime(minutes) {
     advanceWeather(weatherState, minutes / GAME_TIME_SCALE, GAME_TIME_SCALE);
-    tickSurvivalNeeds(survivalState, minutes / 60, { isInterior: true, inventory }, survivalRng);
+    const { isDownpour, coldMultiplier } = getWeatherSeverityInfo(weatherState);
+    const env = locationState.mode === 'interior' ? { isInterior: true, inventory } : { isInterior: false, isDownpour, coldMultiplier, inventory };
+    tickSurvivalNeeds(survivalState, minutes / 60, env, survivalRng);
     syncClockAndStatusHud();
     syncCampAlertDot();
   }
@@ -549,16 +551,32 @@ import { createInteractionController } from './interactions.js';
     }
     return { x, y, w, h };
   }
-  function isPointInDeepWater(x, y) {
+  function getWaterInfo(x, y) {
     const distRanchDirt = Math.abs(y - getRanchDirtRoadY(x));
     const distSide = chunkManager ? chunkManager.getSideRoadDistance(x, y) : Infinity;
-    const w = getWaterAt(WORLD_SEED_U32, x, y, {
+    return getWaterAt(WORLD_SEED_U32, x, y, {
       distMainRoad: Math.abs(x - getGlobalMainRoadX(y)),
       mainRoadHalfW: ROAD_CONFIG.halfWidth,
       distDirtRoad: distRanchDirt < distSide ? distRanchDirt : distSide,
       dirtRoadHalfW: ROAD_CONFIG.sideRoadHalfWidth
     });
-    return w.isImpassable;
+  }
+  function isPointInDeepWater(x, y) {
+    return getWaterInfo(x, y).isImpassable;
+  }
+  /** Miejsce, z którego można nabrać wody, w zasięgu ręki; z mostu się nie da. */
+  const shore = { x: NaN, y: NaN, spot: null };
+  function getShorePoint(px, py) {
+    if (px === shore.x && py === shore.y) return shore.spot;
+    Object.assign(shore, { x: px, y: py, spot: null });
+    if (getWaterInfo(px, py).isBridge) return null;
+    for (let i = 0; i < 8 && !shore.spot; i++) {
+      const x = px + Math.cos((i * Math.PI) / 4) * 18;
+      const y = py + Math.sin((i * Math.PI) / 4) * 18;
+      const w = getWaterInfo(x, y);
+      if (w.isWater && !w.isBridge) shore.spot = { x, y };
+    }
+    return shore.spot;
   }
   function isWildlifeBlocked(x, y) {
     if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
@@ -812,6 +830,8 @@ import { createInteractionController } from './interactions.js';
     clearNavPath,
     maybeTriggerFirstResourceProlog,
     passTime,
+    getShorePoint,
+    isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
     hud
   });
   const { chooseMicroEventOption, startEntryTransition, updateEntryState } = interactions;

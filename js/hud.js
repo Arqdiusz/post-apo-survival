@@ -276,7 +276,8 @@ export function createHudController(ctx) {
           exit: 'Wyjdź',
           collect_wood: 'Opał',
           chop_tree: 'Porąb',
-          gap: 'Szczelina'
+          gap: 'Szczelina',
+          shore: 'Woda'
         };
         const isShed = activeTrigger.action === 'enter' && activeTrigger.building.shelterOnly;
         const shortLabel = (isShed ? 'Schroń się' : actionLabels[activeTrigger.action])

@@ -181,10 +181,10 @@ Stan kodu: `v0.5.17`. Nic z prawej kolumny nie jest jeszcze wdrożone.
 
 | Raport | Kod i pomiary | Co zrobić przy wdrożeniu |
 |---|---|---|
-| Co najmniej 1 Jedzenie i 1 Woda na każde 2×2 ekrany | Na 2 kolejnych ekranach szosy wody nie ma w 263 z 360 odcinków. Dopełnienie każdego dałoby około +7 Wody i +7 Jedzenia na dobę, czyli ponad dwa razy więcej niż dziś | Gwarancja na dłuższy odcinek, dobrana symulacją do najgorszego świata (3,1 Jedzenia i 3,4 Wody) |
+| Co najmniej 1 Jedzenie i 1 Woda na każde 2×2 ekrany | Na 2 kolejnych ekranach szosy wody nie ma w 263 z 360 odcinków. Dopełnienie każdego dałoby około +7 Wody i +7 Jedzenia na dobę, czyli ponad dwa razy więcej niż dziś | Gwarancja tylko dla jedzenia, na dłuższym odcinku, dobrana symulacją; wodę daje rzeka i staw |
 | Łup spada z odległością do 78% | Średnio zostałoby 4,4 Jedzenia i 4,8 Wody przy potrzebie 3,3 i 5 | Nie zmniejszać łupu, trudność podnosić pogodą |
 | Po 3 pustych pojemnikach następny daje Wodę | Gwarancja działa tylko na zewnątrz i daje losowy zasób | Zdecydować przy gwarancji minimum |
-| Bez Wody nie da się odpocząć | Prawda także pod dachem, więc bez Wody nie ma też zapisu | Do rozstrzygnięcia razem z minimum wody |
+| Bez Wody nie da się odpocząć | Prawda także pod dachem, ale od `v0.5.18` wodę daje rzeka i staw | Bez zmian (decyzja Arka) |
 | Status liczony z najsłabszej potrzeby, poziom „Zmęczenie” | Najniższa może być woda albo ciepło, więc słowo wprowadzałoby w błąd | Obok ogólnego słowa podać przyczynę, np. „Napięcie: Dziecko marznie” |
 | `forcedRest` i ciężka choroba | Pola `forcedRest` nie ma; choroba ma etap `acute` | Użyć `acute` |
 | Panel otwiera też przeciągnięcie od górnej krawędzi | Na Androidzie ten gest rozwija powiadomienia | Pominąć, wystarczy dotknięcie paska |
