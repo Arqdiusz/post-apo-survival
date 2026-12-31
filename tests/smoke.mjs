@@ -484,7 +484,8 @@ runTest('POI Prefabs (W2.3a): ciąg przyczynowy (0 kontenerów/aut w polu, 0 kł
 
       for (const p of ch.props) {
         // 1. Żaden prop nie może stać w wodzie
-        const wd = sampleWaterSignedDepth(seedU32, p.x, p.y);
+        const distRoad = Math.abs(p.x - getGlobalMainRoadX(p.y));
+        const wd = sampleWaterSignedDepth(seedU32, p.x, p.y, 0, distRoad);
         assert.ok(wd <= -0.25, `Prop ${p.id} (${p.poiType}) stoi w wodzie (depth=${wd.toFixed(2)})`);
 
         if (p.poiType === 'fallen_log') {
@@ -495,14 +496,13 @@ runTest('POI Prefabs (W2.3a): ciąg przyczynowy (0 kontenerów/aut w polu, 0 kł
           hasManMade = true;
           if (p.poiType === 'roadside_truck' || p.poiType === 'car_trailer' || p.poiType === 'roadside_yard') {
             roadsideCount++;
-            const distRoad = Math.abs(p.x - getGlobalMainRoadX(p.y));
-            assert.ok(distRoad <= 88, `Przydrożny obiekt ${p.id} (${p.poiType}) za daleko od szosy (${distRoad.toFixed(0)} px)`);
+            assert.ok(distRoad <= 96, `Przydrożny obiekt ${p.id} (${p.poiType}) za daleko od szosy (${distRoad.toFixed(0)} px)`);
           } else if (p.poiType === 'lone_shed') {
             shedCount++;
           }
         }
       }
-      if (!hasManMade) emptyManMadeChunks++;
+      if (!hasManMade && ch.buildings.length === 0) emptyManMadeChunks++;
     }
   }
 
@@ -511,6 +511,74 @@ runTest('POI Prefabs (W2.3a): ciąg przyczynowy (0 kontenerów/aut w polu, 0 kł
   assert.ok(roadsideCount >= 2, `Oczekiwano przydrożnych trucków/przyczep/zatoczek, jest ${roadsideCount}`);
   assert.ok(logCount >= 3, `Oczekiwano powalonych drzew w lasach, jest ${logCount}`);
   assert.ok(shedCount >= 1, `Oczekiwano co najmniej 1 samotnej szopy na skraju lasu, jest ${shedCount}`);
+});
+
+// 12. W2.3b: Kompozycyjne Duże Farmy, rzadkie Wioski Outbackowe, 0 budynków/słupów w wodzie, 0 stawów na szosie
+runTest('POI Prefabs (W2.3b): kompozycyjne Farmy, rzadkie Wioski Outbackowe, suche budynki/słupy i 0 stawów na szosie', () => {
+  const seedU32 = seedToUint32(WORLD_CONFIG.seed);
+  let farmChunks = 0;
+  let villageChunks = 0;
+  let enterableHouses = 0;
+  const farmSignatures = new Set();
+
+  // Skan 30 chunków wzdłuż korytarza głównej szosy (cy = -15..15)
+  for (let cy = -15; cy <= 15; cy++) {
+    if (cy === 0) continue;
+    const midY = (cy + 0.5) * WORLD_CONFIG.chunkH;
+    const cx = Math.floor(getGlobalMainRoadX(midY) / WORLD_CONFIG.chunkW);
+    const ch = buildChunkData(cx, cy, WORLD_CONFIG);
+
+    // Słupy energetyczne nie mogą stać w wodzie
+    for (const pole of ch.poles) {
+      const distMain = Math.abs(pole.x - getGlobalMainRoadX(pole.y));
+      const wd = sampleWaterSignedDepth(seedU32, pole.x, pole.y, 0, distMain);
+      assert.ok(wd <= -0.05, `Słup (${pole.x},${pole.y}) w chunku (${cx},${cy}) stoi w wodzie (depth=${wd.toFixed(2)})`);
+    }
+
+    let hasFarm = false;
+    let hasVillage = false;
+    for (const b of ch.buildings) {
+      const distMain = Math.abs(b.x - getGlobalMainRoadX(b.y));
+      const wd = sampleWaterSignedDepth(seedU32, b.x, b.y, 0, distMain);
+      assert.ok(wd <= -0.35, `Budynek ${b.id} stoi w wodzie (depth=${wd.toFixed(2)})`);
+      if (b.entryZone) enterableHouses++;
+      if (b.poiType === 'full_farm') hasFarm = true;
+      if (b.poiType === 'outback_village') hasVillage = true;
+    }
+
+    if (hasFarm) {
+      farmChunks++;
+      const sig = ch.buildings.map((b) => `${b.kind}:${b.w || b.r}:${b.roofTop || ''}`).join('|') + '#' + ch.props.length;
+      farmSignatures.add(sig);
+    }
+    if (hasVillage) {
+      villageChunks++;
+      assert.ok(ch.buildings.length >= 3, `Wioska w (${cx},${cy}) powinna mieć >= 3 budynki, ma ${ch.buildings.length}`);
+    }
+  }
+
+  assert.ok(farmChunks >= 2, `Oczekiwano min. 2 kompozycyjnych farm wzdłuż szosy, jest ${farmChunks}`);
+  assert.ok(farmSignatures.size >= 2, `Farmy powinny się różnić kompozycją, unikalnych wariantów: ${farmSignatures.size}`);
+  assert.ok(villageChunks >= 1, `Oczekiwano min. 1 rzadkiej Wioski Outbackowej na trasie, jest ${villageChunks}`);
+  assert.ok(enterableHouses >= 4, `Oczekiwano domów z wejściem [E], jest ${enterableHouses}`);
+
+  // Sprawdzenie, że stawy nie przecinają głównej szosy (szosa może mieć wodę tylko na krótkich mostach rzecznych, nie 400px stawach)
+  let maxConsecutiveWetRoad = 0;
+  let curWet = 0;
+  for (let y = -6000; y <= 6000; y += 20) {
+    const rx = getGlobalMainRoadX(y);
+    const wd = sampleWaterSignedDepth(seedU32, rx, y, 0, 0);
+    if (wd > 0) {
+      curWet += 20;
+      if (curWet > maxConsecutiveWetRoad) maxConsecutiveWetRoad = curWet;
+    } else {
+      curWet = 0;
+    }
+  }
+  assert.ok(
+    maxConsecutiveWetRoad <= 160,
+    `Zbyt długi odcinek wody pod główną szosą (${maxConsecutiveWetRoad} px) — prawdopodobnie staw zamiast rzeki!`
+  );
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

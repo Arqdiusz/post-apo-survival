@@ -1341,8 +1341,11 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   const x1 = x0 + chunkW;
   const y1 = y0 + chunkH;
 
+  const seedU32 = seedToUint32(seed);
   const sideRoads = getSideRoadsInBounds(seed, x0, y0, x1, y1, 32);
-  const poles = getPowerPolesInRange(y0, y1, ROAD_CONFIG.poleSpacing + 16);
+  const poles = getPowerPolesInRange(y0, y1, ROAD_CONFIG.poleSpacing + 16).filter(
+    (p) => sampleWaterSignedDepth(seedU32, p.x, p.y, 0, Math.abs(p.x - getGlobalMainRoadX(p.y))) <= -0.05
+  );
   const clusters = getForestClustersInBounds(seed, x0, y0, x1, y1);
 
   const buildings = [];
@@ -1353,8 +1356,6 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   const shadowTrees = []; // drzewa w chunku + sąsiednie z marginesu, których cień pada na ten chunk
   const forestBushes = [];
   const colliders = [];
-
-  const seedU32 = seedToUint32(seed);
 
   // Generowanie deterministycznych, przyczynowych POI wyłącznie dla chunków poza (0,0) (W2.3a)
   if (cx !== 0 || cy !== 0) {
@@ -1386,20 +1387,6 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
       const p = causal.props[i];
       props.push(p);
       if (p.collider) colliders.push(p.collider);
-    }
-
-    // Tymczasowo zachowane przydrożne domy-schronienia (w W2.3b zostaną zastąpione kompozycyjnymi Farmami i Wioskami)
-    if (buildings.length === 0) {
-      const housePoi = generateChunkPoiHouse(cx, cy, x0, y0, x1, y1, sideRoads, seed);
-      if (
-        housePoi &&
-        sampleWaterSignedDepth(seedU32, housePoi.building.x, housePoi.building.y) <= -0.45 &&
-        !isInsidePoiZones(housePoi.building.x, housePoi.building.y, poiZones)
-      ) {
-        buildings.push(housePoi.building);
-        poiPads.push(housePoi.pad);
-        poiZones.push(housePoi.zone);
-      }
     }
 
     if (buildings.length > 0) {
@@ -1646,6 +1633,7 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads, poiZones = null
       if (poiProps && isNearPoiProps(wx, jy, poiProps, 18)) continue;
       if (Math.abs(jy - getRanchDirtRoadY(wx)) < 14) continue;
       if (sideRoads.length > 0 && distToSideRoads(wx, jy, sideRoads) < 14) continue;
+      if (sampleWaterSignedDepth(seedU32, wx, jy, 0, Math.abs(wx - getGlobalMainRoadX(jy))) > -0.22) continue;
 
       const roll = rand2D(seed, s, row, 603);
       if (roll < 0.28) {
@@ -1691,6 +1679,7 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads, poiZones = null
         if (poiProps && isNearPoiProps(wx, wy, poiProps, 18)) continue;
         if (Math.abs(wy - getRanchDirtRoadY(wx)) < 14) continue;
         if (sideRoads.length > 0 && distToSideRoads(wx, wy, sideRoads) < 14) continue;
+        if (sampleWaterSignedDepth(seedU32, wx, wy, 0, Math.abs(wx - getGlobalMainRoadX(wy))) > -0.22) continue;
 
         const roll = rand2D(seed, col, row * 31 + k, 613);
         if (roll < 0.24) {
@@ -1819,7 +1808,7 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
       const distDirt = distRanchDirt < distSide ? distRanchDirt : distSide;
       const dirtLimit = distRanchDirt < distSide ? ranchDirtHalfWidth : sideRoadHalfWidth;
 
-      const waterSigned = sampleWaterSignedDepth(seedU32, wx, wy, 0);
+      const waterSigned = sampleWaterSignedDepth(seedU32, wx, wy, 0, distMain);
 
       let r;
       let g;
@@ -1827,7 +1816,7 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
 
       if (distMain < halfWidth) {
         if (waterSigned > -0.35) {
-          // Most drogowy nad rzeką / rozlewiskiem (solidna nawierzchnia z barierkami)
+          // Most drogowy nad rzeką (solidna nawierzchnia z barierkami)
           if (distMain > halfWidth - 3.2) {
             const post = posMod(wy, 12) < 3;
             r = post ? 58 : 78;
@@ -1869,16 +1858,16 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
             }
           }
         }
-      } else if (distDirt < dirtLimit) {
+      } else if (distDirt < dirtLimit && waterSigned <= 0.28) {
         if (waterSigned > 0) {
-          // Płytki, kamienisty bród na drodze gruntowej/bocznej (przechodni)
+          // Zalana, płytka droga gruntowa / kamienisty bród (widoczna pod płytką wodą, przechodnia; głębiej urywa się pod wodą)
           const stone = gridHash01(seedU32, wx, wy, 0x99d1);
-          if (stone > 0.62 && bayer > 0.35) {
-            r = 96; g = 94; b = 78;
+          if (stone > 0.64 && bayer > 0.35) {
+            r = 88; g = 86; b = 72;
           } else {
             const ripple = Math.sin(wx * 0.22 + wy * 0.35 + n2 * 4) * 0.5 + 0.5;
-            const wc = ripple > 0.68 ? WATER_PALETTE[3] : WATER_PALETTE[2];
-            r = wc[0] + 8; g = wc[1] + 6; b = wc[2] - 2;
+            const wc = ripple > 0.68 ? WATER_PALETTE[2] : WATER_PALETTE[1];
+            r = wc[0] + 10; g = wc[1] + 7; b = wc[2] - 2;
           }
         } else {
           // Ciągła droga gruntowa rancza oraz drogi boczne ze śladami kół

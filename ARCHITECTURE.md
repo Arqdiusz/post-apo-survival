@@ -4,35 +4,34 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.1` (gałąź `main`).
+- **Aktualna wersja gry:** `v0.5.6` (gałąź `main`).
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
   ```
   Następnie otwórz `http://localhost:8000/index.html`.
-- **Szybka weryfikacja składni (przed każdym commitem):**
+- **Szybka weryfikacja (przed każdym commitem):**
   ```bash
-  node --check js/*.js
+  node tests/smoke.mjs
   ```
-  *(W Etapie 2 dojdzie dedykowany skrypt `node tests/smoke.mjs` testujący także logikę gry.)*
 
 ---
 
 ## 1. Mapa plików i modułów (`js/`)
 
-Cały projekt to ~18 360 linii czystego JS/HTML podzielonego na wyspecjalizowane moduły:
+Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 
 | Plik | Linie | Dział | Za co odpowiada | Kluczowe eksporty / wejście |
 |---|---:|---|---|---|
 | `index.html` | 75 | **Szkielet HTML/CSS** | Minimalistyczny markup DOM + `<script type="module" src="./js/game.js">` | punkt startowy przeglądarki |
-| `js/game.js` | ~1155 | **Główny koordynator** | Inicjalizacja świata/rancza, pętla `update`/`render`, obsługa `resizeCanvas`, klikanie mapy i zapis/odczyt | `GAME_VERSION`, `startGame` |
-| `js/hud.js` | ~450 | **Gameplay / UI** | DOM HUD (zasoby, zegar, statusy), Menu/Pauza, Pełny ekran, toasty, skróty `[P]`/`[F]`/`[Esc]` oraz integracja panelu `Plecak [Tab]` | `createHudController` |
-| `js/interactions.js` | ~325 | **Gameplay** | Wyzwalacze `[E]`, wejścia/wyjścia z domów, przeszukiwanie mebli, obiektów POI, zbieranie opału, rąbanie drzew i karta mikro-eventów | `createInteractionController` |
+| `js/game.js` | ~1275 | **Główny koordynator** | Inicjalizacja świata/rancza, pętla `update`/`render`, obsługa `resizeCanvas`, klikanie mapy/obiektów i zapis/odczyt | `GAME_VERSION`, `startGame` |
+| `js/hud.js` | ~520 | **Gameplay / UI** | DOM HUD (zasoby, zegar, statusy), Menu/Pauza + Panel Testowy (Dev), Pełny ekran, toasty, skróty `[P]`/`[F]`/`[Esc]` oraz integracja panelu `Plecak [Tab]` | `createHudController` |
+| `js/interactions.js` | ~385 | **Gameplay** | Wyzwalacze `[E]`, klikanie podświetlonych obiektów, wejścia/wyjścia z domów, przeszukiwanie mebli/POI, opał i karta mikro-eventów | `createInteractionController` |
 | `js/engine.js` | 705 | **Engine** | Kolizje (OBB, koła, odcinki), sortowanie głębi DAG, lokalny A* `findPath` i `snapTargetToWalkable` | `WORLD_CONFIG`, `resolveCollisions`, `findPath`, `snapTargetToWalkable`, `renderWorldEntities` |
 | `js/weather.js` | 2076 | **Engine** | Rozregulowany klimat (9 typów, brak pór roku), płynna rampa mgły → mleko, MEGA ulewa, noc, stożek latarki (`backscatter`), krąg pochodni, znaczniki zmysłowe | `createWeatherState`, `advanceWeather`, `getWeatherSeverityInfo`, `computeVisibilityLightParams`, `renderWeatherAtmosphere`, `renderDarknessSensoryCues` |
 | `js/input.js` | 827 | **Engine** | Jednolite sterowanie PC (WASD + click-to-move) i Mobile (`65%/35%` w pionie, `Dotyk / Pad`), konwersja współrzędnych bufora | `createInputController`, `computeViewportLayout`, `clientToBufferCoords`, `drawMoveTargetMarker` |
-| `js/worldGeo.js` | ~225 | **World** | Deterministyczna makro-geografia (W2.1): prawdziwe lasy, meandrujące rzeki, stawy/jeziorka, mosty na szosie, brody i ochrona rancza `(0,0)` | `GEO_CONFIG`, `getBiomeAt`, `getWaterAt`, `sampleForestStrength`, `sampleWaterSignedDepth` |
-| `js/poiPrefabs.js` | ~595 | **World** | Przyczynowy generator rzadkich POI (W2.3a): Wielka Pustka, ciężarówki i auta z przyczepą przy szosie, zatoczki z kontenerem, samotne szopy i powalone drzewa w lesie | `generateChunkCausalPois` |
+| `js/worldGeo.js` | ~230 | **World** | Deterministyczna makro-geografia (W2.1/W2.3b): prawdziwe lasy, meandrujące rzeki, stawy (z wykluczeniem szosy), mosty, płytkie brody i ochrona rancza `(0,0)` | `GEO_CONFIG`, `getBiomeAt`, `getWaterAt`, `sampleForestStrength`, `sampleWaterSignedDepth` |
+| `js/poiPrefabs.js` | ~890 | **World** | Kompozycyjny, przyczynowy generator rzadkich POI (W2.3a+b): Wielka Pustka, Duże Farmy (`[E]`), rzadkie Wioski Outbackowe (3–5 budynków), trucki/przyczepy/zatoczki z kontenerem, samotne szopy i powalone drzewa w lesie | `generateChunkCausalPois` |
 | `js/world.js` | ~2520 | **World** | Zunifikowany generator terenu (`Bayer 4×4` + fBm, zero szwów z `(0,0)`), lasy ze ściółką, rzeki/stawy/mosty/brody, drogi boczne z rozwidleniami, ogrodzenia pól z wyrwami, `blendPoiGround` | `ChunkManager`, `blendPoiGround` |
 | `js/buildings.js` | 471 | **World** | Zabudowa rancza i przydrożnych domów-schronień (~80°), cienie, kolizje, wyzwalacz wejścia | `createRanchBuildings`, `getBuildingColliders`, `getActiveEntryTrigger`, `drawBuilding` |
 | `js/ranchProps.js` | 417 | **World** | Rekwizyty rancza (wraki, traktor, wiata, sterty opału, ogrodzenie z bramami) | `createRanchProps`, `getRanchPropColliders` |

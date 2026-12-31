@@ -133,7 +133,7 @@ export function getBiomeAt(seed, wx, wy) {
  *   - `<= 0` i `> -1`: wilgotny brzeg / trzciny (`bankFactor = 1 + signedDepth`),
  *   - `<= -1`: suchy ląd.
  */
-export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0) {
+export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0, distMainRoad = Infinity) {
   const outside = getOutsideRanchFactor(wx, wy);
   if (outside <= 0.001) return -2;
 
@@ -161,10 +161,11 @@ export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0) {
     }
   }
 
-  // 2. Stawy / jeziorka w naturalnych obniżeniach terenu (skala ~1050 px)
+  // 2. Stawy / jeziorka w naturalnych obniżeniach terenu — NIGDY na pasie głównej szosy (szosa omija jeziora, mosty tylko nad rzekami)
+  const pondRoadClearance = Number.isFinite(distMainRoad) ? smoothstep(55, 145, distMainRoad) : 1;
   const pMacro = valueNoise2D(seedU32, wx * 0.00095, wy * 0.00095, 0xa3c5);
   const pDetail = valueNoise2D(seedU32, wx * 0.0029, wy * 0.0029, 0xb4d7);
-  const pondNoise = (pMacro * 0.76 + pDetail * 0.24) * outside;
+  const pondNoise = (pMacro * 0.76 + pDetail * 0.24) * outside * pondRoadClearance;
   const pondThresh = GEO_CONFIG.pondThreshold - waterLevelOffset * 0.07;
 
   let pondVal = -2;
@@ -193,20 +194,21 @@ export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0) {
 export function getWaterAt(seed, wx, wy, opts = null) {
   const seedU32 = typeof seed === 'number' ? (seed >>> 0) : geoSeedToUint32(seed);
   const waterLevelOffset = (opts && Number.isFinite(opts.waterLevelOffset)) ? opts.waterLevelOffset : 0;
-  const signed = sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset);
+  const distMain = (opts && Number.isFinite(opts.distMainRoad)) ? opts.distMainRoad : Infinity;
+  const mainHalfW = (opts && Number.isFinite(opts.mainRoadHalfW)) ? opts.mainRoadHalfW : 22;
+  const distDirt = (opts && Number.isFinite(opts.distDirtRoad)) ? opts.distDirtRoad : Infinity;
+  const dirtHalfW = (opts && Number.isFinite(opts.dirtRoadHalfW)) ? opts.dirtRoadHalfW : 10;
+
+  const signed = sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset, distMain);
 
   const isWater = signed > 0;
   const depth = isWater ? signed : 0;
   const isBank = !isWater && signed > -1;
   const bankFactor = isBank ? clamp(1 + signed, 0, 1) : 0;
 
-  const distMain = (opts && Number.isFinite(opts.distMainRoad)) ? opts.distMainRoad : Infinity;
-  const mainHalfW = (opts && Number.isFinite(opts.mainRoadHalfW)) ? opts.mainRoadHalfW : 22;
-  const distDirt = (opts && Number.isFinite(opts.distDirtRoad)) ? opts.distDirtRoad : Infinity;
-  const dirtHalfW = (opts && Number.isFinite(opts.dirtRoadHalfW)) ? opts.dirtRoadHalfW : 10;
-
   const isBridge = (isWater || (isBank && bankFactor > 0.35)) && distMain <= mainHalfW + 3;
-  const isFord = isWater && !isBridge && distDirt <= dirtHalfW + 3;
+  // Zalana droga gruntowa jest przechodnia tylko w płytkiej wodzie (depth <= 0.28); głębiej urywa się pod wodą
+  const isFord = isWater && !isBridge && distDirt <= dirtHalfW + 3 && depth <= 0.28;
   const isImpassable = isWater && !isBridge && !isFord && depth > 0.14;
 
   return {

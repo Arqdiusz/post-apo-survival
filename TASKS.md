@@ -426,6 +426,21 @@ Zakres:
   - **Powalone drzewa** (`fallen_log`) dające opał **wyłącznie w lesie / na skraju lasu**.
 - Nowy audyt ciągu przyczynowego w `tests/smoke.mjs` na 80 chunkach (`13 OK, 0 FAIL`: 0 kontenerów/aut w polu, 0 kłód poza lasem, 0 obiektów w wodzie) + weryfikacja wizualna w przeglądarce (0 błędów JS).
 
+### W2.3b — Kompozycyjne Duże Farmy, rzadkie Wioski Outbackowe i poprawki logiki wody (`v0.5.6`)
+
+**Status:** ukończone (`v0.5.6`)  
+**Pliki:** `js/poiPrefabs.js`, `js/worldGeo.js`, `js/world.js`, `js/game.js`, `tests/smoke.mjs`, `docs/WORLD_V2_ROADMAP.md`
+
+Zakres:
+- **Poprawki wizualno-logiczne ze zgłoszenia po testach `v0.5.5`:**
+  - Stawy/jeziorka nie generują się już na głównej szosie asfaltowej (szosa przecina wodę wyłącznie na krótkich mostach rzecznych).
+  - Zalane drogi gruntowe są widoczne i przechodnie tylko na płytkim brodzie (`depth <= 0.28`), w głębszej wodzie urywają się i pojawiają ponownie na drugim brzegu.
+  - Usunięto krzaki (`drawMiedzaDetails`) oraz słupy energetyczne (`poles`) ze środka rzek i stawów (przewody rozciągają się nad rzeką między brzegami).
+  - Przeskalowano powalone drzewa (`fallen_log`) do realistycznych proporcji żywych drzew (`10–14 px`).
+- **Kompozycyjne Duże Farmy (`full_farm`)**: unikalny dom z wejściem `[E]` + losowe moduły podwórza (stodoła/warsztat w 3 slotach, silos, szczapy przy ścianie, skrzynie lub auto na podjeździe) ze żwirowym zjazdem z szosy.
+- **Bardzo rzadkie Wioski Outbackowe (`outback_village`)**: 3–5 budynków po obu stronach szosy (w tym 2–3 domy z wejściem `[E]` + warsztaty/szopy, żwirowe place i kontener/skrzynie). Usunięto stary tymczasowy fallback `generateChunkPoiHouse` z `js/world.js`.
+- Rozszerzony `tests/smoke.mjs` (`14 OK, 0 FAIL`) + weryfikacja live w przeglądarce (`v0.5.6`, 0 błędów JS).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
