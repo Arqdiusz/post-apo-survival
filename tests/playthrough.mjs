@@ -454,6 +454,12 @@ const scenarios = {
   async dream(browser) {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
     const first = await saved(page);
+    // Zamknięta karta: marsz wraca w to samo miejsce, a zapis z odpoczynku zostaje nietknięty
+    await holdKey(page, 's', 900);
+    await page.reload();
+    await page.waitForTimeout(900);
+    assert.equal(father(await stored(page)).y, father(first).y, 'Zamknięcie karty nie jest zapisem');
+    assert.ok(father(await saved(page)).y - father(first).y > 20, 'Gra wraca do przerwanego marszu');
     const checkpoint = structuredClone(first);
     checkpoint.mode = 'interior';
     checkpoint.location.activeBuildingId = HOUSE;
@@ -463,7 +469,9 @@ const scenarios = {
       s.weather.gameHours = 50;
       Object.assign(s.survivalState.members.child, { health: 0.0001, water: 0 });
     }, checkpoint);
-    await page.waitForTimeout(7000);
+    await page.waitForTimeout(1500);
+    await page.reload(); // ucieczka przez zamknięcie karty nie cofa śmierci
+    await page.waitForTimeout(7500);
     const woke = await saved(page);
     assert.equal(woke.mode, 'interior', 'Zły sen cofa do ostatniego noclegu');
     assert.ok(woke.weather.gameHours < 40);

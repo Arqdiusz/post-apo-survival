@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.19`
+- **Wersja:** `v0.5.20`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -40,7 +40,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 - Przeszukane wraki, kontenery, skrzynie, szopy i meble zostają otwarte i puste, a zebrane drewno znika.
 - Zablokowane schody, klapy i włazy otwierane łomem oraz ciasne szczeliny, w które może wejść tylko Dziecko (ryzykownie).
 - W szopach, warsztatach i stodołach można się schronić: kamera zbliża się do budynku i pojawia się menu (przeszukanie, odpoczynek, nocleg, gotowanie). Z domu i szopy widać pogodę i porę dnia na zewnątrz. W drodze można zrobić krótki postój bez zapisu.
-- Gra zapisuje się tylko podczas odpoczynku pod dachem. Zamknięcie karty cofa do ostatniego odpoczynku.
+- Gra zapisuje się tylko podczas odpoczynku pod dachem. Po zamknięciu karty gra wraca do przerwanego marszu, ale „Zły sen” cofa do ostatniego odpoczynku.
 
 ### Czego jeszcze nie ma
 

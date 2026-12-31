@@ -574,6 +574,14 @@ Zakres:
 - W panelu strzałki w górę i w dół chodzą po przyciskach, w lewo i w prawo zmieniają zakładkę.
 - Do poprawy: gotowanie pokazuje czas w minutach, ale zegar gry przy nim nie rusza.
 
+### S5 — Powrót do przerwanego marszu (`v0.5.20`)
+
+**Status:** ukończone  
+**Pliki:** `js/save.js`, `js/game.js`
+
+- Gdy karta znika z ekranu (`pagehide`, `visibilitychange`), gra zapamiętuje przerwany marsz (`saveSuspended`) i wraca do niego po ponownym otwarciu.
+- To nie jest zapis: „Zły sen” dalej cofa do odpoczynku, odpoczynek i „Nowa gra” kasują przerwany marsz, a zamknięcie karty podczas snu nie cofa śmierci.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
