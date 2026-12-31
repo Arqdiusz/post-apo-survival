@@ -88,17 +88,21 @@ const MAX_BIRDS = 9;
 const DRIZZLE_APPROACH_THRESHOLD = 0.55;
 const DOWNPOUR_RAIN_THRESHOLD = 0.55;
 
-const FOG_MIST_INNER_RADIUS = 56;
-const FOG_MIST_OUTER_RADIUS = 185;
-const FOG_MIST_MIN_ALPHA = 0.22;
-const FOG_MIST_MAX_ALPHA = 0.44;
+const FOG_RISE_HOURS = 1.6;
+const FOG_MILK_TRANSITION_HOURS = 0.9; // 1.6 h -> 2.5 h
+const FOG_FALL_HOURS = 1.2;
+const FOG_RISE_START_DENSITY = 0.08;
+const FOG_RISE_END_DENSITY = 0.45;
+const FOG_PEAK_DENSITY = 1.0;
+const FOG_FALL_END_DENSITY = 0.15;
+const FOG_APPROACH_MAX_DENSITY = 0.22;
 
-const FOG_MILK_CLEAR_RADIUS = 28;
-const FOG_MILK_MID_RADIUS = 64;
+const FOG_LIGHT_INNER_RADIUS = 95;
+const FOG_MILK_INNER_RADIUS = 26;
+const FOG_LIGHT_OUTER_RADIUS = 260;
 const FOG_MILK_OUTER_RADIUS = 68;
-const FOG_MILK_MID_ALPHA = 0.78;
-const FOG_MILK_MIN_ALPHA = 0.94;
-const FOG_MILK_MAX_ALPHA = 0.96;
+const FOG_LIGHT_ALPHA = 0.24;
+const FOG_MILK_ALPHA = 0.95;
 
 const FOG_INTERIOR_INNER_RADIUS = 185;
 const FOG_INTERIOR_OUTER_RADIUS = 380;
@@ -153,6 +157,36 @@ function clamp(v, lo, hi) {
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
+}
+
+function smoothstep(t) {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+function computeFogRamp(elapsedHours, totalDurationHours) {
+  const duration = Math.max(0.001, totalDurationHours);
+  const elapsed = clamp(elapsedHours, 0, duration);
+  const remaining = Math.max(0, duration - elapsed);
+
+  // 1. Faza podnoszenia (0..1.6 h: 0.08 -> 0.45) i przejścia w mleko (1.6..2.5 h: 0.45 -> 1.0)
+  let riseDensity;
+  if (elapsed <= FOG_RISE_HOURS) {
+    riseDensity = lerp(FOG_RISE_START_DENSITY, FOG_RISE_END_DENSITY, smoothstep(elapsed / FOG_RISE_HOURS));
+  } else if (elapsed <= FOG_RISE_HOURS + FOG_MILK_TRANSITION_HOURS) {
+    const t = (elapsed - FOG_RISE_HOURS) / FOG_MILK_TRANSITION_HOURS;
+    riseDensity = lerp(FOG_RISE_END_DENSITY, FOG_PEAK_DENSITY, smoothstep(t));
+  } else {
+    riseDensity = FOG_PEAK_DENSITY;
+  }
+
+  // 2. Faza łagodnego opadania (ostatnie 1.2 h: 1.0 -> 0.15)
+  let fallDensity = FOG_PEAK_DENSITY;
+  if (remaining < FOG_FALL_HOURS) {
+    fallDensity = lerp(FOG_FALL_END_DENSITY, FOG_PEAK_DENSITY, smoothstep(remaining / FOG_FALL_HOURS));
+  }
+
+  return clamp(Math.min(riseDensity, fallDensity), 0, 1);
 }
 
 function lerpAngle(a, b, t) {
@@ -352,6 +386,9 @@ function syncDerivedFields(state) {
     state.snow = 0;
     state.floodLevel = 0;
     state.silence = c.windowType === 'silence' ? 0.85 : 0;
+    state.fogDensity = c.windowType === 'fog'
+      ? computeFogRamp(h - c.cycleStartHours, c.windowHours)
+      : 0;
   } else if (h < c.frontStartHours) {
     // Narastające sygnały diegetyczne (1–6 h przed frontem)
     const p = clamp((h - c.approachStartHours) / Math.max(0.001, c.approachHours), 0, 1);
@@ -377,6 +414,13 @@ function syncDerivedFields(state) {
     state.silence = c.windowType === 'silence'
       ? Math.max(0.45, 0.9 - p * 0.3)
       : (p > 0.82 && p < 0.97 ? 0.55 : 0);
+    if (c.windowType === 'fog') {
+      state.fogDensity = computeFogRamp(h - c.cycleStartHours, c.windowHours);
+    } else if (c.frontType === 'fog') {
+      state.fogDensity = lerp(0, FOG_APPROACH_MAX_DENSITY, smoothstep(p));
+    } else {
+      state.fogDensity = 0;
+    }
   } else if (h < c.frontEndHours) {
     // Aktywny front (12–24 h)
     const fp = clamp((h - c.frontStartHours) / Math.max(0.001, c.frontHours), 0, 1);
@@ -397,6 +441,9 @@ function syncDerivedFields(state) {
     state.snow = c.frontType === 'snow' ? activeIntensity : 0;
     state.floodLevel = 0;
     state.silence = 0;
+    state.fogDensity = c.frontType === 'fog'
+      ? computeFogRamp(h - c.frontStartHours, c.frontHours)
+      : 0;
   } else {
     // Wygaszanie frontu (2–4 h) + ewentualny flood po rain/storm
     const dp = clamp((h - c.frontEndHours) / Math.max(0.001, c.decayHours), 0, 1);
@@ -416,6 +463,9 @@ function syncDerivedFields(state) {
     state.snow = c.frontType === 'snow' ? c.frontIntensity * fade * 0.45 : 0;
     state.floodLevel = c.decayType === 'flood' ? c.decayFloodLevel : 0;
     state.silence = 0;
+    state.fogDensity = c.decayType === 'fog'
+      ? lerp(FOG_FALL_END_DENSITY, 0, smoothstep(dp))
+      : 0;
   }
 }
 
@@ -463,6 +513,7 @@ export function createWeatherState(worldSeed = 1337, options = {}) {
     snow: 0,
     floodLevel: 0,
     silence: 0,
+    fogDensity: 0,
     nextFront: null,
     forecast: null,
 
@@ -618,6 +669,8 @@ export function getWeatherSeverityInfo(state) {
     return {
       isDrizzle: false,
       isDownpour: false,
+      fogDensity: 0,
+      isFogRising: false,
       isHeavyFog: false,
       isNight: false,
       nightFactor: 0,
@@ -639,6 +692,16 @@ export function getWeatherSeverityInfo(state) {
   const nextType = state.nextFront ? state.nextFront.type : null;
   const { isNight, nightFactor } = computeNightInfo(state.gameHours);
 
+  let fogDensity = 0;
+  if (typeof state.fogDensity === 'number' && Number.isFinite(state.fogDensity)) {
+    fogDensity = clamp(state.fogDensity, 0, 1);
+  } else if (type === 'fog' && (phase === 'WINDOW' || phase === 'FRONT_ACTIVE')) {
+    fogDensity = 1.0;
+  } else if (phase === 'FRONT_APPROACH' && (type === 'fog' || nextType === 'fog')) {
+    fogDensity = clamp(approachProgress * FOG_APPROACH_MAX_DENSITY, 0, FOG_APPROACH_MAX_DENSITY);
+  }
+  fogDensity = Math.round(fogDensity * 10000) / 10000;
+
   const isStormActive = phase === 'FRONT_ACTIVE' && type === 'storm';
   const isHeavyRainActive =
     phase === 'FRONT_ACTIVE' &&
@@ -646,9 +709,10 @@ export function getWeatherSeverityInfo(state) {
     (intensity >= DOWNPOUR_RAIN_THRESHOLD || rain >= DOWNPOUR_RAIN_THRESHOLD);
 
   const isDownpour = isStormActive || isHeavyRainActive;
-  const isHeavyFog = type === 'fog' && (phase === 'WINDOW' || phase === 'FRONT_ACTIVE');
+  const isFogRising = fogDensity >= 0.15 && fogDensity < 0.65;
+  const isHeavyFog = fogDensity >= 0.65;
   const isWet = isDownpour || type === 'rain' || type === 'storm';
-  const isLowVisibility = isDownpour || isHeavyFog || isNight;
+  const isLowVisibility = isDownpour || fogDensity >= 0.55 || isNight;
 
   let downpourFactor = 0;
   if (isStormActive) {
@@ -704,13 +768,21 @@ export function getWeatherSeverityInfo(state) {
   let moveSpeedMultiplier = 1.0;
   if (isDownpour || (phase === 'FRONT_ACTIVE' && (type === 'storm' || type === 'snow'))) {
     moveSpeedMultiplier = 0.72;
-  } else if (isHeavyFog || (phase === 'FRONT_ACTIVE' && type === 'windstorm') || type === 'flood') {
+  } else if ((phase === 'FRONT_ACTIVE' && type === 'windstorm') || type === 'flood') {
     moveSpeedMultiplier = 0.84;
   } else if (phase === 'FRONT_ACTIVE' && type === 'rain' && !isDrizzle) {
     moveSpeedMultiplier = 0.86;
   } else if (isDrizzle || (phase === 'FRONT_DECAY' && (snow > 0.02 || rain > 0.02))) {
     moveSpeedMultiplier = 0.92;
   }
+
+  if (fogDensity > 0.005) {
+    const fogMoveMul = fogDensity < FOG_RISE_START_DENSITY
+      ? lerp(1.0, 0.95, fogDensity / FOG_RISE_START_DENSITY)
+      : lerp(0.95, 0.84, (fogDensity - FOG_RISE_START_DENSITY) / (1 - FOG_RISE_START_DENSITY));
+    moveSpeedMultiplier = Math.min(moveSpeedMultiplier, fogMoveMul);
+  }
+  moveSpeedMultiplier = Math.round(moveSpeedMultiplier * 1000) / 1000;
 
   let label = 'pogodnie';
   if (isDownpour) {
@@ -736,6 +808,8 @@ export function getWeatherSeverityInfo(state) {
   return {
     isDrizzle,
     isDownpour,
+    fogDensity,
+    isFogRising,
     isHeavyFog,
     isNight,
     nightFactor,
@@ -1387,73 +1461,53 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     ctx.restore();
   }
 
-  // 7. Dwustopniowa mgła: lekka mgiełka zapowiadająca (FRONT_APPROACH / FRONT_DECAY)
-  //    oraz pełne nieprzeniknione mleko (state.type === 'fog' w WINDOW / FRONT_ACTIVE)
-  const phase = state.phase || 'WINDOW';
-  const isFullFog = state.type === 'fog' && (phase === 'WINDOW' || phase === 'FRONT_ACTIVE');
-  const isApproachingFog =
-    phase === 'FRONT_APPROACH' &&
-    (state.type === 'fog' || (state.nextFront && state.nextFront.type === 'fog'));
-  const isDecayingFog = phase === 'FRONT_DECAY' && state.type === 'fog';
-
-  if (isFullFog || isApproachingFog || isDecayingFog) {
-    const intensityNorm = clamp(typeof state.intensity === 'number' ? state.intensity : 0.35, 0, 1);
+  // 7. Płynna mgła na podstawie state.fogDensity (0..1):
+  //    od lekkiej mgiełki (r0=95, r1=260, alpha=0.24) po nieprzeniknione mleko (r0=26, r1=68, alpha=0.95)
+  const fogDensity = severity.fogDensity;
+  if (fogDensity > 0.005) {
     const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
     const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
 
+    // Normalizacja przejścia między lekką mgiełką (0.08) a pełnym mlekiem (1.0),
+    // z płynnym wejściem od 0 dla delikatnej zapowiedzi w FRONT_APPROACH
+    const dNorm = clamp((fogDensity - FOG_RISE_START_DENSITY) / (1 - FOG_RISE_START_DENSITY), 0, 1);
+    const outerAlpha = fogDensity < FOG_RISE_START_DENSITY
+      ? lerp(0, FOG_LIGHT_ALPHA, fogDensity / FOG_RISE_START_DENSITY)
+      : lerp(FOG_LIGHT_ALPHA, FOG_MILK_ALPHA, dNorm);
+
+    const r0 = lerp(FOG_LIGHT_INNER_RADIUS, FOG_MILK_INNER_RADIUS, dNorm);
+    const r1 = lerp(FOG_LIGHT_OUTER_RADIUS, FOG_MILK_OUTER_RADIUS, dNorm);
+    const cr = Math.round(lerp(155, 164, dNorm));
+    const cg = Math.round(lerp(162, 170, dNorm));
+    const cb = Math.round(lerp(154, 164, dNorm));
+
     ctx.save();
     if (!isInterior) {
-      if (isFullFog) {
-        // Prawdziwe, nieprzeniknione mleko (alpha ~0.94–0.96) z 3-stopniowym gradientem:
-        // 0..28 px wyraźne, 28..64 px ledwo majaczące zarysy (~0.78), >68 px gęste mleko (~0.95)
-        const milkAlpha = lerp(FOG_MILK_MIN_ALPHA, FOG_MILK_MAX_ALPHA, intensityNorm);
-        if (typeof ctx.createRadialGradient === 'function') {
-          const fogVeil = ctx.createRadialGradient(fx, fy, 0, fx, fy, FOG_MILK_OUTER_RADIUS);
-          const clearStop = FOG_MILK_CLEAR_RADIUS / FOG_MILK_OUTER_RADIUS; // ~0.412 (28 px)
-          const midStop = FOG_MILK_MID_RADIUS / FOG_MILK_OUTER_RADIUS;     // ~0.941 (64 px)
-          fogVeil.addColorStop(0.0, 'rgba(164, 170, 164, 0.000)');
-          fogVeil.addColorStop(clearStop * 0.75, 'rgba(164, 170, 164, 0.000)');
-          fogVeil.addColorStop(clearStop, 'rgba(164, 170, 164, 0.080)');
-          fogVeil.addColorStop((clearStop + midStop) * 0.5, 'rgba(164, 170, 164, 0.480)');
-          fogVeil.addColorStop(midStop, `rgba(164, 170, 164, ${FOG_MILK_MID_ALPHA.toFixed(3)})`);
-          fogVeil.addColorStop(1.0, `rgba(164, 170, 164, ${milkAlpha.toFixed(3)})`);
-          ctx.fillStyle = fogVeil;
-          ctx.fillRect(0, 0, w, h);
-        } else {
-          ctx.fillStyle = `rgba(164, 170, 164, ${milkAlpha.toFixed(3)})`;
-          ctx.fillRect(0, 0, w, h);
-        }
+      if (typeof ctx.createRadialGradient === 'function') {
+        const clearStop = clamp(r0 / r1, 0.05, 0.85);
+        const midStop = lerp(clearStop, 1.0, 0.72);
+        const fogVeil = ctx.createRadialGradient(fx, fy, 0, fx, fy, r1);
+        fogVeil.addColorStop(0.0, `rgba(${cr}, ${cg}, ${cb}, 0.000)`);
+        fogVeil.addColorStop(clearStop * 0.75, `rgba(${cr}, ${cg}, ${cb}, 0.000)`);
+        fogVeil.addColorStop(clearStop, `rgba(${cr}, ${cg}, ${cb}, ${(outerAlpha * 0.08).toFixed(3)})`);
+        fogVeil.addColorStop((clearStop + midStop) * 0.5, `rgba(${cr}, ${cg}, ${cb}, ${(outerAlpha * 0.50).toFixed(3)})`);
+        fogVeil.addColorStop(midStop, `rgba(${cr}, ${cg}, ${cb}, ${(outerAlpha * 0.82).toFixed(3)})`);
+        fogVeil.addColorStop(1.0, `rgba(${cr}, ${cg}, ${cb}, ${outerAlpha.toFixed(3)})`);
+        ctx.fillStyle = fogVeil;
+        ctx.fillRect(0, 0, w, h);
       } else {
-        // Delikatna, nastrojowa mgiełka zapowiadająca / zanikająca — widać jeszcze sporo świata
-        const mistProg = clamp(state.approachProgress || 0.4, 0, 1);
-        const mistAlpha = lerp(FOG_MIST_MIN_ALPHA, FOG_MIST_MAX_ALPHA, mistProg);
-        if (typeof ctx.createRadialGradient === 'function') {
-          const mistVeil = ctx.createRadialGradient(
-            fx, fy, FOG_MIST_INNER_RADIUS,
-            fx, fy, FOG_MIST_OUTER_RADIUS
-          );
-          mistVeil.addColorStop(0.0, 'rgba(155, 162, 154, 0.000)');
-          mistVeil.addColorStop(0.45, `rgba(155, 162, 154, ${(mistAlpha * 0.45).toFixed(3)})`);
-          mistVeil.addColorStop(1.0, `rgba(155, 162, 154, ${mistAlpha.toFixed(3)})`);
-          ctx.fillStyle = mistVeil;
-          ctx.fillRect(0, 0, w, h);
-        } else {
-          ctx.fillStyle = `rgba(155, 162, 154, ${mistAlpha.toFixed(3)})`;
-          ctx.fillRect(0, 0, w, h);
-        }
+        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${outerAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, w, h);
       }
     } else if (typeof ctx.createRadialGradient === 'function') {
-      const baseAlpha = isFullFog
-        ? lerp(FOG_MILK_MIN_ALPHA, FOG_MILK_MAX_ALPHA, intensityNorm)
-        : lerp(FOG_MIST_MIN_ALPHA, FOG_MIST_MAX_ALPHA, clamp(state.approachProgress || 0.4, 0, 1));
-      const outerAlpha = baseAlpha * FOG_INTERIOR_ALPHA_SCALE;
+      const interiorOuterAlpha = outerAlpha * FOG_INTERIOR_ALPHA_SCALE;
       const interiorFog = ctx.createRadialGradient(
         fx, fy, FOG_INTERIOR_INNER_RADIUS,
         fx, fy, FOG_INTERIOR_OUTER_RADIUS
       );
-      interiorFog.addColorStop(0.0, 'rgba(155, 162, 154, 0.000)');
-      interiorFog.addColorStop(0.45, `rgba(155, 162, 154, ${(outerAlpha * 0.45).toFixed(3)})`);
-      interiorFog.addColorStop(1.0, `rgba(155, 162, 154, ${outerAlpha.toFixed(3)})`);
+      interiorFog.addColorStop(0.0, `rgba(${cr}, ${cg}, ${cb}, 0.000)`);
+      interiorFog.addColorStop(0.45, `rgba(${cr}, ${cg}, ${cb}, ${(interiorOuterAlpha * 0.45).toFixed(3)})`);
+      interiorFog.addColorStop(1.0, `rgba(${cr}, ${cg}, ${cb}, ${interiorOuterAlpha.toFixed(3)})`);
       ctx.fillStyle = interiorFog;
       ctx.fillRect(0, 0, w, h);
     }

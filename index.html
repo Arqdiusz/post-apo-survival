@@ -54,9 +54,9 @@
       </div>
     </div>
   </div>
-  <div id="clock-hud" class="fixed bottom-7 left-2.5 z-20 pointer-events-none flex flex-col-reverse items-start gap-1">
+  <div id="clock-hud" class="fixed top-2.5 left-2.5 z-20 pointer-events-none flex flex-col items-start gap-1">
     <div id="clock-hud-time" class="self-start px-2 py-1 text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm whitespace-nowrap">Dzień 1 · 09:00</div>
-    <div id="clock-hud-statuses" class="hidden flex flex-wrap items-center gap-1 max-w-[44vw] sm:max-w-[320px]"></div>
+    <div id="clock-hud-statuses" class="hidden flex flex-wrap items-center gap-1 max-w-[55vw] sm:max-w-[320px]"></div>
   </div>
   <div id="bottom-right-hud" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-1.5">
     <div id="inventory-hud" data-ui-hit class="px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap"></div>
@@ -91,7 +91,8 @@
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.4.3';
+      const GAME_VERSION = 'v0.4.4';
+      const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -244,6 +245,7 @@
       const choppedTreeKeys = new Set();
       const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false };
       let lastDrizzleFrontIndex = -1;
+      let lastFogRiseFrontIndex = -1;
       let lastDownpourFrontIndex = -1;
       const navPath = { waypoints: [], space: 'exterior', stuckTimer: 0, lastX: family[0].x, lastY: family[0].y };
       function clearNavPath() {
@@ -467,10 +469,24 @@
         const y0 = ((visTop - cRect.top) / cRect.height) * H;
         const y1 = ((visBottom - cRect.top) / cRect.height) * H;
         const x = Math.max(0, Math.min(W, x0));
-        const y = Math.max(0, Math.min(H, y0));
+        let y = Math.max(0, Math.min(H, y0));
         let right = Math.max(x, Math.min(W, x1));
         const bottom = Math.max(y, Math.min(H, y1));
-        if (menuBtn && typeof menuBtn.getBoundingClientRect === 'function') {
+        if (currentLayout.mode !== LayoutMode.DESKTOP) {
+          let topGuardPx = 0;
+          if (clockHudEl && typeof clockHudEl.getBoundingClientRect === 'function') {
+            const clkRect = clockHudEl.getBoundingClientRect();
+            if (clkRect && clkRect.height > 0) topGuardPx = Math.max(topGuardPx, clkRect.bottom);
+          }
+          if (menuBtn && typeof menuBtn.getBoundingClientRect === 'function') {
+            const mRect = menuBtn.getBoundingClientRect();
+            if (mRect && mRect.height > 0) topGuardPx = Math.max(topGuardPx, mRect.bottom);
+          }
+          if (topGuardPx > visTop) {
+            const guardBufY = ((topGuardPx + 4 - cRect.top) / cRect.height) * H;
+            y = Math.max(y, Math.min(bottom - 80, guardBufY));
+          }
+        } else if (menuBtn && typeof menuBtn.getBoundingClientRect === 'function') {
           const mRect = menuBtn.getBoundingClientRect();
           if (mRect && mRect.width > 0) {
             const menuBufLeft = ((mRect.left - cRect.left) / cRect.width) * W;
@@ -810,7 +826,7 @@
           const res = restInShelter(survivalState, inventory, resolvedMode);
           if (res && res.ok) {
             const hours = Number.isFinite(res.hours) ? res.hours : 2;
-            advanceWeather(weatherState, (hours * 60) / 1.5, 1.5);
+            advanceWeather(weatherState, (hours * 60) / GAME_TIME_SCALE, GAME_TIME_SCALE);
             syncClockAndStatusHud();
             if (res.savedCheckpoint) {
               recordChronicle(dialogueState, {
@@ -1251,8 +1267,8 @@
           updateSearchToast(dt);
           return;
         }
-        advanceWeather(weatherState, dt, 1.5);
-        const dtHours = (dt * 1.5) / 60;
+        advanceWeather(weatherState, dt, GAME_TIME_SCALE);
+        const dtHours = (dt * GAME_TIME_SCALE) / 60;
         const severity = getWeatherSeverityInfo(weatherState);
         const wind = getWeatherWindVector(weatherState);
         for(const m of dustMotes){
@@ -1269,6 +1285,14 @@
             speakerRole: 'mother',
             text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci. (Ruch: WSAD lub kliknij teren · Zamknij: [×] lub Spacja)',
             duration: 5.5
+          });
+        }
+        if (severity.isFogRising && weatherState.frontIndex !== lastFogRiseFrontIndex) {
+          lastFogRiseFrontIndex = weatherState.frontIndex;
+          queueDialogue(dialogueState, {
+            speakerRole: 'mother',
+            text: 'Mgła się podnosi… Za chwilę możemy nic nie widzieć.',
+            duration: 5.0
           });
         }
         if (severity.isDrizzle && weatherState.frontIndex !== lastDrizzleFrontIndex) {
@@ -1593,22 +1617,16 @@
         if (!clockHudEl) return;
         const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
         const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-        const mode = input ? input.state.mobileMode : MobileControlMode.TOUCH;
-        clockHudEl.style.top = 'auto';
+        clockHudEl.style.bottom = 'auto';
         clockHudEl.style.right = 'auto';
         if (currentLayout.mode === LayoutMode.DESKTOP) {
           const padLeft = Math.max(10, Math.floor((vw - currentLayout.canvasW) / 2) + 8);
-          const padBottom = Math.max(24, Math.floor((vh - currentLayout.canvasH) / 2) + 22);
+          const padTop = Math.max(10, Math.floor((vh - currentLayout.canvasH) / 2) + 8);
           clockHudEl.style.left = padLeft + 'px';
-          clockHudEl.style.bottom = padBottom + 'px';
-        } else if (currentLayout.mode === LayoutMode.MOBILE_PORTRAIT) {
-          clockHudEl.style.left = 'max(10px, env(safe-area-inset-left, 10px))';
-          clockHudEl.style.bottom = (currentLayout.controlsH + 8) + 'px';
+          clockHudEl.style.top = padTop + 'px';
         } else {
-          clockHudEl.style.left = 'max(16px, env(safe-area-inset-left, 16px))';
-          clockHudEl.style.bottom = mode === MobileControlMode.PAD
-            ? 'max(122px, calc(env(safe-area-inset-bottom, 14px) + 112px))'
-            : 'max(24px, calc(env(safe-area-inset-bottom, 14px) + 12px))';
+          clockHudEl.style.left = 'max(10px, env(safe-area-inset-left, 10px))';
+          clockHudEl.style.top = 'max(10px, env(safe-area-inset-top, 10px))';
         }
       }
       function syncMobileControlsUi() {
