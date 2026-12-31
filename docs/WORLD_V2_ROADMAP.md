@@ -58,7 +58,7 @@ Zamiast samych pól, globalne ciągłe pola szumu (`fbm` niskiej częstotliwośc
   - Skrzynki, sterty śmieci, powalone drzewa, wraki i kontenery muszą mieć **czytelny stan wizualny po przeszukaniu** (np. otwarta/pusta skrzynia, znikające luźne szczapy/gałęzie lub przygaszony kontur bez refleksów), żeby gracz bez wahania widział, co już sprawdził.
   - Drobne punkty (np. luźna skrzynka na poboczu, gałęzie/powalony konar) po zebraniu mogą zostawiać jedynie płaski ślad/pień bez kolizji albo znikać z mapy.
 - **Znaczniki zmysłowe podczas normalnego marszu (dzień + mgła/noc):**
-  - W nocy i gęstej mgle działają mocno (jak dziś: *skrzypi*, *blacha*, *błysk*, *szelest*).
+  - W nocy i gęstej mgle działają mocno (od `v0.5.23` gwiazdki bez podpisów, podpis ma tylko woda: *szum*).
   - **W normalny dzień** pojawiają się również w **subtelniejszej, lżejszej formie** (mniejsza przezroczystość, krótki puls na krawędzi kadru) jako naturalna wskazówka kierunku bez minimapy: np. *szum wody* (rzeka/staw w pobliżu), *skrzypi blacha* (farma/szopa za lasem), *szelest* (zwierzyna/las). Gracz sam decyduje, czy zejść z drogi.
 
 ### Reguła 6 — „Odmiana Świata” po przeczekaniu anomalii w schronieniu (`worldCondition`)
@@ -123,7 +123,7 @@ Każdy etap dotyka **1–2 plików**, kończy się testem `node tests/smoke.mjs`
 - **Rysowana na bieżąco odręczna Mapa / Szkic podróży** (zakładka w `Plecak [Tab]`, bez minimapy z ikonami na HUD): odkrywa w trakcie marszu przebytą szosę, rzeki, ranczo `(0,0)` i napotkane farmy/wioski, żeby gracz nigdy nie czuł się bezradnie zagubiony szukając odwiedzonej farmy.
 - **Opisy aktywnych statusów i ogólny stan / morale rodziny** w zakładce `Rodzina` w `Plecak [Tab]` (każdy status typu `Zmoknięci` / `Ciężki plecak` ma krótki opis wpływu na grupę + ogólne, jakościowe morale/kondycja rodziny).
 
-### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.13`)
+### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.24`)
 
 Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdrażamy dopiero wtedy, gdy trafią do kolejki w §4.3.
 
@@ -133,7 +133,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `WORLD_GEN_SPEC.md` | Drogi, pola, lasy, woda, farmy i wioski (rozwinięte w tym roadmapie) | Etap `W2.6` |
 | `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Trwała zmiana krajobrazu po froncie (`W2.6`) |
 | `FAMILY_MODEL_SPEC.md` | Potrzeby, morale, choroba z inkubacją, zadania Dziecka przy przeszukiwaniu, ciasne przejścia | Nic pilnego |
-| `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Zastosowanie dla Paliwa (razem z pojazdami) |
+| `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Pojazdy (Paliwo zasila agregaty od `v0.5.23`) |
 | `UI_CONTROLS_SPEC.md` | WASD, kliknięcie, Dotyk i Pad, plecak, pełny ekran | Mapa podróży i opisy statusów (§4.1) |
 | `VISIBILITY_CARRY_SPEC.md` | Udźwig i wagi, latarka z ładowaniem, pochodnia, mgła | Dźwięk (mrok i światło w domach działają od `v0.5.23`) |
 | `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Zalewanie piwnic (§4.1) |
@@ -146,9 +146,10 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 
 1. ~~**`W2.5`** głębszy mrok i wskazówki zmysłowe, w tym latarka w piwnicy~~ (`v0.5.23`, razem z agregatami na Paliwo).
 2. **`W2.6`** odmiana świata po schronieniu.
+   - **Kuszące sygnały** (pomysł Arka, 2026-12-31, czeka na jego zgodę): w nocy, mgle i ulewie coś ma ciągnąć gracza w bok od drogi, np. odległy ciepły błysk światła, szelest w krzakach. Dziś są tylko gwiazdki kierunku i „szum” wody. Propozycja: rzadkie światełko w oddali, pod którym jest lepszy łup, nic albo (od `v0.6.0`) obcy.
 3. Poprawki z §4.1: zalewanie dróg i domów, mapa podróży, opisy statusów.
 4. **`v0.6.0`** spotkania turowe.
-5. Dźwięk (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, pojazdy i zastosowanie Paliwa.
+5. Dźwięk (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, losowe zdarzenia na postoju, pojazdy (Paliwo ma już użycie w agregatach).
 
 **Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; domy są dawno splądrowane, więc łupu jest mało, za to nieotwarta piwnica może być nietknięta; dom służy głównie jako schronienie; bez czarnych otworów na traktorze i silosie; po kliknięciu rodzina sama znajduje drogę; zapis tylko przy odpoczynku pod dachem; po „Złym śnie” znany świat zostaje, a odkryty we śnie znika; łom od początku; ma być trudniej, ale da się przeżyć.
 
