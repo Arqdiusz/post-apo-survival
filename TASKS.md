@@ -661,6 +661,17 @@ Zakres:
 - Ślady rodziny na śniegu przez 10 s. Panel Testowy: „Odmiana świata”, „Śnieg”. Scenariusz `snow`.
 - Zostaje: tropy zwierząt prowadzące do skrytki, skrytka po opadnięciu wody, spalona ziemia.
 
+### T1 — Łagodne wzniesienia (`v0.5.30`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/worldGeo.js`, `js/world.js`, `js/game.js`, `index.html`
+
+- Najwyżej jedno wzniesienie na 2×2 chunki, szerokie na 420–840 px. Położenie wynika z `seed`, więc niczego nie zapisujemy. Omijają ranczo, wodę i tereny zalewowe.
+- Stok zwalnia do 80% tempa pola albo lasu, płaski szczyt nie zwalnia. Drogi prowadzą przez wzniesienie bez kary. Nic nie blokuje przejścia.
+- Wygląd: jaśniejszy szczyt, stok jasny od północnego wschodu i ciemny po stronie cieni budynków, przerywany kontur („da się przejść”). Na śniegu chłodniejsza paleta.
+- Panel Testowy: „Skok na wzniesienie”. Scenariusz `hills`.
+- Zostaje: skarpy (T2), wyrwy w drogach (T3), wąwozy i przepaście (T4).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

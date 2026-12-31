@@ -17,6 +17,10 @@ import { makeCircle, makeObb, makeSegment } from './engine.js';
 import {
   GEO_CONFIG,
   getOutsideRanchFactor,
+  RELIEF,
+  getHillInCell,
+  getReliefHeight,
+  isOnSlope,
   isSnowDrift,
   sampleFloodDepth,
   sampleForestStrength,
@@ -66,6 +70,8 @@ const ICE_PALETTE = Object.freeze([
   [146, 162, 166],
 ]);
 const SNOW_COVER = Object.freeze([0, 0.36, 0.62, 2]); // przy topnieniu śnieg zostaje płatami
+const RELIEF_COLORS = Object.freeze({ light: [232, 222, 184], shade: [22, 24, 18] });
+const RELIEF_SNOW_COLORS = Object.freeze({ light: [236, 240, 240], shade: [92, 106, 126] });
 const LAYER_GRID = 6; // co ile pikseli liczona jest głębokość, reszta to interpolacja
 let floodLevel = 0;
 let snowLevel = 0;
@@ -206,7 +212,7 @@ export const ROAD_CONFIG = Object.freeze({
 // Oś v pochylona o vSlope = -ranchDirtSlope (+0.27), dzięki czemu miedze i bruzdy
 // biegną pod naturalnym skosem zgodnym z drogą gruntową i zabudową rancza (CROSS_ANGLE).
 // Tempo marszu względem podwórka (1): drogą idzie się szybciej niż na przełaj, najwolniej przez las
-export const TERRAIN_SPEED = Object.freeze({ asphalt: 1.15, dirt: 1.08, field: 0.88, forest: 0.76, edge: 4 });
+export const TERRAIN_SPEED = Object.freeze({ asphalt: 1.15, dirt: 1.08, field: 0.88, forest: 0.76, slope: 0.8, edge: 4 });
 
 /** Czy punkt leży na szosie albo drodze gruntowej. `sideRoadDist` to odległość od najbliższej drogi bocznej. */
 export function isOnRoad(wx, wy, sideRoadDist = Infinity) {
@@ -222,7 +228,9 @@ export function getTerrainSpeed(wx, wy, sideRoadDist = Infinity, seed = WORLD_CO
   if (Math.abs(wx - getGlobalMainRoadX(wy)) <= ROAD_CONFIG.halfWidth + TERRAIN_SPEED.edge) return TERRAIN_SPEED.asphalt;
   if (isOnRoad(wx, wy, sideRoadDist)) return TERRAIN_SPEED.dirt;
   if (getOutsideRanchFactor(wx, wy) === 0) return 1;
-  return sampleForestStrength(seedToUint32(seed), wx, wy) >= GEO_CONFIG.forestEdgeStart ? TERRAIN_SPEED.forest : TERRAIN_SPEED.field;
+  const seedU32 = seedToUint32(seed);
+  const ground = sampleForestStrength(seedU32, wx, wy) >= GEO_CONFIG.forestEdgeStart ? TERRAIN_SPEED.forest : TERRAIN_SPEED.field;
+  return isOnSlope(seedU32, wx, wy) ? ground * TERRAIN_SPEED.slope : ground;
 }
 
 export const FIELD_CONFIG = Object.freeze({
@@ -2481,6 +2489,39 @@ function drawSnowLayer(ctx, x0, y0, config, sideRoads) {
   });
 }
 
+/**
+ * Wzniesienia: jaśniejszy szczyt, stok jasny od słońca (północny wschód) i ciemny po drugiej stronie.
+ * Przerywany kontur znaczy „da się przejść”; ciągły zostaje dla przyszłych skarp.
+ */
+function drawReliefLayer(ctx, x0, y0, config, colors = RELIEF_COLORS) {
+  const seedU32 = seedToUint32(config.seed);
+  const colOf = (x) => Math.floor(x / RELIEF.cellW);
+  const rowOf = (y) => Math.floor(y / RELIEF.cellH);
+  let hasHill = false;
+  for (let row = rowOf(y0); row <= rowOf(y0 + config.chunkH - 1); row++) {
+    for (let col = colOf(x0); col <= colOf(x0 + config.chunkW - 1); col++) hasHill = hasHill || Boolean(getHillInCell(seedU32, col, row));
+  }
+  if (!hasHill) return;
+  const sample = (wx, wy) => {
+    const h = getReliefHeight(seedU32, wx, wy);
+    return [h, getReliefHeight(seedU32, wx + 6, wy - 6) - getReliefHeight(seedU32, wx - 6, wy + 6)];
+  };
+  drawTerrainLayer(ctx, x0, y0, config, sample, (out, [h, rise], wx, wy, bayer) => {
+    if (h === 0 && rise === 0) {
+      out[3] = 0;
+      return;
+    }
+    const isContour = [0.3, 0.75].some((level) => Math.abs(h - level) < 0.007) && posMod(wx + wy * 0.6, 15) < 8;
+    if (isContour) {
+      setPixel(out, colors.shade, 76);
+      return;
+    }
+    const light = h * 24 - rise * 520 + (bayer - 0.5) * 16 * Math.min(1, h * 8);
+    if (light >= 0) setPixel(out, colors.light, Math.min(84, light));
+    else setPixel(out, colors.shade, Math.min(104, -light));
+  });
+}
+
 function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   const { chunkW, chunkH, seed } = config;
   const { x0, y0, x1, y1 } = chunkData.bounds;
@@ -2500,6 +2541,7 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   }
 
   ctx.putImageData(img, 0, 0);
+  drawReliefLayer(ctx, x0, y0, config);
 
   // Detale na asfalcie (łaty smoły i drobne spękania)
   drawRoadPatches(ctx, seed, x0, y0, chunkW, chunkH);
@@ -2588,7 +2630,10 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   ctx.restore();
 
   if (floodLevel > 0) drawFloodLayer(ctx, x0, y0, config);
-  if (snowLevel > 0) drawSnowLayer(ctx, x0, y0, config, sideRoads);
+  if (snowLevel > 0) {
+    drawSnowLayer(ctx, x0, y0, config, sideRoads);
+    drawReliefLayer(ctx, x0, y0, config, RELIEF_SNOW_COLORS);
+  }
 
   // Słupy energetyczne i zwisające przewody (na samej górze, ciągłe przez granice chunków)
   drawPowerLinesOnChunk(ctx, poles, x0, y0);

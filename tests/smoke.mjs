@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
 import { meltSnow } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
@@ -1167,6 +1168,40 @@ runTest('Podtopienia: tylko po ulewie przeczekanej pod dachem, opadają same, ra
   assert.ok(wet / count > 0.12 && wet / count < 0.5, `Woda na ${(100 * wet / count).toFixed(0)}% świata`);
 });
 
+runTest('Wzniesienia: z dala od wody i rancza, bez uskoków na granicach, stok zwalnia, szosa nie', () => {
+  const seed = seedToUint32('wzgorza');
+  let hills = 0;
+  let cells = 0;
+  for (let row = -12; row < 12; row++) {
+    for (let col = -6; col < 6; col++) {
+      cells++;
+      const hill = getHillInCell(seed, col, row);
+      if (hill) {
+        hills++;
+        assert.equal(sampleFloodDepth(seed, hill.x, hill.y, 3), 0, 'Szczyt nie stoi w wodzie');
+        assert.ok(getReliefHeight(seed, hill.x, hill.y) > 0.95);
+      }
+      for (let i = 0; i <= 20; i++) {
+        assert.equal(getReliefHeight(seed, (col + i / 20) * RELIEF.cellW, row * RELIEF.cellH), 0, 'Granica komórki jest płaska');
+        assert.equal(getReliefHeight(seed, col * RELIEF.cellW, (row + i / 20) * RELIEF.cellH), 0, 'Granica komórki jest płaska');
+      }
+    }
+  }
+  assert.ok(hills / cells > 0.2 && hills / cells < 0.6, `Wzniesienia w ${Math.round((100 * hills) / cells)}% komórek`);
+  for (let x = 0; x <= 960; x += 60) for (let y = 0; y <= 540; y += 60) assert.equal(getReliefHeight(seed, x, y), 0, 'Ranczo płaskie');
+
+  // Gdy szosa biegnie stokiem, tempo zostaje takie jak na równinie
+  let roadSlope = null;
+  let fieldSlope = null;
+  for (let y = -20000; y < 20000; y += 40) {
+    const road = getGlobalMainRoadX(y);
+    if (isOnSlope(seed, road, y)) roadSlope = getTerrainSpeed(road, y, Infinity, 'wzgorza');
+    if (isOnSlope(seed, road + 200, y)) fieldSlope = getTerrainSpeed(road + 200, y, Infinity, 'wzgorza');
+  }
+  assert.equal(roadSlope, TERRAIN_SPEED.asphalt);
+  assert.ok(fieldSlope <= TERRAIN_SPEED.field * TERRAIN_SPEED.slope + 1e-9, `Stok w polu: ${fieldSlope}`);
+});
+
 runTest('Śnieg: po śnieżycy przeczekanej pod dachem, woda z topienia kosztuje opał', () => {
   const survival = createSurvivalState();
   const cycle = { decayFloodLevel: 0, frontType: 'snow', frontIntensity: 0.6, frontStartHours: 60, frontEndHours: 70 };
@@ -1195,7 +1230,8 @@ runTest('Tempo marszu: szosa, droga boczna, podwórko, pole, las', () => {
   assert.equal(getTerrainSpeed(480, 480), 1, 'Podwórko rancza');
   const offRoad = new Set();
   for (let x = 200; x < 6000; x += 100) offRoad.add(getTerrainSpeed(road + x, y));
-  assert.deepEqual([...offRoad].sort(), [TERRAIN_SPEED.forest, TERRAIN_SPEED.field], 'Poza drogą tylko pole i las');
+  for (const speed of [TERRAIN_SPEED.forest, TERRAIN_SPEED.field]) assert.ok(offRoad.has(speed), 'Poza drogą pole i las');
+  assert.ok(Math.max(...offRoad) <= TERRAIN_SPEED.field, 'Nigdzie poza drogą nie idzie się szybciej niż polem');
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {

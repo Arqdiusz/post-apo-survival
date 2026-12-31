@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, hills, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
 import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
 import { WORLD_CONFIG, buildChunkData, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
-import { getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
+import { getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -604,6 +604,30 @@ const scenarios = {
     await loadModified(page, (s) => { snowy(48)(s); placeFamily(s, 340 + 0.4 * 270, 270); });
     await holdKey(page, 'd', 900);
     await shot(page, 'snieg-ranczo');
+    return page;
+  },
+
+  async hills(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    const jump = async () => {
+      await page.click('#menu-btn');
+      if (!(await page.locator('[data-dev-action="jump:hill"]').isVisible())) await page.click('#dev-panel-toggle-btn');
+      await page.locator('[data-dev-action="jump:hill"]').click();
+      await page.waitForTimeout(1500);
+    };
+    await loadModified(page, (s) => { s.worldSeed = 'q2'; placeFamily(s, 2538, 4000); }); // wzniesienie w otwartym polu
+    await shot(page, 'wzniesienie');
+    await page.setViewportSize({ width: 412, height: 839 });
+    await shot(page, 'wzniesienie-telefon');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await jump();
+    const { worldSeed } = await saved(page);
+    const seedU32 = seedToUint32(worldSeed);
+    const at = father(await saved(page));
+    assert.ok(getReliefHeight(seedU32, at.x, at.y) > 0, 'Rodzina stoi na stoku');
+    await expectMove(page, 'Marsz pod górę', () => holdKey(page, 'w', 1200), 0, -1);
+    await loadModified(page, (s) => { s.survivalState.worldCondition = { type: 'snow', endsAt: s.weather.gameHours + 48 }; placeFamily(s, 2538, 4000); });
+    await shot(page, 'wzniesienie-snieg');
     return page;
   },
 
