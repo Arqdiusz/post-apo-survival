@@ -582,6 +582,14 @@ Zakres:
 - Gdy karta znika z ekranu (`pagehide`, `visibilitychange`), gra zapamiętuje przerwany marsz (`saveSuspended`) i wraca do niego po ponownym otwarciu.
 - To nie jest zapis: „Zły sen” dalej cofa do odpoczynku, odpoczynek i „Nowa gra” kasują przerwany marsz, a zamknięcie karty podczas snu nie cofa śmierci.
 
+### S6 — Gwarantowane minimum jedzenia (`v0.5.21`)
+
+**Status:** ukończone  
+**Pliki:** `js/interiors.js`
+
+- Po dwóch kolejnych domach bez jedzenia (dostępnego bez łomu) w trzecim zawsze jest 1 pominięta porcja na parterze. Dom pamięta to na stałe, łup się nie odnawia.
+- Bilans (12 światów, marsz szosą, wszystko przeszukane): Jedzenie średnio 5,4 → 6,0 na dobę, najgorszy świat 2,8 → 3,8 przy potrzebie 3,3 z gotowaniem. Bez gotowania potrzeba 4,7, więc w najgorszym świecie trzeba gotować.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
