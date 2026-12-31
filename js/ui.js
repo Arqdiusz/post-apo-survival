@@ -218,6 +218,11 @@ function el(tag, className, text) {
 function isWarnTag(tag) {
   const lower = String(tag || '').toLowerCase();
   return (
+    lower.includes('kostka') ||
+    lower.includes('skalecz') ||
+    lower.includes('potłucz') ||
+    lower.includes('przemocz') ||
+    lower.includes('swędzi') ||
     lower.includes('marzn') ||
     lower.includes('wyzięb') ||
     lower.includes('głod') ||

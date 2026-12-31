@@ -6,10 +6,11 @@ Przed rozpoczęciem pracy przeczytaj:
 
 1. `ARCHITECTURE.md` — **punkt startowy**: mapa wszystkich modułów `js/`, kontrakty danych, niezmienniki i zasady oszczędnego „Biura AI”.
 2. `PROJECT_BRIEF.md` — skrót projektu, kanon i aktualny milestone.
-3. `WORLD_GENERATION.md` — kanon świata, rodziny, pogody i pętli rozgrywki.
-4. `STYLE_GUIDE.md` — styl graficzny i zasady budowy mapy.
-5. `CODING_STANDARDS.md` — standardy programistyczne, architektura modułów ES6, wersjonowanie i workflow Git.
-6. `TASKS.md` — lista zadań, zależności i kolejka wdrożeń.
+3. `docs/GAME_RULES.md` — **obowiązujące zasady gry**, decyzje Arka i historia wersji. Zmieniasz zasadę, zmień też ten plik.
+4. `WORLD_GENERATION.md` — kanon świata, rodziny, pogody i pętli rozgrywki.
+5. `STYLE_GUIDE.md` — styl graficzny i zasady budowy mapy.
+6. `CODING_STANDARDS.md` — standardy programistyczne, architektura modułów ES6, wersjonowanie i workflow Git.
+7. `TASKS.md` — lista zadań, zależności i kolejka wdrożeń.
 
 ## Organizacja pracy: Oszczędne „Biuro AI”
 
@@ -70,6 +71,6 @@ Ustalone z Arkiem 2026-12-31.
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.33`** (`tests/smoke.mjs`: `41 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`** i domknięcie pętli przetrwania (**`S2`**: „Zły sen”, nowa mapa w każdej grze, wczytywanie terenu w tle, lokalny CSS) oraz **`W2.4`** (wygląd obiektów po przeszukaniu) i **`W2.4b`** (generator pomieszczeń i budynków) oraz **`W2.4c`** (odmiany mebli, piętra, poddasza, piwnice), a także naprawa chodzenia po kliknięciu (`v0.5.11`). Ukończone jest też **`W2.4d`** (łom, szczeliny dla Dziecka, zapis tylko przy odpoczynku, świat po „Złym śnie”). Ukończone jest też **`W2.5`** (ciemne noce, światło tylko ze źródeł, agregaty na Paliwo). **Następne zadanie w kolejce:** patrz `docs/WORLD_V2_ROADMAP.md` §4.3 (`W2.6`, mapa podróży), potem Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`).
+Aktualna wersja gry to **`v0.5.34`** (`tests/smoke.mjs`: `42 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
 
 Przed większym krokiem przygotuj Arkowi zapytanie do Perplexity, a wklejony raport zapisz w `docs/` (zasady: `docs/WORLD_V2_ROADMAP.md` §4.4).

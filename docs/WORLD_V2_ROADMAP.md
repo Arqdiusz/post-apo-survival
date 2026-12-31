@@ -123,14 +123,14 @@ Każdy etap dotyka **1–2 plików**, kończy się testem `node tests/smoke.mjs`
 - **Rysowana na bieżąco odręczna Mapa / Szkic podróży** (zakładka w `Plecak [Tab]`, bez minimapy z ikonami na HUD): odkrywa w trakcie marszu przebytą szosę, rzeki, ranczo `(0,0)` i napotkane farmy/wioski, żeby gracz nigdy nie czuł się bezradnie zagubiony szukając odwiedzonej farmy.
 - **Opisy aktywnych statusów i ogólny stan / morale rodziny** w zakładce `Rodzina` w `Plecak [Tab]` (każdy status typu `Zmoknięci` / `Ciężki plecak` ma krótki opis wpływu na grupę + ogólne, jakościowe morale/kondycja rodziny).
 
-### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.24`)
+### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.34`)
 
 Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdrażamy dopiero wtedy, gdy trafią do kolejki w §4.3.
 
 | Raport | Działa w grze | Zostało |
 |---|---|---|
 | `INTERIORS_SPEC.md` | Wejście do domów, przeszukiwanie mebli; stałe układy zastąpił generator pomieszczeń i kondygnacji | Nic pilnego |
-| `WORLD_GEN_SPEC.md` | Drogi, pola, lasy, woda, farmy i wioski (rozwinięte w tym roadmapie) | Etap `W2.6` |
+| `WORLD_GEN_SPEC.md` | Drogi, pola, lasy, woda, farmy i wioski (rozwinięte w tym roadmapie) | Spalona ziemia |
 | `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Spalona ziemia (`W2.6`) |
 | `FAMILY_MODEL_SPEC.md` | Potrzeby, morale, choroba z inkubacją, zadania Dziecka przy przeszukiwaniu, ciasne przejścia | Nic pilnego |
 | `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Pojazdy (Paliwo zasila agregaty od `v0.5.23`) |
@@ -141,7 +141,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `ANIMAL_ENCOUNTER_SPEC.md` | Tylko lis przy plecaku na postoju (`v0.5.26`) | Wilk (`v0.6.0`), potem wątek lisa. Do poprawienia przy wdrożeniu: Dziecko ma w grze zdrowie, wbrew raportowi; żółta smuga obejścia kłóci się z minimalistycznym ekranem |
 | `VEHICLES_SPEC.md` | Nic, wraki tylko się przeszukuje | Całość, po `v0.6.0`. Do przeliczenia: rodzina idzie 28 px/s, nie 45; start za 3 Paliwa to przy obecnym łupie około 3 dni zbierania |
 | `FORESTS_SPEC.md` | Rozkład, typy, brzeg, polany, ścieżki, zwarte korony (`v0.5.33`) | Osłona od wiatru i deszczu, tempo na ścieżce i w podmokłym, wiatrołomy |
-| `FOREST_HAZARDS_SPEC.md` | — | Zagrożenia w lesie (zgoda Arka, następne w kolejce) |
+| `FOREST_HAZARDS_SPEC.md` | Sześć zagrożeń, urazy, leczenie odpoczynkiem (`v0.5.34`) | Nagrody lasu (§6): osłona od wiatru, opał z wiatrołomów, jagody; ranny nie wykonuje ciężkich prac |
 | `TERRAIN_BARRIERS_SPEC.md` | Szybszy marsz drogami (`v0.5.28`), łagodne wzniesienia (`v0.5.30`), skarpy (`v0.5.32`) | Etapy `T3`–`T4` (§4.3) |
 | `AUDIO_SPEC.md` | Nic, gra nie ma dźwięku | Całość; pierwszy krok to wiatr z kodu i wyciszenie w menu |
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
@@ -149,32 +149,41 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
 | `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
 
-### 4.3. Kolejka po zmianach z 2026-12-31
+### 4.3. Plan od `v0.5.35`
 
-1. ~~**`W2.5`** głębszy mrok i wskazówki zmysłowe, w tym latarka w piwnicy~~ (`v0.5.23`, razem z agregatami na Paliwo).
-2. ~~**Błysk w oddali**: drzwi szop i blacha kontenerów błyskają w mroku, szelest przy zwierzętach~~ (`v0.5.25`). Bez obozowisk i ognisk, bo sugerują ludzi (Arek).
-3. ~~**Zdarzenia na postoju**: pięć kart z wyborem podczas odpoczynku w drodze~~ (`v0.5.26`, `js/roadEvents.js`).
-4. ~~**`W2.6`, część 1**: podtopienia, z zalewaniem szosy, domów i piwnic~~ (`v0.5.27`, `js/worldCondition.js`).
-5. ~~**`W2.6`, część 2**: śnieg~~ (`v0.5.29`). Zostaje: skrytka po opadnięciu wody, tropy na śniegu, spalona ziemia.
-6. **Szkic mapy podróży** (§4.1) i opisy statusów.
-   - **Rzeźba terenu i wyrwy** (pomysł Arka, 2026-12-31; raport `TERRAIN_BARRIERS_SPEC.md`). Miejsce w kolejce wybiera Arek. Etapy, każdy jako osobna wersja:
-     - ~~`T1` łagodne wzniesienia: jaśniejszy płaskowyż, przerywany kontur, wolniejszy marsz, bez blokad; szosa bez kary.~~ (`v0.5.30`)
-     - ~~`T2` skarpy do 600 px długości, z szosą w wykopie; razem z obchodzeniem przeszkód dłuższych niż ekran po dotknięciu.~~ (`v0.5.32`)
-     - `T3` wyrwy w drogach i ziemi po podtopieniach i burzach, trwałe, najwyżej 12 w okolicy.
-     - `T4` wąwozy i przepaście; potem widok z góry (do szkicu mapy) i osłona od wiatru.
-     - Warunki: obejście najwyżej około 40 s marszu, rodzina nigdy nie utknie, krawędź zatrzymuje i nie rani. Rozlana woda w grze nie blokuje drogi, więc obniżanie wody z §5 raportu jest zbędne.
-7. **`v0.6.0`**: pierwsze spotkanie turowe z jednym zwierzęciem (wilk, raport `ANIMAL_ENCOUNTER_SPEC.md`), potem ewentualnie ludzie. Od tego kroku można włączyć stałych specjalistów (Świat, Rozgrywka, Silnik; `ARCHITECTURE.md` §4), wcześniej jeden wątek.
-8. **Dźwięk** (raport `AUDIO_SPEC.md` gotowy), reżyser zdarzeń, pojazdy (raport `VEHICLES_SPEC.md` gotowy).
+Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
-**Decyzje Arka potrzebne przed `v0.6.0`:** czy przegrana z wilkiem kończy się „Złym snem”; czy wilk może zginąć (raport radzi: nie); czy Dziecko może zostać ranne; czy lis zostaje tylko „znajomym” zamiast towarzysza; czy w grze w ogóle pojawią się ludzie. **Przed pojazdami:** czy pierwszy ma być stary diesel spod plandeki, bez śladów niedawnej obecności ludzi.
+| Krok | Co robimy | Po co | Decyzja |
+|---|---|---|---|
+| **1. Pomoc w testach** | Losowany scenariusz startowy z widocznym numerem w Panelu Testowym (pora, pogoda, zapasy, miejsce). Numer podany w zgłoszeniu odtwarza sytuację | Arek testuje od Nowego Roku | D1 |
+| **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |
+| **3. Poprawki z testów** | Paczka uwag Arka, w tym bilans Leków i Opału po śniegu i urazach | Sprawdzić, czy da się przeżyć | — |
+| **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |
+| **5. Szkic mapy podróży** | Odręczna mapa w panelu: przebyta droga, rzeki, lasy, odwiedzone miejsca. Bez ikon na ekranie gry | Przy obejściach i lasach łatwo się zgubić | — |
+| **6. Ślady po pogodzie** | Skrytka po opadnięciu wody, tropy zwierząt na śniegu | Zła pogoda zostawia też coś dobrego | D3 |
+| **7. Dźwięk, pierwszy krok** | Wiatr, deszcz, trzask gałęzi i wyciszenie w menu (`AUDIO_SPEC.md`) | Ostrzeżenia w lesie i prognoza zyskują drugi kanał | — |
+| **8. Wąwozy i przepaście (`T4`)** | Rzadkie, z mostkiem albo obejściem; widok z góry dopisuje mapę | Domyka rzeźbę terenu | — |
+| **9. Spalona ziemia** | Trzecia odmiana świata po suchej burzy | Domyka `W2.6` | — |
+| **10. `v0.6.0` Wilk** | Pierwsze spotkanie turowe z jednym zwierzęciem (`ANIMAL_ENCOUNTER_SPEC.md`) | Nowy rodzaj napięcia | D4 |
+| **11. Pojazdy** | Pierwszy sprawny pojazd (`VEHICLES_SPEC.md`), po przeliczeniu Paliwa | Drugi cel dla Paliwa | D5 |
 
-Plan zaakceptowany przez Arka 2026-12-31. Każdy krok to osobna mała wersja.
+Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa) i przed bilansem w kroku 3. Pozostałe kroki mają raporty.
+
+**Decyzje dla Arka**
+
+| Nr | Pytanie | Rekomendacja |
+|---|---|---|
+| D1 | Czy robić losowane scenariusze testowe z numerem? | Tak, jako pierwszy krok |
+| D2 | Czy wyrwa w drodze zostaje do końca gry? | Tak, zawsze z obejściem |
+| D3 | Czy w zalanym domu można spać na suchym piętrze? | Tak, bez gotowania |
+| D4 | Przed wilkiem: czy przegrana to „Zły sen”, czy wilk może zginąć, czy Dziecko może zostać ranne, czy lis jest tylko znajomym? | „Zły sen”; wilk nie ginie, tylko odchodzi; Dziecko może zostać ranne, ale nie ginie; lis tylko znajomym |
+| D5 | Czy pierwszy pojazd to stary diesel pod plandeką, bez śladów niedawnych ludzi? | Tak |
+| D6 | Czy podróż ma cel, czy to sandbox? | Bez pośpiechu, ale przed `v0.6.0` |
+| D7 | Czy w grze pojawią się kiedyś ludzie? | Na razie nie |
 
 **Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; domy są dawno splądrowane, więc łupu jest mało, za to nieotwarta piwnica może być nietknięta; dom służy głównie jako schronienie; bez czarnych otworów na traktorze i silosie; po kliknięciu rodzina sama znajduje drogę; zapis tylko przy odpoczynku pod dachem; po „Złym śnie” znany świat zostaje, a odkryty we śnie znika; łom od początku; ma być trudniej, ale da się przeżyć.
 
 **Panel zarządzania (życzenie Arka, 2026-12-31, wdrożone w `v0.5.19`):** panel zamiast „Plecaka”, wejście obok zasobów lub przy menu, może sama ikona. W Postoju kolejno: odpoczynek, gotowanie Matki, Ojciec z siekierą i latarką. Wszystko bardzo małe. Opis zasobu dopiero po kliknięciu, bez „i”. Ogólny status rodziny, np. morale.
-
-**Propozycja do decyzji:** losowane scenariusze testowe z numerem widocznym w Panelu Testowym, żeby zgłoszenie dało się odtworzyć.
 
 ### 4.4. Raport przed większym krokiem
 

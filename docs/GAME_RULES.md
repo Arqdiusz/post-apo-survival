@@ -1,0 +1,133 @@
+# GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
+
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.34`.
+> Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
+> Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
+
+## 1. Decyzje Arka
+
+Zmienia je tylko Arek.
+
+| Temat | Zasada |
+|---|---|
+| Świat | Bez zombie, mutantów, frakcji i stałej bazy. Przeciwnikiem jest pogoda. |
+| Ślady ludzi | Żadnych porzuconych obozowisk, ognisk ani innych znaków, że ktoś jest w pobliżu. Kusić może błysk drzwi szopy albo kontenera. |
+| Domy | Dawno splądrowane, służą głównie jako schronienie. Nietknięta bywa zamknięta piwnica, piętro albo poddasze. |
+| Łom | Rodzina ma go od początku. |
+| Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
+| Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
+| „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
+| Trudność | Ma być trudniej, ale da się przeżyć. |
+| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. |
+| Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
+| Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
+| Szopy i stodoły | Schronienie bez wnętrz: zbliżenie i menu. |
+| Drogi i teren | Drogą idzie się szybciej niż na przełaj. Wzniesienia i skarpy to naturalne przeszkody, które zawsze da się obejść. |
+| Śnieg | Kosztuje więcej Opału i jedzenia. |
+| Lasy | Prawdziwe, zwarte kompleksy. Da się przejść przez każdy, tylko wolniej. |
+| Zagrożenia w lesie | Rzadkie, zawsze z ostrzeżeniem, najwyżej dwa urazy na dobę. Większość leczy odpoczynek, sam uraz nie zabija. |
+| Ekran | Mało i drobno. Opis zasobu dopiero po dotknięciu. |
+| Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
+| Stare zapisy | Nie trzeba ich utrzymywać. |
+
+## 2. Zasady w liczbach
+
+Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby widzieć całość.
+
+### Potrzeby, odpoczynek i zapis
+
+| Zasada | Wartość | Kod |
+|---|---|---|
+| Zapotrzebowanie rodziny na dobę | 3,4 Jedzenia i 5,3 Wody z gotowaniem, 4,7 i 4 bez | `familyNeeds.js` `FAMILY_RATES` |
+| Co daje świat na dobę, gdy przeszuka się wszystko | średnio ok. 6 Jedzenia i 5,6 Wody, najgorszy świat 3,8 Jedzenia | symulacje w `TASKS.md` (S6, W2.5), sprzed śniegu i nowych lasów |
+| Postój w drodze | 1 h, 1 Woda, bez zapisu, nie w ulewie, w 45% zdarzenie | `ROAD_STOP`, `roadEvents.js` |
+| Odpoczynek pod dachem | 2 h, 1 Woda, zapis | `restInShelter` |
+| Nocleg | 6 h, 1 Jedzenie, 1 Woda, 1 Opał (na śniegu 2, z jednym rodzina zmarznie), zapis | `NIGHT_WOOD` |
+| Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis | `COOK_RECIPES` |
+| Woda z brzegu | przegotowana 20 min i 1 Opał; surowa 5 min, choroba 10–15% na osobę | `SHORE_WATER` |
+| Gwarancja jedzenia | po dwóch domach bez jedzenia w trzecim jest 1 porcja | `interiors.js` |
+
+### Marsz
+
+| Teren | Tempo |
+|---|---|
+| Szosa / droga gruntowa | 115% / 108% |
+| Pole i łąka / las | 88% / 76% |
+| Stok wzniesienia | ×80%, drogi bez kary |
+| Skarpa | nie do przejścia, obejście zawsze istnieje |
+| Woda do kostek / do kolan | 85% / 55% |
+| Śnieg: droga / pole i las / zaspa | ×90% / ×80% / ×65% |
+
+Udźwig rodziny to 57 kg w pełni sił. Powyżej 70% idzie się na 82% tempa, powyżej 100% na 58%.
+
+### Światło i prąd
+
+Latarka zużywa 12,5% na godzinę, 1 Część ładuje 30%. Pochodnia Matki pali się 1,5 h za 1 Opał i gaśnie w ulewie. Agregat stoi przy ok. 40% domów, co drugi jest zepsuty (1 Część, 30 min). 1 Paliwo daje 8 h prądu: światło, ładowanie latarki, gotowanie i nocleg bez Opału.
+
+### Odmiany świata
+
+Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko po froncie przeczekanym pod dachem (`worldCondition.js`).
+
+- **Podtopienia**, 36–60 h: rozlana woda nie zamyka drogi. Zalany dom można przeszukać, ale nie da się w nim spać ani gotować.
+- **Śnieg**, 48–72 h: rzeki i jeziora są przejściem, ciepło ucieka o 40% szybciej, głód na dworze rośnie o 20% szybciej, wodę można topić.
+
+### Zagrożenia w głębi lasu (`forestHazards.js`, `injuries.js`)
+
+- Losowanie raz na minutę gry marszu w zwartym lesie: 1,2%. Zwierzęca ścieżka ×0,3, ciemno bez światła ×1,5, deszcz ×1,35, śnieg ×1,7, najwyżej 3,2%. Szosa, drogi, polany i brzeg lasu są bezpieczne.
+- To szansa łączna. Zagrożenia, które nie pasują do warunków, nie zdarzają się, więc w ładny dzień zostaje około 0,8%.
+- **Najpierw ostrzeżenie.** Matka mówi, co jest nie tak. Wystarczy stanąć na sekundę (po ciemku bez światła 3,5 s) albo wejść na ścieżkę lub wyjść z gęstwiny. Skutek przychodzi najwcześniej po 3 sekundach dalszego marszu.
+- Najwyżej 2 urazy i 1 ciężki na dobę (od świtu), 20 minut spokoju po każdym, zgubienie drogi najwyżej raz na 6 h. Jedna osoba ma najwyżej jeden uraz.
+
+| Zagrożenie | Kiedy | Skutek | Leczenie |
+|---|---|---|---|
+| Skręcona kostka | zawsze | tempo 65%, udźwig osoby 75%, 12–24 h | odpoczynek |
+| Skaleczenie | zawsze | tempo 90%, 24–48 h, po 12 h w 20% choroba | przemycie za 1 Wodę usuwa ryzyko |
+| Kleszcz | bez śniegu | nic od razu, po 12 h w 15% choroba | każdy postój go usuwa |
+| Spadający konar | silny wiatr | zdrowie −25 (nigdy do zera), tempo 50%, udźwig osoby 20%, 30–36 h | odpoczynek; 1 Leki skraca o 18 h |
+| Zgubienie drogi | poza ścieżką, w ciemności lub gęstej mgle | karta: powrót 30 min, latarka 10 min albo ryzyko 1–2 h błądzenia | nie dotyczy |
+| Grząski grunt | podmokły las | tempo 70% przez 2 h, ciepło −20, zmęczenie +10 | odpoczynek |
+
+Odpoczynek leczy dwa razy szybciej niż marsz. Rodzina idzie tempem najsłabszej osoby, urazy się nie mnożą. Choroba po ranie lub kleszczu jest od razu widoczna i wystarczy na nią 1 Leki.
+
+## 3. Zasady budowania gry
+
+- 960×540, pixel art 1:1, wyblakła paleta, światło z północnego wschodu (cienie na południowy zachód).
+- Świat wynika z numeru świata, bez `Math.random()`. Kolejne warstwy (woda, śnieg, wzniesienia) nie zmieniają geografii.
+- Rodzina nigdy nie może utknąć. Każda przeszkoda ma obejście, każdy uraz leczy się bez zapasów.
+- Zła rzecz nie dzieje się bez ostrzeżenia i bez możliwości wycofania się.
+- Większy krok zaczyna się od raportu Perplexity w `docs/`, a zmiana zasad od zgody Arka.
+- Każdy krok to osobna mała wersja, testy oszczędnie (`AGENTS.md`).
+
+## 4. Wdrożenia
+
+Szczegóły każdej pozycji są w `TASKS.md`.
+
+| Wersja | Co weszło |
+|---|---|
+| do `v0.5.6` | Dom i wnętrza, zunifikowany świat, pogoda, noc, potrzeby, gotowanie, lasy, rzeki, drogi boczne, farmy i wioski |
+| `v0.5.7` | „Zły sen”, nowa mapa w każdej grze, teren wczytywany w tle |
+| `v0.5.8` | Wygląd obiektów po przeszukaniu, scenariusze Playwright |
+| `v0.5.9`–`v0.5.10` | Generator pomieszczeń i budynków, odmiany mebli, piętra, poddasza, piwnice |
+| `v0.5.11` | Naprawa chodzenia po kliknięciu |
+| `v0.5.12`–`v0.5.14` | Splądrowane domy, łom, szczeliny dla Dziecka, zapis przy odpoczynku, czytelne schody i włazy |
+| `v0.5.15`–`v0.5.16` | Postój w drodze, szopy i stodoły jako schronienie, pogoda widoczna z domu |
+| `v0.5.17`–`v0.5.19` | Joystick i przycisk akcji, woda z rzek, panel „Rodzina” |
+| `v0.5.20`–`v0.5.22` | Powrót do przerwanego marszu, minimum jedzenia, gotowanie zabiera czas |
+| `v0.5.23`–`v0.5.24` | Ciemne noce i piwnice, żółte agregaty, światło tylko ze źródeł |
+| `v0.5.25`–`v0.5.26` | Błysk w oddali, pięć zdarzeń na postoju |
+| `v0.5.27` | Podtopienia |
+| `v0.5.28` | Drogi szybsze niż na przełaj |
+| `v0.5.29`, `v0.5.31` | Śnieg i jego koszty |
+| `v0.5.30`, `v0.5.32` | Łagodne wzniesienia i skarpy |
+| `v0.5.33` | Prawdziwe lasy |
+| `v0.5.34` | Zagrożenia w lesie, urazy i leczenie odpoczynkiem |
+
+## 5. Znane braki
+
+- Ścięte drzewo nadal stoi na mapie, a w gęstym lesie podpowiedź „Porąb drzewo” pojawia się prawie bez przerwy.
+- Po kliknięciu rodzina wybiera trasę najkrótszą, nie najszybszą.
+- Sarny nie widzą skarp.
+- Matka potrafi powiedzieć „Przemokniemy, jeśli tu zostaniemy”, stojąc pod dachem.
+- Stodoły i warsztaty mają stałe bryły.
+- Bilans Leków z zagrożeniami w lesie nie był mierzony. Rodzina zaczyna z 1 sztuką (raport zakładał 2), więc każdy uraz leczy się też samym odpoczynkiem.
+- Gry nie sprawdzano na prawdziwym telefonie, tylko na emulowanym.

@@ -3,6 +3,8 @@
 
 import { sanitizeWorldCondition } from './worldCondition.js';
 import { cleanVisitedRecord } from './interiors.js';
+import { sanitizeInjury } from './injuries.js';
+import { sanitizeHazardMemory } from './forestHazards.js';
 import { createSurvivalState, FAMILY_ROLES, AXE_STATE } from './familyNeeds.js';
 
 export const SAVE_STORAGE_KEY = 'post_apo_road_trip_save_v1';
@@ -102,6 +104,8 @@ function sanitizeSurvivalState(raw) {
       : 0,
     lastSignalKey: typeof raw.lastSignalKey === 'string' ? raw.lastSignalKey : null,
     roadEventsSeen: Array.isArray(raw.roadEventsSeen) ? raw.roadEventsSeen.filter((id) => typeof id === 'string') : [],
+    forestHazards: sanitizeHazardMemory(raw.forestHazards),
+    injuryNews: [],
     worldCondition: sanitizeWorldCondition(raw.worldCondition)
   };
 
@@ -124,7 +128,8 @@ function sanitizeSurvivalState(raw) {
         t: Number.isFinite(srcIl?.t) ? Math.max(0, srcIl.t) : 0,
         severity: Number.isFinite(srcIl?.severity) ? clamp(Math.floor(srcIl.severity), 0, 3) : 0
       },
-      buff: sanitizeBuff(srcM?.buff)
+      buff: sanitizeBuff(srcM?.buff),
+      injury: sanitizeInjury(srcM?.injury)
     };
   }
 

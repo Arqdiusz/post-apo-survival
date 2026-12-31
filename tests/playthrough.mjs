@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, hills, scarps, forest, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -725,6 +725,39 @@ const scenarios = {
     await page.setViewportSize({ width: 412, height: 839 });
     await loadModified(page, (s) => { s.survivalState.worldCondition = null; placeFamily(s, ...spots.trail); });
     await shot(page, 'las-telefon');
+    return page;
+  },
+
+  async hazards(browser) {
+    const page = await openGame(browser, devices['Pixel 7']);
+    const dev = () => page.evaluate(() => document.querySelector('[data-dev-action="hazard:next"]').click());
+    const card = page.locator('#micro-event-card');
+    // Skręcenie: ostrzeżenie, a kto przystanie, temu nic się nie dzieje
+    await dev();
+    await page.waitForTimeout(700);
+    await shot(page, 'uraz-ostrzezenie');
+    await page.waitForTimeout(1500);
+    let { members } = (await saved(page)).survivalState;
+    assert.ok(Object.values(members).every((m) => !m.injury), 'Postój chroni przed urazem');
+    // Skaleczenie: marsz mimo ostrzeżenia kończy się kartą
+    await dev();
+    for (let i = 0; i < 12 && !(await card.isVisible()); i++) {
+      const key = i % 2 ? 'a' : 'd';
+      await page.keyboard.down(key);
+      await page.waitForTimeout(500);
+      await page.keyboard.up(key);
+    }
+    assert.ok(await card.isVisible(), 'Zlekceważone ostrzeżenie kończy się urazem');
+    await shot(page, 'uraz-karta');
+    await page.locator('#micro-event-options button').first().click();
+    await page.locator('#micro-event-options button').first().click();
+    ({ members } = (await saved(page)).survivalState);
+    const hurt = Object.values(members).find((m) => m.injury);
+    assert.equal(hurt.injury.id, 'cut');
+    assert.equal(hurt.injury.infected, false, 'Przemyta rana się nie zakazi');
+    await page.locator('#inventory-hud').tap();
+    assert.ok(await page.getByText('skaleczona ręka').first().isVisible());
+    await shot(page, 'uraz-panel');
     return page;
   },
 

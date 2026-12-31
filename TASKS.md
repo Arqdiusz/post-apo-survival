@@ -685,7 +685,7 @@ Zakres:
 - Smoke sprawdza obejście każdej z 18 skarp w dwóch światach; najdłuższe ma 533 px. Panel Testowy: „Skarpa”. Scenariusz `scarps`.
 - Zostaje: wyrwy w drogach (T3), wąwozy i przepaście, widok z góry, osłona od wiatru (T4).
 
-### L1 — Prawdziwe lasy (`v0.5.33`)
+### L1b — Prawdziwe lasy (`v0.5.33`)
 
 **Status:** ukończone, do oceny w grze przez Arka  
 **Pliki:** `js/worldGeo.js`, `js/world.js`, `js/trees.js`, `js/engine.js`, `js/game.js`
@@ -697,15 +697,20 @@ Zakres:
 - Odstępstwa od raportu `FORESTS_SPEC.md`: światło z północnego wschodu (jak w całej grze), krycie koron nad rodziną ok. 35% zamiast 55–65%, bo przy większym rodzina ginęła. Scenariusz `forest`.
 - Zostaje: osłona od wiatru i deszczu, inne tempo na ścieżce, w młodniku i w podmokłym, wiatrołomy.
 
+### L2 — Zagrożenia w lesie (`v0.5.34`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/forestHazards.js` (nowy), `js/injuries.js` (nowy), `js/familyNeeds.js`, `js/game.js`, `js/interactions.js`, `js/save.js`, `js/ui.js`, `index.html`
+
+- Sześć zagrożeń z ostrzeżeniem Matki i czasem na reakcję. Zasady i liczby: `docs/GAME_RULES.md` §2.
+- Uraz to znacznik przy osobie w panelu „Rodzina”, bez nowego paska. Leczy go odpoczynek, konar także Leki.
+- Różnice wobec raportu: „minuta marszu” to minuta gry; zakażenie losuje się przy zranieniu, żeby sen nie omijał ryzyka; bez „drzewa z nacięciem” (ślad ludzi) i bez baterii (latarka po prostu się rozładowuje); start zostaje z 1 Leki; ranny Ojciec nadal może rąbać i naprawiać.
+- Panel Testowy: „Uraz (kolejny)”. Scenariusz `hazards`.
+- Zostaje: nagrody lasu z §6 raportu (osłona od wiatru, opał z wiatrołomów, jagody).
+
 ## Kolejność pracy
 
-1. T1 — wejście i wyjście z domu.
-2. T2 — stan lokacji i pozycja powrotu.
-3. T3 — statyczne wnętrze z pięciu pokoi.
-4. T4 — proceduralny układ wnętrz.
-5. T5 — przeszukiwanie i ekwipunek.
-
-T3 i T5 mogą być rozwijane równolegle tylko po ustaleniu wspólnego formatu danych mebli. Do tego czasu nie uruchamiaj ich w dwóch czatach jednocześnie.
+Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
 
 ## Szablon raportu dla czatu
 

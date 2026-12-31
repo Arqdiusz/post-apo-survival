@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.33`.
+- **Aktualna wersja gry:** `v0.5.34`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -45,6 +45,8 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/dialogue.js` | 545 | **Gameplay** | Dymki dialogowe *Robin Hood* (stos LIFO `4/4..1/4`, ręczne `[×]`, `visibleRect` bez ucinania na mobile) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle`, `renderDialogue` |
 | `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |
 | `js/worldCondition.js` | ~50 | **World** | Odmiana świata po przeczekanej pogodzie: kiedy zaczynają się podtopienia albo śnieg, jak długo trwają i jak ustępują | `CONDITION`, `FLOOD`, `SNOW`, `getConditionLevel`, `tryStartCondition` |
+| `js/forestHazards.js` | ~260 | **Gameplay** | Zagrożenia w głębi lasu: szanse, limity, ostrzeżenie i czas na reakcję, karty. Czysta logika; pętla w `game.js` (`updateForestHazards`) | `rollForestHazard`, `stepWarning`, `applyHazard` |
+| `js/injuries.js` | ~100 | **Gameplay** | Urazy (`member.injury`): tempo, udźwig, gojenie, zakażenie, Leki | `INJURIES`, `tickInjury` |
 | `js/searchedLook.js` | ~150 | **World** | Wygląd obiektów i budynków po przeszukaniu oraz oznaczanie koliderów drewna (`clearedBy`), które znikają po zebraniu | `drawSearchedProp`, `drawSearchedBuilding`, `getPropCollider` |
 | `js/interiorPlan.js` | ~560 | **World** | Generator układu pomieszczeń: podział na pokoje, role, drzwi, okna, meble. Czyste dane bez Canvas | `generateInteriorPlan`, `getInteriorShape`, `cutWallsByDoors` |
 | `js/furniture.js` | ~1370 | **World** | Rysunek mebli (`style` = kształt, `finish` = wykończenie), stan po przeszukaniu, chodniki, schody, drabiny i włazy | `drawFurnitureItem`, `drawFloorLink`, `drawHallRunner` |
@@ -114,6 +116,7 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 
 ## 5. Indeks dokumentacji i specyfikacji (`docs/`)
 
+- `docs/GAME_RULES.md` — obowiązujące zasady gry, decyzje Arka, liczby i historia wersji.
 - `PROJECT_BRIEF.md` — wizja, kanon, aktualny stan i otwarte decyzje.
 - `AGENTS.md` — role i twarde reguły techniczne.
 - `STYLE_GUIDE.md` — paleta barw, pixel art 1:1 i Styl B wnętrz.
@@ -124,6 +127,7 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 - `docs/RESEARCH_BRIEF.md` — instrukcja kontekstowa dla researchu (np. Perplexity). **Uwaga dla Perplexity:** zawsze krótki, unikalny tytuł w 1. linii promptu, a odwołanie do `docs/RESEARCH_BRIEF.md` w 2. linii.
 - Gotowe specyfikacje i roadmapy w `docs/`:
   - **`WORLD_V2_ROADMAP.md`** — **aktywny roadmap przebudowy świata („Gra Drogi”: biomy, lasy, woda/rzeki, rzadkie dopieszczone POI z ciągiem przyczynowym, stany Przed/Po, znaczniki za dnia — etapy `W2.0–W2.5`)**.
+  - Stan wszystkich raportów (co działa, co zostało): `WORLD_V2_ROADMAP.md` §4.2.
   - `WEATHER_SPEC.md`, `EVENTS_SPEC.md`, `FAMILY_MODEL_SPEC.md`, `WORLD_GEN_SPEC.md`, `RESOURCE_ECONOMY_SPEC.md`, `UI_CONTROLS_SPEC.md`, `ENCOUNTERS_TURN_SPEC.md`, `VISIBILITY_CARRY_SPEC.md`, `VERTICAL_ACCESS_SPEC.md`.
 
 ---
@@ -137,4 +141,4 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 | **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | **Ukończony** |
 | **Etap 4** | Rozbicie `index.html` (cz. 2): wydzielenie `js/game.js` (75 linii w `index.html`) + podgląd Desktop/Mobile | **Ukończony** |
 
-**Aktualny kolejny priorytet:** przebudowa świata wg `docs/WORLD_V2_ROADMAP.md` (`W2.0`–`W2.5` ukończone; bieżąca kolejka w §4.3), a następnie Milestone 5 (`v0.6.0`: spotkania turowe wg `docs/ENCOUNTERS_TURN_SPEC.md`).
+**Aktualny kolejny priorytet:** przebudowa świata wg `docs/WORLD_V2_ROADMAP.md` (bieżąca kolejka w §4.3).

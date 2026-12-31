@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.33`
+- **Wersja:** `v0.5.34`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -35,7 +35,9 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 - Domy układane przez generator: różne bryły, dachy, przybudówki oraz liczba, wielkość i układ pokoi. Część ma piętro, poddasze lub piwnicę, czasem z zablokowanym wejściem.
 - Wnętrza domów z przeszukiwaniem mebli, 6 ogólnych zasobów i udźwig.
 - Potrzeby rodziny, choroby, gotowanie, odpoczynek, latarka, pochodnia i siekiera.
-- Pogoda, noc, mgła, ulewy, ptaki i jelenie.
+- Pogoda, noc, mgła, ulewy, ptaki i jelenie. Po silnym froncie świat bywa podtopiony albo pod śniegiem.
+- Wzniesienia, skarpy do obejścia i zwarte lasy, w których trzeba uważać na urazy.
+- Agregaty na Paliwo: prąd, światło i gotowanie bez Opału.
 - **„Zły sen”:** gdy czyjeś zdrowie spadnie do zera, rodzina budzi się w miejscu ostatniego noclegu (na początku gry: na ranczu). Czas i zapasy cofają się do tamtej chwili, a rodzina traci trochę morale. Znane wcześniej miejsca zostają, a domy, wraki i łup odkryte dopiero we śnie powstają na nowo.
 - Przeszukane wraki, kontenery, skrzynie, szopy i meble zostają otwarte i puste, a zebrane drewno znika.
 - Zablokowane schody, klapy i włazy otwierane łomem oraz ciasne szczeliny, w które może wejść tylko Dziecko (ryzykownie).
@@ -44,7 +46,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ### Czego jeszcze nie ma
 
-- Zastosowania dla Paliwa (czeka na pojazdy), dźwięku i spotkań turowych.
+- Pojazdów, dźwięku i spotkań turowych.
 
 ## Uruchomienie
 
@@ -72,20 +74,19 @@ npx tailwindcss@3 -i css/tailwind.src.css -o css/tailwind.css --minify --content
 - `index.html` i `css/` — szkielet strony i lokalny arkusz stylów.
 - `js/` — moduły gry; mapa modułów jest w [`ARCHITECTURE.md`](ARCHITECTURE.md).
 - `tests/smoke.mjs` — testy bez zależności; `tests/playthrough.mjs` — scenariusze w przeglądarce i na emulowanym telefonie.
-- `docs/` — specyfikacje mechanik i [`WORLD_V2_ROADMAP.md`](docs/WORLD_V2_ROADMAP.md).
+- [`docs/GAME_RULES.md`](docs/GAME_RULES.md) — obowiązujące zasady gry, decyzje i historia wersji.
+- `docs/` — raporty i specyfikacje mechanik oraz [`WORLD_V2_ROADMAP.md`](docs/WORLD_V2_ROADMAP.md).
 - `TASKS.md` — historia i kolejka zadań.
 
 ## Co dalej
 
-1. Kolejka: `docs/WORLD_V2_ROADMAP.md` §4.3 (`W2.6`, mapa podróży).
-2. `v0.6.0`: spotkania turowe według [`ENCOUNTERS_TURN_SPEC.md`](docs/ENCOUNTERS_TURN_SPEC.md).
-3. Dźwięk i pojazdy.
+Plan i decyzje do podjęcia: [`docs/WORLD_V2_ROADMAP.md`](docs/WORLD_V2_ROADMAP.md) §4.3.
 
 ## Zasady pracy nad kodem
 
 - Po każdej działającej zmianie rób mały commit.
 - Przed modyfikacją świata lub postaci sprawdź `STYLE_GUIDE.md`.
-- Przed zmianą mechaniki sprawdź `WORLD_GENERATION.md` i `PROJECT_BRIEF.md`.
+- Przed zmianą mechaniki sprawdź `docs/GAME_RULES.md`, `WORLD_GENERATION.md` i `PROJECT_BRIEF.md`.
 - Nie dodawaj frakcji, zombie ani mutantów.
 - Nie zmieniaj sterowania bez wyraźnego polecenia.
 - Do podglądu na telefonie włącz **GitHub Pages** (*Settings → Pages → Deploy from branch → main / root*).
