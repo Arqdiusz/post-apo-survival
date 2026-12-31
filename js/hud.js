@@ -57,7 +57,8 @@ export function createHudController(ctx) {
     persistGameState,
     resetAutosaveTimer,
     setSaveDisabledForReset,
-    onResizeRequested
+    onResizeRequested,
+    onDevAction
   } = ctx;
 
   // Referencje DOM
@@ -86,7 +87,9 @@ export function createHudController(ctx) {
     menuResumeBtn: document.getElementById('menu-resume-btn'),
     menuSaveBtn: document.getElementById('menu-save-btn'),
     resetSaveBtn: document.getElementById('reset-save-btn'),
-    fullscreenBtn: document.getElementById('fullscreen-btn')
+    fullscreenBtn: document.getElementById('fullscreen-btn'),
+    devPanelToggleBtn: document.getElementById('dev-panel-toggle-btn'),
+    devPanelBodyEl: document.getElementById('dev-panel-body')
   };
 
   let menuOpen = false;
@@ -562,6 +565,25 @@ export function createHudController(ctx) {
     els.fullscreenBtn.addEventListener('click', () => {
       els.fullscreenBtn.blur();
       toggleFullscreen();
+    });
+  }
+  if (els.devPanelToggleBtn && els.devPanelBodyEl) {
+    els.devPanelToggleBtn.addEventListener('click', () => {
+      els.devPanelToggleBtn.blur();
+      const willOpen = els.devPanelBodyEl.classList.contains('hidden');
+      els.devPanelBodyEl.classList.toggle('hidden', !willOpen);
+      els.devPanelToggleBtn.textContent = willOpen ? 'Tryb testowy (Dev) ▾' : 'Tryb testowy (Dev) ▸';
+    });
+    els.devPanelBodyEl.addEventListener('click', (e) => {
+      const btn = e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-dev-action]')
+        : null;
+      if (!btn) return;
+      btn.blur();
+      const action = btn.getAttribute('data-dev-action');
+      if (action && typeof onDevAction === 'function') {
+        onDevAction(action);
+      }
     });
   }
   document.addEventListener('fullscreenchange', () => {

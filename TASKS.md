@@ -377,6 +377,16 @@ Zakres:
 - Etap 2: automatyczny, deterministyczny test dymny `tests/smoke.mjs` (`node tests/smoke.mjs`, 9 testów w <2 s, w tym walidacja importów ES6 i brak `Math.random()`).
 - Etap 3–4: rozbicie 1969-liniowego `index.html` na `js/hud.js`, `js/interactions.js` i `js/game.js` (`index.html` ma teraz 75 linii samego szkieletu HTML/CSS) + naprawa startu modułu ES6 (`DOMContentLoaded`) i brakujących referencji DOM, zweryfikowane w żywej przeglądarce dla Desktop (`1280×720`) i Mobile Portrait (`390×844`) z 0 błędów konsoli.
 
+### W2.0 — Klikanie podświetlonych obiektów i dyskretny Panel Testowy (Dev)
+
+**Status:** ukończone (`v0.5.2`)  
+**Zależności:** F0  
+**Pliki:** `js/interactions.js`, `js/game.js`, `js/hud.js`, `js/weather.js`, `index.html`, `PROJECT_BRIEF.md`
+
+Zakres:
+- `js/interactions.js` + `js/game.js`: kliknięcie/tap bezpośrednio w podświetlony obiekt (`hitTestActiveTrigger`: drzwi domu, wrak, kontener, sterta opału, drzewo, mebel i wyjście we wnętrzu) od razu uruchamia interakcję bez sięgania po `[E]`; subtelne pikselowe narożniki podświetlenia (`renderActiveTriggerHighlight`) wokół aktywnego obiektu na zewnątrz.
+- `index.html` + `js/hud.js` + `js/weather.js` + `js/game.js`: zwijana sekcja `Tryb testowy (Dev)` wewnątrz Menu pauzy `☰` (pora dnia: Świt/Dzień/Noc, pogoda: Czysto/Mżawka/MEGA Ulewa/Rampa mgły/Mleczna mgła, zasoby `+5`/`+20 Opał` oraz szybki skok szosą Północ/Południe/Ranczo). Zweryfikowane w przeglądarce na Desktop (`1280×720`) i Mobile Portrait (`390×844`) z 0 błędów JS.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

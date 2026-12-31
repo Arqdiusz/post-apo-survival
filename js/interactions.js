@@ -407,6 +407,81 @@ export function createInteractionController(ctx) {
     hud.syncEntryPrompt();
   }
 
+  function getTriggerCenter(trigger) {
+    if (!trigger) return null;
+    if ((trigger.action === 'ext_search' || trigger.action === 'collect_wood') && trigger.prop) {
+      return { x: trigger.prop.x, y: trigger.prop.y, r: 22 };
+    }
+    if (trigger.action === 'chop_tree' && trigger.tree) {
+      return { x: trigger.tree.x, y: trigger.tree.y, r: 16 };
+    }
+    if (trigger.action === 'enter' && trigger.building) {
+      const b = trigger.building;
+      const dx = Number.isFinite(trigger.doorX) ? trigger.doorX : b.x;
+      const dy = Number.isFinite(trigger.doorY) ? trigger.doorY : b.y;
+      return { x: dx, y: dy, r: 26 };
+    }
+    return null;
+  }
+
+  function hitTestActiveTrigger(x, y) {
+    if (hud.isMenuOpen() || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return false;
+    const trigger = entryState.activeTrigger;
+    if (!trigger) return false;
+
+    if (trigger.action === 'search' && trigger.furniture) {
+      const f = trigger.furniture;
+      const pad = 8;
+      return x >= f.x - pad && x <= f.x + f.w + pad && y >= f.y - pad && y <= f.y + f.h + pad;
+    }
+    if (trigger.action === 'exit' && locationState.activeInterior && locationState.activeInterior.exitZone) {
+      const ez = locationState.activeInterior.exitZone;
+      const pad = 12;
+      return x >= ez.x - pad && x <= ez.x + ez.w + pad && y >= ez.y - pad && y <= ez.y + ez.h + pad;
+    }
+    const center = getTriggerCenter(trigger);
+    if (!center) return false;
+    return Math.hypot(x - center.x, y - center.y) <= center.r;
+  }
+
+  function renderActiveTriggerHighlight(ctx, timeSec = 0) {
+    if (!ctx || hud.isMenuOpen() || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
+    if (locationState.mode !== 'exterior') return;
+    const trigger = entryState.activeTrigger;
+    const center = getTriggerCenter(trigger);
+    if (!center) return;
+
+    const pulse = 0.55 + 0.30 * Math.sin(timeSec * 5.2);
+    const half = Math.max(8, Math.min(18, Math.round(center.r * 0.62)));
+    const cx = Math.round(center.x);
+    const cy = Math.round(center.y);
+    const arm = 4;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(232, 212, 162, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 1;
+    // 4 subtelne pikselowe narożniki podświetlenia obiektu gotowego do kliknięcia
+    ctx.beginPath();
+    // góra-lewo
+    ctx.moveTo(cx - half, cy - half + arm);
+    ctx.lineTo(cx - half, cy - half);
+    ctx.lineTo(cx - half + arm, cy - half);
+    // góra-prawo
+    ctx.moveTo(cx + half - arm, cy - half);
+    ctx.lineTo(cx + half, cy - half);
+    ctx.lineTo(cx + half, cy - half + arm);
+    // dół-lewo
+    ctx.moveTo(cx - half, cy + half - arm);
+    ctx.lineTo(cx - half, cy + half);
+    ctx.lineTo(cx - half + arm, cy + half);
+    // dół-prawo
+    ctx.moveTo(cx + half - arm, cy + half);
+    ctx.lineTo(cx + half, cy + half);
+    ctx.lineTo(cx + half, cy + half - arm);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Przyciski wyzwalania akcji [E] / mobile Akcja
   if (hud.els.entryPromptBtn) {
     hud.els.entryPromptBtn.addEventListener('click', () => {
@@ -426,6 +501,8 @@ export function createInteractionController(ctx) {
     openMicroEventCard,
     chooseMicroEventOption,
     startEntryTransition,
-    updateEntryState
+    updateEntryState,
+    hitTestActiveTrigger,
+    renderActiveTriggerHighlight
   };
 }

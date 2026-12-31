@@ -2074,3 +2074,82 @@ export function renderDarknessSensoryCues(ctx, focusPos, cues, timeSec, viewW = 
 
   ctx.restore();
 }
+
+/**
+ * [Dev / Panel Testowy] Przestawia porę dnia (0–23) w ramach bieżącego dnia gry.
+ */
+export function setTimeOfDayForDev(state, targetHour = 11) {
+  if (!state || !Number.isFinite(targetHour)) return;
+  const h = ((targetHour % 24) + 24) % 24;
+  const dayStart = Math.floor((state.gameHours || 0) / 24) * 24;
+  state.gameHours = dayStart + h;
+}
+
+/**
+ * [Dev / Panel Testowy] Natychmiast ustawia stan pogody do szybkiego testowania widoczności i światła.
+ *
+ * @param {object} state
+ * @param {'clear'|'drizzle'|'downpour'|'fog_rising'|'fog_milk'} preset
+ */
+export function setWeatherPresetForDev(state, preset = 'clear') {
+  if (!state) return;
+  const now = Number.isFinite(state.gameHours) ? state.gameHours : 9;
+  state.frontIndex = (state.frontIndex || 0) + 1;
+  state.startedAt = now;
+
+  if (preset === 'clear') {
+    state.phase = 'WINDOW';
+    state.type = 'clear';
+    state.intensity = 0.1;
+    state.rain = 0;
+    state.snow = 0;
+    state.fogDensity = 0;
+    state.approachProgress = 0;
+    state.endsAt = now + 8;
+    return;
+  }
+  if (preset === 'drizzle') {
+    state.phase = 'FRONT_ACTIVE';
+    state.type = 'drizzle';
+    state.intensity = 0.35;
+    state.rain = 0.22;
+    state.snow = 0;
+    state.fogDensity = 0;
+    state.approachProgress = 0.4;
+    state.endsAt = now + 4;
+    return;
+  }
+  if (preset === 'downpour') {
+    state.phase = 'FRONT_ACTIVE';
+    state.type = 'storm';
+    state.intensity = 0.92;
+    state.rain = 0.90;
+    state.snow = 0;
+    state.fogDensity = 0.18;
+    state.approachProgress = 1;
+    state.endsAt = now + 5;
+    return;
+  }
+  if (preset === 'fog_rising') {
+    state.phase = 'FRONT_APPROACH';
+    state.type = 'fog';
+    state.intensity = 0.42;
+    state.rain = 0;
+    state.snow = 0;
+    state.fogDensity = 0.34;
+    state.approachProgress = 0.55;
+    state.endsAt = now + 3;
+    return;
+  }
+  if (preset === 'fog_milk') {
+    state.phase = 'FRONT_ACTIVE';
+    state.type = 'fog';
+    state.intensity = 0.96;
+    state.rain = 0;
+    state.snow = 0;
+    state.fogDensity = 0.96;
+    state.approachProgress = 1;
+    state.endsAt = now + 5;
+  }
+}
+

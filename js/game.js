@@ -6,11 +6,11 @@ import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamil
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchProps, createRanchFence } from './ranchProps.js';
-import { createInventory } from './inventory.js';
-import { createLocationState, hashLocationSeed, enterInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
+import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
+import { createLocationState, hashLocationSeed, enterInterior, exitInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue } from './dialogue.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
-import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues } from './weather.js';
+import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame } from './save.js';
@@ -22,7 +22,7 @@ import { createInteractionController } from './interactions.js';
   'use strict';
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.1';
+  const GAME_VERSION = 'v0.5.2';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -518,6 +518,75 @@ import { createInteractionController } from './interactions.js';
     return x * x * (3 - 2 * x);
   }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  function handleDevAction(action) {
+    if (typeof action !== 'string') return;
+    const [group, val] = action.split(':');
+    if (group === 'time') {
+      const hour = Number(val);
+      setTimeOfDayForDev(weatherState, hour);
+      hud.syncClockAndStatusHud();
+      hud.showSearchToast(`[Dev] Pora dnia: ${String(hour).padStart(2, '0')}:00`);
+      persistGameState();
+      return;
+    }
+    if (group === 'weather') {
+      setWeatherPresetForDev(weatherState, val);
+      hud.syncClockAndStatusHud();
+      const labels = {
+        clear: 'Czysto',
+        drizzle: 'Mżawka',
+        downpour: 'MEGA Ulewa',
+        fog_rising: 'Rampa mgły',
+        fog_milk: 'Mleczna mgła'
+      };
+      hud.showSearchToast(`[Dev] Pogoda: ${labels[val] || val}`);
+      hud.closeGameMenu();
+      persistGameState();
+      return;
+    }
+    if (group === 'res') {
+      if (val === 'all5') {
+        for (const k of RESOURCE_TYPES) addResource(inventory, k, 5);
+        hud.syncInventoryHud();
+        hud.syncClockAndStatusHud();
+        hud.showSearchToast('[Dev] Dodano +5 do wszystkich zasobów.');
+      } else if (val === 'overload') {
+        addResource(inventory, 'wood', 20);
+        hud.syncInventoryHud();
+        hud.syncClockAndStatusHud();
+        hud.showSearchToast('[Dev] Dodano +20 Opał (test przeciążenia).');
+      }
+      persistGameState();
+      return;
+    }
+    if (group === 'jump') {
+      if (locationState.mode === 'interior') {
+        exitInterior(locationState);
+        entryState.interiorBlend = 0;
+        entryState.transition = 'idle';
+        entryState.targetBuilding = null;
+      }
+      clearNavPath();
+      if (input) input.clearMoveTarget();
+      let tx = OX + 312;
+      let ty = OY + 298;
+      if (val === 'north') {
+        ty = family[0].y - 1500;
+        tx = getGlobalMainRoadX(ty);
+      } else if (val === 'south') {
+        ty = family[0].y + 1500;
+        tx = getGlobalMainRoadX(ty);
+      }
+      placeFamilyAt(tx, ty, val === 'north' ? 'up' : 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
+      hud.closeGameMenu();
+      hud.showSearchToast(
+        val === 'ranch'
+          ? '[Dev] Powrót na Ranczo (0,0).'
+          : `[Dev] Skok szosą (${Math.round(tx)}, ${Math.round(ty)}).`
+      );
+      persistGameState();
+    }
+  }
   const hud = createHudController({
     gameTimeScale: GAME_TIME_SCALE,
     inventory,
@@ -534,7 +603,8 @@ import { createInteractionController } from './interactions.js';
     persistGameState,
     resetAutosaveTimer: () => { autosaveTimer = 0; },
     setSaveDisabledForReset: (val) => { saveDisabledForReset = val; },
-    onResizeRequested: () => resizeCanvas()
+    onResizeRequested: () => resizeCanvas(),
+    onDevAction: handleDevAction
   });
   const {
     canvasContainerEl,
@@ -917,6 +987,7 @@ import { createInteractionController } from './interactions.js';
     renderWildlifeGround(bctx, wildlifeState, camX, camY, W, H);
     drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'exterior');
     renderWorldEntities(bctx, worldScene, camX, camY, W, H);
+    interactions.renderActiveTriggerHighlight(bctx, gameElapsedSec);
     renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
     renderFloatingTexts(bctx, floatingTextState, 'exterior');
     bctx.restore();
@@ -1078,6 +1149,10 @@ import { createInteractionController } from './interactions.js';
         const sinNeg = Math.sin(-currentInteriorAngle);
         targetX = sx * cosNeg - sy * sinNeg + originX;
         targetY = sx * sinNeg + sy * cosNeg + originY;
+      }
+      if (interactions.hitTestActiveTrigger(targetX, targetY)) {
+        startEntryTransition(entryState.activeTrigger);
+        return;
       }
       const snapped = snapTargetToWalkable(targetX, targetY, family[0].x, family[0].y, PLAYER_R, resolveActivePos);
       if (!snapped) return;
