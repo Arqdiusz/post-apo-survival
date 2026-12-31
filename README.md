@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.29`
+- **Wersja:** `v0.5.30`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 

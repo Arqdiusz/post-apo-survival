@@ -2,7 +2,7 @@
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
 import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
 import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './worldCondition.js';
-import { sampleWaterSignedDepth, sampleFloodDepth, isSnowDrift, getWaterAt } from './worldGeo.js';
+import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, setSnowOnTrees } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding, setSnowOnRoofs } from './buildings.js';
@@ -51,7 +51,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.29';
+  const GAME_VERSION = 'v0.5.30';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -869,6 +869,21 @@ import { createInteractionController } from './interactions.js';
     return x * x * (3 - 2 * x);
   }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  /** Najbliższe wzniesienie, do skoku z Panelu Testowego; za drugim razem następne. */
+  function findNearestHill(x, y) {
+    let best = null;
+    const col = Math.floor(x / RELIEF.cellW);
+    const row = Math.floor(y / RELIEF.cellH);
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const hill = getHillInCell(WORLD_SEED_U32, col + dx, row + dy);
+        if (!hill) continue;
+        const dist = Math.hypot(hill.x - x, hill.y - y);
+        if (dist > hill.rx && (!best || dist < best.dist)) best = { ...hill, dist };
+      }
+    }
+    return best;
+  }
   function handleDevAction(action) {
     if (typeof action !== 'string') return;
     const [group, val] = action.split(':');
@@ -945,6 +960,14 @@ import { createInteractionController } from './interactions.js';
         tx = family[0].x + 1200;
         ty = family[0].y;
         face = 'right';
+      }
+      if (val === 'hill') {
+        const hill = findNearestHill(family[0].x, family[0].y);
+        if (hill) {
+          tx = hill.x;
+          ty = hill.y + hill.ry * 0.8;
+          face = 'up';
+        }
       }
       placeFamilyAt(tx, ty, face, resolveWorldPos, [[-6, 4], [6, 4]]);
       hud.closeGameMenu();

@@ -236,6 +236,80 @@ export function sampleFloodDepth(seedU32, wx, wy, level) {
   return clamp(river > pond ? river : pond, 0, 1);
 }
 
+// Łagodne wzniesienia (`docs/TERRAIN_BARRIERS_SPEC.md`, etap T1): najwyżej jedno na komórkę, zawsze całe w jej środku
+export const RELIEF = Object.freeze({
+  cellW: 1920,
+  cellH: 1080,
+  chance: 0.6,
+  tries: 5,
+  slopeShare: 0.55,   // część promienia, na której teren się wznosi; dalej jest płaski szczyt
+  slopeMin: 0.1,      // stok to wysokość od `slopeMin` do `slopeMax`
+  slopeMax: 0.9
+});
+const RIM_SAMPLES = 28;
+const hillCache = new Map();
+let hillCacheSeed = NaN;
+
+function isHillSpotFree(seedU32, hill) {
+  for (let i = 0; i < RIM_SAMPLES; i++) {
+    const a = (i / RIM_SAMPLES) * Math.PI * 2;
+    for (const k of [0.5, 1.1]) {
+      const lx = Math.cos(a) * hill.rx * k;
+      const ly = Math.sin(a) * hill.ry * k;
+      const x = hill.x + lx * hill.cos - ly * hill.sin;
+      const y = hill.y + lx * hill.sin + ly * hill.cos;
+      if (getOutsideRanchFactor(x, y) < 1 || sampleFloodDepth(seedU32, x, y, 3) > 0) return false;
+    }
+  }
+  return true;
+}
+
+/** Wzniesienie w komórce `(col, row)` albo `null`. Omija ranczo, wodę i tereny zalewowe. */
+export function getHillInCell(seedU32, col, row) {
+  if (seedU32 !== hillCacheSeed) {
+    hillCache.clear();
+    hillCacheSeed = seedU32;
+  }
+  const key = (col + 32768) * 65536 + row + 32768;
+  if (hillCache.has(key)) return hillCache.get(key);
+  let found = null;
+  for (let i = 0; i < RELIEF.tries && !found && gridHash01(seedU32, col, row, 0xe101) < RELIEF.chance; i++) {
+    const roll = (salt) => gridHash01(seedU32, col * 8 + i, row, salt);
+    const angle = (roll(0xe201) - 0.5) * 0.8;
+    const hill = {
+      x: (col + 0.27 + roll(0xe301) * 0.46) * RELIEF.cellW,
+      y: (row + 0.33 + roll(0xe401) * 0.34) * RELIEF.cellH,
+      rx: 210 + roll(0xe501) * 210,
+      ry: 130 + roll(0xe601) * 100,
+      cos: Math.cos(angle),
+      sin: Math.sin(angle)
+    };
+    if (isHillSpotFree(seedU32, hill)) found = hill;
+  }
+  hillCache.set(key, found);
+  return found;
+}
+
+/** Wysokość terenu 0–1: 0 na równinie, 1 na szczycie wzniesienia. */
+export function getReliefHeight(seedU32, wx, wy) {
+  const hill = getHillInCell(seedU32, Math.floor(wx / RELIEF.cellW), Math.floor(wy / RELIEF.cellH));
+  if (!hill) return 0;
+  const dx = wx - hill.x;
+  const dy = wy - hill.y;
+  const u = (dx * hill.cos + dy * hill.sin) / hill.rx;
+  const v = (dy * hill.cos - dx * hill.sin) / hill.ry;
+  const dist = Math.sqrt(u * u + v * v);
+  if (dist >= 1.1) return 0;
+  const wobble = (valueNoise2D(seedU32, wx * 0.011, wy * 0.011, 0xe701) - 0.5) * 0.2; // nierówny brzeg
+  return smoothstep(0, RELIEF.slopeShare, 1 - dist + wobble * Math.min(1, dist * 2));
+}
+
+/** Czy to stok; płaski szczyt nie zwalnia. */
+export function isOnSlope(seedU32, wx, wy) {
+  const h = getReliefHeight(seedU32, wx, wy);
+  return h > RELIEF.slopeMin && h < RELIEF.slopeMax;
+}
+
 /** Czy w tym miejscu nawiało zaspę (poza drogami, o tym decyduje wywołujący). */
 export function isSnowDrift(seedU32, wx, wy) {
   return valueNoise2D(seedU32, wx * 0.011 + wy * 0.004, wy * 0.021, 0xd51f) > 0.72;
