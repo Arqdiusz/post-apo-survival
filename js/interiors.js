@@ -15,7 +15,7 @@
 import { LINK_RISE, drawChildGap, drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
 import { cutWallsByDoors, generateInteriorPlan, getInteriorShape, getLevelShape } from './interiorPlan.js';
 import { makeObb, resolveCollision } from './engine.js';
-import { addResource, rollFurnitureLoot } from './inventory.js';
+import { RESOURCE_LABELS, addResource, pickFlavor, rollFurnitureLoot } from './inventory.js';
 import { createGap, GAP_RULES } from './verticalAccess.js';
 
 export const INTERIOR_VIEW_W = 960;
@@ -300,6 +300,20 @@ function ransackFurniture(furniture, locationId, worldSeed) {
     .sort((a, b) => a.roll - b.roll);
   const keep = Math.max(MIN_UNTOUCHED, Math.round(order.length * UNTOUCHED_SHARE));
   for (const { f } of order.slice(keep)) Object.assign(f, { searchable: false, ransacked: true, searched: false, loot: null });
+}
+
+/** Po tylu kolejnych domach bez jedzenia w następnym na pewno zostało coś pominięte (bilans w TASKS.md, v0.5.21). */
+export const FOODLESS_HOUSES_MAX = 2;
+
+const hasFood = (floor) => floor.furniture.some((f) => f.loot && f.loot.resource === 'food');
+
+/** Dokłada jedną porcję do pominiętej szafki na parterze. Łup jest stały dla domu i nie odnawia się. */
+function leaveFood(floor, record) {
+  if (hasFood(floor)) return;
+  const left = floor.furniture.filter((f) => f.loot);
+  const spot = left.find((f) => f.loot.empty) || left[0];
+  if (!spot) return;
+  spot.loot = { empty: false, resource: 'food', amount: 1, flavor: `${pickFlavor('food', 'find', mulberry32(record.seed))} (+1 ${RESOURCE_LABELS.food})` };
 }
 
 /** Wyznacza subtelną paletę akcentów wnętrza (dywany, obicia, zasłony, narzuty, plakaty). */
@@ -714,6 +728,7 @@ function buildGeneratedFloors(record, worldSeed, building, skipped = []) {
     if (level === '0' || isOpen(level)) ransackFurniture(floor.furniture, record.locationId, worldSeed);
     if (level === '2' || level === '-1') floor.gap = placeGap(floor, record, worldSeed, searchedSet);
   }
+  if (record.pantry) leaveFood(floor0, record);
   return floors;
 }
 
@@ -771,7 +786,9 @@ export function cleanVisitedRecord(rec, locationId, fallbackSeed = 0) {
     variantId: Number.isFinite(rec.variantId) ? Math.floor(rec.variantId) : 0,
     searched: strings(rec.searched),
     opened: Array.isArray(rec.opened) ? rec.opened.filter((n) => [1, 2, -1].includes(n)) : [],
-    attempts: Number.isFinite(rec.attempts) ? Math.max(0, Math.floor(rec.attempts)) : 0
+    attempts: Number.isFinite(rec.attempts) ? Math.max(0, Math.floor(rec.attempts)) : 0,
+    pantry: rec.pantry === true,
+    foodless: rec.foodless === true
   };
 }
 
@@ -918,13 +935,16 @@ export function enterInterior(locationState, buildingId, returnX, returnY, angle
     locationState.activeInterior = { buildingId, locationId, label: building.name, shelterOnly: true, currentFloor: 0, floors: null, colliders: [], w: 0, h: 0 };
     return locationState.activeInterior;
   }
-  if (!locationState.visited[locationId]) {
+  const isNew = !locationState.visited[locationId];
+  if (isNew) {
+    const lastHouses = Object.values(locationState.visited).slice(-FOODLESS_HOUSES_MAX);
     const seed = hashLocationSeed(locationId, locationState.worldSeed);
     locationState.visited[locationId] = {
       locationId,
       seed,
       variantId: GENERATED_VARIANT_ID,
-      searched: []
+      searched: [],
+      pantry: lastHouses.length === FOODLESS_HOUSES_MAX && lastHouses.every((house) => house.foodless)
     };
   }
 
@@ -933,6 +953,12 @@ export function enterInterior(locationState, buildingId, returnX, returnY, angle
   locationState.locationId = locationId;
   locationState.activeInterior = buildActiveInterior(record, buildingId, locationState.worldSeed, angle, building);
   locationState.mode = 'interior';
+  if (isNew) {
+    // Liczy się tylko jedzenie dostępne bez łomu
+    const { floors } = locationState.activeInterior;
+    const shut = new Set((floors[0].links || []).filter((l) => l.blocked).map((l) => String(l.to)));
+    record.foodless = !Object.entries(floors).some(([level, floor]) => !shut.has(level) && hasFood(floor));
+  }
 
   return locationState.activeInterior;
 }

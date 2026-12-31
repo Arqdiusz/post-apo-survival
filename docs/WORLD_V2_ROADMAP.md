@@ -140,7 +140,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
-| `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz | Stan przy zamknięciu karty, minimum wody i jedzenia, zdarzenia na postoju; czeka na zgodę Arka (§4.6) |
+| `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Zdarzenia na postoju, trudniejsza pogoda daleko od rancza |
 
 ### 4.3. Kolejka po zmianach z 2026-12-31
 
@@ -177,7 +177,7 @@ Stan sprzed wdrożenia. W `v0.5.13` przyjęto rozwiązania z prawej kolumny, z w
 
 ### 4.6. Panel i zasady gry: czym raporty różnią się od kodu
 
-Stan kodu: `v0.5.17`. Nic z prawej kolumny nie jest jeszcze wdrożone.
+Porównanie z kodem `v0.5.17`. Prawą kolumnę wdrożono w `v0.5.18`–`v0.5.21`, poza stosem zostawionych rzeczy i trudniejszą pogodą daleko od rancza.
 
 | Raport | Kod i pomiary | Co zrobić przy wdrożeniu |
 |---|---|---|

@@ -1011,6 +1011,28 @@ runTest('UI2: stan rodziny wynika z najsłabszej potrzeby i podaje przyczynę', 
   assert.deepEqual(getFamilyStatus(sick), { level: 3, word: 'Kryzys', cause: 'Ojciec chory' });
 });
 
+runTest('S6: po dwóch domach bez jedzenia w trzecim zawsze coś zostało', () => {
+  const state = createLocationState('spizarnia');
+  const levels = {};
+  const foodOf = (interior) => interior.floors[0].furniture.filter((f) => f.loot && f.loot.resource === 'food');
+  let dry = 0;
+  let helped = 0;
+  for (let i = 0; i < 60; i++) {
+    const interior = enterInterior(state, `dom-${i}`, 0, 0, 0, { id: `dom-${i}`, name: 'Dom', w: 60, d: 40, levels });
+    const found = foodOf(interior).length;
+    if (dry === 2) {
+      assert.ok(found > 0, `Trzeci dom z rzędu bez jedzenia: ${i}`);
+      const record = JSON.parse(JSON.stringify(state.visited[`interior:dom-${i}`]));
+      const again = createLocationState('spizarnia');
+      again.visited[record.locationId] = record;
+      assert.deepEqual(foodOf(enterInterior(again, `dom-${i}`, 0, 0, 0, { id: `dom-${i}`, name: 'Dom', w: 60, d: 40, levels })).map((f) => f.id), foodOf(interior).map((f) => f.id), 'Łup jest stały po wczytaniu');
+      helped++;
+    }
+    dry = found ? 0 : dry + 1;
+  }
+  assert.ok(helped > 2, `Zasada zadziałała ${helped} razy`);
+});
+
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {
   let houses = 0;
   for (let cy = -60; cy < 60; cy++) {
