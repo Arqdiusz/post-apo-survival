@@ -108,18 +108,22 @@ const FOG_INTERIOR_INNER_RADIUS = 185;
 const FOG_INTERIOR_OUTER_RADIUS = 380;
 const FOG_INTERIOR_ALPHA_SCALE = 0.36;
 
-const DOWNPOUR_CLEAR_RADIUS = 34;
-const DOWNPOUR_OUTER_RADIUS = 78;
-const DOWNPOUR_MIN_ALPHA = 0.88;
-const DOWNPOUR_MAX_ALPHA = 0.92;
+const DOWNPOUR_CLEAR_RADIUS = 28;
+const DOWNPOUR_OUTER_RADIUS = 66;
+const DOWNPOUR_MIN_ALPHA = 0.90;
+const DOWNPOUR_MAX_ALPHA = 0.95;
 
 const NIGHT_DUSK_START = 19.5;  // 19:30
 const NIGHT_FULL_START = 21.0;  // 21:00
 const NIGHT_FULL_END = 5.0;     // 05:00
 const NIGHT_DAWN_END = 6.5;     // 06:30
-const NIGHT_CLEAR_RADIUS = 36;
-const NIGHT_OUTER_RADIUS = 82;
-const NIGHT_MAX_ALPHA = 0.90;
+const NIGHT_CLEAR_RADIUS = 26;
+const NIGHT_OUTER_RADIUS = 62;
+const NIGHT_MAX_ALPHA = 0.96;
+// Ciemność w domu: krąg pod nogami w skali wnętrza
+const ROOM_CLEAR_RADIUS = 20;
+const ROOM_OUTER_RADIUS = 50;
+const ROOM_NIGHT_ALPHA = 0.93;
 
 const SENSORY_MIN_DIST = 58;
 const SENSORY_MAX_DIST = 360;
@@ -1308,6 +1312,34 @@ function cutFlashlightCone(mctx, fx, fy, fl) {
   }
 }
 
+/**
+ * Mrok we wnętrzu: zasłania sam dom (pogodę wokół dalej widać), a odsłania go krąg rodziny, latarka i pochodnia.
+ * `room`: { rect: {w, h} wyśrodkowany na ekranie, angle, zoom, dark }.
+ */
+function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, light) {
+  const mask = getLightMaskBuffer(w, h);
+  if (!mask) return;
+  const mctx = mask.ctx;
+  const { rect, zoom, angle } = room;
+  mctx.save();
+  mctx.globalCompositeOperation = 'source-over';
+  mctx.clearRect(0, 0, w, h);
+  mctx.fillStyle = `rgba(8, 9, 12, ${darkness.toFixed(3)})`;
+  mctx.translate(w / 2, h / 2);
+  mctx.rotate(angle);
+  mctx.fillRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
+  mctx.setTransform(1, 0, 0, 1, 0, 0);
+  mctx.globalCompositeOperation = 'destination-out';
+  cutRadialHole(mctx, fx, fy, ROOM_CLEAR_RADIUS * zoom, ROOM_OUTER_RADIUS * zoom, 0.9);
+  const { torch, flashlight } = light;
+  if (torch.active) cutRadialHole(mctx, fx, fy, torch.range * zoom * 0.42, torch.range * zoom, 0.95);
+  if (flashlight.active) {
+    cutFlashlightCone(mctx, fx, fy, { ...flashlight, range: flashlight.range * zoom, nearRadius: flashlight.nearRadius * zoom });
+  }
+  mctx.restore();
+  ctx.drawImage(mask.canvas, 0, 0);
+}
+
 // Deterministyczne tabele ziaren dla chmur i cząsteczek (zero alokacji w pętli)
 const CLOUD_BLOBS = (() => {
   const rng = mulberry32(hash32(0x10203040));
@@ -1682,7 +1714,9 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
   const t = state.visualTime || 0;
   const wind = getWeatherWindVector(state);
   const severity = getWeatherSeverityInfo(state);
-  const light = computeVisibilityLightParams(state, lightInfo);
+  const room = isInterior && lightInfo ? lightInfo.room : null;
+  // Pod dachem mgła i deszcz nie skracają światła
+  const light = computeVisibilityLightParams(room ? { visualTime: t } : state, lightInfo);
   const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
   const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
 
@@ -1695,7 +1729,7 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
 
   // 6. Subtelny tint palety światła (we wnętrzu mocno złagodzony)
   const tint = getWeatherTintSpec(state);
-  const tintAlpha = isInterior ? tint.a * 0.36 : tint.a;
+  const tintAlpha = room && room.lit ? 0 : isInterior ? tint.a * 0.36 : tint.a;
   if (tintAlpha > 0.005) {
     ctx.save();
     ctx.globalCompositeOperation = 'multiply';
@@ -1783,12 +1817,24 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
         cutFlashlightCone(mctx, fx, fy, light.flashlight);
       }
 
+      // 4) Domy z prądem widać z daleka
+      const lamps = (lightInfo && lightInfo.lamps) || [];
+      for (const lamp of lamps) cutRadialHole(mctx, lamp.x, lamp.y, lamp.r * 0.4, lamp.r, 0.85);
+
       mctx.restore();
 
       // Przeniesienie gotowej maski na główny bufor
       ctx.save();
       ctx.drawImage(maskBuffer.canvas, 0, 0);
       ctx.restore();
+      const darkness = Math.max(severity.nightFactor, severity.downpourFactor);
+      for (const lamp of (lightInfo && lightInfo.lamps) || []) {
+        const glow = ctx.createRadialGradient(lamp.x, lamp.y, 2, lamp.x, lamp.y, lamp.r);
+        glow.addColorStop(0, `rgba(255, 200, 110, ${(0.34 * darkness).toFixed(3)})`);
+        glow.addColorStop(1, 'rgba(255, 180, 90, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(lamp.x - lamp.r, lamp.y - lamp.r, lamp.r * 2, lamp.r * 2);
+      }
     } else {
       // Bezpieczny fallback bez DOM / OffscreenCanvas (np. czyste testy w Node.js)
       if (hasFog) {
@@ -1904,7 +1950,10 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
-    if (hasNight) {
+    if (room) {
+      const darkness = room.lit ? 0 : Math.max(room.dark, ROOM_NIGHT_ALPHA * severity.nightFactor);
+      if (darkness > 0.02) renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, light);
+    } else if (hasNight) {
       ctx.save();
       ctx.fillStyle = `rgba(8, 10, 14, ${(0.22 * severity.nightFactor).toFixed(3)})`;
       ctx.fillRect(0, 0, w, h);
@@ -1914,7 +1963,7 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
 
   // 9b. Efekty świetlne nad maską (subtelny klimat pochodni i rozproszenia backscatter w mgle)
   if (light.torch.active && light.torch.range > 1) {
-    const glowR = light.torch.range * 0.92;
+    const glowR = light.torch.range * 0.92 * (room ? room.zoom : 1);
     const glowAlpha = clamp(TORCH_WARM_GLOW_ALPHA * (0.94 + (light.torch.pulse - 1) * 1.1), 0.09, 0.16);
     ctx.save();
     if (typeof ctx.createRadialGradient === 'function') {
@@ -1983,6 +2032,26 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
   }
 }
 
+/** Gwiazdka 3×3 px z krótkim mignięciem; `base` to jasność między mignięciami. */
+function drawGlint(ctx, x, y, seed, t, base) {
+  const cycle = posMod(t * 0.58 + (seed % 997) / 997, 1);
+  const flash = cycle < 0.24 ? Math.sin((cycle / 0.24) * Math.PI) : 0;
+  const alpha = base + flash * 0.78;
+  if (alpha < 0.02) return;
+  ctx.fillStyle = '#e6d8a8';
+  ctx.globalAlpha = alpha;
+  ctx.fillRect(x, y, 1, 1);
+  if (flash > 0.12) {
+    ctx.fillRect(x - 1, y, 3, 1);
+    ctx.fillRect(x, y - 1, 1, 3);
+  }
+  if (flash > 0.52) {
+    ctx.fillStyle = '#fff5d6';
+    ctx.globalAlpha = Math.min(1, alpha + 0.12);
+    ctx.fillRect(x, y, 1, 1);
+  }
+}
+
 /**
  * Rysuje subtelne, pulsujące pikselowe znaczniki zmysłowe (dźwięk / błysk) na krawędzi
  * kręgu widoczności w gęstej mgle, ulewie lub nocy, pomagając orientować się w terenie.
@@ -2013,6 +2082,10 @@ export function renderDarknessSensoryCues(ctx, focusPos, cues, timeSec, viewW = 
     const dx = cue.screenX - fx;
     const dy = cue.screenY - fy;
     const dist = Math.hypot(dx, dy);
+    if (cue.kind === 'glint' && cue.onObject) {
+      drawGlint(ctx, Math.round(cue.screenX), Math.round(cue.screenY), hash32((cue.seed | 0) ^ 0x51ed), t, 0);
+      continue;
+    }
     if (dist < SENSORY_MIN_DIST || dist > SENSORY_MAX_DIST) continue;
 
     const nx = dx / dist;
@@ -2028,26 +2101,7 @@ export function renderDarknessSensoryCues(ctx, focusPos, cues, timeSec, viewW = 
     const phaseOffset = ((seed % 1000) / 1000) * Math.PI * 2;
 
     if (cue.kind === 'glint') {
-      // Drobny 3×3 px błysk/gwiazdka #e6d8a8 z krótkim mignięciem
-      const blinkCycle = posMod(t * 0.58 + (seed % 997) / 997, 1);
-      const flash = blinkCycle < 0.24 ? Math.sin((blinkCycle / 0.24) * Math.PI) : 0;
-      const glintAlpha = 0.16 + flash * 0.78;
-
-      ctx.fillStyle = '#e6d8a8';
-      ctx.globalAlpha = glintAlpha;
-      // Krzyżyk 3×3 px (ramiona + środek)
-      ctx.fillRect(mx, my, 1, 1);
-      if (flash > 0.12) {
-        ctx.fillRect(mx - 1, my, 1, 1);
-        ctx.fillRect(mx + 1, my, 1, 1);
-        ctx.fillRect(mx, my - 1, 1, 1);
-        ctx.fillRect(mx, my + 1, 1, 1);
-      }
-      if (flash > 0.52) {
-        ctx.fillStyle = '#fff5d6';
-        ctx.globalAlpha = Math.min(1, glintAlpha + 0.12);
-        ctx.fillRect(mx, my, 1, 1);
-      }
+      drawGlint(ctx, mx, my, seed, t, 0.16);
     } else {
       // 'sound': 2 drobne rozchodzące się łuki/fale dźwiękowe #d4c39a + mikro-podpis 8px monospace (alpha 0.35..0.75)
       const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 + phaseOffset);

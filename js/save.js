@@ -56,6 +56,14 @@ function sanitizeBuff(rawBuff) {
   return out;
 }
 
+function sanitizeGenerators(raw) {
+  const out = {};
+  for (const [id, rec] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    if (rec && Number.isFinite(rec.until)) out[id] = { fixed: rec.fixed === true, until: Math.max(0, rec.until) };
+  }
+  return out;
+}
+
 function sanitizeSurvivalState(raw) {
   const defaults = createSurvivalState();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -85,6 +93,7 @@ function sanitizeSurvivalState(raw) {
         ? Math.max(0, raw.torch.wetTimer)
         : 0
     },
+    generators: sanitizeGenerators(raw.generators),
     cookedToday: Boolean(raw.cookedToday),
     dayNumber: Number.isFinite(raw.dayNumber) ? Math.max(1, Math.floor(raw.dayNumber)) : defaults.dayNumber,
     signalCooldownHours: Number.isFinite(raw.signalCooldownHours)
@@ -156,7 +165,8 @@ function sanitizePrologFlags(rawPrologFlags, legacyFlags) {
     intro: src && typeof src.intro === 'boolean' ? src.intro : Boolean(legacy?.introPlayed),
     firstHouse: src && typeof src.firstHouse === 'boolean' ? src.firstHouse : Boolean(legacy?.enteredHouseOnce),
     firstResource: Boolean(src?.firstResource),
-    firstRainHint: Boolean(src?.firstRainHint)
+    firstRainHint: Boolean(src?.firstRainHint),
+    firstDark: Boolean(src?.firstDark)
   };
 }
 

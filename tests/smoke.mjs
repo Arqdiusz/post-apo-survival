@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { GENERATOR, fixGenerator, fuelGenerator, getPowerHours } from '../js/generator.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -1054,6 +1055,37 @@ runTest('S7: przy gotowaniu rodzina odpoczywa, a rosół wzmacnia następny nocl
   restInShelter(cooked, pot, 'night');
   restInShelter(plain, stock(), 'night');
   assert.ok(father.fatigue < plain.members.father.fatigue - 10);
+});
+
+runTest('W2.5: agregat zamienia Paliwo w prąd, a prąd zastępuje Opał i ładuje latarkę', () => {
+  const broken = { id: 'gen_test', broken: true };
+  const s = createSurvivalState();
+  const inv = createInventory({ food: 5, water: 5, wood: 0, meds: 0, fuel: 1, parts: 1 });
+  assert.equal(fuelGenerator(s, inv, broken, 10).ok, false, 'Zepsuty agregat nie ruszy');
+  assert.equal(fixGenerator(s, inv, broken).ok, true);
+  assert.equal(fuelGenerator(s, inv, broken, 10).ok, true);
+  assert.deepEqual([inv.fuel, inv.parts], [0, 0]);
+  assert.equal(getPowerHours(s, 'gen_test', 12), GENERATOR.hoursPerFuel - 2);
+  assert.equal(getPowerHours(s, 'gen_test', 99), 0);
+  assert.equal(restInShelter(s, inv, 'night').ok, false, 'Bez prądu nocleg wymaga Opału');
+  const before = s.flashlight.charge;
+  assert.equal(restInShelter(s, inv, 'night', 6).ok, true);
+  assert.ok(s.flashlight.charge > before);
+  assert.equal(cookMealByMother(s, inv, 'groats', true, 2).ok, true);
+
+  let generators = 0;
+  let houses = 0;
+  for (let cy = -60; cy < 60; cy++) {
+    const cx = Math.floor(getGlobalMainRoadX(cy * WORLD_CONFIG.chunkH + 270) / WORLD_CONFIG.chunkW);
+    const { buildings, props } = buildChunkData(cx, cy, WORLD_CONFIG);
+    houses += buildings.filter((b) => b.entryZone && !b.shelterOnly).length;
+    for (const g of props.filter((p) => p.kind === 'generator')) {
+      generators++;
+      assert.ok(buildings.some((b) => b.generatorId === g.id));
+      assert.ok(Math.abs(g.x - getGlobalMainRoadX(g.y)) > 30, `${g.id} stoi na szosie`);
+    }
+  }
+  assert.ok(generators > houses * 0.15 && generators < houses * 0.7, `agregaty: ${generators}/${houses}`);
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {

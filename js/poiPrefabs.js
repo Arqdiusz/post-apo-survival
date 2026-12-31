@@ -10,6 +10,7 @@
 
 import { makeObb } from './engine.js';
 import { WALL_H_TOP_DOWN, createHouseShape } from './buildings.js';
+import { placeHouseGenerators } from './generator.js';
 import {
   GEO_CONFIG,
   getOutsideRanchFactor,
@@ -863,6 +864,16 @@ export function generateChunkCausalPois(params) {
       break;
     }
   }
+
+  placeHouseGenerators(
+    buildings,
+    props,
+    (house, salt) => rand2D(seedU32, house.x, house.y, 4100 + salt),
+    (x, y) =>
+      Math.abs(x - getGlobalMainRoadX(y)) > 34 &&
+      isDrySite(geoSeed, x, y, getGlobalMainRoadX, -0.35) &&
+      (sideRoads.length === 0 || distToSideRoads(x, y, sideRoads) > 20)
+  );
 
   // 2. Naturalne powalone drzewa (opał) — WYŁĄCZNIE wewnątrz lub na skraju prawdziwego lasu
   for (let slot = 0; slot < 2; slot++) {

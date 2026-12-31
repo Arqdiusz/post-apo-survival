@@ -1645,11 +1645,22 @@ function drawWindowLightBeams(ctx, floor) {
   }
 }
 
+/** Ciepłe światło żarówki pośrodku pokoju (dom z pracującym agregatem). */
+function drawBulbLight(ctx, room) {
+  const x = room.x + room.w / 2;
+  const y = room.y + room.h / 2;
+  const glow = ctx.createRadialGradient(x, y, 2, x, y, Math.max(room.w, room.h) * 0.7);
+  glow.addColorStop(0, 'rgba(255,214,140,0.26)');
+  glow.addColorStop(1, 'rgba(255,190,110,0.05)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(room.x, room.y, room.w, room.h);
+}
+
 /**
  * Aktualizuje i rysuje płynny półmrok sąsiednich pokoi (Aktywny Pokój — znak rozpoznawczy Stylu B).
  * Pokój z liderem rodziny jest w pełni rozświetlony, sąsiednie pokoje toną w ciepłym półmroku.
  */
-function drawActiveRoomLighting(ctx, floor, family) {
+function drawActiveRoomLighting(ctx, floor, family, powered) {
   const lead = family && family[0];
   const activeRoomId = lead ? getActiveRoomId(floor, lead.x, lead.y) : floor.rooms[0].id;
 
@@ -1664,6 +1675,11 @@ function drawActiveRoomLighting(ctx, floor, family) {
     if (Math.abs(target - next) < 0.005) next = target;
     floor.roomLight[r.id] = next;
 
+    if (powered) {
+      // Prąd: ciepła żarówka w każdym pokoju, także w piwnicy
+      drawBulbLight(ctx, r);
+      continue;
+    }
     const dim = Math.min(0.8, ROOM_DIM_ALPHA * (1 - next) + (AMBIENT_DARK[floor.level] || 0));
     if (dim <= 0.005) continue;
 
@@ -1875,7 +1891,12 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   for (const link of floor.links) if (link.flat) drawFloorLink(ctx, link);
   drawNorthBackWallAndPartitions(ctx, floor);
   if (floor.gap) drawChildGap(ctx, floor.gap);
-  drawWindowLightBeams(ctx, floor);
+  if (opts.daylight === undefined || opts.daylight > 0.02) {
+    ctx.save();
+    ctx.globalAlpha *= opts.daylight === undefined ? 1 : opts.daylight; // nocą przez okna nie wpada słońce
+    drawWindowLightBeams(ctx, floor);
+    ctx.restore();
+  }
 
   // Y-sorting brył mebli razem z 3 członkami rodziny w ludzkiej skali CHAR_INTERIOR_SCALE (1.32×)
   const renderList = [];
@@ -1906,7 +1927,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   }
 
   // Aktywny Pokój: ciepły półmrok sąsiednich pokoi przed narysowaniem korony ścian
-  drawActiveRoomLighting(ctx, floor, family);
+  drawActiveRoomLighting(ctx, floor, family, opts.powered === true);
   drawWallCapsAndEntry(ctx, floor);
   ctx.restore();
 

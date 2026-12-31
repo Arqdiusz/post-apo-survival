@@ -20,7 +20,7 @@ export const RESOURCE_META = Object.freeze({
   water: Object.freeze({ label: 'Woda',     short: 'WODA', max: 99, need: 'water', points: 60, desc: 'Czysta woda do picia w drodze i przygotowania ciepłych posiłków.' }),
   wood:  Object.freeze({ label: 'Opał',     short: 'OPAŁ', max: 24, need: null,    points: 0,  desc: 'Suche szczapy i chrust potrzebne do gotowania w schronieniu.' }),
   meds:  Object.freeze({ label: 'Leki',     short: 'LEKI', max: 12, need: null,    points: 0,  desc: 'Bandaże, tabletki i wsparcie przy wychłodzeniu lub chorobie.' }),
-  fuel:  Object.freeze({ label: 'Paliwo',   short: 'PAL',  max: 24, need: null,    points: 0,  desc: 'Benzyna i ropa do dalszej jazdy oraz objazdów.' }),
+  fuel:  Object.freeze({ label: 'Paliwo',   short: 'PAL',  max: 24, need: null,    points: 0,  desc: 'Rzadka resztka benzyny. 1 Paliwo to 8 h prądu z żółtego agregatu przy domu.' }),
   parts: Object.freeze({ label: 'Części',   short: 'CZĘŚ', max: 12, need: null,    points: 0,  desc: 'Śruby, narzędzia i materiały do naprawy siekiery i sprzętu.' })
 });
 
@@ -29,7 +29,7 @@ const INITIAL_INVENTORY = Object.freeze({
   water: 4,
   wood: 2,
   meds: 1,
-  fuel: 2,
+  fuel: 1,
   parts: 2
 });
 
@@ -657,52 +657,52 @@ export function rollFurnitureLoot(roomId, furnitureId, seed) {
 // Zgodne z docs/RESOURCE_ECONOMY_SPEC.md §3 i §4
 // ============================================================================
 
+const FUEL_EVENT_BUDGET = Object.freeze([1, 2]);
 export const SEARCH_TABLE = Object.freeze({
   shed: Object.freeze({
-    empty: 0.30,
-    quick: 0.50,
-    event: 0.20,
+    empty: 0.43,
+    quick: 0.39,
+    event: 0.18,
     budget: Object.freeze([1, 2]),
     weights: Object.freeze([
-      { type: 'parts', weight: 0.42 },
-      { type: 'fuel',  weight: 0.28 },
-      { type: 'food',  weight: 0.18 },
-      { type: 'water', weight: 0.12 }
+      { type: 'parts',  weight: 0.52 },
+      { type: 'food',   weight: 0.22 },
+      { type: 'water',  weight: 0.15 },
+      { type: 'fuel',   weight: 0.11 }
     ])
   }),
   silo: Object.freeze({
-    empty: 0.20,
-    quick: 0.45,
-    event: 0.35,
+    empty: 0.28,
+    quick: 0.41,
+    event: 0.31,
     budget: Object.freeze([2, 4]),
     weights: Object.freeze([
-      { type: 'food',  weight: 0.45 },
-      { type: 'parts', weight: 0.25 },
-      { type: 'water', weight: 0.20 },
-      { type: 'fuel',  weight: 0.10 }
+      { type: 'food',   weight: 0.50 },
+      { type: 'parts',  weight: 0.28 },
+      { type: 'water',  weight: 0.22 }
     ])
   }),
   wreck: Object.freeze({
-    empty: 0.25,
-    quick: 0.45,
-    event: 0.30,
+    empty: 0.42,
+    quick: 0.34,
+    event: 0.24,
     budget: Object.freeze([2, 3]),
     weights: Object.freeze([
-      { type: 'fuel',  weight: 0.42 },
-      { type: 'parts', weight: 0.38 },
-      { type: 'meds',  weight: 0.12 },
-      { type: 'water', weight: 0.08 }
+      { type: 'parts',  weight: 0.50 },
+      { type: 'fuel',   weight: 0.24 },
+      { type: 'meds',   weight: 0.16 },
+      { type: 'water',  weight: 0.10 }
     ])
   }),
   tractor: Object.freeze({
-    empty: 0.30,
-    quick: 0.50,
-    event: 0.20,
+    empty: 0.45,
+    quick: 0.38,
+    event: 0.17,
     budget: Object.freeze([1, 3]),
     weights: Object.freeze([
-      { type: 'fuel',  weight: 0.50 },
-      { type: 'parts', weight: 0.44 },
-      { type: 'meds',  weight: 0.06 }
+      { type: 'parts',  weight: 0.60 },
+      { type: 'fuel',   weight: 0.32 },
+      { type: 'meds',   weight: 0.08 }
     ])
   })
 });
@@ -929,7 +929,7 @@ export function rollExteriorSearch(propKind, propId, seed, state = null) {
   const resource = pickWeighted(table.weights, rnd);
 
   if (!isEvent) {
-    const amount = rnd() < 0.28 ? 2 : 1;
+    const amount = rnd() < 0.28 && resource !== 'fuel' ? 2 : 1;
     const desc = pickFlavor(resource, 'find', rnd);
     return {
       outcome: 'quick',
@@ -943,7 +943,8 @@ export function rollExteriorSearch(propKind, propId, seed, state = null) {
     };
   }
 
-  const [minB, maxB] = table.budget;
+  // Paliwo jest deficytowe: nawet większe znalezisko to resztka na dnie kanistra
+  const [minB, maxB] = resource === 'fuel' ? FUEL_EVENT_BUDGET : table.budget;
   const budget = minB + Math.floor(rnd() * (maxB - minB + 1));
 
   return {

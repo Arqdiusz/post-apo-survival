@@ -33,7 +33,7 @@ To nie horror, strzelanka ani gra o budowaniu bazy. To spokojna, melancholijna p
 - Pixel art 1:1, rozdzielczość `960×540`, skalowanie nearest-neighbor.
 - Bez minimapy z ikonami. Jest mapa, kompas i pamięć.
 
-## Aktualna architektura (`v0.5.22`)
+## Aktualna architektura (`v0.5.23`)
 
 - `index.html` (~100 linii) — minimalistyczny szkielet HTML/CSS + `<script type="module" src="./js/game.js">` (z dyskretnym, zwijanym Panelem Testowym Dev w Menu `☰`).
 - `js/game.js`, `js/hud.js`, `js/interactions.js` — główna pętla `update`/`render` i inicjalizacja świata, kontroler DOM HUD/Menu/Pauzy/skrótów/Dev oraz kontroler interakcji (`[E]` i klikanie bezpośrednio na podświetlone obiekty, przeszukiwanie, mikro-eventy).
@@ -55,7 +55,7 @@ Ukończono: **Milestone 1 (Dom i wnętrza T1–T5 + Styl B)**, **Milestone 2 (Zu
 
 Domknięto też pętlę przetrwania (`v0.5.7`, zadanie S2 w `TASKS.md`).
 
-Najbliższe kroki (po `W2.5`–`W2.6`, Milestone 5 / `v0.6.0`):
+Najbliższe kroki (po `W2.6`, Milestone 5 / `v0.6.0`):
 1. Turowy tryb groźnych spotkań (zwierzę / człowiek) wg `docs/ENCOUNTERS_TURN_SPEC.md`.
 2. Dalsze rozbudowywanie świata drogi (specjalne lokacje i zdarzenia fabularne).
 
