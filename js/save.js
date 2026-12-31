@@ -6,6 +6,8 @@ import { createSurvivalState, FAMILY_ROLES, AXE_STATE } from './familyNeeds.js';
 
 export const SAVE_STORAGE_KEY = 'post_apo_road_trip_save_v1';
 export const CHECKPOINT_STORAGE_KEY = 'post_apo_road_trip_checkpoint_v1';
+/** Stan przerwanego marszu (zamknięta karta). Nie jest zapisem: „Zły sen” go pomija, odpoczynek go kasuje. */
+export const SUSPEND_STORAGE_KEY = 'post_apo_road_trip_suspend_v1';
 export const SAVE_SCHEMA_VERSION = 1;
 
 const BASE_RESOURCE_KEYS = Object.freeze(['food', 'water', 'meds', 'fuel', 'parts']);
@@ -357,6 +359,7 @@ export function saveGame(payload) {
   try {
     const serialized = serializeGameState(payload);
     storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(serialized));
+    storage.removeItem(SUSPEND_STORAGE_KEY);
     return true;
   } catch {
     return false;
@@ -374,6 +377,31 @@ export function loadGame() {
     if (!raw || typeof raw !== 'string') return null;
     const parsed = JSON.parse(raw);
     return validateSaveData(parsed) ? normalizeLoadedSave(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Po „Nowej grze” zamykana strona nie może odtworzyć skasowanej podróży.
+let suspendBlocked = false;
+
+/** Zapamiętuje przerwany marsz, gdy karta znika z ekranu. */
+export function saveSuspended(payload) {
+  const storage = getStorage();
+  if (!storage || suspendBlocked) return false;
+  try {
+    storage.setItem(SUSPEND_STORAGE_KEY, JSON.stringify(serializeGameState(payload)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Zwraca przerwany marsz ze świata `worldSeed` albo `null`. */
+export function loadSuspended(worldSeed) {
+  try {
+    const parsed = JSON.parse(getStorage().getItem(SUSPEND_STORAGE_KEY));
+    return validateSaveData(parsed) && parsed.worldSeed === worldSeed ? normalizeLoadedSave(parsed) : null;
   } catch {
     return null;
   }
@@ -414,11 +442,13 @@ export function loadCheckpoint(worldSeed) {
  */
 export function clearSave() {
   memoryCheckpoint = null;
+  suspendBlocked = true;
   const storage = getStorage();
   if (!storage) return false;
   try {
     storage.removeItem(SAVE_STORAGE_KEY);
     storage.removeItem(CHECKPOINT_STORAGE_KEY);
+    storage.removeItem(SUSPEND_STORAGE_KEY);
     return true;
   } catch {
     return false;

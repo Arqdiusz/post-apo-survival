@@ -14,7 +14,7 @@ import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } fro
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
-import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, createNewWorldSeed } from './save.js';
+import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { getPropCollider, drawSearchedProp } from './searchedLook.js';
@@ -24,7 +24,9 @@ import { createInteractionController } from './interactions.js';
 (function () {
   'use strict';
   // Zapis gry wraca na swoją mapę; nowa gra dostaje nowy seed. Musi być przed budową świata.
-  const initialSave = loadGame();
+  const restSave = loadGame();
+  const suspended = restSave && loadSuspended(restSave.worldSeed);
+  const initialSave = suspended || restSave;
   if (initialSave && initialSave.worldSeed) {
     setActiveWorldSeed(initialSave.worldSeed);
     setWorldMemory(initialSave.worldMemory);
@@ -32,7 +34,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.19';
+  const GAME_VERSION = 'v0.5.20';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#b3a98f';
   const VERSION_FONT = '10px monospace';
@@ -293,6 +295,18 @@ import { createInteractionController } from './interactions.js';
     rememberVisibleChunks(outside.x - W / 2, outside.y - H / 2);
     saveGame(getSavePayload());
     saveCheckpoint(getSavePayload());
+  }
+  /** Przerwany marsz: po zamknięciu karty gra wraca w to samo miejsce, ale „Zły sen” dalej cofa do odpoczynku. */
+  function suspendMarch() {
+    const payload = getSavePayload();
+    // Otwarta karta zdarzenia przepadnie razem ze stroną, więc jej obiekt zostaje do przeszukania
+    const openProp = exteriorSearchState.activeEvent && exteriorSearchState.activeEvent.prop;
+    if (openProp) {
+      const searchedIds = new Set(exteriorSearchState.searchedIds);
+      searchedIds.delete(openProp.id);
+      payload.exteriorSearchState = { ...exteriorSearchState, searchedIds };
+    }
+    saveSuspended(payload);
   }
   /** Upływ czasu przy dłuższej czynności: idzie pogoda i rosną potrzeby. */
   function passTime(minutes) {
@@ -928,6 +942,7 @@ import { createInteractionController } from './interactions.js';
     const collapsedRole = entryState.transition === 'idle' ? getCollapsedRole(survivalState) : null;
     if (collapsedRole) {
       startBadDream(badDream, collapsedRole);
+      suspendMarch(); // zamknięcie karty w trakcie snu nie cofa śmierci
       return;
     }
     if (needSignal) {
@@ -1427,6 +1442,10 @@ import { createInteractionController } from './interactions.js';
       syncMobileControlsUi();
     });
   }
+  window.addEventListener('pagehide', suspendMarch);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') suspendMarch();
+  });
   window.addEventListener('resize', resizeCanvas);
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', resizeCanvas);
@@ -1437,6 +1456,7 @@ import { createInteractionController } from './interactions.js';
     initRanchFlora();
     chunkManager = new ChunkManager(WORLD_CONFIG, (cx, cy) => (cx === 0 && cy === 0 ? ranchOverlay : null));
     restoreSavedGame(initialSave);
+    if (suspended) hud.showSearchToast('Wracacie do przerwanego marszu.');
     // Początek gry na ranczu jest pierwszym bezpiecznym miejscem, do którego da się wrócić
     if (!initialSave) saveRest();
     else if (!loadCheckpoint(WORLD_CONFIG.seed)) saveCheckpoint(getSavePayload());
