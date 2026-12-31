@@ -91,7 +91,7 @@
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.4.2';
+      const GAME_VERSION = 'v0.4.3';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -986,7 +986,16 @@
         }
         if (mobileActionBtn) {
           if (activeTrigger) {
-            const shortLabel = String(activeTrigger.label || 'Akcja').replace(/^\[E\]\s*/i, '');
+            const actionLabels = {
+              search: 'Przeszukaj',
+              ext_search: 'Przeszukaj',
+              enter: 'Wejdź',
+              exit: 'Wyjdź',
+              collect_wood: 'Opał',
+              chop_tree: 'Porąb'
+            };
+            const shortLabel = actionLabels[activeTrigger.action]
+              || String(activeTrigger.label || 'Akcja').replace(/^\[E\]\s*/i, '').split(':')[0].trim();
             mobileActionBtn.textContent = shortLabel;
             mobileActionBtn.classList.remove('opacity-45', 'text-[#9c9278]', 'border-[#c4b284]/30');
             mobileActionBtn.classList.add('text-[#e2d5b5]', 'border-[#c4b284]/75', 'bg-[#252016]/95');
