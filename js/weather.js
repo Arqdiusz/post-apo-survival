@@ -117,12 +117,15 @@ const NIGHT_DUSK_START = 19.5;  // 19:30
 const NIGHT_FULL_START = 21.0;  // 21:00
 const NIGHT_FULL_END = 5.0;     // 05:00
 const NIGHT_DAWN_END = 6.5;     // 06:30
-const NIGHT_CLEAR_RADIUS = 26;
-const NIGHT_OUTER_RADIUS = 62;
+// Bez źródła światła zostają tylko zarysy postaci, żeby było wiadomo, gdzie się stoi
+const DARK_SELF_STRENGTH = 0.18;
+const FLASHLIGHT_SELF_STRENGTH = 0.30;
+const NIGHT_CLEAR_RADIUS = 8;
+const NIGHT_OUTER_RADIUS = 24;
 const NIGHT_MAX_ALPHA = 0.96;
 // Ciemność w domu: krąg pod nogami w skali wnętrza
-const ROOM_CLEAR_RADIUS = 20;
-const ROOM_OUTER_RADIUS = 50;
+const ROOM_CLEAR_RADIUS = 8;
+const ROOM_OUTER_RADIUS = 26;
 const ROOM_NIGHT_ALPHA = 0.93;
 
 const SENSORY_MIN_DIST = 58;
@@ -137,7 +140,7 @@ const FLASHLIGHT_FOG_RANGE = 82;
 const FLASHLIGHT_RAIN_RANGE_MUL = 0.74;
 const FLASHLIGHT_CLEAR_ANGLE_DEG = 48;
 const FLASHLIGHT_FOG_ANGLE_DEG = 74;
-const FLASHLIGHT_CLEAR_NEAR_RADIUS = 38;
+const FLASHLIGHT_CLEAR_NEAR_RADIUS = 26;
 const FLASHLIGHT_FOG_NEAR_RADIUS = 56;
 const FLASHLIGHT_FLICKER_THRESHOLD = 15;
 const FLASHLIGHT_BACKSCATTER_FOG_MIN = 0.25;
@@ -1272,7 +1275,7 @@ function cutFlashlightCone(mctx, fx, fy, fl) {
 
   // 1. Bliska poświata wokół Ojca
   if (fl.nearRadius > 1) {
-    cutRadialHole(mctx, fx, fy, fl.nearRadius * 0.42, fl.nearRadius, power * 0.94);
+    cutRadialHole(mctx, fx, fy, fl.nearRadius * 0.42, fl.nearRadius, power * FLASHLIGHT_SELF_STRENGTH);
   }
 
   // 2. Płynny stożek światła (3 nakładające się warstwy: półcień + wiązka + rdzeń)
@@ -1330,7 +1333,7 @@ function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, light) {
   mctx.fillRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
   mctx.setTransform(1, 0, 0, 1, 0, 0);
   mctx.globalCompositeOperation = 'destination-out';
-  cutRadialHole(mctx, fx, fy, ROOM_CLEAR_RADIUS * zoom, ROOM_OUTER_RADIUS * zoom, 0.9);
+  cutRadialHole(mctx, fx, fy, ROOM_CLEAR_RADIUS * zoom, ROOM_OUTER_RADIUS * zoom, DARK_SELF_STRENGTH);
   const { torch, flashlight } = light;
   if (torch.active) cutRadialHole(mctx, fx, fy, torch.range * zoom * 0.42, torch.range * zoom, 0.95);
   if (flashlight.active) {
@@ -1803,7 +1806,8 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
         baseOuter = Math.min(baseOuter, NIGHT_OUTER_RADIUS);
       }
       if (Number.isFinite(baseInner) && Number.isFinite(baseOuter)) {
-        cutRadialHole(mctx, fx, fy, baseInner, baseOuter, 1.0);
+        // Dzienną mgłę i ulewę widać na kilka kroków, w nocy nic nie świeci samo z siebie
+        cutRadialHole(mctx, fx, fy, baseInner, baseOuter, lerp(1, DARK_SELF_STRENGTH, severity.nightFactor));
       }
 
       // 2) Ciepły krąg Pochodni (360°, 100 px noc / 55 px mgła / 70 px ulewa + pulsowanie)
@@ -1897,10 +1901,10 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
       }
     }
 
-    // Delikatna poświata pod nogami rodziny w ulewie / nocy (gdy nie pali się pochodnia)
+    // Delikatna poświata pod nogami rodziny w dziennej ulewie (gdy nie pali się pochodnia)
     if (!light.torch.active && typeof ctx.createRadialGradient === 'function') {
       if (hasDownpour) {
-        const df = severity.downpourFactor;
+        const df = severity.downpourFactor * (1 - severity.nightFactor);
         const glowRadius = DOWNPOUR_CLEAR_RADIUS * 1.25;
         ctx.save();
         const glow = ctx.createRadialGradient(fx, fy, 3, fx, fy, glowRadius);
@@ -1913,23 +1917,6 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
           Math.floor(fy - glowRadius),
           Math.ceil(glowRadius * 2),
           Math.ceil(glowRadius * 2)
-        );
-        ctx.restore();
-      }
-      if (hasNight) {
-        const nf = severity.nightFactor;
-        const warmRadius = NIGHT_CLEAR_RADIUS * 1.2;
-        ctx.save();
-        const warmGlow = ctx.createRadialGradient(fx, fy, 2, fx, fy, warmRadius);
-        warmGlow.addColorStop(0.0, `rgba(238, 214, 168, ${(0.14 * nf).toFixed(3)})`);
-        warmGlow.addColorStop(0.58, `rgba(222, 196, 152, ${(0.05 * nf).toFixed(3)})`);
-        warmGlow.addColorStop(1.0, 'rgba(222, 196, 152, 0.000)');
-        ctx.fillStyle = warmGlow;
-        ctx.fillRect(
-          Math.floor(fx - warmRadius),
-          Math.floor(fy - warmRadius),
-          Math.ceil(warmRadius * 2),
-          Math.ceil(warmRadius * 2)
         );
         ctx.restore();
       }

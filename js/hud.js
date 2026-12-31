@@ -388,7 +388,7 @@ export function createHudController(ctx) {
     onIgniteTorch() {
       const severity = getWeatherSeverityInfo(weatherState);
       const res = igniteTorch(survivalState, inventory, severity.isDownpour, locationState.mode === 'interior');
-      return applyCampActionFeedback(res, res.ok ? 'father' : null, 'light');
+      return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'light');
     },
     onRest: rest,
     onDropResource(key) {

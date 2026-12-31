@@ -604,6 +604,7 @@ Zakres:
 **Pliki:** `js/generator.js` (nowy), `js/weather.js`, `js/game.js`, `js/interiors.js`, `js/interactions.js`, `js/hud.js`, `js/ui.js`, `js/inventory.js`, `js/poiPrefabs.js`, `js/save.js`
 
 - Noc i MEGA ulewa: ciaśniejszy i ciemniejszy krąg wokół rodziny. We wnętrzu mrok zasłania sam dom, pogodę wokół dalej widać. Piwnica jest ciemna zawsze, poddasze prawie, piętra nocą. Latarka i pochodnia działają też pod dachem. Na telefonie w ciemności pojawia się przycisk „Latarka”.
+- Poprawka Arka (`v0.5.24`): w nocy nic nie świeci samo z siebie. Bez światła widać tylko zarys rodziny, latarka daje stożek i lekką poświatę, a jasny krąg daje pochodnia, którą rozpala Matka. W dzienną ulewę i mgłę krąg widoczności zostaje.
 - Zamiast podpisów „skrzypi”, „blacha” itd. są gwiazdki, za dnia na nieprzeszukanych rzeczach. Podpis „szum” ma tylko woda.
 - Paliwo: 3,9 → 1,2 na dobę przy przeszukaniu wszystkiego (12 światów), start 2 → 1. Jedzenie i Woda bez zmian (6,0 i 5,6).
 - Agregat stoi przy około 40% domów z wnętrzem i na ranczu, mniej więcej połowa jest zepsuta (1 Część, 30 min). 1 Paliwo daje 8 h prądu, najwyżej 24 h na zapas. Prąd: światło w całym domu i piwnicy, ładowanie latarki 25% na godzinę, gotowanie i nocleg bez Opału, dom świeci z daleka.
