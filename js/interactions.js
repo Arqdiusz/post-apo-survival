@@ -1,0 +1,431 @@
+// interactions.js — obsługa wyzwalaczy [E], wejść/wyjść z budynków, przeszukiwania mebli,
+// obiektów zewnętrznych/POI, zbierania opału, rąbania drzew oraz kart mikro-eventów.
+// Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
+
+import { WORLD_CONFIG, updateCamera } from './world.js';
+import { getActiveEntryTrigger } from './buildings.js';
+import {
+  hashLocationSeed,
+  enterInterior,
+  exitInterior,
+  getInteriorInteractionTrigger,
+  searchInteriorFurniture,
+  INTERIOR_TARGET_ANGLE,
+  INTERIOR_TRANSITION_SEC
+} from './interiors.js';
+import {
+  RESOURCE_LABELS,
+  addResource,
+  rollExteriorSearch,
+  applySearchOption
+} from './inventory.js';
+import { queueDialogue, recordChronicle } from './dialogue.js';
+import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
+import { chopWoodByFather } from './familyNeeds.js';
+
+/**
+ * Tworzy kontroler interakcji świata i wnętrz (wyzwalacze [E], przejścia, loot, mikro-eventy).
+ *
+ * @param {object} ctx — referencje stanu, świata i HUD przekazane z głównej pętli gry
+ */
+export function createInteractionController(ctx) {
+  const {
+    W,
+    H,
+    family,
+    familyByRole,
+    TREES,
+    EXTERIOR_SEARCHABLES,
+    choppedTreeKeys,
+    inventory,
+    survivalState,
+    survivalRng,
+    locationState,
+    dialogueState,
+    floatingTextState,
+    exteriorSearchState,
+    entryState,
+    prologFlags,
+    getChunkManager,
+    getLastCam,
+    getInput,
+    getActiveWorldBuildings,
+    resolveActivePos,
+    resolveWorldPos,
+    placeFamilyAt,
+    getTreeKey,
+    clearNavPath,
+    maybeTriggerFirstResourceProlog,
+    persistGameState,
+    resetAutosaveTimer,
+    hud
+  } = ctx;
+
+  const microEventBackdropEl = document.getElementById('micro-event-backdrop');
+  const microEventTitleEl = document.getElementById('micro-event-title');
+  const microEventTextEl = document.getElementById('micro-event-text');
+  const microEventOptionsEl = document.getElementById('micro-event-options');
+
+  function closeMicroEventCard() {
+    exteriorSearchState.activeEvent = null;
+    if (microEventBackdropEl) microEventBackdropEl.classList.add('hidden');
+    if (microEventOptionsEl) microEventOptionsEl.innerHTML = '';
+  }
+
+  function chooseMicroEventOption(index) {
+    const active = exteriorSearchState.activeEvent;
+    if (!active || !active.event || !Array.isArray(active.event.options)) return;
+    const option = active.event.options[index];
+    if (!option) return;
+    const applied = applySearchOption(option, active.budget, active.resource, familyByRole);
+    addResource(inventory, applied.resource, applied.amount);
+    hud.syncInventoryHud();
+    hud.syncClockAndStatusHud();
+    const sourceProp = active.prop;
+    closeMicroEventCard();
+    if (sourceProp) {
+      spawnFloatingText(floatingTextState, {
+        x: sourceProp.x,
+        y: sourceProp.y - 10,
+        text: `+${applied.amount} ${RESOURCE_LABELS[applied.resource] || applied.resource}`,
+        color: getResourceFloatColor(applied.resource),
+        space: 'exterior'
+      });
+    }
+    const details = [applied.flavor];
+    if (applied.penalty && applied.penalty.fatigue > 0) details.push(`zmęczenie +${applied.penalty.fatigue}`);
+    if (applied.penalty && applied.penalty.warmth < 0) details.push(`ciepło ${applied.penalty.warmth}`);
+    hud.showSearchToast(`${option.label}: ${details.join(' · ')}`);
+    recordChronicle(dialogueState, {
+      kind: 'event',
+      speakerRole: 'father',
+      text: `${option.label}: +${applied.amount} ${RESOURCE_LABELS[applied.resource] || applied.resource}.`
+    });
+    maybeTriggerFirstResourceProlog();
+    persistGameState();
+    resetAutosaveTimer();
+  }
+
+  function openMicroEventCard(searchRes, prop = null) {
+    exteriorSearchState.activeEvent = { ...searchRes, prop };
+    clearNavPath();
+    const input = getInput ? getInput() : null;
+    if (input) input.clearMoveTarget();
+    if (!microEventBackdropEl || !microEventTitleEl || !microEventTextEl || !microEventOptionsEl) return;
+    microEventTitleEl.textContent = searchRes.event.title;
+    microEventTextEl.textContent = searchRes.event.text;
+    microEventOptionsEl.innerHTML = '';
+    searchRes.event.options.forEach((opt, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'w-full text-left px-2 py-1.5 text-[11px] leading-snug text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer';
+      btn.textContent = `[${idx + 1}] ${opt.label}`;
+      btn.addEventListener('click', () => chooseMicroEventOption(idx));
+      microEventOptionsEl.appendChild(btn);
+    });
+    microEventBackdropEl.classList.remove('hidden');
+  }
+
+  function getNearestExteriorSearchable(px, py) {
+    let bestProp = null;
+    let bestDist = Infinity;
+    for (const prop of EXTERIOR_SEARCHABLES) {
+      if (exteriorSearchState.searchedIds.has(prop.id)) continue;
+      const d = Math.hypot(px - prop.x, py - prop.y);
+      if (d <= prop.radius && d < bestDist) {
+        bestDist = d;
+        bestProp = prop;
+      }
+    }
+    const chunkManager = getChunkManager ? getChunkManager() : null;
+    const poiProps = chunkManager ? chunkManager.getVisibleProps(px - W / 2, py - H / 2) : [];
+    for (let i = 0; i < poiProps.length; i++) {
+      const p = poiProps[i];
+      if (!p || exteriorSearchState.searchedIds.has(p.id)) continue;
+      const d = Math.hypot(px - p.x, py - p.y);
+      if (p.searchableWood === true) {
+        if (d <= 24 && d < bestDist) {
+          bestDist = d;
+          bestProp = p;
+        }
+      } else if (p.searchKind) {
+        if (d <= 26 && d < bestDist) {
+          bestDist = d;
+          bestProp = { id: p.id, kind: p.searchKind, label: p.label || 'Obiekt', x: p.x, y: p.y };
+        }
+      }
+    }
+    return bestProp;
+  }
+
+  function getNearestChoppableTree(px, py) {
+    const chunkManager = getChunkManager ? getChunkManager() : null;
+    const { x: lastCamX, y: lastCamY } = getLastCam();
+    const extraTrees = chunkManager ? chunkManager.getVisibleTrees(lastCamX, lastCamY) : [];
+    let bestTree = null;
+    let bestKey = '';
+    let bestDist = 16;
+    const scan = (list) => {
+      for (let i = 0; i < list.length; i++) {
+        const t = list[i];
+        if (!t) continue;
+        const d = Math.hypot(px - t.x, py - t.y);
+        if (d < bestDist) {
+          const key = getTreeKey(t);
+          if (choppedTreeKeys.has(key)) continue;
+          bestDist = d;
+          bestTree = t;
+          bestKey = key;
+        }
+      }
+    };
+    scan(TREES);
+    if (extraTrees && extraTrees.length) scan(extraTrees);
+    return bestTree ? { tree: bestTree, treeKey: bestKey } : null;
+  }
+
+  function startEntryTransition(trigger) {
+    if (!trigger || hud.isMenuOpen() || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
+    clearNavPath();
+    const input = getInput ? getInput() : null;
+    if (input) input.clearMoveTarget();
+
+    if (trigger.action === 'search' && trigger.furniture) {
+      const result = searchInteriorFurniture(locationState, trigger.furniture.id, inventory);
+      if (result) {
+        hud.syncInventoryHud();
+        hud.showSearchToast(result.message);
+        const item = result.item;
+        const loot = result.loot;
+        const resKey = (!loot || loot.empty) ? 'empty' : loot.resource;
+        const lootLabel = (!loot || loot.empty)
+          ? 'Pusto'
+          : `+${loot.amount} ${RESOURCE_LABELS[loot.resource] || loot.resource}`;
+        spawnFloatingText(floatingTextState, {
+          x: item.x + item.w / 2,
+          y: item.y - 2,
+          text: lootLabel,
+          color: getResourceFloatColor(resKey),
+          space: 'interior'
+        });
+        if (loot && !loot.empty) {
+          recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'father', text: `Znaleziono ${lootLabel} (${item.label || 'schowek'}).` });
+          maybeTriggerFirstResourceProlog();
+        }
+        persistGameState();
+        resetAutosaveTimer();
+      }
+      entryState.activeTrigger = locationState.mode === 'interior'
+        ? getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y)
+        : null;
+      hud.syncEntryPrompt();
+      return;
+    }
+
+    if (trigger.action === 'collect_wood' && trigger.prop) {
+      const prop = trigger.prop;
+      exteriorSearchState.searchedIds.add(prop.id);
+      addResource(inventory, 'wood', 2);
+      hud.syncInventoryHud();
+      spawnFloatingText(floatingTextState, {
+        x: prop.x,
+        y: prop.y - 10,
+        text: '+2 Opał',
+        color: getResourceFloatColor('wood'),
+        space: 'exterior'
+      });
+      hud.showSearchToast('Zebrano suche szczapy (+2 Opał).');
+      recordChronicle(dialogueState, {
+        kind: 'resource',
+        speakerRole: 'father',
+        text: `Zebrano +2 Opał (${prop.label || 'Sterta drewna'}).`
+      });
+      maybeTriggerFirstResourceProlog();
+      entryState.activeTrigger = null;
+      persistGameState();
+      resetAutosaveTimer();
+      hud.syncEntryPrompt();
+      return;
+    }
+
+    if (trigger.action === 'chop_tree' && trigger.tree) {
+      const res = chopWoodByFather(survivalState, inventory, survivalRng);
+      if (res.ok) {
+        const woodGained = res.gained ?? 1;
+        choppedTreeKeys.add(trigger.treeKey);
+        hud.syncInventoryHud();
+        hud.syncCampAlertDot();
+        spawnFloatingText(floatingTextState, {
+          x: trigger.tree.x,
+          y: trigger.tree.y - 10,
+          text: `+${woodGained} Opał`,
+          color: getResourceFloatColor('wood'),
+          space: 'exterior'
+        });
+        hud.showSearchToast(res.message);
+        recordChronicle(dialogueState, {
+          kind: 'action',
+          speakerRole: 'father',
+          text: res.message
+        });
+        maybeTriggerFirstResourceProlog();
+        entryState.activeTrigger = null;
+        persistGameState();
+        resetAutosaveTimer();
+      } else {
+        const brokenMsg = survivalState.axe && survivalState.axe.state === 'broken'
+          ? 'Siekiera jest zniszczona — potrzebuję 1 Części w panelu [Tab], żeby ją naprawić.'
+          : res.message;
+        hud.showSearchToast(brokenMsg);
+        queueDialogue(dialogueState, {
+          speakerRole: 'father',
+          text: brokenMsg,
+          duration: 4.5
+        });
+      }
+      hud.syncEntryPrompt();
+      return;
+    }
+
+    if (trigger.action === 'ext_search' && trigger.prop) {
+      const prop = trigger.prop;
+      exteriorSearchState.searchedIds.add(prop.id);
+      const res = rollExteriorSearch(prop.kind, prop.id, hashLocationSeed('ext:' + prop.id, WORLD_CONFIG.seed), exteriorSearchState);
+      exteriorSearchState.dryStreak = res.nextDryStreak;
+      exteriorSearchState.lastWasEvent = res.nextLastWasEvent;
+      entryState.activeTrigger = null;
+      if (res.outcome === 'empty') {
+        hud.showSearchToast(res.flavor);
+        spawnFloatingText(floatingTextState, {
+          x: prop.x,
+          y: prop.y - 10,
+          text: 'Pusto',
+          color: getResourceFloatColor('empty'),
+          space: 'exterior'
+        });
+      } else if (res.outcome === 'quick') {
+        addResource(inventory, res.resource, res.amount);
+        hud.syncInventoryHud();
+        hud.showSearchToast(res.flavor);
+        const lootLabel = `+${res.amount} ${RESOURCE_LABELS[res.resource] || res.resource}`;
+        spawnFloatingText(floatingTextState, {
+          x: prop.x,
+          y: prop.y - 10,
+          text: lootLabel,
+          color: getResourceFloatColor(res.resource),
+          space: 'exterior'
+        });
+        recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'father', text: `Znaleziono ${lootLabel} (${prop.label}).` });
+        maybeTriggerFirstResourceProlog();
+      } else if (res.outcome === 'event' && res.event) {
+        openMicroEventCard(res, prop);
+      }
+      persistGameState();
+      resetAutosaveTimer();
+      hud.syncEntryPrompt();
+      return;
+    }
+
+    if (trigger.action === 'enter' && trigger.building) {
+      const house = trigger.building;
+      const baseCam = updateCamera(family[0], WORLD_CONFIG);
+      entryState.baseCamCenterX = baseCam.camX + W / 2;
+      entryState.baseCamCenterY = baseCam.camY + H / 2;
+      entryState.targetBuilding = house;
+      entryState.transition = 'entering';
+      const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, INTERIOR_TARGET_ANGLE);
+      placeFamilyAt(interior.spawn.x, interior.spawn.y, 'up', resolveActivePos, [[-7, 5], [7, 5]]);
+    } else if (trigger.action === 'exit') {
+      if (locationState.returnPos) {
+        const retCam = updateCamera(locationState.returnPos, WORLD_CONFIG);
+        entryState.baseCamCenterX = retCam.camX + W / 2;
+        entryState.baseCamCenterY = retCam.camY + H / 2;
+      }
+      entryState.transition = 'exiting';
+    }
+    entryState.activeTrigger = null;
+    hud.syncEntryPrompt();
+  }
+
+  function updateEntryState(dt) {
+    hud.updateSearchToast(dt);
+    if (entryState.transition === 'entering') {
+      entryState.interiorBlend = Math.min(1, entryState.interiorBlend + dt / INTERIOR_TRANSITION_SEC);
+      if (entryState.interiorBlend >= 1) {
+        entryState.transition = 'idle';
+        if (!prologFlags.firstHouse) {
+          prologFlags.firstHouse = true;
+          queueDialogue(dialogueState, {
+            speakerRole: 'child',
+            text: 'Ktoś tu dawno nie mieszkał… Szafki przeszukasz [E], a w [Tab] / Plecak jest Kronika, gotowanie i stan rodziny.',
+            duration: 5.5
+          });
+        }
+        persistGameState();
+        resetAutosaveTimer();
+      }
+      return;
+    }
+    if (entryState.transition === 'exiting') {
+      entryState.interiorBlend = Math.max(0, entryState.interiorBlend - dt / INTERIOR_TRANSITION_SEC);
+      if (entryState.interiorBlend <= 0) {
+        const returnPos = exitInterior(locationState);
+        if (returnPos) placeFamilyAt(returnPos.x, returnPos.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
+        entryState.transition = 'idle';
+        entryState.targetBuilding = null;
+        persistGameState();
+        resetAutosaveTimer();
+      }
+      return;
+    }
+    if (locationState.mode === 'interior') {
+      entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
+    } else {
+      const extTrigger = getActiveEntryTrigger(
+        getActiveWorldBuildings(family[0].x - W / 2, family[0].y - H / 2),
+        family[0].x,
+        family[0].y
+      );
+      if (extTrigger) {
+        entryState.activeTrigger = { ...extTrigger, action: 'enter' };
+      } else if (exteriorSearchState.activeEvent === null) {
+        const prop = getNearestExteriorSearchable(family[0].x, family[0].y);
+        if (prop) {
+          entryState.activeTrigger = prop.searchableWood
+            ? { action: 'collect_wood', prop, label: '[E] Zbierz opał: ' + (prop.label || 'Sterta drewna') }
+            : { action: 'ext_search', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Obiekt') };
+        } else {
+          const nearTree = getNearestChoppableTree(family[0].x, family[0].y);
+          entryState.activeTrigger = nearTree
+            ? { action: 'chop_tree', tree: nearTree.tree, treeKey: nearTree.treeKey, label: '[E] Porąb drzewo (Ojciec)' }
+            : null;
+        }
+      } else {
+        entryState.activeTrigger = null;
+      }
+    }
+    hud.syncEntryPrompt();
+  }
+
+  // Przyciski wyzwalania akcji [E] / mobile Akcja
+  if (hud.els.entryPromptBtn) {
+    hud.els.entryPromptBtn.addEventListener('click', () => {
+      hud.els.entryPromptBtn.blur();
+      startEntryTransition(entryState.activeTrigger);
+    });
+  }
+  if (hud.els.mobileActionBtn) {
+    hud.els.mobileActionBtn.addEventListener('click', () => {
+      hud.els.mobileActionBtn.blur();
+      startEntryTransition(entryState.activeTrigger);
+    });
+  }
+
+  return {
+    closeMicroEventCard,
+    openMicroEventCard,
+    chooseMicroEventOption,
+    startEntryTransition,
+    updateEntryState
+  };
+}

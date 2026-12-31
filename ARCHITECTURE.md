@@ -24,7 +24,9 @@ Cały projekt to ~18 360 linii czystego JS/HTML podzielonego na wyspecjalizowane
 
 | Plik | Linie | Dział | Za co odpowiada | Kluczowe eksporty / wejście |
 |---|---:|---|---|---|
-| `index.html` | ~1968 | **Do rozbicia (Etap 3–4)** | Obecnie punkt wejścia, pętla gry, HUD/Menu/Pauza i obsługa interakcji `[E]` | `GAME_VERSION`, pętla `update`/`render` |
+| `index.html` | ~1223 | **Do rozbicia (Etap 4)** | Szkielet HTML + pętla `update`/`render` (przenoszona do `js/game.js` w Etapie 4) | `GAME_VERSION`, pętla `update`/`render` |
+| `js/hud.js` | ~450 | **Gameplay / UI** | DOM HUD (zasoby, zegar, statusy), Menu/Pauza, Pełny ekran, toasty, skróty `[P]`/`[F]`/`[Esc]` oraz integracja panelu `Plecak [Tab]` | `createHudController` |
+| `js/interactions.js` | ~325 | **Gameplay** | Wyzwalacze `[E]`, wejścia/wyjścia z domów, przeszukiwanie mebli, obiektów POI, zbieranie opału, rąbanie drzew i karta mikro-eventów | `createInteractionController` |
 | `js/engine.js` | 705 | **Engine** | Kolizje (OBB, koła, odcinki), sortowanie głębi DAG, lokalny A* `findPath` i `snapTargetToWalkable` | `WORLD_CONFIG`, `resolveCollisions`, `findPath`, `snapTargetToWalkable`, `renderWorldEntities` |
 | `js/weather.js` | 2076 | **Engine** | Rozregulowany klimat (9 typów, brak pór roku), płynna rampa mgły → mleko, MEGA ulewa, noc, stożek latarki (`backscatter`), krąg pochodni, znaczniki zmysłowe | `createWeatherState`, `advanceWeather`, `getWeatherSeverityInfo`, `computeVisibilityLightParams`, `renderWeatherAtmosphere`, `renderDarknessSensoryCues` |
 | `js/input.js` | 827 | **Engine** | Jednolite sterowanie PC (WASD + click-to-move) i Mobile (`65%/35%` w pionie, `Dotyk / Pad`), konwersja współrzędnych bufora | `createInputController`, `computeViewportLayout`, `clientToBufferCoords`, `drawMoveTargetMarker` |
@@ -116,7 +118,7 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 |---|---|---|
 | **Etap 1** | Sprzątnięcie starych subagentów, utworzenie `ARCHITECTURE.md` i aktualizacja `AGENTS.md` | **Ukończony** |
 | **Etap 2** | Automatyczny skrypt testowy `tests/smoke.mjs` (świat, A*, wnętrza BFS, udźwig, światło, zapis) | **Ukończony** |
-| **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | Następny |
-| **Etap 4** | Rozbicie `index.html` (cz. 2): wydzielenie `js/game.js` (~150 linii w `index.html`) + podgląd Desktop/Mobile | Oczekuje |
+| **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | **Ukończony** |
+| **Etap 4** | Rozbicie `index.html` (cz. 2): wydzielenie `js/game.js` (~150 linii w `index.html`) + podgląd Desktop/Mobile | Następny |
 
 Po zakończeniu Etapu 4 na czystym fundamencie wchodzą: **klikanie podświetlonych obiektów**, **Panel Testowy (Dev)**, a następnie Milestone 5 (`v0.6.0`: spotkania turowe + „Zły sen”).
