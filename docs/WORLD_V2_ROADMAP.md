@@ -139,6 +139,8 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Światło (`W2.5`) i zalewanie piwnic (§4.1) |
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
+| `MANAGEMENT_PANEL_SPEC.md` | Stały przycisk akcji | Całość; czeka na zgodę Arka (§4.6) |
+| `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz | Stan przy zamknięciu karty, minimum wody i jedzenia, zdarzenia na postoju; czeka na zgodę Arka (§4.6) |
 
 ### 4.3. Kolejka po zmianach z 2026-12-31
 
@@ -150,7 +152,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 
 **Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; domy są dawno splądrowane, więc łupu jest mało, za to nieotwarta piwnica może być nietknięta; dom służy głównie jako schronienie; bez czarnych otworów na traktorze i silosie; po kliknięciu rodzina sama znajduje drogę; zapis tylko przy odpoczynku pod dachem; po „Złym śnie” znany świat zostaje, a odkryty we śnie znika; łom od początku; ma być trudniej, ale da się przeżyć.
 
-**Panel zarządzania (życzenie Arka, 2026-12-31, czeka na raporty `MANAGEMENT_PANEL_SPEC.md` i `GAME_RULES_SPEC.md`):** panel zamiast „Plecaka”, wejście obok zasobów lub przy menu, może sama ikona. W Postoju kolejno: odpoczynek, gotowanie Matki, Ojciec z siekierą i latarką. Wszystko bardzo małe. Opis zasobu dopiero po kliknięciu, bez „i”. Ogólny status rodziny, np. morale. Nie wdrażać przed raportem.
+**Panel zarządzania (życzenie Arka, 2026-12-31; raporty są w `docs/`, wdrożenie czeka na zgodę Arka):** panel zamiast „Plecaka”, wejście obok zasobów lub przy menu, może sama ikona. W Postoju kolejno: odpoczynek, gotowanie Matki, Ojciec z siekierą i latarką. Wszystko bardzo małe. Opis zasobu dopiero po kliknięciu, bez „i”. Ogólny status rodziny, np. morale.
 
 **Propozycja do decyzji:** losowane scenariusze testowe z numerem widocznym w Panelu Testowym, żeby zgłoszenie dało się odtworzyć.
 
@@ -172,6 +174,26 @@ Stan sprzed wdrożenia. W `v0.5.13` przyjęto rozwiązania z prawej kolumny, z w
 | Porażka nie zabiera zdrowia | Tabela wspomina skręcenie nogi | Pominąć skręcenie, zostaje czas i zmęczenie |
 | Przykład czyta `link.level` | Przejścia mają pole `to` | Użyć `to` |
 | 2–5 jednostek łupu na każdej kondygnacji | Domy są splądrowane, zostaje około 30% schowków | Pełny łup tylko za wejściami, których nikt wcześniej nie otworzył |
+
+### 4.6. Panel i zasady gry: czym raporty różnią się od kodu
+
+Stan kodu: `v0.5.17`. Nic z prawej kolumny nie jest jeszcze wdrożone.
+
+| Raport | Kod i pomiary | Co zrobić przy wdrożeniu |
+|---|---|---|
+| Co najmniej 1 Jedzenie i 1 Woda na każde 2×2 ekrany | Na 2 kolejnych ekranach szosy wody nie ma w 263 z 360 odcinków. Dopełnienie każdego dałoby około +7 Wody i +7 Jedzenia na dobę, czyli ponad dwa razy więcej niż dziś | Gwarancja na dłuższy odcinek, dobrana symulacją do najgorszego świata (3,1 Jedzenia i 3,4 Wody) |
+| Łup spada z odległością do 78% | Średnio zostałoby 4,4 Jedzenia i 4,8 Wody przy potrzebie 3,3 i 5 | Nie zmniejszać łupu, trudność podnosić pogodą |
+| Po 3 pustych pojemnikach następny daje Wodę | Gwarancja działa tylko na zewnątrz i daje losowy zasób | Zdecydować przy gwarancji minimum |
+| Bez Wody nie da się odpocząć | Prawda także pod dachem, więc bez Wody nie ma też zapisu | Do rozstrzygnięcia razem z minimum wody |
+| Status liczony z najsłabszej potrzeby, poziom „Zmęczenie” | Najniższa może być woda albo ciepło, więc słowo wprowadzałoby w błąd | Obok ogólnego słowa podać przyczynę, np. „Napięcie: Dziecko marznie” |
+| `forcedRest` i ciężka choroba | Pola `forcedRest` nie ma; choroba ma etap `acute` | Użyć `acute` |
+| Panel otwiera też przeciągnięcie od górnej krawędzi | Na Androidzie ten gest rozwija powiadomienia | Pominąć, wystarczy dotknięcie paska |
+| `Tab` zamyka panel i zarazem przechodzi między przyciskami | Dziś `Tab` przełącza panel | `Tab` otwiera i zamyka, po panelu chodzą strzałki |
+| Przestroga Matki przed szczeliną trwa 2 sekundy | Jest drugie potwierdzenie | Zostawić potwierdzenie |
+| Zostawione rzeczy leżą na stosie | Zostawiony zasób znika | Osobna, późniejsza zmiana |
+| Nie wiadomo, co zabiera „Zły sen” | Wraca cały stan z ostatniego odpoczynku, także zapasy; znany świat zostaje | Bez zmian |
+
+Odnośniki `[web:…]` w `GAME_RULES_SPEC.md` nie mają adresów, więc źródeł nie dało się sprawdzić.
 
 ---
 

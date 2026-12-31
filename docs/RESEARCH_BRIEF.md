@@ -61,6 +61,8 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/WORLD_GEN_SPEC.md` — drogi, pola, lasy, rozmieszczanie POI.
 - `docs/ENCOUNTERS_TURN_SPEC.md` — turowe spotkania i „Zły sen”.
 - `docs/VERTICAL_ACCESS_SPEC.md` — piętra, poddasza, piwnice, łom, ciasne przejścia dla Dziecka.
+- `docs/MANAGEMENT_PANEL_SPEC.md` — panel „Rodzina”, zakładki, zasoby, ogólny status.
+- `docs/GAME_RULES_SPEC.md` — zbiór zasad, balans, stan przy zamknięciu karty, zdarzenia na postoju.
 - `docs/WORLD_V2_ROADMAP.md` §4.2 — co z tych raportów już działa, a co zostało.
 
 ## 7. Najbliższe wartościowe tematy do researchu
