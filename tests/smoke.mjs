@@ -81,6 +81,7 @@ import {
   tickSurvivalNeeds,
   getCollapsedRole,
   restOnRoad,
+  takeShoreWater,
   applyBadDreamWake
 } from '../js/familyNeeds.js';
 
@@ -977,6 +978,23 @@ runTest('Postój w drodze: kosztuje wodę i godzinę, nie zapisuje, nie działa 
   const { father } = survival.members;
   assert.ok(father.fatigue < 55 && father.water > 50 && father.warmth < 60);
   assert.equal(restOnRoad(survival, inventory).ok, false, 'Bez wody nie ma postoju');
+});
+
+runTest('S4: woda z brzegu przegotowana jest pewna, surowa syci od razu i może zaszkodzić', () => {
+  const inventory = createInventory();
+  Object.assign(inventory, { water: 0, wood: 1 });
+  const survival = createSurvivalState();
+  for (const m of Object.values(survival.members)) m.water = 20;
+  assert.equal(takeShoreWater(survival, inventory, { boil: true, isDownpour: true }).ok, false, 'W ulewie nie ma ognia');
+  assert.ok(takeShoreWater(survival, inventory, { boil: true }, () => 0).ok);
+  assert.deepEqual([inventory.water, inventory.wood], [3, 0]);
+  assert.ok(Object.values(survival.members).every((m) => m.illness.stage === 'healthy' && m.water === 20));
+  assert.equal(takeShoreWater(survival, inventory, { boil: true }).ok, false, 'Bez opału nie ma gotowania');
+  assert.ok(takeShoreWater(survival, inventory, { boil: false, isDownpour: true }, () => 0.13).ok);
+  assert.equal(inventory.water, 6);
+  const { father, mother, child } = survival.members;
+  assert.ok(father.water === 90 && mother.water === 90 && child.water === 90);
+  assert.deepEqual([father, mother, child].map((m) => m.illness.stage), ['healthy', 'healthy', 'incubation'], 'Dziecko choruje najłatwiej');
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {

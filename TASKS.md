@@ -555,6 +555,14 @@ Zakres:
 - Przycisk akcji ma stałe 112×60 px.
 - Numer wersji rysuje się w rogu widocznej części kadru, także na telefonie.
 
+### S4 — Woda z rzek i stawów (`v0.5.18`)
+
+**Status:** ukończone  
+**Pliki:** `js/familyNeeds.js`, `js/interactions.js`, `js/game.js`, `js/hud.js`
+
+- Przy brzegu działa akcja „Nabierz wody” z dwiema opcjami. Przegotowanie: 20 minut, 1 Opał, +3 Woda, nie w ulewie. Od razu: 5 minut, cała rodzina gasi pragnienie, +3 Woda, każdy może zachorować (Ojciec 10%, Matka 12%, Dziecko 15%).
+- Przy szosie woda jest mniej więcej na co drugim ekranie, najdłuższa przerwa to około 3 ekrany. Dlatego gwarantowane minimum będzie dotyczyć tylko jedzenia.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

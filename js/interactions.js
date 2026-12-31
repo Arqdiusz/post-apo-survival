@@ -26,7 +26,7 @@ import {
 } from './inventory.js';
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
-import { AXE_STATE, chopWoodByFather, useMedsOnFamily } from './familyNeeds.js';
+import { AXE_STATE, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, resolveBlocker, resolveGap } from './verticalAccess.js';
 
 /**
@@ -63,6 +63,8 @@ export function createInteractionController(ctx) {
     clearNavPath,
     maybeTriggerFirstResourceProlog,
     passTime,
+    getShorePoint,
+    isDownpour,
     hud
   } = ctx;
 
@@ -159,6 +161,38 @@ export function createInteractionController(ctx) {
       options.unshift({ label: 'Przeszukujemy', onChoose: () => startEntryTransition({ action: 'ext_search', prop }) });
     }
     openMicroEventCard({ shelter: true, event: { title: shed.name, text: 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
+  }
+
+  /** Rzeka albo staw: bezpieczna woda za czas i opał albo szybka z ryzykiem choroby. */
+  function openShoreCard(spot) {
+    const { boil, raw } = SHORE_WATER;
+    const obstacle = getBoilObstacle(inventory, isDownpour());
+    openChoiceCard('Woda z brzegu', 'Wygląda na czystą. Matka i tak wolałaby ją przegotować.', [
+      {
+        label: `Przegotuj i nabierz: +${boil.water} Woda (${boil.minutes} min, -${boil.wood} Opał)${obstacle ? `, ${obstacle}` : ''}`,
+        disabled: Boolean(obstacle),
+        onChoose: () => takeWater(spot, true)
+      },
+      { label: `Napij się i nabierz od razu: +${raw.water} Woda (${raw.minutes} min, ktoś może zachorować)`, onChoose: () => takeWater(spot, false) },
+      { label: 'Idziemy dalej', onChoose: () => {} }
+    ]);
+  }
+
+  function takeWater(spot, boil) {
+    const res = takeShoreWater(survivalState, inventory, { boil, isDownpour: isDownpour() }, survivalRng);
+    if (!res.ok) return;
+    passTime(res.minutes);
+    hud.syncInventoryHud();
+    hud.showSearchToast(res.message);
+    spawnFloatingText(floatingTextState, {
+      x: spot.x,
+      y: spot.y - 10,
+      text: `+${res.gained} ${RESOURCE_LABELS.water}`,
+      color: getResourceFloatColor('water'),
+      space: 'exterior'
+    });
+    recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'mother', text: res.message });
+    maybeTriggerFirstResourceProlog();
   }
 
   function strain(role, fatigue, warmth = 0) {
@@ -445,6 +479,11 @@ export function createInteractionController(ctx) {
       return;
     }
 
+    if (trigger.action === 'shore') {
+      openShoreCard(trigger.spot);
+      return;
+    }
+
     if (trigger.action === 'gap' && trigger.gap) {
       openGapCard(trigger.gap);
       return;
@@ -538,8 +577,11 @@ export function createInteractionController(ctx) {
             ? { action: 'collect_wood', prop, label: '[E] Zbierz opał: ' + (prop.label || 'Sterta drewna') }
             : { action: 'ext_search', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Obiekt') };
         } else {
-          const nearTree = getNearestChoppableTree(family[0].x, family[0].y);
-          entryState.activeTrigger = nearTree
+          // Przy brzegu woda jest ważniejsza niż drzewo: tych nad rzeką rośnie mnóstwo
+          const spot = getShorePoint(family[0].x, family[0].y);
+          const nearTree = spot ? null : getNearestChoppableTree(family[0].x, family[0].y);
+          if (spot) entryState.activeTrigger = { action: 'shore', spot, label: '[E] Nabierz wody' };
+          else entryState.activeTrigger = nearTree
             ? { action: 'chop_tree', tree: nearTree.tree, treeKey: nearTree.treeKey, label: '[E] Porąb drzewo (Ojciec)' }
             : null;
         }
@@ -558,6 +600,7 @@ export function createInteractionController(ctx) {
     if (trigger.action === 'chop_tree' && trigger.tree) {
       return { x: trigger.tree.x, y: trigger.tree.y, r: 16 };
     }
+    if (trigger.action === 'shore') return { ...trigger.spot, r: 16 };
     if (trigger.action === 'enter' && trigger.building) {
       const b = trigger.building;
       const dx = Number.isFinite(trigger.doorX) ? trigger.doorX : b.x;

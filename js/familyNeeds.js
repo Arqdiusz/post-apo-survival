@@ -1353,6 +1353,47 @@ export function restOnRoad(survivalState, inventory, { isDownpour = false, coldM
 }
 
 /**
+ * Woda z rzeki albo stawu. Przegotowana jest bezpieczna, ale wymaga opału i ogniska bez ulewy.
+ * Surowa od razu gasi pragnienie całej rodziny, za to każdy może po niej zachorować (`illnessChance` × podatność osoby).
+ */
+export const SHORE_WATER = Object.freeze({
+  boil: Object.freeze({ minutes: 20, wood: 1, water: 3 }),
+  raw: Object.freeze({ minutes: 5, water: 3, thirstTo: 90, illnessChance: 0.12 })
+});
+
+/** Powód, dla którego nie da się teraz przegotować wody na brzegu, albo `null`. */
+export function getBoilObstacle(inventory, isDownpour) {
+  if (isDownpour) return 'ulewa zgasi ogień';
+  if ((inventory.wood ?? 0) < SHORE_WATER.boil.wood) return 'brak opału';
+  return null;
+}
+
+export function takeShoreWater(survivalState, inventory, { boil, isDownpour = false }, rngFn = null) {
+  const rule = boil ? SHORE_WATER.boil : SHORE_WATER.raw;
+  if (boil) {
+    if (getBoilObstacle(inventory, isDownpour)) return { ok: false };
+    spendResource(inventory, 'wood', rule.wood);
+  } else {
+    for (const role of FAMILY_ROLES) {
+      const m = survivalState.members[role];
+      m.water = Math.max(m.water, rule.thirstTo);
+      if (m.illness.stage === 'healthy' && sampleRng(rngFn, 0.99) < rule.illnessChance * FAMILY_RATES[role].illnessRisk) {
+        m.illness = { stage: 'incubation', t: randRange(...ILLNESS_DURATIONS.incubation, rngFn), severity: 0 };
+      }
+    }
+  }
+  addResource(inventory, 'water', rule.water);
+  return {
+    ok: true,
+    minutes: rule.minutes,
+    gained: rule.water,
+    message: boil
+      ? `Przegotowana woda jest bezpieczna (+${rule.water} Woda, -${rule.wood} Opał).`
+      : `Napiliście się prosto z brzegu i nabraliście wody (+${rule.water} Woda). Oby nikomu nie zaszkodziła.`
+  };
+}
+
+/**
  * Odpoczynek rodziny w schronieniu z realnym kosztem zasobów:
  * - mode === 'short': 2 h, koszt 1 Woda, zmniejsza zmęczenie i lekko ogrzewa.
  * - mode === 'night': 6 h, koszt 1 Jedzenie + 1 Woda + 1 Opał, mocna regeneracja,
