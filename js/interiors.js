@@ -892,7 +892,6 @@ function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TAR
     seed: record.seed,
     variantId: floor0.variantId,
     label: ((building && building.name) || 'Dom').toUpperCase(),
-    hasLevels: !(building && building.interiorKind),
     angle,
     currentFloor: 0,
     floors,
@@ -911,6 +910,14 @@ function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TAR
 /** Przełącza stan lokacji w tryb `interior`, zapamiętuje pozycję powrotu oraz utrwala odwiedzony budynek. */
 export function enterInterior(locationState, buildingId, returnX, returnY, angle = INTERIOR_TARGET_ANGLE, building = null) {
   const locationId = `interior:${buildingId}`;
+  if (building && building.shelterOnly) {
+    // Szopa nie ma wnętrza: rodzina chowa się w środku, a gracz wybiera z menu
+    locationState.returnPos = { x: returnX, y: returnY };
+    locationState.locationId = locationId;
+    locationState.mode = 'interior';
+    locationState.activeInterior = { buildingId, locationId, label: building.name, shelterOnly: true, currentFloor: 0, floors: null, colliders: [], w: 0, h: 0 };
+    return locationState.activeInterior;
+  }
   if (!locationState.visited[locationId]) {
     const seed = hashLocationSeed(locationId, locationState.worldSeed);
     locationState.visited[locationId] = {
@@ -1037,6 +1044,7 @@ export function getInteriorInteractionTrigger(interior, px, py) {
   if (exitTrigger) return exitTrigger;
 
   const floor = getActiveFloor(interior);
+  if (!floor) return null; // szopa: wybór jest w menu
   const item = getNearestSearchableFurniture(floor, px, py, FURNITURE_SEARCH_RANGE);
   const near = getNearestLink(floor, px, py);
   if (near) {
@@ -1786,7 +1794,7 @@ function drawWallCapsAndEntry(ctx, floor) {
 /** Rysuje dyskretną etykietę aktywnej lokacji w przestrzeni ekranu 960×540. */
 function drawInteriorHeader(ctx, interior, alpha) {
   const floorLabel = { '-1': 'PIWNICA', 0: 'PARTER', 1: 'PIĘTRO', 2: 'PODDASZE' }[interior.currentFloor];
-  const title = interior.hasLevels ? `${interior.label}  •  ${floorLabel}` : interior.label;
+  const title = `${interior.label}  •  ${floorLabel}`;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = '10px monospace';

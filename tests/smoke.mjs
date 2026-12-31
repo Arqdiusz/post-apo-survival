@@ -61,7 +61,8 @@ import {
   cleanVisitedRecord,
   mulberry32,
   nextBlockerRoll,
-  openInteriorLink
+  openInteriorLink,
+  getInteriorInteractionTrigger
 } from '../js/interiors.js';
 
 import {
@@ -89,6 +90,7 @@ import {
   getWeatherSeverityInfo,
   computeVisibilityLightParams,
   setWeatherPresetForDev,
+  renderWeatherOutside,
   setTimeOfDayForDev
 } from '../js/weather.js';
 
@@ -920,14 +922,14 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
   for (const [name, count] of Object.entries(levelCounts)) assert.ok(count >= 5, `Za mało: ${name} ${count}`);
 });
 
-runTest('Szopy i stodoły: jedna izba z dojściem do sprzętów, wolne wejście', () => {
-  const sheds = createRanchBuildings(0, 0, 0).filter((b) => b.interiorKind);
+runTest('Szopy i stodoły: schronienie bez wnętrza, wolne wejście', () => {
+  const sheds = createRanchBuildings(0, 0, 0).filter((b) => b.shelterOnly);
   assert.equal(sheds.length, 2);
   for (let cy = -20; cy < 20; cy++) {
     for (let cx = -4; cx < 5; cx++) {
       const { buildings, props } = buildChunkData(cx, cy, WORLD_CONFIG);
       const solid = getBuildingColliders(buildings).concat(props.map((p) => p.collider).filter(Boolean));
-      for (const b of buildings.filter((o) => o.interiorKind)) {
+      for (const b of buildings.filter((o) => o.shelterOnly)) {
         sheds.push(b);
         const [ex, ey] = [b.door.offsetX, b.d / 2 + 7];
         const x = b.x + ex * Math.cos(b.angle) - ey * Math.sin(b.angle);
@@ -941,13 +943,26 @@ runTest('Szopy i stodoły: jedna izba z dojściem do sprzętów, wolne wejście'
   for (const type of ['lone_shed', 'full_farm']) assert.ok(sheds.some((b) => b.poiType === type), type);
   const loc = createLocationState('szopy');
   for (const b of sheds) {
-    const interior = enterInterior(loc, b.id, 0, 0, 0, b);
-    const floor = getActiveFloor(interior);
-    assert.equal(interior.variantId, GENERATED_VARIANT_ID, b.id);
-    assert.deepEqual(floor.rooms.map((r) => r.role), ['shed'], b.id);
-    assert.ok(validateInteriorReachability(floor).ok, b.id);
-    assert.ok(floor.furniture.length >= 2, `${b.id}: pusto`);
+    const inside = enterInterior(loc, b.id, 5, 6, 0, b);
+    assert.ok(inside.shelterOnly && loc.mode === 'interior', b.id);
+    assert.equal(getInteriorInteractionTrigger(inside, 0, 0), null);
+    assert.deepEqual(exitInterior(loc), { x: 5, y: 6 });
   }
+});
+
+runTest('Pogoda wokół domu: deszcz, noc i mgła zmieniają otoczenie, pogodny dzień nie', () => {
+  const paint = (preset, hour) => {
+    const state = createWeatherState(1);
+    if (hour) setTimeOfDayForDev(state, hour);
+    setWeatherPresetForDev(state, preset);
+    let fills = 0;
+    renderWeatherOutside(new Proxy({}, { get: (_, key) => (key === 'fillRect' ? () => fills++ : () => {}), set: () => true }), state, 960, 540);
+    return fills;
+  };
+  assert.equal(paint('clear'), 0);
+  assert.ok(paint('clear', 23) > 0, 'noc');
+  assert.ok(paint('fog_milk') > 0, 'mgła');
+  assert.ok(paint('downpour') > 200, 'ulewa');
 });
 
 runTest('Postój w drodze: kosztuje wodę i godzinę, nie zapisuje, nie działa w ulewie', () => {

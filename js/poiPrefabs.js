@@ -279,13 +279,13 @@ function createCrateStackProp(id, x, y, angle, poiType, anchorType) {
   };
 }
 
-/** Wejście do budynku gospodarczego: `interiorKind` mówi generatorowi, że w środku jest jedna izba. */
+/** Wejście do budynku gospodarczego: `shelterOnly` = schronienie z menu, bez wnętrza. */
 const shedEntry = (offsetX, where) => ({
-  interiorKind: 'shed',
-  entryZone: { offsetX, w: 14, d: 8, label: `[E] Wejdź do ${where}` }
+  shelterOnly: true,
+  entryZone: { offsetX, w: 14, d: 8, label: `[E] Schroń się w ${where}` }
 });
 
-/** Samotna drewniana szopa na skraju lasu lub przy drodze: jedno pomieszczenie, w którym można się schronić. */
+/** Samotna drewniana szopa na skraju lasu lub przy drodze: można się w niej schronić. */
 function createLoneShed(id, x, y, angle, variant) {
   const wood = (variant & 1) === 0;
   return {
@@ -308,7 +308,7 @@ function createLoneShed(id, x, y, angle, variant) {
     overhang: 1,
     hasChimney: false,
     door: { offsetX: 0, w: 6, h: 4, style: 'shed' },
-    ...shedEntry(0, 'szopy'),
+    ...shedEntry(0, 'szopie'),
     windows: [],
     rust: [[19, 3, 6, 4]]
   };
@@ -460,7 +460,7 @@ function createCompositionalBarn(id, x, y, angle, seedU32, salt, poiType, label 
     overhang: isWorkshop ? 1 : 2,
     hasChimney: false,
     door: { offsetX: isWorkshop ? -5 : 0, w: isWorkshop ? 8 : 12, h: 4, style: isWorkshop ? 'shed' : 'barn' },
-    ...(isWorkshop ? shedEntry(-5, 'warsztatu') : shedEntry(0, 'stodoły')),
+    ...(isWorkshop ? shedEntry(-5, 'warsztacie') : shedEntry(0, 'stodole')),
     windows: isWorkshop ? [{ offsetX: 10, yOff: 1, w: 6, h: 3 }] : [],
     holes: rand2D(seedU32, x, y, salt + 7) < 0.7 ? [[holeX, holeY, 6, 4]] : []
   };

@@ -81,7 +81,7 @@ export function createInteractionController(ctx) {
     const active = exteriorSearchState.activeEvent;
     if (!active || !active.event || !Array.isArray(active.event.options)) return;
     const option = active.event.options[index];
-    if (!option) return;
+    if (!option || option.disabled) return;
     if (option.onChoose) {
       closeMicroEventCard();
       option.onChoose();
@@ -116,6 +116,7 @@ export function createInteractionController(ctx) {
 
   function openMicroEventCard(searchRes, prop = null) {
     exteriorSearchState.activeEvent = { ...searchRes, prop };
+    if (microEventBackdropEl) microEventBackdropEl.classList.toggle('is-shelter', Boolean(searchRes.shelter));
     clearNavPath();
     const input = getInput ? getInput() : null;
     if (input) input.clearMoveTarget();
@@ -128,6 +129,10 @@ export function createInteractionController(ctx) {
       btn.type = 'button';
       btn.className = 'w-full text-left px-2 py-1.5 text-[11px] leading-snug text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer';
       btn.textContent = `[${idx + 1}] ${opt.label}`;
+      if (opt.disabled) {
+        btn.disabled = true;
+        btn.style.opacity = '0.45';
+      }
       btn.addEventListener('click', () => chooseMicroEventOption(idx));
       microEventOptionsEl.appendChild(btn);
     });
@@ -137,6 +142,23 @@ export function createInteractionController(ctx) {
   /** Karta wyboru z własnymi skutkami; ostatnia opcja zawsze pozwala zrezygnować za darmo. */
   function openChoiceCard(title, text, options) {
     openMicroEventCard({ event: { title, text, options } });
+  }
+
+  /** Menu szopy zamiast wnętrza. Czas płynie dalej, więc można tu też przeczekać pogodę. */
+  function openShelterMenu() {
+    const shed = entryState.targetBuilding;
+    const enough = (needs) => Object.entries(needs).every(([key, n]) => inventory[key] >= n);
+    const options = [
+      { label: 'Krótki odpoczynek i zapis 2 h (-1 Woda)', disabled: !enough({ water: 1 }), onChoose: () => hud.rest('short') },
+      { label: 'Nocleg i zapis 6 h (-1 Jedz, -1 Woda, -1 Opał)', disabled: !enough({ food: 1, water: 1, wood: 1 }), onChoose: () => hud.rest('night') },
+      { label: 'Gotowanie i plecak', onChoose: () => hud.toggleCampPanel('camp') },
+      { label: 'Wychodzimy', onChoose: () => startEntryTransition({ action: 'exit' }) }
+    ];
+    if (!exteriorSearchState.searchedIds.has(shed.id)) {
+      const prop = { id: shed.id, kind: 'shed', label: shed.name, x: shed.x, y: shed.y };
+      options.unshift({ label: 'Przeszukujemy', onChoose: () => startEntryTransition({ action: 'ext_search', prop }) });
+    }
+    openMicroEventCard({ shelter: true, event: { title: shed.name, text: 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
   }
 
   function strain(role, fatigue, warmth = 0) {
@@ -452,7 +474,7 @@ export function createInteractionController(ctx) {
       entryState.targetBuilding = house;
       entryState.transition = 'entering';
       const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, INTERIOR_TARGET_ANGLE, house);
-      placeFamilyAt(interior.spawn.x, interior.spawn.y, 'up', resolveActivePos, [[-7, 5], [7, 5]]);
+      if (!interior.shelterOnly) placeFamilyAt(interior.spawn.x, interior.spawn.y, 'up', resolveActivePos, [[-7, 5], [7, 5]]);
     } else if (trigger.action === 'exit') {
       if (locationState.returnPos) {
         const retCam = updateCamera(locationState.returnPos, WORLD_CONFIG);
@@ -471,7 +493,7 @@ export function createInteractionController(ctx) {
       entryState.interiorBlend = Math.min(1, entryState.interiorBlend + dt / INTERIOR_TRANSITION_SEC);
       if (entryState.interiorBlend >= 1) {
         entryState.transition = 'idle';
-        if (!prologFlags.firstHouse) {
+        if (!prologFlags.firstHouse && !locationState.activeInterior.shelterOnly) {
           prologFlags.firstHouse = true;
           queueDialogue(dialogueState, {
             speakerRole: 'child',
@@ -494,6 +516,11 @@ export function createInteractionController(ctx) {
     }
     if (locationState.mode === 'interior') {
       const interior = locationState.activeInterior;
+      if (interior.shelterOnly) {
+        entryState.activeTrigger = null;
+        if (!exteriorSearchState.activeEvent) openShelterMenu();
+        return;
+      }
       if (interior.switchFade > 0) interior.switchFade = Math.max(0, interior.switchFade - dt / 0.35);
       entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
     } else {

@@ -49,7 +49,7 @@ Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
 Ustalone z Arkiem 2026-12-31. Testy nie mogą zjadać zasobów bez powodu.
 
 1. **Każda zmiana:** `node tests/smoke.mjs` raz, na końcu pracy (kilka sekund, bez przeglądarki).
-2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `floors` (poddasze i piwnica), `risk` (łom, szczelina, śmierć Dziecka i „Zły sen”), `stop` (postój w drodze, odpoczynek w szopie), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `phone` (dotyk i joystick na emulowanym telefonie).
+2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `floors` (poddasze i piwnica), `risk` (łom, szczelina, śmierć Dziecka i „Zły sen”), `stop` (postój w drodze, menu szopy, pogoda wokół domu), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `phone` (dotyk i joystick na emulowanym telefonie).
 3. **Przed większą wersją (np. `v0.6.0`):** całe `node tests/playthrough.mjs` (około minuty), a potem kilka minut gry na prawdziwym telefonie. Emulacja nie zastąpi oceny palcem ani płynności na prawdziwym sprzęcie.
 
 Po nieudanym teście powtarzaj tylko to, co nie przeszło.
@@ -70,6 +70,6 @@ Ustalone z Arkiem 2026-12-31.
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.15`** (`tests/smoke.mjs`: `26 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`** i domknięcie pętli przetrwania (**`S2`**: „Zły sen”, nowa mapa w każdej grze, wczytywanie terenu w tle, lokalny CSS) oraz **`W2.4`** (wygląd obiektów po przeszukaniu) i **`W2.4b`** (generator pomieszczeń i budynków) oraz **`W2.4c`** (odmiany mebli, piętra, poddasza, piwnice), a także naprawa chodzenia po kliknięciu (`v0.5.11`). Ukończone jest też **`W2.4d`** (łom, szczeliny dla Dziecka, zapis tylko przy odpoczynku, świat po „Złym śnie”). **Następne zadanie w kolejce:** **`W2.5`** z `docs/WORLD_V2_ROADMAP.md`, a następnie `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`).
+Aktualna wersja gry to **`v0.5.16`** (`tests/smoke.mjs`: `27 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`** i domknięcie pętli przetrwania (**`S2`**: „Zły sen”, nowa mapa w każdej grze, wczytywanie terenu w tle, lokalny CSS) oraz **`W2.4`** (wygląd obiektów po przeszukaniu) i **`W2.4b`** (generator pomieszczeń i budynków) oraz **`W2.4c`** (odmiany mebli, piętra, poddasza, piwnice), a także naprawa chodzenia po kliknięciu (`v0.5.11`). Ukończone jest też **`W2.4d`** (łom, szczeliny dla Dziecka, zapis tylko przy odpoczynku, świat po „Złym śnie”). **Następne zadanie w kolejce:** **`W2.5`** z `docs/WORLD_V2_ROADMAP.md`, a następnie `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`).
 
 Przed większym krokiem przygotuj Arkowi zapytanie do Perplexity, a wklejony raport zapisz w `docs/` (zasady: `docs/WORLD_V2_ROADMAP.md` §4.4).
