@@ -21,6 +21,10 @@ import {
   WORLD_CONFIG,
   DEFAULT_WORLD_SEED,
   setActiveWorldSeed,
+  setWorldMemory,
+  getWorldMemory,
+  rememberVisibleChunks,
+  dreamWorldAnew,
   activateNewWorld,
   ChunkManager,
   getGlobalMainRoadSlope,
@@ -53,7 +57,11 @@ import {
   getActiveFloor,
   validateInteriorReachability,
   searchInteriorFurniture,
-  switchInteriorFloor
+  switchInteriorFloor,
+  cleanVisitedRecord,
+  mulberry32,
+  nextBlockerRoll,
+  openInteriorLink
 } from '../js/interiors.js';
 
 import {
@@ -91,6 +99,7 @@ import {
   loadCheckpoint,
   clearSave
 } from '../js/save.js';
+import { createGap, getBlockerOptions, resolveBlocker, resolveGap } from '../js/verticalAccess.js';
 import { createBadDreamState, startBadDream, updateBadDream } from '../js/badDream.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -684,6 +693,73 @@ runTest('Zły sen: zaniedbana rodzina załamuje się, budzi w ostatnim odpoczynk
   clearSave();
 });
 
+runTest('Zły sen: znane miejsca zostają, a odkryte we śnie powstają na nowo', () => {
+  const chunks = [];
+  for (let cy = -8; cy <= 8; cy++) for (let cx = -3; cx <= 3; cx++) if (cx || cy) chunks.push([cx, cy]);
+  const content = () => new Map(chunks.map(([cx, cy]) => {
+    const c = buildChunkData(cx, cy, WORLD_CONFIG);
+    return [`${cx},${cy}`, JSON.stringify([c.buildings, c.props].map((list) => list.map((o) => [o.id, o.x, o.y])))];
+  }));
+  try {
+    setActiveWorldSeed('sen-swiata');
+    setWorldMemory(null);
+    const before = content();
+    rememberVisibleChunks(0, -4 * WORLD_CONFIG.chunkH); // poznane przed odpoczynkiem
+    const rested = JSON.parse(JSON.stringify(getWorldMemory()));
+    rememberVisibleChunks(0, 4 * WORLD_CONFIG.chunkH); // poznane dopiero we śnie
+    dreamWorldAnew(rested);
+    const after = content();
+    const known = new Set(rested.known.map(([key]) => key));
+    let changed = 0;
+    for (const [key, value] of before) {
+      if (known.has(key)) assert.equal(after.get(key), value, `Znane miejsce ${key} się zmieniło`);
+      else if (after.get(key) !== value) changed++;
+    }
+    assert.ok(changed > 20, `Zmieniło się tylko ${changed} miejsc`);
+    const saved = JSON.parse(JSON.stringify(getWorldMemory()));
+    setWorldMemory(null);
+    assert.deepEqual(content(), before);
+    setWorldMemory(saved);
+    assert.deepEqual(content(), after, 'Świat po śnie musi przetrwać zapis');
+  } finally {
+    setWorldMemory(null);
+    setActiveWorldSeed(DEFAULT_WORLD_SEED);
+  }
+});
+
+runTest('Trudne wejścia: łom otwiera na stałe, a Dziecko ginie tylko po przestrodze Matki', () => {
+  const loc = createLocationState('wejscia');
+  const house = { id: 'h', name: 'Dom', w: 58, d: 28, door: { offsetX: 0 }, windows: [], annex: null, levels: { upper: null, attic: null, cellar: 'blocked' } };
+  const enter = () => enterInterior(loc, 'h', 0, 0, 0, house);
+  let link = enter().floors[0].links[0];
+  assert.equal(link.blocked, true);
+  const [option] = getBlockerOptions(-1, { parts: 1 });
+  assert.equal(option.parts, 1);
+  let tries = 0;
+  while (!resolveBlocker(-1, option, nextBlockerRoll(loc, link)).ok) assert.ok(++tries < 10);
+  openInteriorLink(loc, link);
+  // Zapis domu przechodzi przez JSON i czyszczenie
+  loc.visited[loc.locationId] = cleanVisitedRecord(JSON.parse(JSON.stringify(loc.visited[loc.locationId])), loc.locationId);
+  const again = enter();
+  assert.equal(again.floors[0].links[0].blocked, false, 'Otwarte przejście zostaje otwarte');
+  assert.ok(!again.floors[-1].furniture.some((f) => f.ransacked), 'Za zamkniętym wejściem nikogo nie było');
+  assert.ok(again.floors[0].furniture.some((f) => f.ransacked));
+
+  const seen = { safe: 0, scratch: 0, death: 0 };
+  for (let i = 0; i < 4000; i++) {
+    const gap = createGap(mulberry32(i * 7919));
+    const outcome = resolveGap(gap, { warmth: 80, fatigue: 10 });
+    seen[outcome]++;
+    if (outcome === 'death') assert.ok(gap.worry, 'Śmierć bez przestrogi');
+    assert.ok(gap.amount >= 2 && gap.amount <= 3 && ['food', 'meds', 'parts'].includes(gap.resource));
+  }
+  const survival = createSurvivalState();
+  survival.members.child.health = 0;
+  tickSurvivalNeeds(survival, 0.1, { isInterior: true, inventory: createInventory() }, () => 0.5);
+  assert.equal(getCollapsedRole(survival), 'child', 'Śmierci nie cofa zwykłe leczenie');
+  assert.ok(seen.death > 200 && seen.death < 400 && seen.scratch > 1500 && seen.safe > 1500, JSON.stringify(seen));
+});
+
 runTest('Nowa gra: inny seed daje inną, grywalną mapę bez szwu przy ranczu', () => {
   try {
     const oldRoad = getGlobalMainRoadX(3000);
@@ -804,18 +880,14 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
     if (!all.some((f) => f.kind === 'double_bed')) withoutBed++;
     assert.equal(new Set(all.map((f) => f.id)).size, all.length, `Dom ${i}: powtórzone id mebli`);
 
-    // Kondygnacje: otwarte da się odwiedzić i z nich wrócić, zablokowane są tylko widoczne
+    // Kondygnacje: każdą da się odwiedzić i z niej wrócić, także po wyważeniu wejścia
     for (const [name, level] of [['upper', 1], ['attic', 2], ['cellar', -1]]) {
       const link = floor.links.find((l) => l.to === level);
       assert.equal(Boolean(link), Boolean(shape.levels[name]), `Dom ${i}: ${name}`);
       if (!link) continue;
       assert.equal(link.blocked, shape.levels[name] === 'blocked');
-      if (link.blocked) {
-        levelCounts.blocked++;
-        assert.equal(interior.floors[level], undefined);
-        continue;
-      }
-      levelCounts[name]++;
+      // Za zablokowanym wejściem kondygnacja też istnieje: łom ma dokąd prowadzić
+      levelCounts[link.blocked ? 'blocked' : name]++;
       for (const to of [level, 0]) {
         const spot = switchInteriorFloor(interior, to);
         const pos = resolveCollision(spot.x, spot.y, 1.5, interior.colliders);

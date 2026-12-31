@@ -543,7 +543,7 @@ const FURNITURE_LOOT_TABLE = {
   kitchen_fridge:   { findChance: 0.56, doubleChance: 0.22, weights: [{ type: 'food', weight: 0.60 }, { type: 'water', weight: 0.40 }] },
   kitchen_cupboard: { findChance: 0.58, doubleChance: 0.24, weights: [{ type: 'food', weight: 0.65 }, { type: 'water', weight: 0.35 }] },
   kitchen_stove:    { findChance: 0.38, doubleChance: 0.00, weights: [{ type: 'food', weight: 1.00 }] },
-  kitchen_sink:     { findChance: 0.54, doubleChance: 0.16, weights: [{ type: 'water', weight: 1.00 }] },
+  kitchen_sink:     { findChance: 0.72, doubleChance: 0.35, weights: [{ type: 'water', weight: 1.00 }] },
   kitchen_table:    { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.80 }, { type: 'water', weight: 0.20 }] },
 
   // Łazienka

@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.12`.
+- **Aktualna wersja gry:** `v0.5.13`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -48,11 +48,14 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/interiorPlan.js` | ~560 | **World** | Generator układu pomieszczeń: podział na pokoje, role, drzwi, okna, meble. Czyste dane bez Canvas | `generateInteriorPlan`, `getInteriorShape`, `cutWallsByDoors` |
 | `js/furniture.js` | ~1370 | **World** | Rysunek mebli (`style` = kształt, `finish` = wykończenie), stan po przeszukaniu, chodniki, schody, drabiny i włazy | `drawFurnitureItem`, `drawFloorLink`, `drawHallRunner` |
 | `js/badDream.js` | ~80 | **Gameplay** | „Zły sen”: przebieg sekwencji (odbarwienie → błysk → pobudka) i jej obraz. Skutki w `familyNeeds.js`, cofnięcie świata w `game.js` | `startBadDream`, `updateBadDream`, `renderBadDream` |
-| `js/save.js` | ~440 | **Gameplay** | Serializacja, walidacja i autozapis w `localStorage` (`post_apo_road_trip_save_v1`), ostatni bezpieczny odpoczynek (`post_apo_road_trip_checkpoint_v1`) i seed nowej gry z zachowaniem kompatybilności wstecznej | `serializeGameState`, `saveGame`, `loadGame`, `clearSave` |
+| `js/verticalAccess.js` | ~120 | **Gameplay** | Zasady trudnych wejść: koszt i szanse łomu, szczeliny dla Dziecka, przestroga Matki. Czyste dane; karty wyboru w `interactions.js`, stan w `interiors.js` (`opened`, `attempts`) | `getBlockerOptions`, `resolveBlocker`, `createGap`, `resolveGap` |
+| `js/save.js` | ~440 | **Gameplay** | Serializacja, walidacja i zapis (tylko przy odpoczynku pod dachem) w `localStorage` (`post_apo_road_trip_save_v1`), ostatni bezpieczny odpoczynek (`post_apo_road_trip_checkpoint_v1`) i seed nowej gry z zachowaniem kompatybilności wstecznej | `serializeGameState`, `saveGame`, `loadGame`, `clearSave` |
 
 ---
 
 ## 2. Główne kontrakty danych (czego pilnować przy zmianach)
+
+- **Pamięć świata (`world.js`):** zapis trzyma `worldMemory` (`epoch` i poznane chunki). „Zły sen” woła `dreamWorldAnew`: poznane chunki zachowują swoją epokę, reszta dostaje nową, czyli inne domy, wraki i łup. Drogi, woda i lasy zależą tylko od seeda. Id obiektów z epoki > 0 mają przyrostek `~epoka`.
 
 1. **`inventory`** — zawsze dokładnie 6 ogólnych pul (zero pojedynczych przedmiotów typu „puszka grochu”):
    `{ food, water, wood, meds, fuel, parts }`.

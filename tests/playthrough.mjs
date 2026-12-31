@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, floors, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, floors, risk, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
 import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
+import { buildChunkData, setActiveWorldSeed } from '../js/world.js';
 import { createRanchProps } from '../js/ranchProps.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -261,6 +262,78 @@ const scenarios = {
       }
       assert.equal(level2, level, `Stuknięcie w przejście: ${name}`);
     }
+    return page;
+  },
+
+  async risk(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    const enterAt = (seed, house, door, level, spot) => loadModified(page, (s) => {
+      s.worldSeed = seed;
+      s.worldMemory = null;
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: house.id, floor: level, returnPos: door, visited: {} });
+      Object.assign(s.inventory, { meds: 2, parts: 2 });
+      placeFamily(s, ...spot);
+    });
+    const cardText = () => page.locator('#micro-event-card').innerText();
+    const gapOf = (seed, level) => enterInterior(createLocationState(seed), HOUSE, 0, 0, 0, ranchHouse()).floors[level].gap;
+    const ranchDoor = { x: houseEntrance()[0], y: houseEntrance()[1] };
+
+    // Zablokowane wejście w domu przy szosie: łom, koszt czasu, przejście otwarte
+    setActiveWorldSeed('lom-7');
+    let farm = null;
+    for (let cy = -9; cy < 10 && !farm; cy++) {
+      for (let cx = -3; cx < 4 && !farm; cx++) farm = buildChunkData(cx, cy).buildings.find((b) => b.levels?.cellar === 'blocked');
+    }
+    const link = enterInterior(createLocationState('lom-7'), farm.id, 0, 0, 0, farm).floors[0].links.find((l) => l.to === -1);
+    await enterAt('lom-7', farm, { x: farm.x, y: farm.y + 24 }, 0, [link.x + link.w / 2, link.y + link.h + 6]);
+    const start = await saved(page);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(300);
+    await shot(page, 'wlaz-karta');
+    for (let i = 0; i < 6 && /Zamknięty właz/.test(await cardText()); i++) {
+      await page.keyboard.press('1');
+      await page.waitForTimeout(400);
+      if ((await saved(page)).location.visited[`interior:${farm.id}`].opened.length) break;
+      await page.keyboard.press('e');
+      await page.waitForTimeout(300);
+    }
+    const opened = await saved(page);
+    assert.deepEqual(opened.location.visited[`interior:${farm.id}`].opened, [-1]);
+    assert.ok(opened.weather.gameHours - start.weather.gameHours > 0.4 && opened.inventory.parts < 2);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(600);
+    assert.equal((await saved(page)).location.floor, -1, 'Otwartym włazem da się zejść');
+
+    // Zadrapania i leki
+    let gap = gapOf('ryzyko-8', -1);
+    await enterAt('ryzyko-8', { id: HOUSE }, ranchDoor, -1, [gap.x + 7, gap.y + 7]);
+    await shot(page, 'szczelina');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('1');
+    await page.waitForTimeout(300);
+    assert.match(await cardText(), /Zadrapania/);
+    await page.keyboard.press('1');
+    await page.waitForTimeout(300);
+    assert.ok((await saved(page)).survivalState.members.child.health > 90);
+
+    // Przestroga Matki, śmierć, „Zły sen”
+    gap = gapOf('ryzyko-4', 2);
+    await enterAt('ryzyko-4', { id: HOUSE }, ranchDoor, 2, [gap.x + 7, gap.y + 7]);
+    const rested = await saved(page); // odpoczynek, do którego wróci „Zły sen”
+    assert.ok(rested.worldMemory.known.length > 0, 'Zapis pamięta poznane miejsca');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('1');
+    await page.waitForTimeout(300);
+    assert.match(await cardText(), /złe przeczucie/);
+    await shot(page, 'przeczucie');
+    await page.keyboard.press('2');
+    await page.waitForTimeout(4000);
+    const woke = await saved(page);
+    assert.ok(woke.survivalState.members.child.health > 0 && woke.worldMemory.epoch > 0, 'Pobudka ze zmienionym światem');
+    assert.equal(woke.worldSeed, 'ryzyko-4');
     return page;
   },
 

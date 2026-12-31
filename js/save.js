@@ -1,6 +1,7 @@
-// save.js — serializacja, walidacja i autozapis stanu gry w localStorage.
+// save.js — serializacja, walidacja i zapis stanu gry w localStorage.
 // Separacja warstw: wyłącznie Model / Persistence (zero zależności od Canvas/DOM).
 
+import { cleanVisitedRecord } from './interiors.js';
 import { createSurvivalState, FAMILY_ROLES, AXE_STATE } from './familyNeeds.js';
 
 export const SAVE_STORAGE_KEY = 'post_apo_road_trip_save_v1';
@@ -171,7 +172,8 @@ export function serializeGameState({
   chronicle,
   choppedTreeKeys,
   prologFlags,
-  flags
+  flags,
+  worldMemory
 } = {}) {
   const mode = locationState && locationState.mode === 'interior' ? 'interior' : 'exterior';
 
@@ -205,14 +207,7 @@ export function serializeGameState({
   if (srcVisited && typeof srcVisited === 'object') {
     for (const [locId, rec] of Object.entries(srcVisited)) {
       if (!rec || typeof rec !== 'object') continue;
-      visitedCopy[locId] = {
-        locationId: typeof rec.locationId === 'string' ? rec.locationId : locId,
-        seed: Number.isFinite(rec.seed) ? (rec.seed >>> 0) : 0,
-        variantId: Number.isFinite(rec.variantId) ? Math.floor(rec.variantId) : 0,
-        searched: Array.isArray(rec.searched)
-          ? rec.searched.filter((id) => typeof id === 'string')
-          : []
-      };
+      visitedCopy[locId] = cleanVisitedRecord(rec, locId);
     }
   }
 
@@ -266,6 +261,7 @@ export function serializeGameState({
     schemaVersion: SAVE_SCHEMA_VERSION,
     savedAt: Date.now(),
     worldSeed: resolvedWorldSeed,
+    worldMemory: worldMemory || null,
     mode,
     family: serializedFamily,
     location: {
