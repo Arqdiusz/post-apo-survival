@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, stairs, risk, stop, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, stairs, scenario, risk, stop, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -353,6 +353,31 @@ const scenarios = {
     await page.tap('#mobile-action-btn');
     await page.waitForTimeout(250);
     await shot(page, 'piwnica-znalezisko');
+    return page;
+  },
+
+  async scenario(browser) {
+    const page = await openGame(browser, devices['Pixel 7']);
+    const card = page.locator('#micro-event-card');
+    await page.tap('#menu-btn');
+    await page.tap('#dev-panel-toggle-btn');
+    await page.tap('#scenario-random-btn');
+    await page.tap('#scenario-random-btn');
+    await card.waitFor();
+    const first = await saved(page);
+    const number = Number(first.worldSeed.split('-')[1]);
+    assert.ok((await card.innerText()).includes(`Test ${number}`));
+    await shot(page, 'scenariusz');
+    // Odświeżenie wraca do gry, a „Powtórz” daje dokładnie ten sam start
+    await page.reload();
+    await page.waitForTimeout(500);
+    assert.equal((await saved(page)).worldSeed, first.worldSeed);
+    await page.tap('#menu-btn');
+    await page.tap('#dev-panel-toggle-btn');
+    await page.tap('#scenario-repeat-btn');
+    await card.waitFor();
+    const again = await saved(page);
+    for (const key of ['family', 'inventory', 'survivalState']) assert.deepEqual(again[key], first[key], key);
     return page;
   },
 

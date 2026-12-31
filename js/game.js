@@ -20,6 +20,7 @@ import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, re
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { getPropCollider, drawSearchedProp } from './searchedLook.js';
 import { FOREST_HAZARDS, rollForestHazard, pickVictim, applyHazard, createWarning, stepWarning, getHazardCard, getInjuryLine } from './forestHazards.js';
+import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from './testScenario.js';
 import { createHudController } from './hud.js';
 import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
 import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
@@ -28,10 +29,14 @@ import { createInteractionController } from './interactions.js';
 (function () {
   'use strict';
   // Zapis gry wraca na swoją mapę; nowa gra dostaje nowy seed. Musi być przed budową świata.
-  const restSave = loadGame();
+  // Scenariusz testowy z adresu `?test=1234` zaczyna grę od nowa; po starcie znika z adresu, żeby odświeżenie wracało do gry.
+  const scenarioNumber = parseScenarioNumber(new URLSearchParams(window.location.search).get('test'));
+  if (scenarioNumber) window.history.replaceState(null, '', window.location.pathname);
+  const restSave = scenarioNumber ? null : loadGame();
   const suspended = restSave && loadSuspended(restSave.worldSeed);
   const initialSave = suspended || restSave;
-  if (initialSave && initialSave.worldSeed) {
+  if (scenarioNumber) setActiveWorldSeed(getScenarioSeed(scenarioNumber));
+  else if (initialSave && initialSave.worldSeed) {
     setActiveWorldSeed(initialSave.worldSeed);
     setWorldMemory(initialSave.worldMemory);
   }
@@ -52,7 +57,8 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.35';
+  const GAME_VERSION = 'v0.5.36';
+  const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -948,6 +954,22 @@ import { createInteractionController } from './interactions.js';
     return x * x * (3 - 2 * x);
   }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  /** Ustawia rodzinę, porę, pogodę i zapasy według scenariusza testowego i pokazuje jego numer. */
+  function applyScenario(scenario) {
+    for (const [role, state] of Object.entries(scenario.members)) Object.assign(survivalState.members[role], state);
+    Object.assign(inventory, scenario.inventory);
+    survivalState.flashlight.charge = scenario.flashlight;
+    setTimeOfDayForDev(weatherState, scenario.hour);
+    setWeatherPresetForDev(weatherState, scenario.weather);
+    survivalState.worldCondition = scenario.condition && { type: scenario.condition, endsAt: weatherState.gameHours + 48 };
+    syncCondition();
+    placeFamilyAt(scenario.x, scenario.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
+    prologFlags.intro = true;
+    syncInventoryHud();
+    syncClockAndStatusHud();
+    syncCampAlertDot();
+    interactions.openEventCard({ title: `Test ${scenario.number}`, text: `${scenario.text}. Numer widać też w lewym dolnym rogu. Podaj go w zgłoszeniu.`, options: () => [{ label: 'Zaczynamy', run: () => null }] });
+  }
   /** Stopa najbliższej skarpy, do skoku z Panelu Testowego; za drugim razem następnej. */
   function findNearestScarpFoot(x, y) {
     let best = null;
@@ -1510,9 +1532,9 @@ import { createInteractionController } from './interactions.js';
     c.font = VERSION_FONT;
     c.textBaseline = 'alphabetic';
     c.fillStyle = 'rgba(11,11,9,0.8)';
-    c.fillText(GAME_VERSION, x + 1, y + 1);
+    c.fillText(VERSION_LABEL, x + 1, y + 1);
     c.fillStyle = VERSION_COLOR;
-    c.fillText(GAME_VERSION, x, y);
+    c.fillText(VERSION_LABEL, x, y);
   }
   /**
    * Dyskretne gwiazdki: za dnia migoczą na nieprzeszukanych rzeczach, w mroku i we mgle na skraju widoczności
@@ -1842,6 +1864,7 @@ import { createInteractionController } from './interactions.js';
     initRanchFlora();
     chunkManager = new ChunkManager(WORLD_CONFIG, (cx, cy) => (cx === 0 && cy === 0 ? ranchOverlay : null));
     restoreSavedGame(initialSave);
+    if (scenarioNumber) applyScenario(createScenario(scenarioNumber));
     if (suspended) hud.showSearchToast('Wracacie do przerwanego marszu.');
     // Początek gry na ranczu jest pierwszym bezpiecznym miejscem, do którego da się wrócić
     if (!initialSave) saveRest();

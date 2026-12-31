@@ -718,6 +718,14 @@ Zakres:
 - Napisy o znaleziskach rysują się nad ciemnością, także na zewnątrz. Scenariusz `stairs`.
 - W zalanym domu można spać na suchym piętrze lub poddaszu.
 
+### Losowane scenariusze testowe (`v0.5.36`)
+
+**Status:** ukończone  
+**Pliki:** `js/testScenario.js` (nowy), `js/game.js`, `js/hud.js`, `index.html`
+
+- Panel Testowy: „Losuj” i „Powtórz”. Numer wyznacza mapę, miejsce (szosa, las, brzeg, dom, skarpa), porę, pogodę, odmianę świata, zapasy, stan rodziny i czasem uraz. Widać go obok numeru wersji.
+- Scenariusz zaczyna grę od nowa, więc pierwsze losowanie wymaga drugiego stuknięcia. Numer odtwarza start tylko w tej samej wersji gry. Scenariusz Playwright: `scenario`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.35`.
+- **Aktualna wersja gry:** `v0.5.36`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -47,6 +47,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/worldCondition.js` | ~50 | **World** | Odmiana świata po przeczekanej pogodzie: kiedy zaczynają się podtopienia albo śnieg, jak długo trwają i jak ustępują | `CONDITION`, `FLOOD`, `SNOW`, `getConditionLevel`, `tryStartCondition` |
 | `js/forestHazards.js` | ~260 | **Gameplay** | Zagrożenia w głębi lasu: szanse, limity, ostrzeżenie i czas na reakcję, karty. Czysta logika; pętla w `game.js` (`updateForestHazards`) | `rollForestHazard`, `stepWarning`, `applyHazard` |
 | `js/injuries.js` | ~100 | **Gameplay** | Urazy (`member.injury`): tempo, udźwig, gojenie, zakażenie, Leki | `INJURIES`, `tickInjury` |
+| `js/testScenario.js` | ~110 | **Gameplay** | Losowane sytuacje startowe z numerem (`?test=1234`): miejsce, pora, pogoda, zapasy, stan rodziny | `createScenario`, `getActiveScenario` |
 | `js/searchedLook.js` | ~150 | **World** | Wygląd obiektów i budynków po przeszukaniu oraz oznaczanie koliderów drewna (`clearedBy`), które znikają po zebraniu | `drawSearchedProp`, `drawSearchedBuilding`, `getPropCollider` |
 | `js/interiorPlan.js` | ~560 | **World** | Generator układu pomieszczeń: podział na pokoje, role, drzwi, okna, meble. Czyste dane bez Canvas | `generateInteriorPlan`, `getInteriorShape`, `cutWallsByDoors` |
 | `js/furniture.js` | ~1370 | **World** | Rysunek mebli (`style` = kształt, `finish` = wykończenie), stan po przeszukaniu, chodniki, schody, drabiny i włazy | `drawFurnitureItem`, `drawFloorLink`, `drawHallRunner` |

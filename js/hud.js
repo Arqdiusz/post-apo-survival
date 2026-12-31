@@ -26,7 +26,9 @@ import {
   igniteTorch
 } from './familyNeeds.js';
 import { FAMILY_ICON_SVG, createCampPanelUI, renderResourceHudHTML } from './ui.js';
-import { clearSave } from './save.js';
+import { clearSave, createNewWorldSeed } from './save.js';
+import { seedToUint32 } from './world.js';
+import { getActiveScenario } from './testScenario.js';
 import { MobileControlMode, LayoutMode } from './input.js';
 
 /** Ściany domku na pasku zapasów: kolor dla kolejnych poziomów `getFamilyStatus`. */
@@ -90,6 +92,8 @@ export function createHudController(ctx) {
     gameMenuClockEl: document.getElementById('game-menu-clock'),
     menuResumeBtn: document.getElementById('menu-resume-btn'),
     menuSaveBtn: document.getElementById('menu-save-btn'),
+    scenarioRandomBtn: document.getElementById('scenario-random-btn'),
+    scenarioRepeatBtn: document.getElementById('scenario-repeat-btn'),
     resetSaveBtn: document.getElementById('reset-save-btn'),
     fullscreenBtn: document.getElementById('fullscreen-btn'),
     devPanelToggleBtn: document.getElementById('dev-panel-toggle-btn'),
@@ -576,6 +580,23 @@ export function createHudController(ctx) {
       window.location.reload();
     });
   }
+  // Scenariusze testowe zaczynają grę od nowa, więc losowanie wymaga drugiego stuknięcia
+  const startScenario = (number) => {
+    clearSave();
+    window.location.search = `?test=${number}`;
+  };
+  let isScenarioArmed = false;
+  els.scenarioRandomBtn.addEventListener('click', () => {
+    if (!isScenarioArmed && !getActiveScenario()) {
+      isScenarioArmed = true;
+      els.scenarioRandomBtn.textContent = 'Skasuje grę. Jeszcze raz?';
+      return;
+    }
+    startScenario(1000 + (seedToUint32(createNewWorldSeed()) % 9000));
+  });
+  els.scenarioRepeatBtn.classList.toggle('hidden', !getActiveScenario());
+  els.scenarioRepeatBtn.textContent = `Powtórz ${getActiveScenario()}`;
+  els.scenarioRepeatBtn.addEventListener('click', () => startScenario(getActiveScenario()));
   if (els.inventoryHudEl) {
     els.inventoryHudEl.addEventListener('click', () => {
       els.inventoryHudEl.blur();

@@ -155,7 +155,7 @@ Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden 
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
-| **1. Pomoc w testach** | Losowany scenariusz startowy z widocznym numerem w Panelu Testowym (pora, pogoda, zapasy, miejsce). Numer podany w zgłoszeniu odtwarza sytuację | Arek testuje od Nowego Roku | D1 |
+| ~~**1. Pomoc w testach**~~ | Losowane scenariusze z numerem (`v0.5.36`) | Arek testuje od Nowego Roku | zgoda |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |
 | **3. Poprawki z testów** | Paczka uwag Arka, w tym bilans Leków i Opału po śniegu i urazach | Sprawdzić, czy da się przeżyć | — |
 | **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |
@@ -173,7 +173,7 @@ Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa) i przed bil
 
 | Nr | Pytanie | Rekomendacja |
 |---|---|---|
-| D1–D3 | Losowane scenariusze, trwałe wyrwy z obejściem, sen na suchym piętrze zalanego domu | **Zgoda Arka 2026-12-31** (sen w `v0.5.35`) |
+| D1–D3 | Losowane scenariusze, trwałe wyrwy z obejściem, sen na suchym piętrze zalanego domu | **Zgoda Arka 2026-12-31** (sen w `v0.5.35`, scenariusze w `v0.5.36`) |
 | D4 | Przed wilkiem: czy przegrana to „Zły sen”, czy wilk może zginąć, czy Dziecko może zostać ranne, czy lis jest tylko znajomym? | „Zły sen”; wilk nie ginie, tylko odchodzi; Dziecko może zostać ranne, ale nie ginie; lis tylko znajomym |
 | D5 | Czy pierwszy pojazd to stary diesel pod plandeką, bez śladów niedawnych ludzi? | Tak |
 | D6 | Czy podróż ma cel, czy to sandbox? | Bez pośpiechu, ale przed `v0.6.0` |
