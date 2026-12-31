@@ -430,7 +430,7 @@ export function drawHallRunner(ctx, p) {
  * Elementy wystają przed front mebla, żeby różnicę było widać z całego pokoju.
  */
 function drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH) {
-  const inside = '#0f0c09';
+  const inside = '#2b2219'; // ciemny brąz zamiast czerni: czarne plamy raziły
   const bottom = y + h;
   ctx.fillStyle = 'rgba(16,14,11,0.30)';
   ctx.fillRect(x, y, w, h);
@@ -1221,7 +1221,7 @@ export function drawFurnitureItem(ctx, f, floor, isHighlighted) {
   drawStyleDetails(ctx, f, tone, topH, fy);
 
   // Wyraźny, estetyczny stan po przeszukaniu (szuflady, drzwi i wieka zostają otwarte)
-  if (f.searched) drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH);
+  if (f.searched || f.ransacked) drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH);
 
   // Dyskretne podświetlenie aktywnego nieprzeszukany mebla w zasięgu interakcji (ciepła paleta #d4c39a)
   if (isHighlighted && !f.searched) {
@@ -1263,7 +1263,7 @@ export function drawFloorLink(ctx, link) {
       box('#4a3a2a', px, y + h - 4, 3, 4);
     }
     if (blocked) {
-      box('#0f0c09', x + 4, y + 6, w - 8, 13);
+      box('#241c15', x + 4, y + 6, w - 8, 13);
       box('#8a6d4b', x + 3, y + 8, w - 5, 2);
       box('#6d5539', x + 5, y + 14, w - 9, 2);
       box('#5a5144', x + 4, y + h - 9, 6, 4);
@@ -1274,8 +1274,9 @@ export function drawFloorLink(ctx, link) {
   }
   if (kind === 'ladder_up') {
     // Drabina oparta o ścianę, nad nią ciemny otwór w suficie
-    box('#17130f', x - 2, y - 20, w + 4, 8);
-    box('#4a3a2a', x - 3, y - 21, w + 6, 1);
+    box('#8d7354', x - 4, y - 22, w + 8, 11);
+    box('#2a221a', x - 2, y - 20, w + 4, 8);
+    box('#4a3d30', x - 2, y - 15, w + 4, 3); // krokwie w głębi
     box('rgba(0,0,0,0.30)', x - 1, y + 2, w + 1, h - 2);
     box('#7a6248', x + 1, y - 17, 2, h + 16);
     box('#7a6248', x + w - 3, y - 17, 2, h + 16);
@@ -1286,7 +1287,45 @@ export function drawFloorLink(ctx, link) {
     }
     return;
   }
-  // Właz w podłodze
+  if (kind === 'cellar_hatch') {
+    // Klapa z desek: zamknięta leży równo z podłogą, otwarta stoi oparta za zejściem
+    const planks = (py, ph) => {
+      box('#7d6449', x + 1, py, w - 2, ph);
+      for (let px = x + 5; px < x + w - 2; px += 5) box('#5c4733', px, py, 1, ph);
+      box('#94785a', x + 1, py, w - 2, 1);
+    };
+    box('#4a3828', x - 1, y - 1, w + 2, h + 2);
+    box('#8d7354', x - 1, y - 1, w + 2, 1);
+    if (blocked) {
+      planks(y + 1, h - 2);
+      for (const py of [y + 3, y + h - 6]) box('#6b6a62', x + 2, py, w - 4, 2);
+      box('#7b4a34', x + 3, y + 3, 4, 1);
+      box('#7b4a34', x + w - 8, y + h - 5, 4, 1);
+      box('#8b8a7e', x + w / 2 - 2, y + h / 2 - 1, 4, 3); // kłódka
+      box('#4a4a43', x + w / 2 - 1, y + h / 2, 2, 1);
+      return;
+    }
+    // Murowane zejście: górne stopnie są najbliżej (na południu) i najjaśniejsze
+    box('#3a322a', x, y, w, h);
+    const steps = 5;
+    const stepH = Math.floor(h / steps);
+    for (let i = 0; i < steps; i++) {
+      const k = (i + 1) / steps;
+      const tone = [40, 34, 28].map((v, n) => Math.round(v + [82, 72, 58][n] * k));
+      const inset = 3 - Math.floor(k * 2);
+      box(`rgb(${tone})`, x + inset, y + i * stepH, w - inset * 2, stepH);
+      box(`rgb(${tone.map((v) => v + 18)})`, x + inset, y + (i + 1) * stepH - 1, w - inset * 2, 1);
+    }
+    box('rgba(0,0,0,0.28)', x, y, 2, h);
+    // Uniesiona klapa z zawiasami i uchwytem
+    planks(y - 11, 11);
+    box('#4a3828', x + 1, y - 1, w - 2, 1);
+    box('#6b6a62', x + 4, y - 3, 3, 3);
+    box('#6b6a62', x + w - 7, y - 3, 3, 3);
+    box('#a5a294', x + w / 2 - 2, y - 9, 4, 1);
+    return;
+  }
+  // Zejście z poddasza: rama w podłodze i wystające końce drabiny
   box('#33281e', x, y, w, h);
   if (blocked) {
     box('#524030', x + 1, y + 1, w - 2, h - 2);
@@ -1297,11 +1336,12 @@ export function drawFloorLink(ctx, link) {
     box('#3b3833', x + Math.floor(w / 2) - 2, y + Math.floor(h / 2) - 2, 4, 4);
     return;
   }
-  box('#0f0c09', x + 1, y + 1, w - 2, h - 2);
-  box('#7a6248', x + 5, y + 3, 1, h - 4);
-  box('#7a6248', x + w - 7, y + 3, 1, h - 4);
-  for (let py = y + 5; py < y + h - 2; py += 3) box('#96795a', x + 6, py, w - 13, 1);
-  // Klapa odchylona do tyłu
-  box('#6d5943', x, y - 3, w, 3);
-  box('#846d53', x, y - 3, w, 1);
+  box('#8d7354', x - 1, y - 1, w + 2, 1);
+  box('#2a221a', x + 1, y + 1, w - 2, h - 2);
+  box('#40352a', x + 2, y + 5, w - 4, h - 6); // podłoga pokoju niżej
+  for (let py = y + 3; py < y + h - 1; py += 3) box('#96795a', x + 6, py, w - 12, 1);
+  for (const px of [x + 5, x + w - 7]) {
+    box('#8a7052', px, y - 5, 2, h + 3);
+    box('#a98c69', px, y - 5, 1, h + 3);
+  }
 }

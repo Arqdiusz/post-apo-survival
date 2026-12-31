@@ -46,6 +46,10 @@ const PLANK_HEIGHT = 6;
 const TILE_SIZE = 8;
 const VALIDATOR_PLAYER_R = 1.5;
 const FURNITURE_SEARCH_RANGE = 15;
+const LINK_RANGE = 12;         // zasięg schodów, drabin i włazów
+const LINK_PRIORITY = 5;       // o tyle bliższy mebel nie odbiera jeszcze pierwszeństwa przejściu
+const LINK_TAP_PAD = 8;
+const FURNITURE_TAP_PAD = 2;
 const ROOM_DIM_ALPHA = 0.48;
 const ROOM_LIGHT_LERP = 0.14;
 const AMBIENT_DARK = { '-1': 0.26, 2: 0.12 }; // piwnica i poddasze są ciemniejsze od parteru
@@ -273,6 +277,23 @@ function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, s
     searched: searchable ? searchedSet.has(id) : false,
     loot
   };
+}
+
+/** Tyle schowków na kondygnacji zostało nieruszonych; resztę dawno ktoś opróżnił. */
+const UNTOUCHED_SHARE = 0.3;
+const MIN_UNTOUCHED = 2;
+
+/**
+ * Domy splądrowano przed przyjściem rodziny: większość mebli od razu stoi otwarta i pusta,
+ * przeszukać można tylko kilka pominiętych.
+ */
+function ransackFurniture(furniture, locationId, worldSeed) {
+  const order = furniture
+    .filter((f) => f.searchable)
+    .map((f) => ({ f, roll: hashLocationSeed(`${locationId}:${f.id}:untouched`, worldSeed) }))
+    .sort((a, b) => a.roll - b.roll);
+  const keep = Math.max(MIN_UNTOUCHED, Math.round(order.length * UNTOUCHED_SHARE));
+  for (const { f } of order.slice(keep)) Object.assign(f, { searchable: false, ransacked: true, searched: false, loot: null });
 }
 
 /** Wyznacza subtelną paletę akcentów wnętrza (dywany, obicia, zasłony, narzuty, plakaty). */
@@ -642,8 +663,8 @@ function assembleFloor(record, plan, { variantId, variant, theme }) {
 }
 
 const LEVEL_NAMES = { 1: 'upper', 2: 'attic', '-1': 'cellar' };
-const LINK_TO_LEVEL = { 1: 'stairs_up', 2: 'ladder_up', '-1': 'hatch_down' };
-const LINK_TO_GROUND = { 1: 'stairs_down', 2: 'hatch_down', '-1': 'ladder_up' };
+const LINK_TO_LEVEL = { 1: 'stairs_up', 2: 'ladder_up', '-1': 'cellar_hatch' };
+const LINK_TO_GROUND = { 1: 'stairs_down', 2: 'hatch_down', '-1': 'stairs_up' };
 
 /** Kondygnacje z generatora: kształt wynika z bryły domu na mapie, układ z seeda lokacji. */
 function buildGeneratedFloors(record, worldSeed, building) {
@@ -668,6 +689,10 @@ function buildGeneratedFloors(record, worldSeed, building) {
   };
 
   const levels = (building && building.levels) || {};
+  const openFloors = (floors) => {
+    for (const floor of Object.values(floors)) ransackFurniture(floor.furniture, record.locationId, worldSeed);
+    return floors;
+  };
   const present = [1, 2, -1].filter((level) => levels[LEVEL_NAMES[level]]);
   const isOpen = (level) => levels[LEVEL_NAMES[level]] === 'open';
   const ground = getInteriorShape(building);
@@ -681,7 +706,7 @@ function buildGeneratedFloors(record, worldSeed, building) {
     if (floor) floors[level] = floor;
     else link.blocked = true;
   }
-  return floors;
+  return openFloors(floors);
 }
 
 /**
@@ -892,11 +917,11 @@ const LINK_LABELS = {
 export const BLOCKED_LINK_TEXT = {
   '1': 'Schody na piętro runęły. Tędy nie wejdziecie.',
   '2': 'Klapa na poddasze jest zabita deskami. Gołymi rękami jej nie ruszycie.',
-  '-1': 'Właz do piwnicy zapiekł się na rdzy. Gołymi rękami nie puści.'
+  '-1': 'Właz do piwnicy jest zamknięty na kłódkę i sztaby. Bez łomu i siły nikt go nie ruszył.'
 };
 
 /** Zwraca przejście na inną kondygnację w zasięgu ręki i jego odległość. */
-function getNearestLink(floor, px, py, maxDist = 11) {
+function getNearestLink(floor, px, py, maxDist = LINK_RANGE) {
   let best = null;
   for (const link of floor.links || []) {
     const dx = px - Math.max(link.x, Math.min(px, link.x + link.w));
@@ -917,6 +942,32 @@ export function switchInteriorFloor(interior, to) {
   return floor.arrivals[from] || floor.spawn;
 }
 
+/**
+ * Obiekt pod palcem: przejście (z zapasem, bo jest ważniejsze) albo mebel do przeszukania.
+ * Zwraca gotową akcję, miejsce, do którego trzeba podejść, i sprawdzenie zasięgu.
+ */
+export function getInteriorTapTarget(interior, x, y) {
+  const floor = getActiveFloor(interior);
+  if (!floor) return null;
+  const distTo = (o, px, py) => Math.hypot(px - Math.max(o.x, Math.min(px, o.x + o.w)), py - Math.max(o.y, Math.min(py, o.y + o.h)));
+  const make = (o, trigger, range) => ({
+    trigger,
+    x: o.x + o.w / 2,
+    y: o.y + o.h + 6,
+    inReach: (px, py) => distTo(o, px, py) <= range
+  });
+  let link = null;
+  for (const l of floor.links || []) {
+    // Drabina i uniesiona klapa wystają ponad swój obrys
+    const rise = l.kind === 'ladder_up' ? 22 : l.kind === 'cellar_hatch' ? 11 : 0;
+    const dist = distTo({ x: l.x, y: l.y - rise, w: l.w, h: l.h + rise }, x, y);
+    if (dist <= LINK_TAP_PAD && (!link || dist < link.dist)) link = { l, dist };
+  }
+  const item = floor.furniture.find((f) => f.searchable && !f.searched && distTo(f, x, y) <= FURNITURE_TAP_PAD);
+  if (link && !(item && link.dist > 0)) return make(link.l, { action: 'floor', link: link.l }, LINK_RANGE);
+  return item ? make(item, { action: 'search', furniture: item }, FURNITURE_SEARCH_RANGE) : null;
+}
+
 /** Zwraca aktywną interakcję we wnętrzu (priorytet 1: wyjście, priorytet 2: najbliższy nieprzeszukany mebel). */
 export function getInteriorInteractionTrigger(interior, px, py) {
   const exitTrigger = getInteriorExitTrigger(interior, px, py);
@@ -929,7 +980,7 @@ export function getInteriorInteractionTrigger(interior, px, py) {
     const itemDist = item
       ? Math.hypot(px - Math.max(item.x, Math.min(px, item.x + item.w)), py - Math.max(item.y, Math.min(py, item.y + item.h)))
       : Infinity;
-    if (near.dist <= itemDist) {
+    if (near.dist <= itemDist + LINK_PRIORITY) {
       const { link } = near;
       return { action: 'floor', link, label: `[E] ${LINK_LABELS[link.to][link.blocked ? 1 : 0]}` };
     }

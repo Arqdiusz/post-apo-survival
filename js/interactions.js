@@ -377,7 +377,7 @@ export function createInteractionController(ctx) {
           prologFlags.firstHouse = true;
           queueDialogue(dialogueState, {
             speakerRole: 'child',
-            text: 'Ktoś tu dawno nie mieszkał… Szafki przeszukasz [E], a w [Tab] / Plecak jest Kronika, gotowanie i stan rodziny.',
+            text: 'Wszystko pootwierane… Może ktoś coś pominął. Zamknięte szafki sprawdzisz [E], a przenocować można w [Tab] / Plecak.',
             duration: 5.5
           });
         }

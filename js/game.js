@@ -8,7 +8,7 @@ import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuil
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
-import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
+import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue } from './dialogue.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
@@ -29,7 +29,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.11';
+  const GAME_VERSION = 'v0.5.12';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -188,7 +188,7 @@ import { createInteractionController } from './interactions.js';
   const badDream = createBadDreamState();
   const NAV_MAX_NODES = 14000;
   const NAV_MAX_RETRIES = 2;
-  const navPath = { goal: null, retries: 0, waypoints: [], space: 'exterior', stuckTimer: 0, lastX: family[0].x, lastY: family[0].y };
+  const navPath = { pending: null, goal: null, retries: 0, waypoints: [], space: 'exterior', stuckTimer: 0, lastX: family[0].x, lastY: family[0].y };
   /** Wyznacza drogę do celu z omijaniem przeszkód. Zwraca `false`, gdy nie da się nawet zbliżyć. */
   function startNavTo(x, y) {
     const inside = locationState.mode === 'interior';
@@ -223,9 +223,17 @@ import { createInteractionController } from './interactions.js';
     input.setMoveTarget(end.x, end.y, locationState.mode);
     return true;
   }
+  /** Po dojściu wykonuje to, w co stuknął gracz (schody, właz, szafka). */
+  function finishNav() {
+    const target = navPath.pending;
+    clearNavPath();
+    input.clearMoveTarget();
+    if (target && target.inReach(family[0].x, family[0].y)) startEntryTransition(target.trigger);
+  }
   function clearNavPath() {
     navPath.waypoints = [];
     navPath.goal = null;
+    navPath.pending = null;
     navPath.stuckTimer = 0;
   }
   function getTreeKey(t) {
@@ -954,7 +962,9 @@ import { createInteractionController } from './interactions.js';
     }
     let { mx, my, usingTarget } = input.computeMoveVector(family[0].x, family[0].y, locationState.mode);
     if (!usingTarget) {
-      clearNavPath();
+      // Bez celu: albo właśnie doszli (sterowanie gasi cel tuż przed metą), albo gracz przejął ruch
+      if (navPath.pending && mx === 0 && my === 0) finishNav();
+      else clearNavPath();
     } else if (navPath.waypoints.length > 0 && navPath.space === locationState.mode) {
       while (navPath.waypoints.length > 0) {
         const wp = navPath.waypoints[0];
@@ -966,8 +976,7 @@ import { createInteractionController } from './interactions.js';
         }
       }
       if (navPath.waypoints.length === 0) {
-        clearNavPath();
-        input.clearMoveTarget();
+        finishNav();
         mx = 0;
         my = 0;
         usingTarget = false;
@@ -1006,8 +1015,7 @@ import { createInteractionController } from './interactions.js';
           // Coś stoi na drodze: poszukaj nowej, zamiast napierać
           const goal = navPath.goal;
           if (!goal || navPath.retries >= NAV_MAX_RETRIES || !startNavTo(goal.x, goal.y)) {
-            clearNavPath();
-            input.clearMoveTarget();
+            finishNav();
           }
           navPath.retries++;
         }
@@ -1334,11 +1342,23 @@ import { createInteractionController } from './interactions.js';
         targetX = sx * cosNeg - sy * sinNeg + originX;
         targetY = sx * sinNeg + sy * cosNeg + originY;
       }
+      const tapped = locationState.mode === 'interior' && getInteriorTapTarget(locationState.activeInterior, targetX, targetY);
+      if (tapped) {
+        // Jedno stuknięcie: podejdź i od razu wejdź albo przeszukaj
+        if (tapped.inReach(family[0].x, family[0].y)) {
+          startEntryTransition(tapped.trigger);
+          return;
+        }
+        navPath.retries = 0;
+        navPath.pending = startNavTo(tapped.x, tapped.y) ? tapped : null;
+        return;
+      }
       if (interactions.hitTestActiveTrigger(targetX, targetY)) {
         startEntryTransition(entryState.activeTrigger);
         return;
       }
       navPath.retries = 0;
+      navPath.pending = null;
       startNavTo(targetX, targetY);
     },
     onMobileModeChange() {

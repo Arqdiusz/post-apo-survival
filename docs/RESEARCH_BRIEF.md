@@ -60,9 +60,9 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/VISIBILITY_CARRY_SPEC.md` — wagi i udźwig, latarka, pochodnia, widoczność.
 - `docs/WORLD_GEN_SPEC.md` — drogi, pola, lasy, rozmieszczanie POI.
 - `docs/ENCOUNTERS_TURN_SPEC.md` — turowe spotkania i „Zły sen”.
+- `docs/VERTICAL_ACCESS_SPEC.md` — piętra, poddasza, piwnice, łom, ciasne przejścia dla Dziecka.
 - `docs/WORLD_V2_ROADMAP.md` §4.2 — co z tych raportów już działa, a co zostało.
 
 ## 7. Najbliższe wartościowe tematy do researchu
 
-- **Kondygnacje i trudne wejścia (`VERTICAL_ACCESS_SPEC.md`):** piętra, poddasza, piwnice, łom, ciasne przejścia dla Dziecka.
 - **Audio i soundscape bez ciężkich plików (`AUDIO_SPEC.md`):** Web Audio API — proceduralny wiatr, deszcz, cisza przed frontem, kroki i skrzypienie podłogi we wnętrzach.

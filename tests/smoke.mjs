@@ -771,12 +771,13 @@ runTest('W2.4: każdy przeszukiwalny obiekt ma wygląd po przeszukaniu, a zebran
       assert.ok(after > 0, `Brak śladu po drewnie: ${p.id}`);
       if (collider) assert.equal(collider.clearedBy, p.id);
     } else {
-      assert.ok(after > before, `Brak wyglądu po przeszukaniu: ${p.kind}/${p.poiType}`);
+      // Traktor i maszyny celowo bez śladu (decyzja Arka)
+      if (!['tractor', 'machinery'].includes(p.kind)) assert.ok(after > before, `Brak wyglądu po przeszukaniu: ${p.kind}/${p.poiType}`);
       if (collider) assert.equal(collider.clearedBy, undefined);
     }
   }
   for (const k of ['wreck', 'container', 'crate_pile', 'shed', 'woodpile', 'fallen_log', 'tractor']) assert.ok(kinds.has(k), `Nie sprawdzono: ${k}`);
-  for (const b of createRanchBuildings(0, 0, 0).filter((x) => x.id === 'ranch_tool_shed' || x.kind === 'silo')) {
+  for (const b of createRanchBuildings(0, 0, 0).filter((x) => x.id === 'ranch_tool_shed')) {
     assert.ok(countFills((c) => drawSearchedBuilding(c, b)) > 0, b.id);
   }
 });
@@ -824,6 +825,11 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
     }
     layouts.add(layoutOf(floor));
     roomCounts.add(floor.rooms.length);
+
+    // Dom splądrowany: większość schowków otwarta i pusta, kilka pominiętych
+    const left = floor.furniture.filter((f) => f.searchable).length;
+    const gone = floor.furniture.filter((f) => f.ransacked).length;
+    assert.ok(left >= 1 && (left <= 2 || left < gone), `Dom ${i}: nieruszone ${left}, puste ${gone}`);
 
     // Drzwi na mapie: da się stanąć w strefie wejścia
     const stand = { x: shape.door.offsetX, y: shape.d / 2 + 6 };

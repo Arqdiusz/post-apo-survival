@@ -464,7 +464,7 @@ const EMPTY_FLAVORS = {
   ],
   kitchen_fridge: [
     'puste półki i zapach stęchlizny.',
-    'ktoś wyczyścił lodówkę dawno temu.'
+    'pusta puszka i zaschnięta plama na dnie.'
   ],
   kitchen_stove: [
     'tylko przypalona blacha i puste garnki.',
@@ -528,7 +528,7 @@ const EMPTY_FLAVORS = {
   ],
   default: [
     'nic przydatnego, sam kurz.',
-    'pusto — ktoś już tu zaglądał.'
+    'tylko stare papiery i pajęczyny.'
   ]
 };
 

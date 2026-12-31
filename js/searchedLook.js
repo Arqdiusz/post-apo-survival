@@ -68,16 +68,7 @@ const LOOKS = {
     [WOOD_LEAF_DARK, 4, 9, 7, 4],
     [WOOD_LEAF, 4, 9, 7, 2]
   ],
-  tractor: [
-    [DIM, -6, -5, 12, 10],
-    [INSIDE, 0, -2, 4, 4],
-    [METAL_LEAF, 0, -4, 4, 1]
-  ],
-  machinery: [
-    [DIM, -7, -4, 14, 7],
-    [INSIDE, -4, -2, 6, 3],
-    [METAL_LEAF, -4, 4, 6, 1]
-  ],
+  // Traktor, maszyny i silos celowo bez śladu: czarny otwór na małej bryle wyglądał jak błąd
   // Zebrane szczapy: kora, trociny i dwa patyki na ziemi
   woodpile: [
     ['rgba(38,29,20,0.42)', -6, -2, 12, 5],
@@ -128,14 +119,9 @@ export function drawSearchedProp(c, prop) {
   if (look) drawLook(c, look, prop.x, prop.y, prop.angle);
 }
 
-/** Dorysowuje ślad przeszukania na budynku bez wnętrza (wiata, silos na ranczu). */
+/** Dorysowuje ślad przeszukania na budynku bez wnętrza (wiata). */
 export function drawSearchedBuilding(c, b) {
-  if (b.kind === 'silo') {
-    // Otwarty właz u podstawy
-    drawLook(c, [[INSIDE_EDGE, -4, -2, 8, 8], [INSIDE, -3, -1, 6, 7], [METAL_LEAF_DARK, 4, 0, 5, 6], [METAL_LEAF, 4, 0, 5, 2]], b.x, b.y, 0);
-    return;
-  }
-  if (!b.door) return;
+  if (b.kind === 'silo' || !b.door) return;
   const hd = Math.floor(b.d / 2);
   const dx = Math.round(b.door.offsetX - b.door.w / 2);
   const dy = hd - b.door.h;
