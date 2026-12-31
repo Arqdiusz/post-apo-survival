@@ -4,6 +4,8 @@
 // Kolejność: podział na pokoje -> role pokoi -> drzwi -> okna -> meble.
 // Generator tworzy kilka propozycji i bierze najlepszą: sypialnie i łazienka nieprzejściowe, komplet podstawowych mebli.
 
+import { ENAMEL_KINDS, FURNITURE_FINISHES, FURNITURE_STYLES } from './furniture.js';
+
 const WALL = 4;
 const FACE = 4;            // niski front ściany działowej na północy pokoju
 const DOOR = 20;
@@ -18,6 +20,8 @@ const SCALE_Y = 6.7;
 
 /** `loot` wskazuje tabelę łupów mebla, a `pass` mówi, jak źle jest przechodzić przez ten pokój. */
 const ROLES = {
+  attic:          { name: 'Poddasze',           floor: 'wood',     wall: 'attic',   pass: 1 },
+  cellar:         { name: 'Piwnica',            floor: 'concrete', wall: 'stone',   pass: 1 },
   hall:           { name: 'Hall',               floor: 'wood',     wall: 'plaster', pass: 0 },
   salon:          { name: 'Salon',              floor: 'wood',     wall: 'plaster', pass: 1 },
   cabin:          { name: 'Izba',               floor: 'wood',     wall: 'plaster', pass: 1 },
@@ -32,6 +36,20 @@ const ROLES = {
 // [klucz, rodzaj rysunku, nazwa, szer., głęb., front, do przeszukania, miejsce]
 // Miejsce: N = pod północną ścianą, S = przy południowej, E = przy bocznej, C = na środku.
 const FURNITURE = {
+  attic: [
+    ['attic_trunk', 'trunk', 'Stary kufer', 24, 13, 6, true, 'N'],
+    ['attic_boxes', 'crate', 'Pudła', 18, 14, 7, true, 'N'],
+    ['attic_wardrobe', 'wardrobe', 'Zapomniana szafa', 32, 16, 7, true, 'N'],
+    ['attic_covered', 'covered', 'Mebel pod prześcieradłem', 28, 17, 6, true, 'S'],
+    ['attic_armchair', 'armchair', 'Fotel', 15, 15, 5, false, 'E']
+  ],
+  cellar: [
+    ['cellar_jars', 'bookshelf', 'Półka ze słoikami', 26, 14, 6, true, 'N'],
+    ['cellar_bench', 'workbench', 'Warsztat', 34, 15, 7, true, 'N'],
+    ['cellar_boiler', 'boiler', 'Stary piec', 17, 18, 7, false, 'N'],
+    ['cellar_crates', 'crate', 'Skrzynie', 18, 14, 7, true, 'S'],
+    ['cellar_barrel', 'barrel', 'Beczka', 12, 13, 6, true, 'E']
+  ],
   hall: [
     ['hall_dresser', 'dresser', 'Komoda', 28, 15, 7, true, 'N']
   ],
@@ -100,6 +118,9 @@ const ESSENTIAL = {
 };
 const FURNISH_TRIES = 8;
 
+/** O ile piksel mebel może być węższy lub szerszy od podstawowego wymiaru. */
+const WIDTH_RANGE = { wall_unit: [-10, 4], sofa: [-8, 2], wardrobe: [-8, 2], dresser: [-6, 2], cupboard: [-4, 6], bookshelf: [-4, 6], oilcloth_table: [-6, 2], coffee_table: [-4, 2] };
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const overlaps = (a, b, gap = 0) =>
   a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
@@ -121,6 +142,17 @@ export function getInteriorShape(building) {
     .map((win) => toX(win.offsetX) - 11)
     .filter((x) => x > 6 && x + 22 < w - 6 && (x + 26 < doorX || x > doorX + ENTRY_W + 4));
   return { w, h, doorX, annexCut, southWindows };
+}
+
+/** Kształt pozostałych kondygnacji: 1 = piętro, 2 = poddasze, -1 = piwnica. `anchorX` to oś zejścia z parteru. */
+export function getLevelShape(ground, level, anchorX) {
+  const base = { annexCut: null, southWindows: [], level };
+  if (level === 1) {
+    const w = clamp(ground.w - (ground.annexCut ? 60 : 0), 176, 340);
+    return { ...base, w, h: ground.h, doorX: clamp(anchorX, 24, w - ENTRY_W - 24), southWindows: ground.southWindows.filter((x) => x + 26 < w) };
+  }
+  const w = clamp(Math.round((ground.w * (level === 2 ? 0.72 : 0.62)) / 4) * 4, 136, 232);
+  return { ...base, w, h: level === 2 ? 116 : 112, doorX: clamp(anchorX - Math.round((ground.w - w) / 2), 24, w - ENTRY_W - 24) };
 }
 
 /** Dzieli ściany na odcinki z przerwami na drzwi. */
@@ -210,7 +242,9 @@ function divideHouse(shape, rnd) {
   }
 
   const area = (shape.w - 8) * (shape.h - 8);
-  const target = clamp(Math.round(area / 9400 + (rnd() - 0.4) * 2.4), 2, 9);
+  const target = shape.level === 2 || shape.level === -1
+    ? 1 + (shape.w > 150 && rnd() < 0.5 ? 1 : 0)
+    : clamp(Math.round(area / 9400 + (rnd() - 0.4) * 2.4), 2, 9);
   for (let guard = 0; rooms.length < target && guard < 14; guard++) {
     // Zwykle dzielimy największy pokój; czasem inny, żeby plany się nie powtarzały
     const order = rooms.filter((r) => r !== hall).sort((a, b) => b.w * b.h - a.w * a.h);
@@ -222,6 +256,7 @@ function divideHouse(shape, rnd) {
   const entry = rooms.find((r) => isMain(r) && r.y + r.h >= shape.h - WALL);
   if (!entry) return null;
   for (const r of rooms) {
+    r.level = shape.level || 0;
     r.isTop = r.y === WALL;
     r.northFaceH = r.isTop ? 0 : FACE;
   }
@@ -250,18 +285,26 @@ function findConnections(rooms) {
   return links;
 }
 
-function assignRoles(plan, rnd) {
+function assignRoles(plan, rnd, shape) {
   const { rooms, entry, hall } = plan;
+  if (shape.level === 2 || shape.level === -1) {
+    for (const r of rooms) r.role = shape.level === 2 ? 'attic' : 'cellar';
+    nameRooms(rooms);
+    return;
+  }
   const others = rooms.filter((r) => r !== entry).sort((a, b) => a.w * a.h - b.w * b.h);
-  entry.role = entry === hall || (others.length >= 4 && entry.w * entry.h < 5600) ? 'hall' : others.length <= 2 ? 'cabin' : 'salon';
+  entry.role = shape.level === 1 || entry === hall || (others.length >= 4 && entry.w * entry.h < 5600) ? 'hall' : others.length <= 2 ? 'cabin' : 'salon';
 
   const wanted = [];
-  if (entry.role === 'hall') wanted.push('salon');
-  if (entry.role !== 'cabin') wanted.push('kitchen');
-  wanted.push('master_bedroom');
+  if (shape.level !== 1) {
+    if (entry.role === 'hall') wanted.push('salon');
+    if (entry.role !== 'cabin') wanted.push('kitchen');
+  }
+  // W domu z dostępnym piętrem sypialnie są na górze
+  if (!shape.bedroomsUpstairs) wanted.push('master_bedroom');
   if (others.length > wanted.length) wanted.push(entry.role === 'cabin' && rnd() < 0.6 ? 'child_room' : 'bathroom'); // w chatce wychodek bywał na dworze
-  const extras = ['child_room', 'pantry', 'study', 'child_room'];
-  if (rnd() < 0.35) extras.splice(0, 2, 'pantry', 'child_room');
+  const extras = shape.level === 1 ? ['child_room', 'study', 'child_room', 'study'] : shape.bedroomsUpstairs ? ['pantry', 'study', 'study', 'pantry'] : ['child_room', 'pantry', 'study', 'child_room'];
+  if (rnd() < 0.35) extras.splice(0, 2, extras[1], extras[0]);
   if (rnd() < 0.3) extras.splice(1, 2, extras[2], extras[1]);
   while (wanted.length < others.length) wanted.push(extras.shift() || 'study');
   wanted.length = others.length;
@@ -275,6 +318,10 @@ function assignRoles(plan, rnd) {
   }
   for (const room of others) room.role = wanted.splice(Math.floor(rnd() * wanted.length), 1)[0];
 
+  nameRooms(rooms);
+}
+
+function nameRooms(rooms) {
   const used = {};
   for (const r of rooms) {
     used[r.role] = (used[r.role] || 0) + 1;
@@ -326,13 +373,14 @@ function connectRooms(plan, rnd) {
   return { doors, penalty };
 }
 
-function placeWindowsAndDecor(rooms, rnd) {
+function placeWindowsAndDecor(rooms, rnd, ladders) {
+  const besideLadder = (item) => !ladders.some((l) => item.x < l.x + l.w + 4 && item.x + item.w > l.x - 4);
   const windows = [];
   const wallDecors = [];
   for (const r of rooms) {
-    if (!r.isTop) continue;
+    if (!r.isTop || r.role === 'cellar') continue;
     const bath = r.role === 'bathroom';
-    const small = bath || r.w < 70;
+    const small = bath || r.role === 'attic' || r.w < 70;
     const count = r.w >= 140 ? 2 : 1;
     const slot = r.w / count;
     const taken = [];
@@ -343,6 +391,7 @@ function placeWindowsAndDecor(rooms, rnd) {
       windows.push(win);
       taken.push(win);
     }
+    if (r.role === 'attic') continue;
     const kind = bath ? 'mirror' : r.role === 'child_room' ? 'poster' : r.wallStyle === 'kitchen' ? 'kitchen_cabinet' : 'picture';
     const [w, h, y] = { mirror: [14, 12, -14], poster: [20, 12, -14], kitchen_cabinet: [22, 11, -15], picture: [18, 12, -14] }[kind];
     const copies = kind === 'kitchen_cabinet' ? 2 : 1;
@@ -354,7 +403,7 @@ function placeWindowsAndDecor(rooms, rnd) {
       i++;
     }
   }
-  return { windows, wallDecors };
+  return { windows: windows.filter(besideLadder), wallDecors: wallDecors.filter(besideLadder) };
 }
 
 /** Miejsca, które muszą zostać puste: przejścia przy drzwiach i wejście do domu. */
@@ -364,8 +413,55 @@ function getClearZones(doors, shape) {
       ? { x: d.x - 13, y: d.y - 1, w: WALL + 26, h: d.h + 2 }
       : { x: d.x - 1, y: d.y - 13, w: d.w + 2, h: WALL + FACE + 26 }
   );
-  zones.push({ x: shape.doorX - 6, y: shape.h - WALL - 32, w: ENTRY_W + 12, h: 32 });
+  if (!shape.level) zones.push({ x: shape.doorX - 6, y: shape.h - WALL - 32, w: ENTRY_W + 12, h: 32 });
   return zones;
+}
+
+/** Wymiary przejść między kondygnacjami. `flat` = właz w podłodze, po którym da się chodzić. */
+const LINK_KINDS = {
+  stairs_up:   { w: 22, h: 30, flat: false },
+  stairs_down: { w: 24, h: 28, flat: false },
+  ladder_up:   { w: 12, h: 11, flat: false },
+  hatch_down:  { w: 20, h: 15, flat: true }
+};
+
+/** Wstawia schody, drabiny i włazy, zanim pokój dostanie meble. Zwraca `false`, gdy któregoś nie da się zmieścić. */
+function placeLinks(plan, wanted, zones, shape, rnd) {
+  plan.links = [];
+  const order = ['hall', 'salon', 'cabin', 'kitchen', 'pantry', 'attic', 'cellar', 'study'];
+  for (const link of wanted) {
+    const { w, h, flat } = LINK_KINDS[link.kind];
+    // Drabina stoi pod wysoką północną ścianą, żeby nie zasłaniać innego pokoju
+    const isLadder = link.kind === 'ladder_up';
+    const rank = (r) => (order.includes(r.role) ? order.indexOf(r.role) : order.length);
+    const rooms = plan.rooms
+      .filter((r) => (isLadder ? r.isTop : shape.level ? r === plan.entry : order.includes(r.role)))
+      .sort((a, b) => rank(a) - rank(b));
+    // Właz do piwnicy najchętniej w kuchni lub spiżarni
+    if (flat && !shape.level) rooms.sort((a, b) => (b.wallStyle === 'kitchen') - (a.wallStyle === 'kitchen'));
+    let best = null;
+    for (const room of rooms) {
+      const top = room.y + room.northFaceH;
+      const bottom = room.y + room.h;
+      const right = room.x + room.w;
+      const spots = [];
+      for (let x = room.x + 3; x + w <= right - 3; x += 2) spots.push([x, top + 1]);
+      if (!isLadder) for (let y = top + 5; y + h + 18 <= bottom; y += 3) spots.push([room.x + 2, y], [right - w - 2, y]);
+      const preferX = shape.level ? shape.doorX : room.x + rnd() * (room.w - w);
+      for (const [x, y] of spots) {
+        const box = { x, y, w, h };
+        const front = { x: x - 1, y: y + h, w: w + 2, h: 17 };
+        if (front.y + front.h > bottom || zones.some((z) => overlaps(box, z) || (!flat && overlaps(front, z) && z.solid))) continue;
+        const d = Math.abs(x - preferX);
+        if (!best || d < best.d) best = { box, front, d, room };
+      }
+      if (best) break;
+    }
+    if (!best) return false;
+    plan.links.push({ ...link, ...best.box, flat, id: `link_${link.to}`, roomId: best.room.id, sortY: best.box.y + h });
+    zones.push({ ...best.box, x: best.box.x - 2, w: w + 4, solid: true }, best.front);
+  }
+  return true;
 }
 
 function furnishRoom(room, zones, rnd, out) {
@@ -384,6 +480,13 @@ function furnishRoom(room, zones, rnd, out) {
   return best.missing;
 }
 
+/** Komplet w pokoju ma zwykle jedno wykończenie; pojedyncze meble bywają z innej bajki. */
+function pickFinish(room, kind, rnd) {
+  const slot = ENAMEL_KINDS.has(kind) ? 'enamelFinish' : 'woodFinish';
+  if (room[slot] === undefined) room[slot] = Math.floor(rnd() * FURNITURE_FINISHES);
+  return slot === 'woodFinish' && rnd() < 0.25 ? Math.floor(rnd() * FURNITURE_FINISHES) : room[slot];
+}
+
 function placeFurniture(room, zones, rnd, out) {
   const top = room.y + room.northFaceH;
   const bottom = room.y + room.h;
@@ -392,14 +495,20 @@ function placeFurniture(room, zones, rnd, out) {
   const free = (box, gap) => !zones.some((z) => overlaps(box, z)) && !placed.some((p) => overlaps(box, p, gap));
   const put = (item, x, y) => {
     const [key, kind, label, w, h, faceH, searchable] = item;
-    const suffix = room.id.slice(room.role.length);
-    const f = { id: `${key}${suffix}`, lootKey: key, roomId: room.id, role: room.role, kind, label, x, y, w, h, faceH, searchable };
+    const suffix = room.id.slice(room.role.length) + (room.level ? `@${room.level}` : '');
+    const f = { id: `${key}${suffix}`, lootKey: key, roomId: room.id, role: room.role, kind, label, x, y, w, h, faceH, searchable, finish: pickFinish(room, kind, rnd), style: key === 'cellar_jars' ? 1 : Math.floor(rnd() * FURNITURE_STYLES) };
     placed.push(f);
     out.furniture.push(f);
     return f;
   };
 
-  const items = FURNITURE[room.role];
+  const items = FURNITURE[room.role].filter((i) => i[1] !== 'boiler' || room.id === 'cellar').map((item) => {
+    const range = WIDTH_RANGE[item[1]];
+    if (!range) return item;
+    const sized = [...item];
+    sized[3] += range[0] + Math.floor(rnd() * ((range[1] - range[0]) / 2 + 1)) * 2;
+    return sized;
+  });
   const inOrder = (place) => items.filter((i) => i[7] === place);
 
   // Północna ściana: losowa kolejność i odstępy, meble stoją w rzędzie
@@ -483,12 +592,12 @@ function placeFurniture(room, zones, rnd, out) {
     const w = Math.min(38, room.w - 34);
     out.floorProps.push({ kind: rug, x: Math.round(room.x + (room.w - w) / 2 - rnd() * 8), y: Math.round(top + (bottom - top) * 0.5), w, h: 22 });
   }
-  if (room.role === 'kitchen' && rnd() < 0.5) {
-    const box = scan(Math.max(1, room.w - 32), (i) => ({ x: room.x + 6 + i, y: bottom - 20, w: 20, h: 15 }), 3);
-    if (box) out.floorProps.push({ kind: 'cellar_hatch', ...box });
-  }
   if (room.role === 'hall' && room.w < 80 && room.h > 84) {
-    out.floorProps.push({ kind: 'hall_runner', x: Math.round(room.x + room.w / 2 - 9), y: top + 14, w: 18, h: bottom - top - 40 });
+if (rnd() < 0.65) {
+      // Chodnik nie sięga ani drzwi wejściowych, ani końca korytarza
+      const len = Math.round((bottom - top - 44) * (0.45 + rnd() * 0.4));
+      out.floorProps.push({ kind: 'hall_runner', x: Math.round(room.x + room.w / 2 - 7 + (rnd() - 0.5) * 4), y: top + 10 + Math.floor(rnd() * (bottom - top - 44 - len)), w: 14, h: len, style: Math.floor(rnd() * 3) });
+    }
   }
 }
 
@@ -496,14 +605,14 @@ function placeFurniture(room, zones, rnd, out) {
  * Buduje plan parteru. `accept(plan)` to końcowy sprawdzian przechodniości z interiors.js.
  * Zwraca `null` tylko wtedy, gdy żadna propozycja nie przeszła (wtedy dom dostaje stały układ).
  */
-export function generateInteriorPlan(shape, createRandom, accept) {
+export function generateInteriorPlan(shape, createRandom, accept, wantedLinks = []) {
   const proposals = [];
   let good = 0;
   for (let n = 0; n < PROPOSALS; n++) {
     const rnd = createRandom(n);
     const base = divideHouse(shape, rnd);
     if (!base) continue;
-    assignRoles(base, rnd);
+    assignRoles(base, rnd, shape);
     const links = connectRooms(base, rnd);
     if (!links) continue;
     proposals.push({ base, links, rnd, n });
@@ -515,16 +624,19 @@ export function generateInteriorPlan(shape, createRandom, accept) {
   for (const { base, links, rnd } of proposals) {
     const out = { furniture: [], floorProps: [] };
     const zones = getClearZones(links.doors, shape);
+    if (!placeLinks(base, wantedLinks, zones, shape, rnd)) continue;
     let missing = 0;
     for (const room of base.rooms) missing += furnishRoom(room, zones, rnd, out);
-    out.floorProps.push({ kind: 'doormat', x: shape.doorX, y: shape.h - 14, w: ENTRY_W, h: 8 });
+    if (!shape.level) out.floorProps.push({ kind: 'doormat', x: shape.doorX, y: shape.h - 14, w: ENTRY_W, h: 8 });
+    out.floorProps = out.floorProps.filter((p) => !base.links.some((l) => overlaps(p, l, 1)));
     const plan = {
       ...shape,
       ...out,
-      ...placeWindowsAndDecor(base.rooms, rnd),
+      ...placeWindowsAndDecor(base.rooms, rnd, base.links.filter((l) => l.kind === 'ladder_up')),
       rooms: base.rooms,
       entryRoomId: base.entry.id,
       walls: base.walls,
+      links: base.links,
       doors: links.doors
     };
     const result = accept(plan);

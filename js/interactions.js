@@ -8,6 +8,8 @@ import {
   hashLocationSeed,
   enterInterior,
   exitInterior,
+  switchInteriorFloor,
+  BLOCKED_LINK_TEXT,
   getInteriorInteractionTrigger,
   searchInteriorFurniture,
   INTERIOR_TARGET_ANGLE,
@@ -326,6 +328,24 @@ export function createInteractionController(ctx) {
       return;
     }
 
+    if (trigger.action === 'floor' && trigger.link) {
+      const { link } = trigger;
+      if (link.blocked) {
+        hud.showSearchToast(BLOCKED_LINK_TEXT[link.to]);
+        return;
+      }
+      const interior = locationState.activeInterior;
+      const spot = switchInteriorFloor(interior, link.to);
+      if (!spot) return;
+      interior.switchFade = 1;
+      placeFamilyAt(spot.x, spot.y, 'down', resolveActivePos, [[-6, 4], [6, 4]]);
+      persistGameState();
+      resetAutosaveTimer();
+      entryState.activeTrigger = null;
+      hud.syncEntryPrompt();
+      return;
+    }
+
     if (trigger.action === 'enter' && trigger.building) {
       const house = trigger.building;
       const baseCam = updateCamera(family[0], WORLD_CONFIG);
@@ -379,6 +399,8 @@ export function createInteractionController(ctx) {
       return;
     }
     if (locationState.mode === 'interior') {
+      const interior = locationState.activeInterior;
+      if (interior.switchFade > 0) interior.switchFade = Math.max(0, interior.switchFade - dt / 0.35);
       entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
     } else {
       const extTrigger = getActiveEntryTrigger(
@@ -433,6 +455,11 @@ export function createInteractionController(ctx) {
       const f = trigger.furniture;
       const pad = 8;
       return x >= f.x - pad && x <= f.x + f.w + pad && y >= f.y - pad && y <= f.y + f.h + pad;
+    }
+    if (trigger.action === 'floor' && trigger.link) {
+      const l = trigger.link;
+      const pad = 8;
+      return x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y - pad && y <= l.y + l.h + pad;
     }
     if (trigger.action === 'exit' && locationState.activeInterior && locationState.activeInterior.exitZone) {
       const ez = locationState.activeInterior.exitZone;

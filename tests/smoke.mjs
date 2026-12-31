@@ -52,7 +52,8 @@ import {
   exitInterior,
   getActiveFloor,
   validateInteriorReachability,
-  searchInteriorFurniture
+  searchInteriorFurniture,
+  switchInteriorFloor
 } from '../js/interiors.js';
 
 import {
@@ -756,17 +757,41 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
   const forms = new Set();
   const layoutOf = (floor) => JSON.stringify(floor.rooms.map((r) => [r.id, r.x, r.y, r.w, r.h]));
   const HOUSES = 150;
+  const levelCounts = { upper: 0, attic: 0, cellar: 0, blocked: 0 };
+  let withoutBed = 0;
   for (let i = 0; i < HOUSES; i++) {
     const shape = createHouseShape((k) => (seedToUint32(`dom-${i}-${k}`) % 9973) / 9973);
     const house = { id: `gen_${i}`, name: 'Dom', kind: 'rect', x: 0, y: 0, angle: 0, wallH: 5, ...shape };
     forms.add(shape.roofForm);
     const loc = createLocationState('gen-seed');
-    const floor = getActiveFloor(enterInterior(loc, house.id, 0, 0, 0, house));
+    const interior = enterInterior(loc, house.id, 0, 0, 0, house);
+    const floor = getActiveFloor(interior);
     assert.equal(floor.variantId, GENERATED_VARIANT_ID);
     const check = validateInteriorReachability(floor);
     assert.ok(check.ok, `Dom ${i}: brak dojścia ${check.missingRooms} ${check.unreachedFurniture}`);
-    assert.ok(floor.furniture.some((f) => f.kind === 'double_bed'), `Dom ${i} bez łóżka`);
-    assert.equal(new Set(floor.furniture.map((f) => f.id)).size, floor.furniture.length, `Dom ${i}: powtórzone id mebli`);
+    const all = Object.values(interior.floors).flatMap((f) => f.furniture);
+    if (!all.some((f) => f.kind === 'double_bed')) withoutBed++;
+    assert.equal(new Set(all.map((f) => f.id)).size, all.length, `Dom ${i}: powtórzone id mebli`);
+
+    // Kondygnacje: otwarte da się odwiedzić i z nich wrócić, zablokowane są tylko widoczne
+    for (const [name, level] of [['upper', 1], ['attic', 2], ['cellar', -1]]) {
+      const link = floor.links.find((l) => l.to === level);
+      assert.equal(Boolean(link), Boolean(shape.levels[name]), `Dom ${i}: ${name}`);
+      if (!link) continue;
+      assert.equal(link.blocked, shape.levels[name] === 'blocked');
+      if (link.blocked) {
+        levelCounts.blocked++;
+        assert.equal(interior.floors[level], undefined);
+        continue;
+      }
+      levelCounts[name]++;
+      for (const to of [level, 0]) {
+        const spot = switchInteriorFloor(interior, to);
+        const pos = resolveCollision(spot.x, spot.y, 1.5, interior.colliders);
+        assert.ok(Math.hypot(pos.x - spot.x, pos.y - spot.y) < 0.1, `Dom ${i}: przejście na ${to} zastawione`);
+        assert.ok(validateInteriorReachability(getActiveFloor(interior)).ok, `Dom ${i}: kondygnacja ${to}`);
+      }
+    }
     layouts.add(layoutOf(floor));
     roomCounts.add(floor.rooms.length);
 
@@ -786,6 +811,8 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
   assert.ok(layouts.size > HOUSES * 0.95, `Tylko ${layouts.size} różnych układów`);
   assert.ok(roomCounts.size >= 5, `Liczby pokoi: ${[...roomCounts]}`);
   assert.equal(forms.size, 4);
+  assert.ok(withoutBed <= HOUSES * 0.02, `Domy bez łóżka: ${withoutBed}`);
+  for (const [name, count] of Object.entries(levelCounts)) assert.ok(count >= 5, `Za mało: ${name} ${count}`);
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {

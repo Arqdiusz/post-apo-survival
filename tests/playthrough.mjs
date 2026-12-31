@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, home, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, home, floors, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -120,11 +120,12 @@ function houseEntrance() {
   return [0, 1].map((i) => spots.reduce((sum, s) => sum + s[i], 0) / spots.length);
 }
 
+const ranchHouse = () => createRanchBuildings(...RANCH_ORIGIN, Math.atan2(-0.27, 1)).find((b) => b.id === HOUSE);
+
 /** Miejsce w domu, z którego można przeszukać mebel. */
 function furnitureSpot(worldSeed) {
   const loc = createLocationState(worldSeed);
-  const house = createRanchBuildings(...RANCH_ORIGIN, Math.atan2(-0.27, 1)).find((b) => b.id === HOUSE);
-  enterInterior(loc, HOUSE, 0, 0, 0, house);
+  enterInterior(loc, HOUSE, 0, 0, 0, ranchHouse());
   const floor = getActiveFloor(loc.activeInterior);
   for (const f of floor.furniture.filter((item) => item.searchable)) {
     const x = f.x + f.w / 2;
@@ -186,6 +187,32 @@ const scenarios = {
     const reloaded = await saved(page);
     assert.equal(reloaded.mode, 'interior');
     assert.deepEqual(searched(reloaded), searched(after), 'Przeszukany mebel przetrwał F5');
+    return page;
+  },
+
+  async floors(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    const interior = enterInterior(createLocationState((await saved(page)).worldSeed), HOUSE, 0, 0, 0, ranchHouse());
+    for (const [level, name] of [[2, 'poddasze'], [-1, 'piwnica']]) {
+      const link = interior.floors[0].links.find((l) => l.to === level);
+      await loadModified(page, (s) => {
+        s.mode = 'interior';
+        s.location.activeBuildingId = HOUSE;
+        s.location.floor = 0;
+        s.location.returnPos = { x: houseEntrance()[0], y: houseEntrance()[1] };
+        placeFamily(s, link.x + link.w / 2, link.y + link.h + 6);
+      });
+      await page.keyboard.press('e');
+      await page.waitForTimeout(600);
+      assert.equal((await saved(page)).location.floor, level, `Wejście: ${name}`);
+      await page.reload();
+      await page.waitForTimeout(900);
+      assert.equal((await saved(page)).location.floor, level, `${name} po F5`);
+      await shot(page, name);
+      await page.keyboard.press('e');
+      await page.waitForTimeout(600);
+      assert.equal((await saved(page)).location.floor, 0, `Powrót: ${name}`);
+    }
     return page;
   },
 

@@ -8,7 +8,7 @@ import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuil
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
-import { createLocationState, hashLocationSeed, enterInterior, exitInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
+import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue } from './dialogue.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
@@ -29,7 +29,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.9';
+  const GAME_VERSION = 'v0.5.10';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -361,6 +361,7 @@ import { createInteractionController } from './interactions.js';
       const retX = locationState.returnPos ? locationState.returnPos.x : house.x;
       const retY = locationState.returnPos ? locationState.returnPos.y : house.y + 24;
       enterInterior(locationState, house.id, retX, retY, INTERIOR_TARGET_ANGLE, house);
+      if (saved.location.floor) switchInteriorFloor(locationState.activeInterior, saved.location.floor);
       const retCam = updateCamera({ x: retX, y: retY }, WORLD_CONFIG);
       entryState.baseCamCenterX = retCam.camX + W / 2;
       entryState.baseCamCenterY = retCam.camY + H / 2;
@@ -1051,6 +1052,11 @@ import { createInteractionController } from './interactions.js';
         alpha: interiorAlpha,
         highlightedFurnitureId
       });
+      if (interior.switchFade > 0) {
+        // Krótkie ściemnienie przy zmianie kondygnacji
+        bctx.fillStyle = `rgba(11,11,9,${interior.switchFade.toFixed(3)})`;
+        bctx.fillRect(0, 0, W, H);
+      }
 
       if (interiorAlpha > 0.01) {
         const activeFloor = interior.floors && interior.floors[interior.currentFloor];
