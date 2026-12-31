@@ -1,0 +1,1088 @@
+// weather.js — deterministyczny system rozregulowanej pogody (bez pór roku)
+// zgodnie z docs/WEATHER_SPEC.md oraz CODING_STANDARDS.md.
+//
+// Separacja warstw:
+// - Model / State:  WEATHER, createWeatherState()
+// - Systems / Logic: advanceWeather(), getMotherWeatherLine(), getWeatherWindVector()
+// - Renderer / View: renderWeatherGroundEffects(), renderWeatherAtmosphere() (wyłącznie odczyt stanu)
+
+export const WEATHER = {
+  WINDOW: ['clear', 'heat', 'fog', 'silence'],
+  FRONT: ['rain', 'storm', 'snow', 'windstorm'],
+  AFTERMATH: ['flood'],
+};
+
+const MS_PER_HOUR = 3600000;
+const REAL_SECONDS_PER_GAME_HOUR = 60;
+const WEATHER_SEED_XOR = 0x9E3779B9;
+
+const DEFAULT_START_HOUR = 9.0;
+const MIN_WINDOW_HOURS = 6;
+const WINDOW_HOURS_SPAN = 6;      // 6–12 h
+const MIN_APPROACH_HOURS = 1;
+const APPROACH_HOURS_SPAN = 5;    // 1–6 h
+const MIN_QUIET_WINDOW_HOURS = 1;
+const MIN_FRONT_HOURS = 12;
+const FRONT_HOURS_SPAN = 12;      // 12–24 h
+const MIN_DECAY_HOURS = 2;
+const DECAY_HOURS_SPAN = 2;       // 2–4 h
+
+const HEAVY_STREAK_LIMIT = 3;
+const HEAVY_INTENSITY_THRESHOLD = 0.72;
+
+// Wagi przejść z poprzedniego okna na typ frontu (docs/WEATHER_SPEC.md)
+const WINDOW_TO_FRONT_WEIGHTS = {
+  clear:   { rain: 30, storm: 15, snow: 15, windstorm: 25 },
+  heat:    { rain: 20, storm: 35, snow: 10, windstorm: 25 },
+  fog:     { rain: 35, storm: 15, snow: 20, windstorm: 20 },
+  silence: { rain: 20, storm: 30, snow: 20, windstorm: 25 },
+};
+
+// Wagi losowania kolejnego okna pogodowego (silence = 4%, w przedziale 3–5%)
+const BASE_WINDOW_WEIGHTS = {
+  clear: 48,
+  heat: 24,
+  fog: 24,
+  silence: 4,
+};
+
+// Maksymalny błąd prognozy Matki w godzinach dla poziomów 0–3
+const MOTHER_MAX_ERROR_HOURS = [null, 6, 3, 1.5];
+const MOTHER_CONFIDENCE_BY_LEVEL = [0.0, 0.35, 0.62, 0.84];
+
+const BASE_TEMP_C = {
+  clear: 16,
+  heat: 31,
+  fog: 11,
+  silence: 14,
+  rain: 9,
+  storm: 7,
+  snow: -4,
+  windstorm: 10,
+  flood: 8,
+};
+
+const BASE_BAROMETER_WINDOW = {
+  clear: 0.88,
+  heat: 0.82,
+  fog: 0.74,
+  silence: 0.68,
+};
+
+const BASE_BAROMETER_FRONT = {
+  rain: 0.36,
+  storm: 0.14,
+  snow: 0.40,
+  windstorm: 0.24,
+  flood: 0.46,
+};
+
+const CLOUD_SPRITE_SIZE = 128;
+const CLOUD_BLOB_COUNT = 7;
+const MAX_RAIN_DROPS = 140;
+const MAX_SNOW_FLAKES = 110;
+const MAX_WIND_PARTICLES = 68;
+const MAX_BIRDS = 9;
+
+// ---------------------------------------------------------------------------
+// Deterministyczne PRNG (zero Math.random)
+// ---------------------------------------------------------------------------
+
+export function hash32(n) {
+  n = n | 0;
+  n = (n ^ 61) ^ (n >>> 16);
+  n = (n + (n << 3)) | 0;
+  n = n ^ (n >>> 4);
+  n = Math.imul(n, 0x27d4eb2d);
+  n = n ^ (n >>> 15);
+  return n >>> 0;
+}
+
+export function mulberry32(a) {
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function lerpAngle(a, b, t) {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+function pickWeighted(weightsObj, rng) {
+  const keys = Object.keys(weightsObj);
+  let total = 0;
+  for (let i = 0; i < keys.length; i++) {
+    const w = weightsObj[keys[i]];
+    if (w > 0) total += w;
+  }
+  if (total <= 0) return keys[0];
+  let r = rng() * total;
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const w = weightsObj[k];
+    if (w <= 0) continue;
+    r -= w;
+    if (r <= 0) return k;
+  }
+  return keys[keys.length - 1];
+}
+
+function pickFrom(arr, rng) {
+  return arr[Math.floor(rng() * arr.length) % arr.length];
+}
+
+// ---------------------------------------------------------------------------
+// Generowanie deterministycznego cyklu: WINDOW (+ APPROACH) -> ACTIVE -> DECAY
+// ---------------------------------------------------------------------------
+
+function buildCycle(weatherSeed, frontIndex, cycleStartHours, prevFrontType, prevHadFlood, heavyFrontStreak) {
+  const rng = mulberry32(hash32((weatherSeed + frontIndex * 1013) | 0));
+
+  // 1. Typ okna pogodowego (pierwszy cykl startuje w pogodnym oknie dla czytelnego początku)
+  let windowType = 'clear';
+  if (frontIndex > 0) {
+    const winWeights = { ...BASE_WINDOW_WEIGHTS };
+    if (prevFrontType === 'storm' || prevHadFlood) {
+      // Po ekstremalnym froncie chwila wytchnienia — silence na górnej granicy 5%
+      winWeights.silence = 5;
+      winWeights.clear = 49;
+      winWeights.heat = 23;
+      winWeights.fog = 23;
+    }
+    windowType = pickWeighted(winWeights, rng);
+  }
+
+  const windowHours = MIN_WINDOW_HOURS + rng() * WINDOW_HOURS_SPAN;
+  const rawApproach = MIN_APPROACH_HOURS + rng() * APPROACH_HOURS_SPAN;
+  const maxApproach = Math.max(MIN_APPROACH_HOURS, Math.min(6, windowHours - MIN_QUIET_WINDOW_HOURS));
+  const approachHours = clamp(rawApproach, MIN_APPROACH_HOURS, maxApproach);
+
+  // 2. Wybór nadchodzącego frontu z tabeli przejść + zasady sprawiedliwości
+  const baseFrontWeights = WINDOW_TO_FRONT_WEIGHTS[windowType] || WINDOW_TO_FRONT_WEIGHTS.clear;
+  const frontWeights = { ...baseFrontWeights };
+
+  const forceLightFront = heavyFrontStreak >= HEAVY_STREAK_LIMIT;
+  if (forceLightFront) {
+    frontWeights.storm = 0;
+    frontWeights.windstorm = 0;
+  } else if (prevFrontType === 'storm' || prevHadFlood) {
+    // Nie nakładamy dwóch burz ekstremalnych z rzędu bez wyraźnego wytchnienia
+    frontWeights.storm = Math.max(4, Math.floor(frontWeights.storm * 0.45));
+  }
+
+  const frontType = pickWeighted(frontWeights, rng);
+  const frontHours = MIN_FRONT_HOURS + rng() * FRONT_HOURS_SPAN;
+  const decayHours = MIN_DECAY_HOURS + rng() * DECAY_HOURS_SPAN;
+
+  let frontIntensity = 0.35 + rng() * 0.60; // 0.35–0.95
+  if (forceLightFront) {
+    frontIntensity = 0.25 + rng() * 0.28;   // 0.25–0.53 (lżejszy wariant)
+  } else if (frontType === 'storm') {
+    frontIntensity = clamp(frontIntensity + 0.12, 0.50, 0.98);
+  }
+
+  const windowIntensity = 0.15 + rng() * 0.35;
+  const windowWindDir = rng() * Math.PI * 2;
+  const windowWindSpeed = windowType === 'silence' ? 2 + rng() * 4 : 6 + rng() * 12;
+
+  const frontWindDir = rng() * Math.PI * 2;
+  const frontWindSpeedBase =
+    frontType === 'windstorm' ? 46 :
+    frontType === 'storm'     ? 36 :
+    frontType === 'snow'      ? 22 : 26;
+  const frontWindSpeed = frontWindSpeedBase + frontIntensity * 28;
+
+  // 3. Skutek frontu: flood wyłącznie po rain lub storm
+  let decayType = frontType;
+  let decayFloodLevel = 0;
+  if (frontType === 'rain' || frontType === 'storm') {
+    const floodChance = frontType === 'storm'
+      ? (0.28 + frontIntensity * 0.32)
+      : (0.12 + frontIntensity * 0.24);
+    if (rng() < floodChance) {
+      decayType = 'flood';
+      decayFloodLevel = frontIntensity > 0.78 ? 3 : frontIntensity > 0.55 ? 2 : 1;
+    }
+  }
+
+  const isHeavyFront =
+    !forceLightFront && (
+      frontType === 'storm' ||
+      frontType === 'windstorm' ||
+      frontIntensity >= HEAVY_INTENSITY_THRESHOLD ||
+      decayFloodLevel >= 2
+    );
+
+  const nextHeavyStreak = forceLightFront ? 0 : (isHeavyFront ? heavyFrontStreak + 1 : 0);
+
+  const approachStartHours = cycleStartHours + (windowHours - approachHours);
+  const frontStartHours = cycleStartHours + windowHours;
+  const frontEndHours = frontStartHours + frontHours;
+  const cycleEndHours = frontEndHours + decayHours;
+
+  const windowBarometer = clamp(
+    (BASE_BAROMETER_WINDOW[windowType] ?? 0.82) + (rng() - 0.5) * 0.06,
+    0.58,
+    0.96
+  );
+  const frontBarometer = clamp(
+    (BASE_BAROMETER_FRONT[frontType] ?? 0.32) - frontIntensity * 0.10,
+    0.06,
+    0.50
+  );
+
+  return {
+    frontIndex,
+    cycleStartHours,
+    approachStartHours,
+    frontStartHours,
+    frontEndHours,
+    cycleEndHours,
+    windowHours,
+    approachHours,
+    frontHours,
+    decayHours,
+    windowType,
+    windowIntensity,
+    windowWindDir,
+    windowWindSpeed,
+    windowBarometer,
+    frontType,
+    frontIntensity,
+    frontWindDir,
+    frontWindSpeed,
+    frontBarometer,
+    decayType,
+    decayFloodLevel,
+    isHeavyFront,
+    nextHeavyStreak,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Synchronizacja pól publicznych stanu z bieżącego czasu i cyklu
+// ---------------------------------------------------------------------------
+
+function syncDerivedFields(state) {
+  const c = state._cycle;
+  const h = state.gameHours;
+  const nowMs = Math.round(h * MS_PER_HOUR);
+  state.gameTimeMs = nowMs;
+
+  const winTemp = BASE_TEMP_C[c.windowType] ?? 14;
+  const frontTemp = BASE_TEMP_C[c.frontType] ?? 9;
+  const decayTemp = BASE_TEMP_C[c.decayType] ?? frontTemp;
+
+  state.nextFront = {
+    type: c.frontType,
+    etaAt: Math.round(c.frontStartHours * MS_PER_HOUR),
+    etaHours: c.frontStartHours,
+    intensity: c.frontIntensity,
+    windDir: c.frontWindDir,
+    windSpeed: c.frontWindSpeed,
+    durationHours: c.frontHours,
+  };
+
+  if (h < c.approachStartHours) {
+    // Spokojna część okna
+    state.phase = 'WINDOW';
+    state.type = c.windowType;
+    state.startedAt = Math.round(c.cycleStartHours * MS_PER_HOUR);
+    state.endsAt = Math.round(c.frontStartHours * MS_PER_HOUR);
+    state.approachProgress = 0;
+    state.intensity = c.windowIntensity;
+    state.barometerNorm = c.windowBarometer;
+    state.wind.dir = c.windowWindDir;
+    state.wind.speed = c.windowWindSpeed;
+    state.temperatureC = winTemp;
+    state.rain = 0;
+    state.snow = 0;
+    state.floodLevel = 0;
+    state.silence = c.windowType === 'silence' ? 0.85 : 0;
+  } else if (h < c.frontStartHours) {
+    // Narastające sygnały diegetyczne (1–6 h przed frontem)
+    const p = clamp((h - c.approachStartHours) / Math.max(0.001, c.approachHours), 0, 1);
+    state.phase = 'FRONT_APPROACH';
+    state.type = c.windowType;
+    state.startedAt = Math.round(c.approachStartHours * MS_PER_HOUR);
+    state.endsAt = Math.round(c.frontStartHours * MS_PER_HOUR);
+    state.approachProgress = p;
+    state.intensity = lerp(c.windowIntensity, c.frontIntensity * 0.65, p);
+    state.barometerNorm = clamp(lerp(c.windowBarometer, c.frontBarometer + 0.08, p * p * 0.35 + p * 0.65), 0, 1);
+    state.wind.dir = lerpAngle(c.windowWindDir, c.frontWindDir, p);
+    state.wind.speed = lerp(c.windowWindSpeed, c.frontWindSpeed * 0.72, p);
+    state.temperatureC = lerp(winTemp, frontTemp, p * 0.55);
+    // W ostatnich minutach przed frontem mogą pojawić się pojedyncze krople / płatki
+    const prePrecip = p > 0.88 ? (p - 0.88) / 0.12 * 0.18 : 0;
+    state.rain = (c.frontType === 'rain' || c.frontType === 'storm') ? prePrecip : 0;
+    state.snow = c.frontType === 'snow' ? prePrecip : 0;
+    state.floodLevel = 0;
+    // Krótka cisza przed frontem tuż przed uderzeniem
+    state.silence = c.windowType === 'silence'
+      ? Math.max(0.45, 0.9 - p * 0.3)
+      : (p > 0.82 && p < 0.97 ? 0.55 : 0);
+  } else if (h < c.frontEndHours) {
+    // Aktywny front (12–24 h)
+    const fp = clamp((h - c.frontStartHours) / Math.max(0.001, c.frontHours), 0, 1);
+    const bell = 0.82 + 0.18 * Math.sin(fp * Math.PI);
+    const activeIntensity = clamp(c.frontIntensity * bell, 0.15, 1);
+
+    state.phase = 'FRONT_ACTIVE';
+    state.type = c.frontType;
+    state.startedAt = Math.round(c.frontStartHours * MS_PER_HOUR);
+    state.endsAt = Math.round(c.frontEndHours * MS_PER_HOUR);
+    state.approachProgress = 1;
+    state.intensity = activeIntensity;
+    state.barometerNorm = clamp(c.frontBarometer + Math.sin(fp * Math.PI * 3) * 0.02, 0, 1);
+    state.wind.dir = c.frontWindDir + Math.sin(fp * Math.PI * 2) * 0.12;
+    state.wind.speed = c.frontWindSpeed * (0.85 + 0.20 * Math.sin(fp * Math.PI));
+    state.temperatureC = frontTemp;
+    state.rain = (c.frontType === 'rain' || c.frontType === 'storm') ? activeIntensity : 0;
+    state.snow = c.frontType === 'snow' ? activeIntensity : 0;
+    state.floodLevel = 0;
+    state.silence = 0;
+  } else {
+    // Wygaszanie frontu (2–4 h) + ewentualny flood po rain/storm
+    const dp = clamp((h - c.frontEndHours) / Math.max(0.001, c.decayHours), 0, 1);
+    const fade = 1 - dp;
+
+    state.phase = 'FRONT_DECAY';
+    state.type = c.decayType;
+    state.startedAt = Math.round(c.frontEndHours * MS_PER_HOUR);
+    state.endsAt = Math.round(c.cycleEndHours * MS_PER_HOUR);
+    state.approachProgress = fade;
+    state.intensity = clamp(c.frontIntensity * fade * 0.75, 0.05, 0.85);
+    state.barometerNorm = clamp(lerp(c.frontBarometer, 0.76, dp), 0, 1);
+    state.wind.dir = c.frontWindDir;
+    state.wind.speed = lerp(c.frontWindSpeed * 0.65, 9, dp);
+    state.temperatureC = lerp(decayTemp, 13, dp * 0.5);
+    state.rain = (c.frontType === 'rain' || c.frontType === 'storm') ? c.frontIntensity * fade * 0.45 : 0;
+    state.snow = c.frontType === 'snow' ? c.frontIntensity * fade * 0.45 : 0;
+    state.floodLevel = c.decayType === 'flood' ? c.decayFloodLevel : 0;
+    state.silence = 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Publiczne API: Model / State & Systems / Logic
+// ---------------------------------------------------------------------------
+
+/**
+ * Tworzy deterministyczny stan pogody dla świata.
+ * @param {number} worldSeed
+ * @param {{ startHour?: number, timeScale?: number }} [options]
+ */
+export function createWeatherState(worldSeed = 1337, options = {}) {
+  const seed = (worldSeed | 0) >>> 0;
+  const weatherSeed = hash32(seed ^ WEATHER_SEED_XOR);
+  const startHour = typeof options.startHour === 'number' && Number.isFinite(options.startHour)
+    ? options.startHour
+    : DEFAULT_START_HOUR;
+  const timeScale = typeof options.timeScale === 'number' && options.timeScale > 0
+    ? options.timeScale
+    : 1.0;
+
+  const firstCycle = buildCycle(weatherSeed, 0, startHour, null, false, 0);
+
+  const state = {
+    seed,
+    weatherSeed,
+    frontIndex: 0,
+    phase: 'WINDOW',
+    type: firstCycle.windowType,
+    gameHours: startHour,
+    gameTimeMs: Math.round(startHour * MS_PER_HOUR),
+    timeScale,
+    startedAt: 0,
+    endsAt: 0,
+    intensity: 0.2,
+    barometerNorm: 0.85,
+    approachProgress: 0,
+    wind: {
+      dir: firstCycle.windowWindDir,
+      speed: firstCycle.windowWindSpeed,
+    },
+    temperatureC: 16,
+    rain: 0,
+    snow: 0,
+    floodLevel: 0,
+    silence: 0,
+    nextFront: null,
+    forecast: null,
+
+    // Pola pomocnicze dla płynnego renderera (tylko do odczytu w widoku)
+    visualTime: 0,
+    lightningFlash: 0,
+
+    // Wewnętrzne pola maszyny stanów i deduplikacji komunikatów Matki
+    _cycle: firstCycle,
+    _heavyFrontStreak: 0,
+    _nextLightningAt: 4.5,
+    _lightningSeq: 0,
+    _lastAnnouncedFrontIndex: -1,
+    _lastAnnouncedPhase: null,
+  };
+
+  syncDerivedFields(state);
+  return state;
+}
+
+/**
+ * Przesuwa zegar pogody o `dtSec` sekund realnych (1 h gry = 60 s realnych * timeScale).
+ * Obsługuje również duże skoki czasu (np. przewijanie wielu godzin naraz).
+ */
+export function advanceWeather(state, dtSec, timeScaleOverride) {
+  if (!state || typeof dtSec !== 'number' || !Number.isFinite(dtSec) || dtSec <= 0) {
+    return state;
+  }
+
+  const scale = typeof timeScaleOverride === 'number' && timeScaleOverride > 0
+    ? timeScaleOverride
+    : (state.timeScale || 1.0);
+
+  state.visualTime += dtSec;
+
+  const dtHours = (dtSec * scale) / REAL_SECONDS_PER_GAME_HOUR;
+  state.gameHours += dtHours;
+
+  // Przejście przez ewentualne granice cykli
+  let guard = 0;
+  while (state.gameHours >= state._cycle.cycleEndHours && guard < 1024) {
+    const prev = state._cycle;
+    state._heavyFrontStreak = prev.nextHeavyStreak;
+    state.frontIndex += 1;
+    state._cycle = buildCycle(
+      state.weatherSeed,
+      state.frontIndex,
+      prev.cycleEndHours,
+      prev.frontType,
+      prev.decayType === 'flood',
+      state._heavyFrontStreak
+    );
+    state.forecast = null;
+    guard++;
+  }
+
+  syncDerivedFields(state);
+
+  // Deterministyczny daleki błysk podczas burzy (bez Math.random)
+  if (state.phase === 'FRONT_ACTIVE' && state.type === 'storm') {
+    if (state.lightningFlash > 0) {
+      state.lightningFlash = Math.max(0, state.lightningFlash - dtSec * 3.8);
+    }
+    if (state.visualTime >= state._nextLightningAt) {
+      const lrng = mulberry32(hash32(state.weatherSeed ^ (state.frontIndex * 7919) ^ state._lightningSeq));
+      state._lightningSeq += 1;
+      state.lightningFlash = 0.55 + lrng() * 0.45;
+      // Kolejny błysk za 5–15 sekund realnych
+      state._nextLightningAt = state.visualTime + 5 + lrng() * 10;
+    }
+  } else {
+    state.lightningFlash = Math.max(0, state.lightningFlash - dtSec * 4.5);
+  }
+
+  return state;
+}
+
+/**
+ * Zwraca wektor wiatru `{ vx, vy }` w skali świata (px/s),
+ * gotowy do użycia przez cząsteczki kurzu w świecie.
+ */
+export function getWeatherWindVector(state) {
+  if (!state || !state.wind) return { vx: 0, vy: 0 };
+  const speed = state.wind.speed || 0;
+  const dir = state.wind.dir || 0;
+  return {
+    vx: Math.cos(dir) * speed,
+    vy: Math.sin(dir) * speed,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Niepewna prognoza Matki (poziomy 0–3, rozkład trójkątny błędu)
+// ---------------------------------------------------------------------------
+
+function describeTimeOfDay(hourOfDay) {
+  const h = ((hourOfDay % 24) + 24) % 24;
+  if (h >= 4 && h < 7) return 'nad ranem';
+  if (h >= 7 && h < 11) return 'rano';
+  if (h >= 11 && h < 13) return 'przed południem';
+  if (h >= 13 && h < 17) return 'po południu';
+  if (h >= 17 && h < 20) return 'przed zmrokiem';
+  if (h >= 20 && h < 23) return 'wieczorem';
+  return 'w nocy';
+}
+
+function describeWindDirectionPl(rad) {
+  const deg = ((((rad * 180) / Math.PI) % 360) + 360) % 360;
+  // Wiatr wieje W kierunku `rad`, więc nadciąga z przeciwnej strony
+  const fromDeg = (deg + 180) % 360;
+  if (fromDeg >= 315 || fromDeg < 45) return 'od wschodu';
+  if (fromDeg >= 45 && fromDeg < 135) return 'od południa';
+  if (fromDeg >= 135 && fromDeg < 225) return 'od zachodu';
+  return 'od północy';
+}
+
+function buildApproachEvidence(state) {
+  const ev = ['barometer_fall'];
+  if (state.approachProgress >= 0.25) ev.push('birds_gather');
+  if (state.approachProgress >= 0.45) ev.push('wind_shift');
+  if (state.approachProgress >= 0.70) ev.push('birds_depart');
+  return ev;
+}
+
+function formatMotherApproachLine(state, level, predictedHours, rng) {
+  const frontType = state.nextFront ? state.nextFront.type : 'rain';
+  const fromDir = describeWindDirectionPl(state.nextFront ? state.nextFront.windDir : state.wind.dir);
+
+  if (level === 0) {
+    const lines0 = [
+      'Coś wisiało w powietrzu od rana. Nie umiem tego nazwać.',
+      'Ojciec mówi, że go łupie w kolanie. To wszystko, co mam.',
+      'Powietrze zrobiło się ciężkie. Głowa mnie ćmi.',
+      'Dziwnie się zrobiło na dworze. Sama nie wiem, co z tego będzie.',
+    ];
+    return pickFrom(lines0, rng);
+  }
+
+  const timePhrase = describeTimeOfDay(predictedHours);
+  const deltaH = Math.max(0.5, predictedHours - state.gameHours);
+
+  if (level === 1) {
+    const wet = frontType === 'rain' || frontType === 'storm' || frontType === 'snow';
+    if (wet) {
+      const linesWet = [
+        `Może się rozpadać ${timePhrase}. Może dopiero później.`,
+        'Chyba idzie coś mokrego, ale trudno powiedzieć kiedy.',
+        `Te chmury nie wyglądają dobrze. Możliwe, że ${timePhrase} zmokniemy.`,
+      ];
+      return pickFrom(linesWet, rng);
+    }
+    const linesWind = [
+      `Wiatr może się zerwać ${timePhrase}. Ale nie ręczę.`,
+      'Chyba powieje mocniej. Może dziś, może dopiero w nocy.',
+      'Powietrze jest jakieś suche i niespokojne. Lepiej mieć oko na niebo.',
+    ];
+    return pickFrom(linesWind, rng);
+  }
+
+  if (level === 2) {
+    const lines2 = [
+      `Front przyjdzie ${timePhrase}, raczej nie wcześniej.`,
+      `Coś idzie ${fromDir}. Będzie ${timePhrase}.`,
+      `Chmury gęstnieją ${fromDir}. Wygląda na front ${timePhrase}, ale nie ręczę.`,
+    ];
+    return pickFrom(lines2, rng);
+  }
+
+  // Poziom 3 — dokładny typ, ale nadal z niezerowym błędem czasu i bez "na pewno"
+  const approxHours = deltaH < 1.5
+    ? 'Za godzinę, może dwie'
+    : deltaH < 3.0
+      ? 'Za dwie, może trzy godziny'
+      : `Raczej ${timePhrase}`;
+
+  if (frontType === 'storm') {
+    return `${approxHours} przyjdzie burza ${fromDir}. Wiatr już się odwraca.`;
+  }
+  if (frontType === 'snow') {
+    return `Powietrze ścięło się jak na śnieg. ${approxHours}, lepiej być pod dachem.`;
+  }
+  if (frontType === 'windstorm') {
+    return `Wichura nadciąga ${fromDir}. ${approxHours} może mocno rzucać wszystkim.`;
+  }
+  return `${approxHours} zacznie padać. Wiatr już ciągnie ${fromDir}.`;
+}
+
+function formatMotherPhaseLine(state, rng) {
+  if (state.phase === 'FRONT_ACTIVE') {
+    if (state.type === 'storm') {
+      return pickFrom([
+        'Zaczęła się burza. Trzymajmy się blisko dachu.',
+        'Grzmi coraz bliżej. Lepiej przeczekać w środku.',
+      ], rng);
+    }
+    if (state.type === 'snow') {
+      return pickFrom([
+        'Śnieg. Klimat całkiem się pogubił — trzeba pilnować ciepła.',
+        'Zaczyna sypać. Droga zaraz zrobi się śliska.',
+      ], rng);
+    }
+    if (state.type === 'windstorm') {
+      return pickFrom([
+        'Zerwała się wichura. Kurz gryzie w oczy.',
+        'Wiatr huczy po blasze. Trudno będzie iść pod wiatr.',
+      ], rng);
+    }
+    return pickFrom([
+      'Rozpadało się na dobre. Przemokniemy, jeśli tu zostaniemy.',
+      'Deszcz siąpi równo. Chwila pod dachem nie zaszkodzi.',
+    ], rng);
+  }
+
+  if (state.phase === 'FRONT_DECAY') {
+    if (state.type === 'flood') {
+      return pickFrom([
+        'Woda stoi w rowach i na drodze. Trzeba uważać, gdzie stawiamy kroki.',
+        'Po tej ulewie wszystko podeszło wodą. Chwilę potrwa, zanim spłynie.',
+      ], rng);
+    }
+    return pickFrom([
+      'Chyba powoli odpuszcza. Niebo robi się jaśniejsze.',
+      'Najgorsze już chyba za nami. Zaraz powinno się uspokoić.',
+    ], rng);
+  }
+
+  // WINDOW (dla frontIndex > 0)
+  if (state.type === 'heat') {
+    return 'Zrobiło się duszno i gorąco. Ale na razie mamy okno na marsz.';
+  }
+  if (state.type === 'fog') {
+    return 'Mgła siadła na polach. Cicho, tylko niewiele widać.';
+  }
+  if (state.type === 'silence') {
+    return 'Dziwna cisza po tym wszystkim. Nawet ptaki ucichły.';
+  }
+  return 'Przejaśnia się. Mamy chwilę spokoju, warto to wykorzystać.';
+}
+
+/**
+ * Zwraca naturalny polski komunikat Matki przy wejściu w `FRONT_APPROACH`
+ * lub przy zmianie fazy pogody. Zwraca `null`, jeśli komunikat dla danej
+ * kombinacji `(frontIndex, phase)` został już wydany (ochrona przed spamem)
+ * lub w początkowym spokojnym oknie (`frontIndex === 0 && phase === 'WINDOW'`).
+ *
+ * @param {object} state
+ * @param {number} [motherSkillLevel=1] poziom 0–3
+ * @returns {string | null}
+ */
+export function getMotherWeatherLine(state, motherSkillLevel = 1) {
+  if (!state) return null;
+
+  // Na samym starcie gry w spokojnym oknie nie spamujemy komunikatem
+  if (state.frontIndex === 0 && state.phase === 'WINDOW') {
+    return null;
+  }
+
+  if (
+    state._lastAnnouncedFrontIndex === state.frontIndex &&
+    state._lastAnnouncedPhase === state.phase
+  ) {
+    return null;
+  }
+
+  const level = clamp(Math.round(motherSkillLevel), 0, 3);
+  const phaseHash =
+    state.phase === 'WINDOW' ? 11 :
+    state.phase === 'FRONT_APPROACH' ? 23 :
+    state.phase === 'FRONT_ACTIVE' ? 37 : 53;
+
+  const rng = mulberry32(hash32(state.weatherSeed ^ (state.frontIndex * 4099) ^ (phaseHash * 131) ^ (level * 17)));
+
+  let line = null;
+
+  if (state.phase === 'FRONT_APPROACH') {
+    const trueFrontAt = state.nextFront ? state.nextFront.etaAt : state.endsAt;
+    const maxErr = MOTHER_MAX_ERROR_HOURS[level];
+    let predictedAt = null;
+    let predictedHours = state.gameHours;
+
+    if (maxErr !== null) {
+      // Rozkład trójkątny błędu (docs/WEATHER_SPEC.md)
+      const u = rng();
+      const v = rng();
+      const signedError = (u + v - 1) * maxErr;
+      predictedAt = trueFrontAt + Math.round(signedError * MS_PER_HOUR);
+      predictedHours = predictedAt / MS_PER_HOUR;
+    }
+
+    line = formatMotherApproachLine(state, level, predictedHours, rng);
+
+    state.forecast = {
+      level,
+      targetType: level === 3 && state.nextFront ? state.nextFront.type : (level === 0 ? null : 'front'),
+      predictedAt,
+      marginHours: maxErr,
+      confidence: MOTHER_CONFIDENCE_BY_LEVEL[level],
+      evidence: buildApproachEvidence(state),
+      motherLine: line,
+      issuedAt: state.gameTimeMs,
+    };
+  } else {
+    line = formatMotherPhaseLine(state, rng);
+  }
+
+  state._lastAnnouncedFrontIndex = state.frontIndex;
+  state._lastAnnouncedPhase = state.phase;
+  return line;
+}
+
+// ---------------------------------------------------------------------------
+// Renderer / View — lekki, deterministyczny, read-only względem stanu
+// ---------------------------------------------------------------------------
+
+let _cloudSprite = null;
+let _cloudSpriteAttempted = false;
+
+function getCloudSprite() {
+  if (_cloudSpriteAttempted) return _cloudSprite;
+  _cloudSpriteAttempted = true;
+
+  let canvas = null;
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    canvas = document.createElement('canvas');
+    canvas.width = CLOUD_SPRITE_SIZE;
+    canvas.height = CLOUD_SPRITE_SIZE;
+  } else if (typeof OffscreenCanvas !== 'undefined') {
+    canvas = new OffscreenCanvas(CLOUD_SPRITE_SIZE, CLOUD_SPRITE_SIZE);
+  }
+  if (!canvas || typeof canvas.getContext !== 'function') return null;
+
+  const cctx = canvas.getContext('2d');
+  if (!cctx) return null;
+
+  // Prerender miękkiej chmury raz przy starcie (kilka nakładających się plam)
+  const rng = mulberry32(hash32(0x434C4F55));
+  const cx = CLOUD_SPRITE_SIZE * 0.5;
+  const cy = CLOUD_SPRITE_SIZE * 0.5;
+
+  for (let i = 0; i < 6; i++) {
+    const ox = (rng() - 0.5) * 34;
+    const oy = (rng() - 0.5) * 24;
+    const r = 24 + rng() * 24;
+    if (typeof cctx.createRadialGradient === 'function') {
+      const grad = cctx.createRadialGradient(cx + ox, cy + oy, r * 0.15, cx + ox, cy + oy, r);
+      grad.addColorStop(0, 'rgba(14, 18, 24, 0.72)');
+      grad.addColorStop(0.55, 'rgba(14, 18, 24, 0.32)');
+      grad.addColorStop(1, 'rgba(14, 18, 24, 0)');
+      cctx.fillStyle = grad;
+      cctx.beginPath();
+      cctx.arc(cx + ox, cy + oy, r, 0, Math.PI * 2);
+      cctx.fill();
+    } else {
+      cctx.fillStyle = 'rgba(14, 18, 24, 0.35)';
+      cctx.fillRect(Math.round(cx + ox - r * 0.5), Math.round(cy + oy - r * 0.5), Math.round(r), Math.round(r));
+    }
+  }
+
+  _cloudSprite = canvas;
+  return _cloudSprite;
+}
+
+// Deterministyczne tabele ziaren dla chmur i cząsteczek (zero alokacji w pętli)
+const CLOUD_BLOBS = (() => {
+  const rng = mulberry32(hash32(0x10203040));
+  const list = [];
+  for (let i = 0; i < CLOUD_BLOB_COUNT; i++) {
+    list.push({
+      ox: rng() * 1400,
+      oy: rng() * 900,
+      scaleX: 1.8 + rng() * 2.1,
+      scaleY: 1.2 + rng() * 1.4,
+      speedMul: 0.75 + rng() * 0.55,
+    });
+  }
+  return list;
+})();
+
+const PARTICLE_SEEDS = (() => {
+  const rng = mulberry32(hash32(0x50607080));
+  const list = [];
+  const count = Math.max(MAX_RAIN_DROPS, MAX_SNOW_FLAKES, MAX_WIND_PARTICLES);
+  for (let i = 0; i < count; i++) {
+    list.push({
+      x: rng(),
+      y: rng(),
+      speed: 0.7 + rng() * 0.6,
+      phase: rng() * Math.PI * 2,
+      size: rng() > 0.68 ? 2 : 1,
+      len: 3 + Math.floor(rng() * 4),
+      tone: Math.floor(rng() * 3),
+    });
+  }
+  return list;
+})();
+
+function posMod(v, m) {
+  return ((v % m) + m) % m;
+}
+
+/**
+ * Rysuje przesuwające się po ziemi miękkie cienie chmur.
+ * Wywoływane w warstwie terenu (pod dachami/postaciami lub nad ziemią).
+ */
+export function renderWeatherGroundEffects(ctx, state, camX, camY, viewW, viewH) {
+  if (!ctx || !state) return;
+
+  const w = viewW || 960;
+  const h = viewH || 540;
+  const t = state.visualTime || 0;
+  const wind = getWeatherWindVector(state);
+
+  // Prędkość i gęstość cieni rosną w FRONT_APPROACH i FRONT_ACTIVE
+  let cloudAlpha = 0.04;
+  let driftMul = 0.45;
+
+  if (state.phase === 'WINDOW') {
+    if (state.type === 'heat') cloudAlpha = 0.025;
+    else if (state.type === 'fog') cloudAlpha = 0.06;
+    else if (state.type === 'silence') cloudAlpha = 0.055;
+    else cloudAlpha = 0.04;
+    driftMul = 0.40;
+  } else if (state.phase === 'FRONT_APPROACH') {
+    const p = clamp(state.approachProgress || 0, 0, 1);
+    cloudAlpha = lerp(0.045, 0.15, p);
+    driftMul = lerp(0.50, 1.35, p);
+  } else if (state.phase === 'FRONT_ACTIVE') {
+    cloudAlpha = lerp(0.14, 0.22, clamp(state.intensity || 0.5, 0, 1));
+    driftMul = 1.45;
+  } else {
+    // FRONT_DECAY
+    const p = clamp(state.approachProgress || 0, 0, 1);
+    cloudAlpha = lerp(0.045, 0.14, p);
+    driftMul = lerp(0.50, 1.15, p);
+  }
+
+  const sprite = getCloudSprite();
+  const wrapW = w + 460;
+  const wrapH = h + 380;
+
+  ctx.save();
+  ctx.globalAlpha = cloudAlpha;
+
+  for (let i = 0; i < CLOUD_BLOBS.length; i++) {
+    const b = CLOUD_BLOBS[i];
+    const bw = Math.round(CLOUD_SPRITE_SIZE * b.scaleX);
+    const bh = Math.round(CLOUD_SPRITE_SIZE * b.scaleY);
+
+    const worldX = b.ox + wind.vx * t * driftMul * b.speedMul;
+    const worldY = b.oy + wind.vy * t * driftMul * b.speedMul;
+    const sx = Math.round(posMod(worldX - (camX || 0), wrapW) - 230);
+    const sy = Math.round(posMod(worldY - (camY || 0), wrapH) - 190);
+
+    if (sprite && typeof ctx.drawImage === 'function') {
+      ctx.drawImage(sprite, sx, sy, bw, bh);
+    } else {
+      // Bezpieczny fallback dla mock canvasów w środowisku bez DOM
+      ctx.fillStyle = '#0e1218';
+      ctx.fillRect(sx + 24, sy + 20, Math.max(16, bw - 48), Math.max(12, bh - 40));
+    }
+  }
+
+  ctx.restore();
+}
+
+function getWeatherTintSpec(state) {
+  // Zgaszone, filmowe odcienie zgodne ze STYLE_GUIDE.md
+  const TINTS = {
+    clear:     { r: 245, g: 242, b: 235, a: 0.00 },
+    heat:      { r: 222, g: 196, b: 152, a: 0.16 },
+    fog:       { r: 192, g: 198, b: 202, a: 0.14 },
+    silence:   { r: 176, g: 184, b: 190, a: 0.12 },
+    rain:      { r: 152, g: 174, b: 198, a: 0.24 },
+    storm:     { r: 118, g: 138, b: 168, a: 0.34 },
+    snow:      { r: 178, g: 198, b: 220, a: 0.24 },
+    windstorm: { r: 198, g: 174, b: 130, a: 0.26 },
+    flood:     { r: 146, g: 168, b: 190, a: 0.20 },
+  };
+
+  const base = TINTS[state.type] || TINTS.clear;
+
+  if (state.phase === 'FRONT_APPROACH' && state.nextFront) {
+    const target = TINTS[state.nextFront.type] || TINTS.rain;
+    const p = clamp(state.approachProgress || 0, 0, 1);
+    const blend = p * 0.65;
+    return {
+      r: Math.round(lerp(base.r, target.r, blend)),
+      g: Math.round(lerp(base.g, target.g, blend)),
+      b: Math.round(lerp(base.b, target.b, blend)),
+      a: lerp(base.a, target.a, blend),
+    };
+  }
+
+  if (state.phase === 'FRONT_DECAY') {
+    const p = clamp(state.approachProgress || 0, 0, 1);
+    return {
+      r: base.r,
+      g: base.g,
+      b: base.b,
+      a: base.a * lerp(0.35, 0.90, p),
+    };
+  }
+
+  return base;
+}
+
+function renderDepartingBirds(ctx, state, viewW, viewH) {
+  // Odlot ptaków w końcówce FRONT_APPROACH (ok. 2–1 h przed frontem)
+  const p = state.approachProgress || 0;
+  if (state.phase !== 'FRONT_APPROACH' || p < 0.52 || p > 0.94) return;
+
+  const localP = (p - 0.52) / 0.42; // 0..1
+  const rng = mulberry32(hash32(state.weatherSeed ^ (state.frontIndex * 3571) ^ 0x42495244));
+  const birdCount = 5 + Math.floor(rng() * (MAX_BIRDS - 4));
+
+  const dir = (state.nextFront ? state.nextFront.windDir : state.wind.dir) + 0.25;
+  const vx = Math.cos(dir);
+  const vy = Math.sin(dir);
+  const travel = localP * (viewW + 180) - 90;
+  const baseX = vx >= 0 ? -40 : viewW + 40;
+  const baseY = viewH * (0.22 + rng() * 0.48);
+
+  ctx.save();
+  ctx.fillStyle = '#242322';
+  ctx.globalAlpha = 0.72 * Math.sin(localP * Math.PI);
+
+  for (let i = 0; i < birdCount; i++) {
+    const ox = (rng() - 0.5) * 90;
+    const oy = (rng() - 0.5) * 56;
+    const flap = Math.sin((state.visualTime || 0) * 9 + i * 1.3) > 0 ? 0 : 1;
+    const bx = Math.round(baseX + vx * travel + ox);
+    const by = Math.round(baseY + vy * travel * 0.55 + oy);
+    if (bx < -8 || bx > viewW + 8 || by < -8 || by > viewH + 8) continue;
+
+    // Drobna pikselowa sylwetka ptaka (3×2 px)
+    ctx.fillRect(bx, by + flap, 1, 1);
+    ctx.fillRect(bx + 1, by + 1 - flap, 1, 1);
+    ctx.fillRect(bx + 2, by + flap, 1, 1);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Rysuje warstwę atmosfery pogody (opady, wiatr, mgła, błyski, tint palety).
+ * We wnętrzu (`isInterior = true`) pomija opady/cząsteczki i stosuje wyłącznie subtelny tint nastroju.
+ */
+export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = false) {
+  if (!ctx || !state) return;
+
+  const w = viewW || 960;
+  const h = viewH || 540;
+  const t = state.visualTime || 0;
+  const wind = getWeatherWindVector(state);
+
+  if (!isInterior) {
+    // 1. Odlot ptaków jako diegetyczny sygnał przed frontem
+    renderDepartingBirds(ctx, state, w, h);
+
+    // 2. Delikatna mgła (fog)
+    if (state.type === 'fog' || (state.phase === 'FRONT_APPROACH' && state.type === 'fog')) {
+      const fogAlpha = clamp(0.08 + (state.intensity || 0.25) * 0.14, 0.06, 0.20);
+      ctx.save();
+      ctx.fillStyle = '#c4cacd';
+      ctx.globalAlpha = fogAlpha * 0.55;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2 powolne pasma mgły
+      ctx.globalAlpha = fogAlpha * 0.45;
+      for (let i = 0; i < 2; i++) {
+        const bandY = Math.round(posMod(i * 230 + Math.sin(t * 0.15 + i) * 28, h));
+        ctx.fillRect(0, bandY, w, 90);
+      }
+      ctx.restore();
+    }
+
+    // 3. Deszcz (rain / storm) — ukośne pikselowe krople
+    if (state.rain > 0.02) {
+      const dropCount = Math.min(MAX_RAIN_DROPS, Math.max(12, Math.round(state.rain * MAX_RAIN_DROPS)));
+      const slopeX = clamp(wind.vx * 0.06, -4, 4);
+      const fallSpeed = 240 + state.rain * 140;
+
+      ctx.save();
+      ctx.fillStyle = state.type === 'storm' ? '#aebfd2' : '#bccad6';
+      ctx.globalAlpha = clamp(0.28 + state.rain * 0.36, 0.22, 0.68);
+
+      for (let i = 0; i < dropCount; i++) {
+        const p = PARTICLE_SEEDS[i];
+        const px = Math.round(posMod(p.x * w + wind.vx * t * 1.8 * p.speed, w));
+        const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
+        const steps = p.len;
+        for (let s = 0; s < steps; s++) {
+          ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 4. Śnieg (snow) — lekkie płatki 1×1 i 2×2 z kołysaniem
+    if (state.snow > 0.02) {
+      const flakeCount = Math.min(MAX_SNOW_FLAKES, Math.max(14, Math.round(state.snow * MAX_SNOW_FLAKES)));
+      const fallSpeed = 34 + state.snow * 26;
+
+      ctx.save();
+      ctx.fillStyle = '#dde6ee';
+      ctx.globalAlpha = clamp(0.45 + state.snow * 0.40, 0.38, 0.85);
+
+      for (let i = 0; i < flakeCount; i++) {
+        const p = PARTICLE_SEEDS[i];
+        const sway = Math.sin(t * 2.1 + p.phase) * 9;
+        const px = Math.round(posMod(p.x * w + wind.vx * t * 0.85 * p.speed + sway, w));
+        const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
+        ctx.fillRect(px, py, p.size, p.size);
+      }
+      ctx.restore();
+    }
+
+    // 5. Podmuchy liści i kurzu (windstorm lub narastający wiatr w FRONT_APPROACH)
+    const windStrength =
+      state.type === 'windstorm'
+        ? clamp(0.45 + (state.intensity || 0.5) * 0.55, 0.35, 1)
+        : (state.phase === 'FRONT_APPROACH' && state.approachProgress > 0.32)
+          ? (state.approachProgress - 0.32) * 0.65
+          : 0;
+
+    if (windStrength > 0.05) {
+      const count = Math.min(MAX_WIND_PARTICLES, Math.max(10, Math.round(windStrength * MAX_WIND_PARTICLES)));
+      const colors = ['#8c7a5b', '#75684e', '#a39270'];
+      const speedMul = state.type === 'windstorm' ? 3.2 : 1.8;
+
+      ctx.save();
+      ctx.globalAlpha = clamp(0.32 + windStrength * 0.42, 0.25, 0.78);
+
+      for (let i = 0; i < count; i++) {
+        const p = PARTICLE_SEEDS[i];
+        const flutter = Math.sin(t * 5.2 + p.phase) * 5;
+        const px = Math.round(posMod(p.x * w + wind.vx * t * speedMul * p.speed, w));
+        const py = Math.round(posMod(p.y * h + wind.vy * t * speedMul * p.speed + flutter, h));
+        ctx.fillStyle = colors[p.tone];
+        ctx.fillRect(px, py, p.size + 1, 1);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 6. Subtelny tint palety światła (we wnętrzu mocno złagodzony)
+  const tint = getWeatherTintSpec(state);
+  const tintAlpha = isInterior ? tint.a * 0.36 : tint.a;
+  if (tintAlpha > 0.005) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `rgba(${tint.r}, ${tint.g}, ${tint.b}, ${tintAlpha.toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  // 7. Sporadyczny daleki błysk podczas burzy
+  if (state.lightningFlash > 0.01) {
+    const flashAlpha = (isInterior ? 0.06 : 0.16) * clamp(state.lightningFlash, 0, 1);
+    ctx.save();
+    ctx.fillStyle = `rgba(224, 236, 250, ${flashAlpha.toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+}

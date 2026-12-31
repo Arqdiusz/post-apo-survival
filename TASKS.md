@@ -240,6 +240,34 @@ Zakres:
 - Jednorazowe przeszukiwanie 9 obiektów na podwórzu rancza (Wiata, Silos, 5 wraków, Traktor, Maszyna rolnicza) pod `[E]` / tap z deterministycznym budżetem (`empty` / `quick` / `event` z ochroną antygrindową `dryStreak >= 3`).
 - Kompaktowa karta mikro-eventu `#micro-event-card` z wyborem roli (Dziecko / Ojciec / Matka, klik/tap lub klawisze `1`/`2`/`3`).
 
+### D1 — Dymki dialogowe *Robin Hood* (Wariant A) i unoszący się tekst lootu
+
+**Status:** ukończone (v0.2.2)  
+**Zależności:** T5, G1  
+**Pliki:** `js/dialogue.js`, `js/floatingText.js`, `index.html`
+
+Zakres:
+- `js/dialogue.js`: ciemny, filmowy górny pasek dialogowy (`#161410`, ramka `#c4b284`, tekst `#e8dec4`) ze zwężającym się ogonkiem/szpilką wskazującym bezpośrednio mówiącą postać (`father`/`mother`/`child`) zarówno na mapie, jak i we wnętrzu.
+- `js/floatingText.js`: krótkie unoszące się etykiety (`+1 Woda`, `+1 Leki`, `+2 Jedzenie`, `Pusto`) bezpośrednio nad przeszukiwanym meblem lub obiektem na zewnątrz.
+
+### P1 — Żywa pogoda i niepewne prognozy Matki
+
+**Status:** ukończone (v0.2.2)  
+**Zależności:** W1.5, D1  
+**Pliki:** `js/weather.js`, `index.html`
+
+Zakres:
+- Deterministyczny rozregulowany klimat bez pór roku (`WINDOW → FRONT_APPROACH → FRONT_ACTIVE → FRONT_DECAY`, 9 typów pogody), przesuwające się cienie chmur, deszcz/śnieg/wichura/mgła, subtelny tint światła, wiatr sterujący kurzem oraz naturalne prognozy Matki bez procentów podpięte pod `js/dialogue.js`.
+
+### W2 — Żywa natura (ptaki i płochliwe jelenie)
+
+**Status:** ukończone (v0.2.2)  
+**Zależności:** W1.5, P1  
+**Pliki:** `js/wildlife.js`, `index.html`
+
+Zakres:
+- Deterministyczne stada pikselowych ptaków (z cieniami na ziemi) reagujące na `FRONT_APPROACH` (formowanie klucza i odlot) oraz płochliwe jelenie na skraju lasu (`graze → alert → flee`).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

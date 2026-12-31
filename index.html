@@ -40,14 +40,18 @@
     import { createRanchBuildings, getBuildingColliders, getActiveEntryTrigger, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
     import { makeCircle, resolveCollision, renderWorldEntities } from './js/engine.js';
     import { createRanchProps, createRanchFence } from './js/ranchProps.js';
-    import { createInventory, addResource, formatInventorySummary, rollExteriorSearch, applySearchOption } from './js/inventory.js';
+    import { RESOURCE_LABELS, createInventory, addResource, formatInventorySummary, rollExteriorSearch, applySearchOption } from './js/inventory.js';
     import { createLocationState, hashLocationSeed, enterInterior, exitInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, searchInteriorFurniture, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
+    import { createDialogueState, queueDialogue, updateDialogue, renderDialogue } from './js/dialogue.js';
+    import { createFloatingTextState, spawnFloatingText, updateFloatingTexts, renderFloatingTexts, getResourceFloatColor } from './js/floatingText.js';
+    import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, renderWeatherGroundEffects, renderWeatherAtmosphere } from './js/weather.js';
+    import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './js/wildlife.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.2.1';
+      const GAME_VERSION = 'v0.2.2';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -189,8 +193,43 @@
       const joystick={active:false,dx:0,dy:0,pointerId:null};
       const locationState = createLocationState(WORLD_CONFIG.seed);
       const inventory = createInventory();
+      const dialogueState = createDialogueState();
+      const floatingTextState = createFloatingTextState();
+      const weatherState = createWeatherState(WORLD_SEED_U32);
+      const wildlifeState = createWildlifeState(WORLD_CONFIG.seed);
       const SEARCH_TOAST_SEC = 3.2;
       const toastState = { text: '', timer: 0 };
+      let lastCamX = 0;
+      let lastCamY = 0;
+      let currentInteriorAngle = INTERIOR_TARGET_ANGLE;
+      let currentInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
+      let gameElapsedSec = 0;
+      let openingLineQueued = false;
+      let firstInteriorLineQueued = false;
+      function getSpeakerScreenPos(role) {
+        const ch = familyByRole[role];
+        if (!ch) return null;
+        if (locationState.mode === 'interior' && locationState.activeInterior) {
+          const interior = locationState.activeInterior;
+          const floor = interior.floors && interior.floors[interior.currentFloor];
+          const originX = floor ? floor.w / 2 : interior.w / 2;
+          const originY = floor ? (floor.h - floor.backWallH + floor.foundationH) / 2 : interior.h / 2;
+          const lx = ch.x - originX;
+          const ly = ch.y - originY;
+          const cosA = Math.cos(currentInteriorAngle);
+          const sinA = Math.sin(currentInteriorAngle);
+          return {
+            x: W / 2 + (lx * cosA - ly * sinA) * currentInteriorZoom,
+            y: H / 2 + (lx * sinA + ly * cosA) * currentInteriorZoom
+          };
+        }
+        return { x: ch.x - lastCamX, y: ch.y - lastCamY };
+      }
+      function isWildlifeBlocked(x, y) {
+        if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
+        if (x > OX + 270 && x < OX + 500 && y > OY + 20 && y < OY + 215) return true;
+        return false;
+      }
       function resolveWorldPos(nx, ny, r) {
         const extra = chunkManager ? chunkManager.getCollidersNear(nx, ny, 48) : [];
         const colliders = extra.length ? COLLIDERS.concat(extra) : COLLIDERS;
@@ -278,14 +317,24 @@
         const applied = applySearchOption(option, active.budget, active.resource, familyByRole);
         addResource(inventory, applied.resource, applied.amount);
         syncInventoryHud();
+        const sourceProp = active.prop;
         closeMicroEventCard();
+        if (sourceProp) {
+          spawnFloatingText(floatingTextState, {
+            x: sourceProp.x,
+            y: sourceProp.y - 10,
+            text: `+${applied.amount} ${RESOURCE_LABELS[applied.resource] || applied.resource}`,
+            color: getResourceFloatColor(applied.resource),
+            space: 'exterior'
+          });
+        }
         const details = [applied.flavor];
         if (applied.penalty && applied.penalty.fatigue > 0) details.push(`zmęczenie +${applied.penalty.fatigue}`);
         if (applied.penalty && applied.penalty.warmth < 0) details.push(`ciepło ${applied.penalty.warmth}`);
         showSearchToast(`${option.label}: ${details.join(' · ')}`);
       }
-      function openMicroEventCard(searchRes) {
-        exteriorSearchState.activeEvent = searchRes;
+      function openMicroEventCard(searchRes, prop = null) {
+        exteriorSearchState.activeEvent = { ...searchRes, prop };
         keys.up = keys.down = keys.left = keys.right = false;
         releaseKnob();
         if (!microEventBackdropEl || !microEventTitleEl || !microEventTextEl || !microEventOptionsEl) return;
@@ -329,6 +378,19 @@
           if (result) {
             syncInventoryHud();
             showSearchToast(result.message);
+            const item = result.item;
+            const loot = result.loot;
+            const resKey = (!loot || loot.empty) ? 'empty' : loot.resource;
+            const lootLabel = (!loot || loot.empty)
+              ? 'Pusto'
+              : `+${loot.amount} ${RESOURCE_LABELS[loot.resource] || loot.resource}`;
+            spawnFloatingText(floatingTextState, {
+              x: item.x + item.w / 2,
+              y: item.y - 2,
+              text: lootLabel,
+              color: getResourceFloatColor(resKey),
+              space: 'interior'
+            });
           }
           entryState.activeTrigger = locationState.mode === 'interior'
             ? getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y)
@@ -345,12 +407,26 @@
           entryState.activeTrigger = null;
           if (res.outcome === 'empty') {
             showSearchToast(res.flavor);
+            spawnFloatingText(floatingTextState, {
+              x: prop.x,
+              y: prop.y - 10,
+              text: 'Pusto',
+              color: getResourceFloatColor('empty'),
+              space: 'exterior'
+            });
           } else if (res.outcome === 'quick') {
             addResource(inventory, res.resource, res.amount);
             syncInventoryHud();
             showSearchToast(res.flavor);
+            spawnFloatingText(floatingTextState, {
+              x: prop.x,
+              y: prop.y - 10,
+              text: `+${res.amount} ${RESOURCE_LABELS[res.resource] || res.resource}`,
+              color: getResourceFloatColor(res.resource),
+              space: 'exterior'
+            });
           } else if (res.outcome === 'event' && res.event) {
-            openMicroEventCard(res);
+            openMicroEventCard(res, prop);
           }
           syncEntryPrompt();
           return;
@@ -381,6 +457,14 @@
           entryState.interiorBlend = Math.min(1, entryState.interiorBlend + dt / INTERIOR_TRANSITION_SEC);
           if (entryState.interiorBlend >= 1) {
             entryState.transition = 'idle';
+            if (!firstInteriorLineQueued) {
+              firstInteriorLineQueued = true;
+              queueDialogue(dialogueState, {
+                speakerRole: 'child',
+                text: 'Ktoś tu dawno nie mieszkał…',
+                duration: 4.5
+              });
+            }
           }
           return;
         }
@@ -413,8 +497,50 @@
         entryPromptBtn.addEventListener('click', () => startEntryTransition(entryState.activeTrigger));
       }
       function update(dt){
-        for(const m of dustMotes){ m.x=(m.x+m.vx*dt+W)%W; m.y=(m.y+m.vy*dt+H)%H; }
+        advanceWeather(weatherState, dt, 1.5);
+        const wind = getWeatherWindVector(weatherState);
+        for(const m of dustMotes){
+          const speedScale = 0.55 + (m.vx - 5) * 0.06;
+          const dvx = wind.vx * speedScale;
+          const dvy = wind.vy * speedScale + m.vy * 0.6;
+          m.x = ((m.x + dvx * dt) % W + W) % W;
+          m.y = ((m.y + dvy * dt) % H + H) % H;
+        }
+        gameElapsedSec += dt;
+        if (!openingLineQueued && gameElapsedSec >= 1.5) {
+          openingLineQueued = true;
+          queueDialogue(dialogueState, {
+            speakerRole: 'mother',
+            text: 'Cicho tu. Sprawdźmy dom i podwórko, zanim pogoda się odwróci.',
+            duration: 5.0
+          });
+        }
+        const weatherLine = getMotherWeatherLine(weatherState, 1);
+        if (weatherLine) {
+          queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine, duration: 5.0 });
+        }
         updateEntryState(dt);
+        updateDialogue(dialogueState, dt);
+        updateFloatingTexts(floatingTextState, dt);
+        const isFullyInterior = locationState.mode === 'interior' && entryState.interiorBlend >= 1;
+        if (!isFullyInterior) {
+          const lx = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos.x : family[0].x;
+          const ly = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos.y : family[0].y;
+          updateWildlife(
+            wildlifeState,
+            dt,
+            lx,
+            ly,
+            {
+              phase: weatherState.phase,
+              approachProgress: weatherState.approachProgress,
+              windDir: weatherState.wind.dir,
+              type: weatherState.type,
+              intensity: weatherState.intensity
+            },
+            isWildlifeBlocked
+          );
+        }
         if(entryState.transition!=='idle'||exteriorSearchState.activeEvent) return updateFamily(family, 0, 0, dt, resolveActivePos);
         let mx=0,my=0;
         if(joystick.active){ mx=joystick.dx; my=joystick.dy; }
@@ -477,9 +603,13 @@
         c.imageSmoothingEnabled = false;
         if (chunkManager) chunkManager.renderVisible(c, camX, camY);
         else { c.fillStyle = '#111'; c.fillRect(0, 0, W, H); }
+        renderWeatherGroundEffects(c, weatherState, camX, camY, W, H);
         c.save();
         c.translate(-camX, -camY);
+        renderWildlifeGround(c, wildlifeState, camX, camY, W, H);
         renderWorldEntities(c, bgScene, camX, camY, W, H);
+        renderWildlifeSky(c, wildlifeState, camX, camY, W, H);
+        renderFloatingTexts(c, floatingTextState, 'exterior');
         c.restore();
         c.restore();
       }
@@ -501,6 +631,8 @@
           const targetInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
           const interiorZoom = lerp(targetInteriorZoom * 0.56, targetInteriorZoom, ease);
           const interiorAngle = lerp(house.angle, INTERIOR_TARGET_ANGLE, ease);
+          currentInteriorAngle = interiorAngle;
+          currentInteriorZoom = interiorZoom;
           const highlightedFurnitureId =
             entryState.transition === 'idle' &&
             entryState.activeTrigger &&
@@ -517,16 +649,32 @@
             highlightedFurnitureId
           });
 
+          if (interiorAlpha > 0.01) {
+            const activeFloor = interior.floors && interior.floors[interior.currentFloor];
+            const originX = activeFloor ? activeFloor.w / 2 : interior.w / 2;
+            const originY = activeFloor ? (activeFloor.h - activeFloor.backWallH + activeFloor.foundationH) / 2 : interior.h / 2;
+            bctx.save();
+            bctx.globalAlpha *= interiorAlpha;
+            bctx.translate(W / 2, H / 2);
+            if (interiorAngle !== 0) bctx.rotate(interiorAngle);
+            if (interiorZoom !== 1) bctx.scale(interiorZoom, interiorZoom);
+            bctx.translate(-originX, -originY);
+            renderFloatingTexts(bctx, floatingTextState, 'interior');
+            bctx.restore();
+          }
+
           for (const m of dustMotes) {
             bctx.fillStyle = `rgba(232,220,185,${(m.alpha * INTERIOR_DUST_ALPHA_SCALE).toFixed(2)})`;
             bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
           }
+          renderWeatherAtmosphere(bctx, weatherState, W, H, entryState.interiorBlend >= 1);
+          renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos);
           drawVersion(bctx);
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
           return;
         }
-        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); const extraTrees=chunkManager?chunkManager.getVisibleTrees(camX,camY):[]; worldScene.trees=extraTrees.length?TREES.concat(extraTrees):TREES; if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } bctx.save(); bctx.translate(-camX,-camY); renderWorldEntities(bctx,worldScene,camX,camY,W,H); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
+        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); lastCamX=camX; lastCamY=camY; const extraTrees=chunkManager?chunkManager.getVisibleTrees(camX,camY):[]; worldScene.trees=extraTrees.length?TREES.concat(extraTrees):TREES; if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } renderWeatherGroundEffects(bctx,weatherState,camX,camY,W,H); bctx.save(); bctx.translate(-camX,-camY); renderWildlifeGround(bctx,wildlifeState,camX,camY,W,H); renderWorldEntities(bctx,worldScene,camX,camY,W,H); renderWildlifeSky(bctx,wildlifeState,camX,camY,W,H); renderFloatingTexts(bctx,floatingTextState,'exterior'); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } renderWeatherAtmosphere(bctx,weatherState,W,H,false); renderDialogue(bctx,dialogueState,W,getSpeakerScreenPos); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
       }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }
