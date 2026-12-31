@@ -1373,6 +1373,104 @@ function drawWindowLightBeams(ctx, floor) {
 }
 
 /**
+ * Stan mebla po przeszukaniu (W2.4): bryła przygasa, a szuflady, drzwi i wieka zostają otwarte i puste.
+ * Elementy wystają przed front mebla, żeby różnicę było widać z całego pokoju.
+ */
+function drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH) {
+  const inside = '#0f0c09';
+  const bottom = y + h;
+  ctx.fillStyle = 'rgba(16,14,11,0.30)';
+  ctx.fillRect(x, y, w, h);
+
+  // Wysunięta pusta szuflada
+  const drawer = (dx, dw, out) => {
+    ctx.fillStyle = '#5e4b36';
+    ctx.fillRect(dx, bottom - 2, dw, out + 2);
+    ctx.fillStyle = inside;
+    ctx.fillRect(dx + 1, bottom - 2, dw - 2, out);
+    ctx.fillStyle = '#a08057';
+    ctx.fillRect(dx, bottom + out, dw, 2);
+    ctx.fillStyle = '#d6bf85';
+    ctx.fillRect(dx + Math.floor(dw / 2) - 1, bottom + out, 2, 1);
+  };
+  // Pusta wnęka z drzwiami otwartymi na boki
+  const doors = (leaf, leafShade) => {
+    ctx.fillStyle = inside;
+    ctx.fillRect(x + 2, fy + 1, w - 4, faceH - 1);
+    ctx.fillStyle = leaf;
+    ctx.fillRect(x - 1, fy + 1, 2, faceH + 3);
+    ctx.fillRect(x + w - 1, fy + 1, 2, faceH + 3);
+    ctx.fillStyle = leafShade;
+    ctx.fillRect(x + 1, fy + 1, 1, faceH + 2);
+    ctx.fillRect(x + w - 2, fy + 1, 1, faceH + 2);
+  };
+
+  switch (kind) {
+    case 'wall_unit':
+    case 'cupboard':
+    case 'dresser':
+      drawer(x + 2, Math.floor(w * 0.42), 4);
+      drawer(x + w - 2 - Math.floor(w * 0.34), Math.floor(w * 0.34), 2);
+      break;
+    case 'nightstand':
+      drawer(x + 1, w - 2, 3);
+      break;
+    case 'desk':
+      drawer(x + w - 10, 10, 4);
+      break;
+    case 'wardrobe':
+    case 'sink':
+      doors('#7a6147', '#2b2118');
+      break;
+    case 'fridge':
+      doors('#d8d2bf', '#6e6a5f');
+      break;
+    case 'stove':
+      // Opuszczone drzwiczki piekarnika
+      ctx.fillStyle = inside;
+      ctx.fillRect(x + 2, fy + 2, w - 4, faceH - 2);
+      ctx.fillStyle = '#857d6b';
+      ctx.fillRect(x + 2, bottom, w - 4, 4);
+      ctx.fillStyle = '#c9bda2';
+      ctx.fillRect(x + 2, bottom + 3, w - 4, 1);
+      break;
+    case 'toy_chest':
+      // Wieko odchylone do tyłu, skrzynia pusta
+      ctx.fillStyle = inside;
+      ctx.fillRect(x + 2, y + 1, w - 4, h - faceH - 1);
+      ctx.fillStyle = '#9c684d';
+      ctx.fillRect(x, y - 3, w, 3);
+      ctx.fillStyle = '#6e4733';
+      ctx.fillRect(x, y - 1, w, 1);
+      break;
+    case 'sofa':
+      // Poducha zdjęta z siedziska i rzucona na podłogę
+      ctx.fillStyle = inside;
+      ctx.fillRect(x + 5, y + 5, 9, h - faceH - 6);
+      ctx.fillStyle = '#787d5d';
+      ctx.fillRect(x + 4, bottom + 1, 9, 5);
+      ctx.fillStyle = '#8a906c';
+      ctx.fillRect(x + 5, bottom + 1, 7, 2);
+      break;
+    case 'double_bed':
+    case 'child_bed':
+      // Ściągnięta narzuta: odsłonięty materac i zwinięty koc w nogach łóżka
+      ctx.fillStyle = '#b8ae95';
+      ctx.fillRect(x + 2, y + 12, w - 4, h - faceH - 16);
+      ctx.fillStyle = '#8f866f';
+      ctx.fillRect(x + 4, y + 15, w - 9, 1);
+      ctx.fillStyle = '#4f543f';
+      ctx.fillRect(x + 1, fy - 5, w - 2, 5);
+      ctx.fillStyle = '#7f8565';
+      ctx.fillRect(x + 2, fy - 5, w - 6, 2);
+      break;
+    default:
+      ctx.fillStyle = inside;
+      ctx.fillRect(x + 2, fy + 1, Math.max(4, w - 4), Math.max(2, faceH - 2));
+  }
+}
+
+/**
  * Rysuje pojedynczy mebel w rzucie 3/4 (~60°) w bogatym pixel arcie 1:1 lat 90.:
  * 3-tonowe cieniowanie, słoje drewna, witryny, cerata w kratkę, narzucony koc, detale i stan przeszukania.
  */
@@ -2061,44 +2159,8 @@ function drawFurnitureItem(ctx, f, floor, isHighlighted) {
     }
   }
 
-  // Wyraźny, estetyczny stan po przeszukaniu (wysunięta szuflada / uchylone drzwiczki / odchylona narzuta/wieko)
-  if (f.searched) {
-    ctx.fillStyle = 'rgba(18,16,12,0.16)';
-    ctx.fillRect(x, y, w, h);
-
-    if (kind === 'wall_unit' || kind === 'cupboard' || kind === 'dresser' || kind === 'nightstand' || kind === 'desk') {
-      const dw = Math.min(10, Math.max(6, w - 6));
-      const dx = kind === 'desk' ? (x + w - 9) : (x + 3);
-      const dy = fy + Math.max(1, Math.min(2, faceH - 4));
-      ctx.fillStyle = '#18130e';
-      ctx.fillRect(dx, dy, dw, 2);
-      ctx.fillStyle = '#6e5b44';
-      ctx.fillRect(dx, dy + 2, dw, 2);
-      ctx.fillStyle = '#c9b27a';
-      ctx.fillRect(dx + Math.floor(dw / 2) - 1, dy + 2, 2, 1);
-    } else if (kind === 'wardrobe' || kind === 'fridge' || kind === 'sink' || kind === 'stove') {
-      const ox = x + Math.floor(w / 2) - 2;
-      ctx.fillStyle = '#181410';
-      ctx.fillRect(ox, fy + 1, 3, Math.max(3, faceH - 2));
-      ctx.fillStyle = '#52463a';
-      ctx.fillRect(ox + 3, fy + 1, 2, Math.max(3, faceH - 2));
-    } else if (kind === 'toy_chest') {
-      // Odchylone wieko skrzyni z ciemną szczeliną
-      ctx.fillStyle = '#1e1610';
-      ctx.fillRect(x + 2, fy - 1, w - 4, 2);
-      ctx.fillStyle = '#9c684d';
-      ctx.fillRect(x + 2, fy - 2, w - 4, 1);
-    } else if (kind === 'sofa' || kind === 'double_bed' || kind === 'child_bed') {
-      // Odchylony róg narzuty / naruszona poduszka
-      ctx.fillStyle = '#ded6c1';
-      ctx.fillRect(x + 4, y + 13, 6, 4);
-      ctx.fillStyle = 'rgba(26,22,16,0.34)';
-      ctx.fillRect(x + 4, y + 16, 6, 2);
-    } else {
-      ctx.fillStyle = '#241f18';
-      ctx.fillRect(x + 2, fy + 1, Math.max(4, w - 4), 1);
-    }
-  }
+  // Wyraźny, estetyczny stan po przeszukaniu (szuflady, drzwi i wieka zostają otwarte)
+  if (f.searched) drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH);
 
   // Dyskretne podświetlenie aktywnego nieprzeszukany mebla w zasięgu interakcji (ciepła paleta #d4c39a)
   if (isHighlighted && !f.searched) {

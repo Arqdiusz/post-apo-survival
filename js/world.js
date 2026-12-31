@@ -4,6 +4,7 @@
 // organiczne pola i miedze dopasowane do osi szosy, klastry leśne (js/trees.js + js/engine.js)
 // oraz LRU cache rekordów chunków z pełną kompatybilnością wsteczną.
 
+import { getPropCollider } from './searchedLook.js';
 import {
   TREE_MIN_RADIUS,
   TREE_MAX_RADIUS,
@@ -1449,7 +1450,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
     for (let i = 0; i < causal.props.length; i++) {
       const p = causal.props[i];
       props.push(p);
-      if (p.collider) colliders.push(p.collider);
+      if (p.collider) colliders.push(getPropCollider(p));
     }
 
     if (buildings.length > 0) {

@@ -40,10 +40,26 @@ Projekt jest rozwijany w trybie modułowym z wyraźnym podziałem odpowiedzialno
 
 Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
 1. Zaktualizować stałą `GAME_VERSION` w kodzie (przy zmianach w grze; wyświetlaną w lewym dolnym rogu ekranu).
-2. Zweryfikować kod (`node --check js/*.js` oraz `node tests/smoke.mjs` po jego dodaniu).
+2. Zweryfikować kod według zasad testowania poniżej.
 3. Zacommitować zmiany z czytelnym komunikatem i wypchnąć na `origin main`.
 4. Pozostawić krótki, zrozumiały raport końcowy według szablonu z `TASKS.md`.
 
+## Testy: tyle, ile trzeba
+
+Ustalone z Arkiem 2026-12-31. Testy nie mogą zjadać zasobów bez powodu.
+
+1. **Każda zmiana:** `node tests/smoke.mjs` raz, na końcu pracy (kilka sekund, bez przeglądarki).
+2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `phone` (dotyk i joystick na emulowanym telefonie).
+3. **Przed większą wersją (np. `v0.6.0`):** całe `node tests/playthrough.mjs` (około minuty), a potem kilka minut gry na prawdziwym telefonie. Emulacja nie zastąpi oceny palcem ani płynności na prawdziwym sprzęcie.
+
+Po nieudanym teście powtarzaj tylko to, co nie przeszło.
+
+## Dobór modelu: oszczędzamy zasoby
+
+- **Opus 5.6** tylko tam, gdzie naprawdę potrzeba mocy: architektura, wydajność, generatory, projekt nowych systemów (np. spotkania turowe), trudne błędy.
+- **Lżejszy model (Sonnet)** do prostszych zmian: teksty, drobny wygląd, liczby balansu, dokumentacja.
+- Bez subagentów przy zmianach w 1–3 plikach. Szczegóły w `ARCHITECTURE.md` §4.
+
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.7`** (`tests/smoke.mjs`: `18 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`** i domknięcie pętli przetrwania (**`S2`**: „Zły sen”, nowa mapa w każdej grze, wczytywanie terenu w tle, lokalny CSS). **Następne zadanie w kolejce:** **`W2.4`** z `docs/WORLD_V2_ROADMAP.md` (*Dwa stany wizualne obiektów: Przed / Po przeszukaniu*), a następnie `W2.5`, `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`).
+Aktualna wersja gry to **`v0.5.8`** (`tests/smoke.mjs`: `19 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`** i domknięcie pętli przetrwania (**`S2`**: „Zły sen”, nowa mapa w każdej grze, wczytywanie terenu w tle, lokalny CSS) oraz **`W2.4`** (wygląd obiektów po przeszukaniu). **Następne zadanie w kolejce:** **`W2.4b`** z `docs/WORLD_V2_ROADMAP.md` (*generator pomieszczeń i budynków*), a następnie `W2.5`, `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`).

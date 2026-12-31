@@ -82,6 +82,7 @@ function createWreckProp(id, x, y, angle, color) {
     kind: 'wreck',
     x,
     y,
+    angle,
     sortY: y + ROTATED_PROP_SORT_Y_OFFSET,
     collider: makeObb(x, y, angle, -9, -5, 9, 4 + PROP_SOUTH_FOOT_BUFFER),
     drawShadow(c) {
@@ -115,6 +116,7 @@ function createTractorProp(id, x, y, angle) {
     kind: 'tractor',
     x,
     y,
+    angle,
     sortY: y + ROTATED_PROP_SORT_Y_OFFSET,
     collider: makeObb(x, y, angle, -6, -5, 6, 5 + PROP_SOUTH_FOOT_BUFFER),
     drawShadow(c) {
@@ -150,6 +152,7 @@ function createMachineryProp(id, x, y, angle) {
     kind: 'machinery',
     x,
     y,
+    angle,
     sortY: y + ROTATED_PROP_SORT_Y_OFFSET,
     collider: makeObb(x, y, angle, -7, -4, 7, 3 + PROP_SOUTH_FOOT_BUFFER),
     drawShadow(c) {

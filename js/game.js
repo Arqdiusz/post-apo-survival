@@ -17,6 +17,7 @@ import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, g
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
+import { getPropCollider, drawSearchedProp, drawSearchedBuilding } from './searchedLook.js';
 import { createHudController } from './hud.js';
 import { createInteractionController } from './interactions.js';
 
@@ -28,7 +29,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.7';
+  const GAME_VERSION = 'v0.5.8';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -51,7 +52,7 @@ import { createInteractionController } from './interactions.js';
   const COLLIDERS = [
     ...getBuildingColliders(RANCH_BUILDINGS),
     ...RANCH_FENCE.colliders,
-    ...RANCH_PROPS.map(p => p.collider).filter(Boolean)
+    ...RANCH_PROPS.map(getPropCollider).filter(Boolean)
   ];
   const TREES = []; // lokalne duże drzewa rancza (r >= 6), pnie w Y-sortingu, korony w warstwie górnej
   const RANCH_BUSHES = []; // lokalne krzaki rancza rysowane na terenie
@@ -517,7 +518,8 @@ import { createInteractionController } from './interactions.js';
   }
   function resolveWorldPos(nx, ny, r) {
     const extra = chunkManager ? chunkManager.getCollidersNear(nx, ny, 48) : [];
-    const colliders = extra.length ? COLLIDERS.concat(extra) : COLLIDERS;
+    const near = extra.length ? COLLIDERS.concat(extra) : COLLIDERS;
+    const colliders = near.filter((c) => !c.clearedBy || !exteriorSearchState.searchedIds.has(c.clearedBy));
     const pos = resolveCollision(nx, ny, r, colliders);
     if (isPointInDeepWater(pos.x, pos.y)) {
       let wx = pos.x;
@@ -947,6 +949,14 @@ import { createInteractionController } from './interactions.js';
     }
     return famRes;
   }
+  function drawWorldProp(c, p) {
+    if (exteriorSearchState.searchedIds.has(p.id)) drawSearchedProp(c, p);
+    else p.draw(c);
+  }
+  function drawWorldBuilding(c, b, ox, oy) {
+    drawBuilding(c, b, ox, oy);
+    if (exteriorSearchState.searchedIds.has(b.id)) drawSearchedBuilding(c, b);
+  }
   const worldScene = {
     buildings: RANCH_BUILDINGS,
     props: RANCH_PROPS,
@@ -954,7 +964,8 @@ import { createInteractionController } from './interactions.js';
     family,
     variant: DEFAULT_FAMILY_VARIANT,
     isBuildingVisible,
-    drawBuilding,
+    drawBuilding: drawWorldBuilding,
+    drawProp: drawWorldProp,
     isTreeVisible,
     drawTreeTrunk,
     drawTreeCrown,
@@ -980,11 +991,11 @@ import { createInteractionController } from './interactions.js';
           if (roofAlpha <= 0.02) return;
           g.save();
           g.globalAlpha *= roofAlpha;
-          drawBuilding(g, b, ox, oy);
+          drawWorldBuilding(g, b, ox, oy);
           g.restore();
           return;
         }
-        drawBuilding(g, b, ox, oy);
+        drawWorldBuilding(g, b, ox, oy);
       }
     };
     c.save();

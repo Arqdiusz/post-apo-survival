@@ -636,7 +636,8 @@ export function renderWorldEntities(ctx, scene, camX, camY, viewW, viewH) {
     drawTreeTrunk,
     drawTreeCrown,
     isUnderTreeCrown,
-    drawCharacter
+    drawCharacter,
+    drawProp = (c, p) => p.draw(c)
   } = scene;
 
   const entities = [];
@@ -681,7 +682,7 @@ export function renderWorldEntities(ctx, scene, camX, camY, viewW, viewH) {
     if (item.type === 'building') {
       drawBuilding(ctx, item.b, 0, 0);
     } else if (item.type === 'prop') {
-      item.p.draw(ctx);
+      drawProp(ctx, item.p);
     } else if (item.type === 'trunk') {
       drawTreeTrunk(ctx, item.t);
     } else {

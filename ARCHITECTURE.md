@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.7`.
+- **Aktualna wersja gry:** `v0.5.8`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -44,6 +44,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/ui.js` | 1483 | **Gameplay** | Ikony SVG zasobów na HUD, responsywny panel `Plecak [Tab]` (4 zakładki: Rodzina / Postój / Zasoby / Kronika), wybór odbiorcy jedzenia/leków, sekcja `Światło (Ojciec)` | `renderResourceHudHTML`, `createCampPanelUI` |
 | `js/dialogue.js` | 545 | **Gameplay** | Dymki dialogowe *Robin Hood* (stos LIFO `4/4..1/4`, ręczne `[×]`, `visibleRect` bez ucinania na mobile) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle`, `renderDialogue` |
 | `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |
+| `js/searchedLook.js` | ~150 | **World** | Wygląd obiektów i budynków po przeszukaniu oraz oznaczanie koliderów drewna (`clearedBy`), które znikają po zebraniu | `drawSearchedProp`, `drawSearchedBuilding`, `getPropCollider` |
 | `js/badDream.js` | ~80 | **Gameplay** | „Zły sen”: przebieg sekwencji (odbarwienie → błysk → pobudka) i jej obraz. Skutki w `familyNeeds.js`, cofnięcie świata w `game.js` | `startBadDream`, `updateBadDream`, `renderBadDream` |
 | `js/save.js` | ~440 | **Gameplay** | Serializacja, walidacja i autozapis w `localStorage` (`post_apo_road_trip_save_v1`), ostatni bezpieczny odpoczynek (`post_apo_road_trip_checkpoint_v1`) i seed nowej gry z zachowaniem kompatybilności wstecznej | `serializeGameState`, `saveGame`, `loadGame`, `clearSave` |
 
@@ -97,7 +98,7 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 4. **Obowiązkowa checklista przed każdym `commit + push`:**
    - [ ] Sprawdzenie składni `node --check js/*.js` (oraz modułu w `index.html`).
    - [ ] Odpalenie `node tests/smoke.mjs` (od Etapu 2).
-   - [ ] Przy zmianach UI — weryfikacja w przeglądarce dla **Desktop (`1280×720`)** i **Mobile Portrait (`390×844`)**.
+   - [ ] Przy zmianach wyglądu lub sterowania — jeden pasujący scenariusz `node tests/playthrough.mjs <nazwa>` (zasady w `AGENTS.md`).
    - [ ] Aktualizacja `GAME_VERSION` (jeśli zmienia się build gry), `TASKS.md` i `PROJECT_BRIEF.md`.
    - [ ] Krótki, zrozumiały raport końcowy (co zmieniono, jak sprawdzić, co dalej).
 

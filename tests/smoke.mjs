@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
-// Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, czas < 2 s).
+// Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -31,6 +31,10 @@ import {
   getGlobalMainRoadX,
   getRanchDirtRoadY
 } from '../js/world.js';
+
+import { createRanchBuildings } from '../js/buildings.js';
+import { createRanchProps } from '../js/ranchProps.js';
+import { drawSearchedBuilding, drawSearchedProp, getPropCollider } from '../js/searchedLook.js';
 
 import {
   GEO_CONFIG,
@@ -706,6 +710,40 @@ runTest('Interfejs: brak zewnętrznych skryptów, a lokalny CSS zna klasy z inde
     for (const c of m[1].split(/\s+/)) if (c && !own.has(c) && !css.includes(`.${c}`)) missing.add(c);
   }
   assert.deepEqual([...missing], [], 'Przebuduj css/tailwind.css (komenda w README.md)');
+});
+
+runTest('W2.4: każdy przeszukiwalny obiekt ma wygląd po przeszukaniu, a zebrane drewno nie blokuje', () => {
+  // Atrapa Canvas: liczy wypełnienia, bez oceny rysunku
+  const countFills = (draw) => {
+    let fills = 0;
+    draw(new Proxy({}, { get: (_, key) => (key === 'fillRect' ? () => fills++ : () => {}), set: () => true }));
+    return fills;
+  };
+  const props = createRanchProps(0, 0).filter((p) => ['wreck', 'tractor', 'machinery'].includes(p.kind) || p.searchableWood);
+  const kinds = new Set();
+  for (let cy = -12; cy < 12; cy++) {
+    for (let cx = -3; cx < 4; cx++) {
+      for (const p of buildChunkData(cx, cy, WORLD_CONFIG).props) if (p.searchKind || p.searchableWood) props.push(p);
+    }
+  }
+  for (const p of props) {
+    kinds.add(p.kind);
+    assert.ok(Number.isFinite(p.angle), `Brak kąta: ${p.id}`);
+    const before = countFills((c) => p.draw(c));
+    const after = countFills((c) => drawSearchedProp(c, p));
+    const collider = getPropCollider(p);
+    if (p.searchableWood) {
+      assert.ok(after > 0, `Brak śladu po drewnie: ${p.id}`);
+      if (collider) assert.equal(collider.clearedBy, p.id);
+    } else {
+      assert.ok(after > before, `Brak wyglądu po przeszukaniu: ${p.kind}/${p.poiType}`);
+      if (collider) assert.equal(collider.clearedBy, undefined);
+    }
+  }
+  for (const k of ['wreck', 'container', 'crate_pile', 'shed', 'woodpile', 'fallen_log', 'tractor']) assert.ok(kinds.has(k), `Nie sprawdzono: ${k}`);
+  for (const b of createRanchBuildings(0, 0, 0).filter((x) => x.id === 'ranch_tool_shed' || x.kind === 'silo')) {
+    assert.ok(countFills((c) => drawSearchedBuilding(c, b)) > 0, b.id);
+  }
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

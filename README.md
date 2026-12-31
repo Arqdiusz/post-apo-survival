@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.7`
+- **Wersja:** `v0.5.8`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -36,6 +36,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 - Potrzeby rodziny, choroby, gotowanie, odpoczynek, latarka, pochodnia i siekiera.
 - Pogoda, noc, mgła, ulewy, ptaki i jelenie.
 - **„Zły sen”:** gdy czyjeś zdrowie spadnie do zera, rodzina budzi się w miejscu ostatniego noclegu (na początku gry: na ranczu). Świat, czas i zapasy cofają się do tamtej chwili, a rodzina traci trochę morale.
+- Przeszukane wraki, kontenery, skrzynie, szopy i meble zostają otwarte i puste, a zebrane drewno znika.
 - Autozapis w przeglądarce.
 
 ### Czego jeszcze nie ma
@@ -47,7 +48,10 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 ```bash
 python3 -m http.server 8000   # potem otwórz http://localhost:8000
 node tests/smoke.mjs          # testy, kilka sekund
+node tests/playthrough.mjs    # przejście gry w Chrome, około minuty (wymaga Playwright)
 ```
+
+Playwright nie jest zależnością gry. Jednorazowa instalacja: `npm i --no-save playwright && npx playwright install chromium`. Kiedy uruchamiać który test, mówi [`AGENTS.md`](AGENTS.md).
 
 Po dodaniu nowych klas Tailwind w `index.html` lub `js/` przebuduj lokalny arkusz:
 
@@ -64,13 +68,13 @@ npx tailwindcss@3 -i css/tailwind.src.css -o css/tailwind.css --minify --content
 
 - `index.html` i `css/` — szkielet strony i lokalny arkusz stylów.
 - `js/` — moduły gry; mapa modułów jest w [`ARCHITECTURE.md`](ARCHITECTURE.md).
-- `tests/smoke.mjs` — testy bez zależności.
+- `tests/smoke.mjs` — testy bez zależności; `tests/playthrough.mjs` — scenariusze w przeglądarce i na emulowanym telefonie.
 - `docs/` — specyfikacje mechanik i [`WORLD_V2_ROADMAP.md`](docs/WORLD_V2_ROADMAP.md).
 - `TASKS.md` — historia i kolejka zadań.
 
 ## Co dalej
 
-1. World V2: `W2.4` (wygląd obiektów po przeszukaniu), `W2.5`, `W2.6`.
+1. World V2: `W2.4b` (generator pomieszczeń i budynków), `W2.5`, `W2.6`.
 2. `v0.6.0`: spotkania turowe według [`ENCOUNTERS_TURN_SPEC.md`](docs/ENCOUNTERS_TURN_SPEC.md).
 3. Dźwięk i pojazdy.
 

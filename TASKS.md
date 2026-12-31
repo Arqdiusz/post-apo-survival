@@ -453,6 +453,18 @@ Zakres:
 - **Lokalny CSS** zamiast skryptu z `cdn.tailwindcss.com`; poprawione tła menu i komunikatów (niepoprawne klasy `/88` i `/92`).
 - Zostaje: zastosowanie dla Paliwa (razem z pojazdami).
 
+### W2.4 — Wygląd obiektów po przeszukaniu, scenariusze w przeglądarce (`v0.5.8`)
+
+**Status:** ukończone (`v0.5.8`)  
+**Pliki:** `js/searchedLook.js`, `js/interiors.js`, `js/game.js`, `js/engine.js`, `js/world.js`, `js/ranchProps.js`, `tests/smoke.mjs`, `tests/playthrough.mjs`
+
+Zakres:
+- Przeszukane wraki, ciężarówki, przyczepy, kontenery, skrzynie, szopy, maszyny i silos są przygaszone, otwarte i puste. Meble mają wysunięte szuflady, otwarte drzwi, zdjęte poduchy.
+- Zebrane stosy drewna i kłody zostawiają płaski ślad i nie blokują przejścia. Stan wraca po `F5`.
+- `tests/playthrough.mjs`: WSAD, klik, dotyk, joystick, dom, nocleg, zapis, „Zły sen”, nowa gra.
+- Zasady testowania i doboru modelu w `AGENTS.md`.
+- Zostaje: ścięte drzewo nadal stoi na mapie (blokowane jest tylko ponowne ścięcie).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
