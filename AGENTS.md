@@ -41,7 +41,7 @@ Projekt jest rozwijany w trybie modułowym z wyraźnym podziałem odpowiedzialno
 Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
 1. Zaktualizować stałą `GAME_VERSION` w kodzie (przy zmianach w grze; wyświetlaną w lewym dolnym rogu ekranu).
 2. Zweryfikować kod według zasad testowania poniżej.
-3. Zacommitować zmiany z czytelnym komunikatem i wypchnąć na `origin main`.
+3. Zacommitować zmiany z czytelnym komunikatem. Wątki projektu pracują na własnej gałęzi i scalają przez pull request (patrz „Scalanie zmian”).
 4. Pozostawić krótki, zrozumiały raport końcowy według szablonu z `TASKS.md`.
 
 ## Testy: tyle, ile trzeba
@@ -54,6 +54,14 @@ Ustalone z Arkiem 2026-12-31. Testy nie mogą zjadać zasobów bez powodu.
 
 Po nieudanym teście powtarzaj tylko to, co nie przeszło.
 
+## Scalanie zmian
+
+Ustalone z Arkiem 2026-12-31.
+
+1. Scalamy bez pytania, gdy szybkie testy przechodzą i gra uruchamia się bez błędów. Bez długiego przeglądu i bez dodatkowych testów ponad zasady powyżej.
+2. Drobne uwagi trafiają na listę w `TASKS.md` i robimy je paczkami po 3–6.
+3. Na zgodę Arka czekają tylko zmiany, które mogą zepsuć zapis gry albo zmieniają jej zasady.
+
 ## Dobór modelu: oszczędzamy zasoby
 
 - **Opus 5.6** tylko tam, gdzie naprawdę potrzeba mocy: architektura, wydajność, generatory, projekt nowych systemów (np. spotkania turowe), trudne błędy.
@@ -62,4 +70,4 @@ Po nieudanym teście powtarzaj tylko to, co nie przeszło.
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.8`** (`tests/smoke.mjs`: `19 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`** i domknięcie pętli przetrwania (**`S2`**: „Zły sen”, nowa mapa w każdej grze, wczytywanie terenu w tle, lokalny CSS) oraz **`W2.4`** (wygląd obiektów po przeszukaniu). **Następne zadanie w kolejce:** **`W2.4b`** z `docs/WORLD_V2_ROADMAP.md` (*generator pomieszczeń i budynków*), a następnie `W2.5`, `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`).
+Aktualna wersja gry to **`v0.5.9`** (`tests/smoke.mjs`: `21 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`** i domknięcie pętli przetrwania (**`S2`**: „Zły sen”, nowa mapa w każdej grze, wczytywanie terenu w tle, lokalny CSS) oraz **`W2.4`** (wygląd obiektów po przeszukaniu) i **`W2.4b`** (generator pomieszczeń i budynków). **Następne zadanie w kolejce:** **`W2.5`** z `docs/WORLD_V2_ROADMAP.md`, a następnie `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`).

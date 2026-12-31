@@ -465,6 +465,20 @@ Zakres:
 - Zasady testowania i doboru modelu w `AGENTS.md`.
 - Zostaje: ścięte drzewo nadal stoi na mapie (blokowane jest tylko ponowne ścięcie).
 
+### W2.4b — Generator pomieszczeń i budynków (`v0.5.9`)
+
+**Status:** ukończone (`v0.5.9`)  
+**Pliki:** `js/interiorPlan.js`, `js/interiors.js`, `js/buildings.js`, `js/poiPrefabs.js`, `js/inventory.js`, `js/game.js`, `js/interactions.js`, `tests/`
+
+Zakres:
+- Każdy dom dostaje własny układ: 2–8 pokoi, korytarz albo pokoje przechodnie, spiżarnia i gabinet w części domów. Sypialnie i łazienka w miarę możliwości nie są przechodnie.
+- Bryła domu na mapie: chatka, zwykły lub długi dom, 4 rodzaje dachów, przybudówka, różne wejście, ganek, okna, komin. Szerokość, głębokość, drzwi i przybudówka przechodzą na wnętrze.
+- Dom na ranczu z zewnątrz bez zmian, w środku układ zależy od mapy.
+- Na telefonie cały dom mieści się w kadrze (wcześniej boki były ucięte).
+- Domy odwiedzone w starych zapisach zachowują dawny układ i przeszukane meble.
+- Średni łup z domu jest trochę niższy niż dawniej, bo część domów jest mała. Do oceny w grze.
+- Zostaje: stodoły i warsztaty mają nadal proste, stałe bryły bez wnętrz.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

@@ -32,7 +32,7 @@ import {
   getRanchDirtRoadY
 } from '../js/world.js';
 
-import { createRanchBuildings } from '../js/buildings.js';
+import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
 import { createRanchProps } from '../js/ranchProps.js';
 import { drawSearchedBuilding, drawSearchedProp, getPropCollider } from '../js/searchedLook.js';
 
@@ -46,6 +46,7 @@ import {
 
 import {
   INTERIOR_VARIANT_COUNT,
+  GENERATED_VARIANT_ID,
   createLocationState,
   enterInterior,
   exitInterior,
@@ -239,13 +240,16 @@ runTest('World: płynne przejście pikseli terenu na granicy chunku (0,0) -> (1,
 });
 
 // 4. Wnętrza: 6 wariantów przechodzi BFS + wejście/wyjście i przeszukiwanie
-runTest('Interiors: wszystkie 6 wariantów przechodzą walidator BFS + cykl enter/search/exit', () => {
+runTest('Interiors: 6 dawnych układów ze starych zapisów przechodzą walidator BFS + cykl enter/search/exit', () => {
   const loc = createLocationState('smoke-test-seed');
   const inv = createInventory();
   const seenVariants = new Set();
 
   for (let i = 0; i < 36; i++) {
     const buildingId = `poi_house_smoke_${i}`;
+    // Wpis odwiedzonego domu w postaci, w jakiej leży w zapisach sprzed generatora
+    const locationId = `interior:${buildingId}`;
+    loc.visited[locationId] = { locationId, seed: i, variantId: i % INTERIOR_VARIANT_COUNT, searched: [] };
     const interior = enterInterior(loc, buildingId, 100 + i * 10, 200);
     assert.ok(interior && interior.floors && typeof interior.floors === 'object');
     const floor = getActiveFloor(interior);
@@ -744,6 +748,83 @@ runTest('W2.4: każdy przeszukiwalny obiekt ma wygląd po przeszukaniu, a zebran
   for (const b of createRanchBuildings(0, 0, 0).filter((x) => x.id === 'ranch_tool_shed' || x.kind === 'silo')) {
     assert.ok(countFills((c) => drawSearchedBuilding(c, b)) > 0, b.id);
   }
+});
+
+runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy zgodne z bryłą', () => {
+  const layouts = new Set();
+  const roomCounts = new Set();
+  const forms = new Set();
+  const layoutOf = (floor) => JSON.stringify(floor.rooms.map((r) => [r.id, r.x, r.y, r.w, r.h]));
+  const HOUSES = 150;
+  for (let i = 0; i < HOUSES; i++) {
+    const shape = createHouseShape((k) => (seedToUint32(`dom-${i}-${k}`) % 9973) / 9973);
+    const house = { id: `gen_${i}`, name: 'Dom', kind: 'rect', x: 0, y: 0, angle: 0, wallH: 5, ...shape };
+    forms.add(shape.roofForm);
+    const loc = createLocationState('gen-seed');
+    const floor = getActiveFloor(enterInterior(loc, house.id, 0, 0, 0, house));
+    assert.equal(floor.variantId, GENERATED_VARIANT_ID);
+    const check = validateInteriorReachability(floor);
+    assert.ok(check.ok, `Dom ${i}: brak dojścia ${check.missingRooms} ${check.unreachedFurniture}`);
+    assert.ok(floor.furniture.some((f) => f.kind === 'double_bed'), `Dom ${i} bez łóżka`);
+    assert.equal(new Set(floor.furniture.map((f) => f.id)).size, floor.furniture.length, `Dom ${i}: powtórzone id mebli`);
+    layouts.add(layoutOf(floor));
+    roomCounts.add(floor.rooms.length);
+
+    // Drzwi na mapie: da się stanąć w strefie wejścia
+    const stand = { x: shape.door.offsetX, y: shape.d / 2 + 6 };
+    assert.ok(getActiveEntryTrigger([house], stand.x, stand.y), `Dom ${i}: brak wejścia`);
+    const free = resolveCollision(stand.x, stand.y, 1.5, getBuildingColliders([house]));
+    assert.ok(Math.hypot(free.x - stand.x, free.y - stand.y) < 0.1, `Dom ${i}: wejście zablokowane`);
+
+    // Powrót po zapisie: ten sam układ i pamięć przeszukanych mebli
+    const item = floor.furniture.find((f) => f.searchable);
+    searchInteriorFurniture(loc, item.id, createInventory());
+    const again = getActiveFloor(enterInterior(loc, house.id, 0, 0, 0, house));
+    assert.equal(layoutOf(again), layoutOf(floor));
+    assert.equal(again.furniture.find((f) => f.id === item.id).searched, true);
+  }
+  assert.ok(layouts.size > HOUSES * 0.95, `Tylko ${layouts.size} różnych układów`);
+  assert.ok(roomCounts.size >= 5, `Liczby pokoi: ${[...roomCounts]}`);
+  assert.equal(forms.size, 4);
+});
+
+runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {
+  let houses = 0;
+  for (let cy = -60; cy < 60; cy++) {
+    const cx = Math.floor(getGlobalMainRoadX(cy * WORLD_CONFIG.chunkH + 270) / WORLD_CONFIG.chunkW);
+    const { buildings, props } = buildChunkData(cx, cy, WORLD_CONFIG);
+    for (const b of buildings) {
+      if (!b.entryZone) continue;
+      houses++;
+      const own = getBuildingColliders([b]);
+      const hits = (x, y, r) => {
+        const p = resolveCollision(x, y, r, own);
+        return Math.hypot(p.x - x, p.y - y) > 0.1;
+      };
+      for (const p of props) assert.ok(!hits(p.x, p.y, 1), `${p.id} stoi w ${b.id}`);
+      for (const o of buildings) {
+        if (o === b) continue;
+        const hw = (o.w || o.r * 2) / 2;
+        const hd = (o.d || o.r * 2) / 2;
+        for (const [lx, ly] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd], [0, 0], [0, hd], [0, -hd]]) {
+          const ca = Math.cos(o.angle || 0);
+          const sa = Math.sin(o.angle || 0);
+          assert.ok(!hits(o.x + lx * ca - ly * sa, o.y + lx * sa + ly * ca, 0.5), `${o.id} wchodzi w ${b.id}`);
+        }
+      }
+      // Wejście wolne od rekwizytów i sąsiednich budynków
+      const ey = b.d / 2 + 7;
+      const ex = b.door.offsetX;
+      const ca = Math.cos(b.angle);
+      const sa = Math.sin(b.angle);
+      const sx = b.x + ex * ca - ey * sa;
+      const sy = b.y + ex * sa + ey * ca;
+      const all = getBuildingColliders(buildings).concat(props.map((p) => p.collider).filter(Boolean));
+      const free = resolveCollision(sx, sy, 1.5, all);
+      assert.ok(Math.hypot(free.x - sx, free.y - sy) < 3, `Zastawione wejście: ${b.id}`);
+    }
+  }
+  assert.ok(houses > 15, `Za mało domów do sprawdzenia: ${houses}`);
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

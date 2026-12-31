@@ -123,7 +123,8 @@ function houseEntrance() {
 /** Miejsce w domu, z którego można przeszukać mebel. */
 function furnitureSpot(worldSeed) {
   const loc = createLocationState(worldSeed);
-  enterInterior(loc, HOUSE, 0, 0);
+  const house = createRanchBuildings(...RANCH_ORIGIN, Math.atan2(-0.27, 1)).find((b) => b.id === HOUSE);
+  enterInterior(loc, HOUSE, 0, 0, 0, house);
   const floor = getActiveFloor(loc.activeInterior);
   for (const f of floor.furniture.filter((item) => item.searchable)) {
     const x = f.x + f.w / 2;
@@ -243,6 +244,20 @@ const scenarios = {
       await page.waitForTimeout(1500);
     }, 0, 1);
     await shot(page, 'telefon-dotyk');
+
+    // Cały dom mieści się w szerokości telefonu
+    await loadModified(page, (state) => {
+      state.mode = 'interior';
+      state.location.activeBuildingId = HOUSE;
+      state.location.returnPos = { x: houseEntrance()[0], y: houseEntrance()[1] };
+      placeFamily(state, 148, 165);
+    });
+    assert.equal((await saved(page)).mode, 'interior');
+    await shot(page, 'telefon-dom');
+    await loadModified(page, (state) => {
+      state.mode = 'exterior';
+      placeFamily(state, 340 + 0.4 * 270, 270);
+    });
 
     await page.tap('#mobile-camp-btn');
     await page.locator('.cp-tab', { hasText: 'Postój' }).tap();

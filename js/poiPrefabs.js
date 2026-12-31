@@ -9,7 +9,7 @@
 //   - Zero Math.random() — 100% determinizm z (seed, cx, cy).
 
 import { makeObb } from './engine.js';
-import { WALL_H_TOP_DOWN } from './buildings.js';
+import { WALL_H_TOP_DOWN, createHouseShape } from './buildings.js';
 import {
   GEO_CONFIG,
   getOutsideRanchFactor,
@@ -428,15 +428,9 @@ function createFallenLogProp(id, x, y, angle, variant) {
 }
 
 /** Budynek mieszkalny z wejściem [E] (kompozycyjny wariant dla Farmy lub Wioski Outbackowej). */
-function createCompositionalHouse(id, x, y, angle, seedU32, salt, poiType, label = 'Opuszczony dom') {
+function createCompositionalHouse(id, x, y, angle, seedU32, salt, poiType, label = 'Opuszczony dom', annexSide = null) {
   const pal = HOUSE_PALETTES[Math.floor(rand2D(seedU32, x, y, salt + 1) * HOUSE_PALETTES.length)];
-  const w = 50 + Math.floor(rand2D(seedU32, x, y, salt + 2) * 6) * 2; // 50..60
-  const d = 24 + Math.floor(rand2D(seedU32, x, y, salt + 3) * 3) * 2; // 24..28
-  const hasPorch = rand2D(seedU32, x, y, salt + 4) < 0.72;
-  const hasChimney = rand2D(seedU32, x, y, salt + 5) < 0.80;
-  const holeX = 8 + Math.floor(rand2D(seedU32, x, y, salt + 6) * Math.max(4, w - 22));
-  const holeY = 4 + Math.floor(rand2D(seedU32, x, y, salt + 7) * Math.max(4, d - 12));
-  const winOff = Math.round(w * 0.28);
+  const shape = createHouseShape((i) => rand2D(seedU32, x, y, salt + 3000 + i), annexSide);
 
   return {
     id,
@@ -445,8 +439,7 @@ function createCompositionalHouse(id, x, y, angle, seedU32, salt, poiType, label
     poiType,
     x,
     y,
-    w,
-    d,
+    ...shape,
     angle: normalizeBuildingAngle(angle),
     wallH: WALL_H_TOP_DOWN,
     wall: pal.wall,
@@ -455,16 +448,7 @@ function createCompositionalHouse(id, x, y, angle, seedU32, salt, poiType, label
     roofBot: pal.roofBot,
     ridge: pal.ridge,
     roofStyle: pal.style,
-    overhang: 2,
-    hasChimney,
-    porch: hasPorch ? { w: Math.min(32, w - 18), d: 6, offsetX: 0 } : null,
-    door: { offsetX: 0, w: 6, h: 4, style: 'house' },
-    entryZone: { offsetX: 0, w: 14, d: 8, label: '[E] Wejdź do domu' },
-    windows: [
-      { offsetX: -winOff, yOff: 1, w: 6, h: 3 },
-      { offsetX: winOff, yOff: 1, w: 6, h: 3 }
-    ],
-    holes: rand2D(seedU32, x, y, salt + 8) < 0.78 ? [[holeX, holeY, 6, 4]] : []
+    overhang: 2
   };
 }
 
@@ -565,7 +549,7 @@ function tryPlaceFullFarm(out, ctx) {
   }
   if (!ok) return false;
 
-  const house = createCompositionalHouse(`poi_farm_house_${cx}_${cy}`, hx, hy, bAngle, seedU32, 970, 'full_farm', 'Dom na farmie');
+  const house = createCompositionalHouse(`poi_farm_house_${cx}_${cy}`, hx, hy, bAngle, seedU32, 970, 'full_farm', 'Dom na farmie', side > 0 ? 'right' : 'left'); // druga strona jest dla sterty drewna
   out.buildings.push(house);
   // Podwórze (klepisko) + zjazd łączący podwórze z szosą
   out.pads.push({ cx: hx, cy: hy + 4, rx: 68, ry: 48, angle: bAngle, style: 'dirt', feather: 0.45, respectRoads: true });

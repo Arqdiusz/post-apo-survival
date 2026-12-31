@@ -29,7 +29,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.8';
+  const GAME_VERSION = 'v0.5.9';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -360,7 +360,7 @@ import { createInteractionController } from './interactions.js';
     if (saved.mode === 'interior' && house) {
       const retX = locationState.returnPos ? locationState.returnPos.x : house.x;
       const retY = locationState.returnPos ? locationState.returnPos.y : house.y + 24;
-      enterInterior(locationState, house.id, retX, retY, INTERIOR_TARGET_ANGLE);
+      enterInterior(locationState, house.id, retX, retY, INTERIOR_TARGET_ANGLE, house);
       const retCam = updateCamera({ x: retX, y: retY }, WORLD_CONFIG);
       entryState.baseCamCenterX = retCam.camX + W / 2;
       entryState.baseCamCenterY = retCam.camY + H / 2;
@@ -1030,7 +1030,8 @@ import { createInteractionController } from './interactions.js';
       }
 
       const interiorAlpha = ease <= 0.12 ? 0 : Math.min(1, (ease - 0.12) / 0.48);
-      const targetInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
+      // Na wąskim ekranie cały dom musi zmieścić się w kadrze
+      const targetInteriorZoom = Math.min(getAdaptiveInteriorZoom(window.innerWidth), getVisibleBufferRect().w / (interior.w + 24));
       const interiorZoom = lerp(targetInteriorZoom * 0.56, targetInteriorZoom, ease);
       const interiorAngle = lerp(house.angle, INTERIOR_TARGET_ANGLE, ease);
       currentInteriorAngle = interiorAngle;
