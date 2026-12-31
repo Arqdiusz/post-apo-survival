@@ -32,12 +32,11 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.16';
+  const GAME_VERSION = 'v0.5.17';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
-  const VERSION_COLOR = '#7d756b';
+  const VERSION_COLOR = '#b3a98f';
   const VERSION_FONT = '10px monospace';
-  const VERSION_X = 8;
-  const VERSION_Y = H - 8;
+  const VERSION_MARGIN = 8;
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
   const buffer = document.createElement('canvas');
@@ -1095,7 +1094,18 @@ import { createInteractionController } from './interactions.js';
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
   }
-  function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(GAME_VERSION, VERSION_X, VERSION_Y); }
+  /** Numer wersji w lewym dolnym rogu tego, co widać: na telefonie brzegi kadru są ucięte. */
+  function drawVersion(c) {
+    const view = getVisibleBufferRect();
+    const x = Math.round(view.x + VERSION_MARGIN);
+    const y = Math.round(view.y + view.h - VERSION_MARGIN);
+    c.font = VERSION_FONT;
+    c.textBaseline = 'alphabetic';
+    c.fillStyle = 'rgba(11,11,9,0.8)';
+    c.fillText(GAME_VERSION, x + 1, y + 1);
+    c.fillStyle = VERSION_COLOR;
+    c.fillText(GAME_VERSION, x, y);
+  }
   function render(){
     if (entryState.interiorBlend > 0 && locationState.activeInterior && entryState.targetBuilding) {
       const interior = locationState.activeInterior;
@@ -1290,6 +1300,8 @@ import { createInteractionController } from './interactions.js';
         mobileControlsDeckEl.style.paddingRight = 'max(16px, env(safe-area-inset-right, 16px))';
       }
     }
+    // Obszar, w którym można złapać joystick: w pionie lewa część panelu, w poziomie lewy dolny róg ekranu
+    hud.els.joystickWrapEl.classList.toggle('is-landscape', layout.mode === LayoutMode.MOBILE_LANDSCAPE);
     if (bottomRightHudEl) {
       bottomRightHudEl.className = layout.mode === LayoutMode.DESKTOP
         ? 'fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-1.5'
@@ -1328,6 +1340,7 @@ import { createInteractionController } from './interactions.js';
     syncEntryPrompt();
   }
   input = createInputController(canvas, {
+    joystickZone: hud.els.joystickWrapEl,
     joystickBase: joystickBaseEl,
     joystickKnob: joystickKnobEl,
     onCanvasTap(bufX, bufY, pointerType) {

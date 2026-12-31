@@ -18,6 +18,11 @@
       #micro-event-backdrop.is-shelter { align-items: flex-end; justify-content: center; padding: 0 12px 12px; }
       #micro-event-backdrop.is-shelter > * { max-width: 340px; }
     }
+    #joystick-wrap { flex: 1 1 0; align-self: stretch; align-items: center; justify-content: flex-start; padding-bottom: 72px; touch-action: none; }
+    #joystick-wrap.is-landscape { position: fixed; left: 0; bottom: 0; width: 42vw; height: 64vh; align-items: flex-end; padding: 0 0 38px max(24px, env(safe-area-inset-left, 24px)); }
+    #joystick-wrap.hidden { display: none; }
+    /* Stały rozmiar: przycisk nie skacze, gdy zmienia się napis */
+    #mobile-action-btn { width: 112px; height: 60px; padding: 0 8px; flex: none; }
   </style>
   <link rel="stylesheet" href="./css/tailwind.css" />
 </head>
@@ -26,7 +31,7 @@
     <canvas id="gameCanvas"></canvas>
   </div>
   <div id="mobile-controls-deck" class="hidden z-20 flex items-center justify-between w-full shrink-0">
-    <div id="joystick-wrap" class="flex items-center justify-center pointer-events-auto">
+    <div id="joystick-wrap" data-ui-hit class="flex pointer-events-auto">
       <div id="joystick-base" data-ui-hit class="joystick-base relative w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center cursor-pointer">
         <div class="absolute w-1.5 h-1.5 rounded-full bg-[#c4b284]/35"></div>
         <div id="joystick-knob" class="joystick-knob w-10 h-10 sm:w-11 sm:h-11 rounded-full"></div>
@@ -34,7 +39,7 @@
     </div>
     <div class="ml-auto flex items-center gap-2 pointer-events-auto">
       <button id="mobile-camp-btn" type="button" data-ui-hit aria-label="Plecak i Postój" class="w-[60px] h-[60px] p-1 rounded-sm inline-flex flex-col items-center justify-center gap-1 text-center text-[10px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 cursor-pointer active:scale-95"><span class="camp-alert-dot inline-block w-2 h-2 rounded-full bg-[#7a9a5a] shrink-0"></span><span>Plecak</span></button>
-      <button id="mobile-action-btn" type="button" data-ui-hit aria-label="Akcja kontekstowa" class="min-w-[60px] min-h-[60px] max-w-[168px] px-4 py-2 rounded-sm flex items-center justify-center text-center text-[11px] leading-tight font-mono tracking-wide text-[#9c9278] bg-[#14120e]/80 border border-[#c4b284]/30 opacity-45 cursor-pointer active:scale-95">Akcja</button>
+      <button id="mobile-action-btn" type="button" data-ui-hit aria-label="Akcja kontekstowa" class="rounded-sm flex items-center justify-center text-center text-[11px] leading-tight font-mono tracking-wide text-[#9c9278] bg-[#14120e]/80 border border-[#c4b284]/30 opacity-45 cursor-pointer active:scale-95">Akcja</button>
     </div>
   </div>
   <button id="entry-prompt" type="button" data-ui-hit class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>

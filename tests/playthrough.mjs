@@ -487,6 +487,17 @@ const scenarios = {
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     const cdp = await page.context().newCDPSession(page);
     const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    // Złapany z dala od środka nie szarpie rodziną: ustawia się pod palcem
+    const zone = await page.locator('#joystick-wrap').boundingBox();
+    const [gx, gy] = [zone.x + zone.width * 0.8, zone.y + zone.height * 0.75];
+    const still = father(await saved(page));
+    await touch('touchStart', [{ x: gx, y: gy }]);
+    await page.waitForTimeout(300);
+    const held = father(await saved(page));
+    assert.ok(Math.hypot(held.x - still.x, held.y - still.y) < 1, 'Samo złapanie joysticka nie rusza rodziny');
+    const moved = await page.locator('#joystick-base').boundingBox();
+    assert.ok(Math.hypot(moved.x + moved.width / 2 - gx, moved.y + moved.height / 2 - gy) < 2, 'Joystick pod palcem');
+    await touch('touchEnd', []);
     await expectMove(page, 'Joystick w górę', async () => {
       await touch('touchStart', [{ x, y }]);
       await touch('touchMove', [{ x, y: y - 35 }]);

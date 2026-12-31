@@ -239,6 +239,7 @@ export class InputController {
       : (typeof window !== 'undefined' ? window : null);
 
     const doc = typeof document !== 'undefined' ? document : null;
+    this.joystickZone = opts.joystickZone || null;
     this.joystickBase = opts.joystickBase !== undefined
       ? opts.joystickBase
       : (doc ? doc.getElementById('joystick-base') : null);
@@ -300,11 +301,12 @@ export class InputController {
       this.canvas.addEventListener('contextmenu', this._onCanvasContextMenu);
     }
 
-    if (this.joystickBase && typeof this.joystickBase.addEventListener === 'function') {
-      this.joystickBase.addEventListener('pointerdown', this._onJoystickPointerDown);
-      this.joystickBase.addEventListener('pointermove', this._onJoystickPointerMove);
-      this.joystickBase.addEventListener('pointerup', this._onJoystickPointerUp);
-      this.joystickBase.addEventListener('pointercancel', this._onJoystickPointerCancel);
+    const grip = this.joystickZone || this.joystickBase;
+    if (grip && typeof grip.addEventListener === 'function') {
+      grip.addEventListener('pointerdown', this._onJoystickPointerDown);
+      grip.addEventListener('pointermove', this._onJoystickPointerMove);
+      grip.addEventListener('pointerup', this._onJoystickPointerUp);
+      grip.addEventListener('pointercancel', this._onJoystickPointerCancel);
     }
   }
 
@@ -539,7 +541,18 @@ export class InputController {
     this.joystick.dy = (normY / mag) * scaled;
   }
 
+  /** Ustawia środek joysticka pod palcem, więc można go złapać w dowolnym miejscu obszaru. */
+  _moveJoystickUnder(clientX, clientY) {
+    if (!this.joystickZone || !this.joystickBase || !this.joystickBase.style) return;
+    this.joystickBase.style.transform = '';
+    const rect = this.joystickBase.getBoundingClientRect();
+    const dx = clientX - rect.left - rect.width / 2;
+    const dy = clientY - rect.top - rect.height / 2;
+    this.joystickBase.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+
   _releaseJoystick() {
+    if (this.joystickZone && this.joystickBase && this.joystickBase.style) this.joystickBase.style.transform = '';
     this.joystick.active = false;
     this.joystick.dx = 0;
     this.joystick.dy = 0;
@@ -560,9 +573,12 @@ export class InputController {
     this.state.moveTarget = null;
     this.state.source = InputSource.TOUCH;
 
-    if (this.joystickBase && typeof this.joystickBase.setPointerCapture === 'function' && e.pointerId !== undefined) {
+    this._moveJoystickUnder(e.clientX, e.clientY);
+
+    const grip = this.joystickZone || this.joystickBase;
+    if (grip && typeof grip.setPointerCapture === 'function' && e.pointerId !== undefined) {
       try {
-        this.joystickBase.setPointerCapture(e.pointerId);
+        grip.setPointerCapture(e.pointerId);
       } catch {
         // ignoruj
       }
@@ -744,11 +760,12 @@ export class InputController {
       this.canvas.removeEventListener('contextmenu', this._onCanvasContextMenu);
     }
 
-    if (this.joystickBase && typeof this.joystickBase.removeEventListener === 'function') {
-      this.joystickBase.removeEventListener('pointerdown', this._onJoystickPointerDown);
-      this.joystickBase.removeEventListener('pointermove', this._onJoystickPointerMove);
-      this.joystickBase.removeEventListener('pointerup', this._onJoystickPointerUp);
-      this.joystickBase.removeEventListener('pointercancel', this._onJoystickPointerCancel);
+    const grip = this.joystickZone || this.joystickBase;
+    if (grip && typeof grip.removeEventListener === 'function') {
+      grip.removeEventListener('pointerdown', this._onJoystickPointerDown);
+      grip.removeEventListener('pointermove', this._onJoystickPointerMove);
+      grip.removeEventListener('pointerup', this._onJoystickPointerUp);
+      grip.removeEventListener('pointercancel', this._onJoystickPointerCancel);
     }
 
     this._releaseJoystick();

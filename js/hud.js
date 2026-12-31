@@ -278,7 +278,8 @@ export function createHudController(ctx) {
           chop_tree: 'Porąb',
           gap: 'Szczelina'
         };
-        const shortLabel = actionLabels[activeTrigger.action]
+        const isShed = activeTrigger.action === 'enter' && activeTrigger.building.shelterOnly;
+        const shortLabel = (isShed ? 'Schroń się' : actionLabels[activeTrigger.action])
           || String(activeTrigger.label || 'Akcja').replace(/^\[E\]\s*/i, '').split(':')[0].trim();
         els.mobileActionBtn.textContent = shortLabel;
         els.mobileActionBtn.classList.remove('opacity-45', 'text-[#9c9278]', 'border-[#c4b284]/30');
