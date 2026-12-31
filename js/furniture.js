@@ -1255,6 +1255,9 @@ export function drawChildGap(ctx, gap) {
   box('#94785a', done ? x + w : x + 1, y + 1, 7, 1);
 }
 
+/** O ile px przejście wystaje na północ ponad swój obrys na podłodze. */
+export const LINK_RISE = Object.freeze({ stairs_up: 8, ladder_up: 28 });
+
 /** Rysuje przejście na inną kondygnację: schody, drabinę albo właz; zablokowane jest zabite deskami. */
 export function drawFloorLink(ctx, link) {
   const { x, y, w, h, kind, blocked } = link;
@@ -1262,85 +1265,144 @@ export function drawFloorLink(ctx, link) {
     ctx.fillStyle = color;
     ctx.fillRect(bx, by, bw, bh);
   };
-  if (kind === 'stairs_up' || kind === 'stairs_down') {
-    const up = kind === 'stairs_up';
-    box(FURNITURE_SHADOW, x - 2, y + 2, w + 1, h - 1);
-    box('#3a2d21', x, y, w, h);
-    const steps = Math.floor((h - 4) / 4);
+  if (kind === 'stairs_up') {
+    // Bieg w górę: widać podstopnice, każdy stopień jest wyżej i jaśniejszy, szczyt wchodzi na ścianę
+    const rise = LINK_RISE.stairs_up;
+    const top = y - rise;
+    const steps = 8;
+    const stepH = (h + rise) / steps;
+    box(FURNITURE_SHADOW, x - 3, y + 3, w + 2, h - 2);
+    box('#33281e', x, top, w, h + rise);
     for (let i = 0; i < steps; i++) {
-      // W górę stopnie jaśnieją ku południu i giną w mroku na szczycie; w dół odwrotnie
-      const k = up ? i / (steps - 1) : 1 - i / (steps - 1) * 0.8;
-      const c = [54 + 64 * k, 42 + 52 * k, 31 + 40 * k].map(Math.round);
-      box(`rgb(${c})`, x + 3, y + 2 + i * 4, w - 6, 3);
-      box(`rgb(${c.map((v) => Math.min(255, v + 16))})`, x + 3, y + 2 + i * 4, w - 6, 1);
+      const k = 1 - i / (steps - 1); // 1 = szczyt
+      const sy = Math.round(top + i * stepH);
+      const sh = Math.round(top + (i + 1) * stepH) - sy;
+      const c = [92 + 62 * k, 73 + 52 * k, 54 + 41 * k].map(Math.round);
+      box(`rgb(${c})`, x + 3, sy, w - 6, sh);
+      box(`rgb(${c.map((v) => v + 20)})`, x + 3, sy, w - 6, 1);
+      box(`rgb(${c.map((v) => Math.round(v * 0.52))})`, x + 3, sy + sh - 2, w - 6, 2);
     }
-    // Poręcze ze słupkami
+    // Poręcze na słupkach, wyższe od stopni
     for (const px of [x, x + w - 3]) {
-      box('#6d5943', px, y, 3, h - 2);
-      box('#846d53', px, y, 1, h - 2);
-      box('#4a3a2a', px, y + h - 4, 3, 4);
+      box('#5c4733', px, top - 3, 3, h + rise + 1);
+      box('#a08160', px, top - 3, 2, h + rise - 2);
+      box('#6d5539', px, y + h - 6, 3, 6);
+      box('#b08f6b', px, y + h - 7, 3, 2);
     }
     if (blocked) {
-      box('#241c15', x + 4, y + 6, w - 8, 13);
-      box('#8a6d4b', x + 3, y + 8, w - 5, 2);
-      box('#6d5539', x + 5, y + 14, w - 9, 2);
-      box('#5a5144', x + 4, y + h - 9, 6, 4);
-      box('#726857', x + 11, y + h - 7, 5, 3);
-      box('#5a5144', x + 7, y + h - 4, 7, 3);
+      // Zwalone belki i gruz na całej szerokości
+      box('#241c15', x + 3, y + 4, w - 6, 13);
+      box('#8a6d4b', x + 1, y + 5, w - 3, 3);
+      box('#a08160', x + 1, y + 5, w - 3, 1);
+      box('#6d5539', x + 4, y + 11, w - 5, 3);
+      box('#5a5144', x + 4, y + h - 13, 8, 5);
+      box('#726857', x + 13, y + h - 11, 6, 4);
+      box('#5a5144', x + 8, y + h - 6, 10, 4);
+      box('#837863', x + 5, y + h - 13, 4, 1);
     }
     return;
   }
+  if (kind === 'stairs_down') {
+    // Bieg w dół: otwór w podłodze z barierką, stopnie ciemnieją w głąb
+    box('#2a2119', x, y, w, h);
+    const steps = 7;
+    for (let i = 0; i < steps; i++) {
+      const k = i / (steps - 1); // 1 = najbliżej, na poziomie podłogi
+      const sy = Math.round(y + 1 + i * (h - 1) / steps);
+      const sh = Math.round(y + 1 + (i + 1) * (h - 1) / steps) - sy;
+      const c = [30 + 86 * k, 24 + 69 * k, 19 + 51 * k].map(Math.round);
+      const inset = 4 - Math.floor(k * 2);
+      box(`rgb(${c})`, x + inset, sy, w - inset * 2, sh);
+      box(`rgb(${c.map((v) => Math.round(v * 1.2))})`, x + inset, sy + sh - 1, w - inset * 2, 1);
+    }
+    for (const px of [x, x + w - 2]) {
+      box('#6d5539', px, y - 3, 2, h + 3);
+      box('#a08160', px, y - 3, 1, h + 3);
+      box('#b08f6b', px, y + h - 3, 2, 3);
+    }
+    box('#6d5539', x, y - 3, w, 3);
+    box('#a08160', x, y - 3, w, 1);
+    return;
+  }
   if (kind === 'ladder_up') {
-    // Drabina oparta o ścianę, nad nią ciemny otwór w suficie
-    box('#8d7354', x - 4, y - 22, w + 8, 11);
-    box('#2a221a', x - 2, y - 20, w + 4, 8);
-    box('#4a3d30', x - 2, y - 15, w + 4, 3); // krokwie w głębi
-    box('rgba(0,0,0,0.30)', x - 1, y + 2, w + 1, h - 2);
-    box('#7a6248', x + 1, y - 17, 2, h + 16);
-    box('#7a6248', x + w - 3, y - 17, 2, h + 16);
-    for (let ry = y - 14; ry < y + h - 2; ry += 4) box(blocked && ry > y - 8 ? '#4a3a2a' : '#96795a', x + 3, ry, w - 6, 1);
+    // Drabina wychodzi ponad ścianę, a za nią stoi odchylona klapa strychu. Bez ciemnego otworu na ścianie,
+    // bo wyglądał jak okno.
+    const top = y - LINK_RISE.ladder_up;
+    const lid = (py, ph) => {
+      box('#4a3828', x - 5, py - 1, w + 10, ph + 2);
+      box('#8a6d4b', x - 4, py, w + 8, ph);
+      for (let px = x; px < x + w + 3; px += 5) box('#5c4733', px, py, 1, ph);
+      box('#a98c69', x - 4, py, w + 8, 1);
+    };
     if (blocked) {
-      box('#8a6d4b', x - 3, y - 19, w + 6, 2);
-      box('#6d5539', x - 3, y - 15, w + 6, 2);
+      // Klapa zamknięta i zabita, drabina bez kilku szczebli
+      lid(top + 3, 7);
+      box('#857e72', x - 3, top + 6, w + 6, 2);
+      box('#3b3833', x + w / 2 - 2, top + 5, 4, 4);
+    } else {
+      lid(top - 5, 9);
+      box('#6b6a62', x - 2, top + 2, 3, 2);
+      box('#6b6a62', x + w - 1, top + 2, 3, 2);
+      box('#17120d', x - 3, top + 5, w + 6, 4);
+    }
+    const from = blocked ? top + 12 : top;
+    box('rgba(0,0,0,0.30)', x - 3, y - 12, 3, h + 10);
+    box('rgba(0,0,0,0.30)', x - 2, y + h - 2, w + 1, 2);
+    for (let ry = y + h - 4, n = 0; ry > from + 1; ry -= 4, n++) {
+      if (blocked && (n === 2 || n === 4)) continue;
+      box('#5c4733', x + 2, ry + 1, w - 4, 1);
+      box('#b08f6b', x + 2, ry, w - 4, 1);
+    }
+    for (const px of [x, x + w - 3]) {
+      box('#7a6248', px, from, 3, y + h - from);
+      box('#b08f6b', px, from, 1, y + h - from);
     }
     return;
   }
   if (kind === 'cellar_hatch') {
-    // Klapa z desek: zamknięta leży równo z podłogą, otwarta stoi oparta za zejściem
-    const planks = (py, ph) => {
-      box('#7d6449', x + 1, py, w - 2, ph);
-      for (let px = x + 5; px < x + w - 2; px += 5) box('#5c4733', px, py, 1, ph);
-      box('#94785a', x + 1, py, w - 2, 1);
+    // Szerokie zejście w podłodze z dwuskrzydłową klapą: zamknięta leży równo, otwarta jest rozłożona na boki
+    const leaf = (px, pw, tone) => {
+      box('#4a3828', px, y + 1, pw, h - 2);
+      box(tone, px + 1, y + 2, pw - 2, h - 4);
+      for (let py = y + 6; py < y + h - 3; py += 5) box('#5c4733', px + 1, py, pw - 2, 1);
+      box('#a98c69', px + 1, y + 2, pw - 2, 1);
     };
-    box('#4a3828', x - 1, y - 1, w + 2, h + 2);
-    box('#8d7354', x - 1, y - 1, w + 2, 1);
+    const side = 8;
+    const ox = x + side;
+    const ow = w - side * 2;
     if (blocked) {
-      planks(y + 1, h - 2);
-      for (const py of [y + 3, y + h - 6]) box('#6b6a62', x + 2, py, w - 4, 2);
-      box('#7b4a34', x + 3, y + 3, 4, 1);
-      box('#7b4a34', x + w - 8, y + h - 5, 4, 1);
-      box('#8b8a7e', x + w / 2 - 2, y + h / 2 - 1, 4, 3); // kłódka
-      box('#4a4a43', x + w / 2 - 1, y + h / 2, 2, 1);
+      box('#33281e', ox - 3, y, ow + 6, h);
+      leaf(ox - 2, ow / 2 + 2, '#8a6d4b');
+      leaf(ox + ow / 2, ow / 2 + 2, '#826646');
+      for (const py of [y + 5, y + h - 8]) {
+        box('#4a4943', ox - 1, py + 2, ow + 2, 1);
+        box('#85837a', ox - 1, py, ow + 2, 2);
+      }
+      box('#a5a294', ox + ow / 2 - 3, y + h / 2 - 2, 6, 5); // kłódka
+      box('#3b3833', ox + ow / 2 - 1, y + h / 2, 2, 2);
       return;
     }
-    // Murowane zejście: górne stopnie są najbliżej (na południu) i najjaśniejsze
-    box('#3a322a', x, y, w, h);
-    const steps = 5;
-    const stepH = Math.floor(h / steps);
-    for (let i = 0; i < steps; i++) {
-      const k = (i + 1) / steps;
-      const tone = [40, 34, 28].map((v, n) => Math.round(v + [82, 72, 58][n] * k));
-      const inset = 3 - Math.floor(k * 2);
-      box(`rgb(${tone})`, x + inset, y + i * stepH, w - inset * 2, stepH);
-      box(`rgb(${tone.map((v) => v + 18)})`, x + inset, y + (i + 1) * stepH - 1, w - inset * 2, 1);
+    leaf(x, side, '#8a6d4b');
+    leaf(ox + ow, side, '#826646');
+    for (const py of [y + 4, y + h - 7]) {
+      box('#6b6a62', ox - 2, py, 3, 2);
+      box('#6b6a62', ox + ow - 1, py, 3, 2);
     }
-    box('rgba(0,0,0,0.28)', x, y, 2, h);
-    // Uniesiona klapa z zawiasami i uchwytem
-    planks(y - 11, 11);
-    box('#4a3828', x + 1, y - 1, w - 2, 1);
-    box('#6b6a62', x + 4, y - 3, 3, 3);
-    box('#6b6a62', x + w - 7, y - 3, 3, 3);
-    box('#a5a294', x + w / 2 - 2, y - 9, 4, 1);
+    // Murowana rama i stopnie: najbliższy jest najjaśniejszy, dalsze giną w ciemności
+    box('#77705f', ox, y, ow, h);
+    box('#949077', ox, y, ow, 1);
+    box('#14110e', ox + 2, y + 2, ow - 4, h - 2);
+    const steps = 5;
+    for (let i = 1; i < steps; i++) {
+      const k = i / (steps - 1);
+      const sy = Math.round(y + 2 + i * (h - 2) / steps);
+      const sh = Math.round(y + 2 + (i + 1) * (h - 2) / steps) - sy;
+      const c = [26 + 98 * k, 24 + 90 * k, 21 + 72 * k].map(Math.round);
+      box(`rgb(${c})`, ox + 2, sy, ow - 4, sh);
+      box(`rgb(${c.map((v) => Math.round(v * 0.6))})`, ox + 2, sy, ow - 4, 1);
+      box(`rgb(${c.map((v) => Math.min(255, Math.round(v * 1.2)))})`, ox + 2, sy + sh - 1, ow - 4, 1);
+    }
+    box('rgba(0,0,0,0.35)', ox + 2, y + 2, 2, h - 2);
     return;
   }
   // Zejście z poddasza: rama w podłodze i wystające końce drabiny
