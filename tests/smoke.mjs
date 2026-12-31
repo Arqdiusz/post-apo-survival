@@ -4,7 +4,7 @@
 
 import { RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
 import { meltSnow } from '../js/familyNeeds.js';
-import { TERRAIN_SPEED, getTerrainSpeed } from '../js/world.js';
+import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
@@ -1200,6 +1200,58 @@ runTest('Wzniesienia: z dala od wody i rancza, bez uskoków na granicach, stok z
   }
   assert.equal(roadSlope, TERRAIN_SPEED.asphalt);
   assert.ok(fieldSlope <= TERRAIN_SPEED.field * TERRAIN_SPEED.slope + 1e-9, `Stok w polu: ${fieldSlope}`);
+});
+
+runTest('Skarpy: jednakowe w sąsiednich chunkach, z dala od dróg, każdą da się obejść', () => {
+  const usualSeed = WORLD_CONFIG.seed;
+  let count = 0;
+  let worstDetour = 0;
+  for (const seed of ['q2', 'skarpy']) {
+    setActiveWorldSeed(seed);
+    const chunks = new Map();
+    const chunkAt = (cx, cy) => {
+      const key = `${cx},${cy}`;
+      if (!chunks.has(key)) chunks.set(key, buildChunkData(cx, cy));
+      return chunks.get(key);
+    };
+    const resolve = (x, y, r) => {
+      const near = [];
+      for (let cy = Math.floor((y - 20) / 540); cy <= Math.floor((y + 20) / 540); cy++) {
+        for (let cx = Math.floor((x - 20) / 960); cx <= Math.floor((x + 20) / 960); cx++) near.push(...chunkAt(cx, cy).colliders.filter((c) => c.x0 < x + 20 && (c.x1b ?? c.x1) > x - 20 && c.y0 < y + 20 && (c.y1b ?? c.y1) > y - 20));
+      }
+      return resolveCollision(x, y, r, near);
+    };
+    for (const run of getScarpsInBounds(-4000, -3500, 4000, 3500)) {
+      count++;
+      let length = 0;
+      for (let i = 1; i < run.length; i++) length += Math.hypot(run[i].x - run[i - 1].x, run[i].y - run[i - 1].y);
+      assert.ok(length > 80 && length <= 620, `Długość ${length}`);
+      for (const p of run) assert.ok(Math.abs(p.x - getGlobalMainRoadX(p.y)) > 50, 'Szosa ma wykop');
+      const owners = chunkAt(Math.floor(run[0].x / 960), Math.floor(run[0].y / 540)).scarps;
+      assert.ok(owners.some((other) => JSON.stringify(other) === JSON.stringify(run)), 'Ta sama skarpa w danych chunka');
+
+      // Od stopy na górę: wprost się nie da, dookoła zawsze
+      const mid = run[Math.floor(run.length / 2)];
+      const spot = (d) => snapTargetToWalkable(mid.x + mid.nx * d, mid.y + mid.ny * d, mid.x + mid.nx * d * 2, mid.y + mid.ny * d * 2, 1.5, resolve);
+      const foot = spot(26);
+      const top = spot(-22);
+      const path = findPath(foot.x, foot.y, top.x, top.y, 1.5, resolve, { cellSize: 12, padding: 600, maxNodes: 30000, allowPartial: true });
+      const end = path[path.length - 1];
+      assert.ok(end && Math.hypot(end.x - top.x, end.y - top.y) < 1, `Jest obejście: ${seed} ${Math.round(mid.x)},${Math.round(mid.y)}`);
+      let walked = 0;
+      let last = foot;
+      for (const p of path) {
+        walked += Math.hypot(p.x - last.x, p.y - last.y);
+        last = p;
+      }
+      assert.ok(walked > 100, 'Skarpa blokuje przejście wprost');
+      worstDetour = Math.max(worstDetour, walked);
+    }
+  }
+  setActiveWorldSeed(usualSeed);
+  assert.ok(count >= 8, `Skarp: ${count}`);
+  assert.ok(worstDetour < 600, `Najdłuższe obejście ${Math.round(worstDetour)} px`);
+  console.log(`   skarp: ${count}, najdłuższe obejście ${Math.round(worstDetour)} px`);
 });
 
 runTest('Koszty śniegu: nocleg za 2 Opału, z jednym zmarznięci, głód szybszy tylko na dworze', () => {

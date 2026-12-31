@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, hills, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, hills, scarps, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
 import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
-import { WORLD_CONFIG, buildChunkData, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
+import { WORLD_CONFIG, buildChunkData, getScarpsInBounds, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
 import { getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
 
@@ -646,6 +646,44 @@ const scenarios = {
     await expectMove(page, 'Marsz pod górę', () => holdKey(page, 'w', 1200), 0, -1);
     await loadModified(page, (s) => { s.survivalState.worldCondition = { type: 'snow', endsAt: s.weather.gameHours + 48 }; placeFamily(s, 2538, 4000); });
     await shot(page, 'wzniesienie-snieg');
+    return page;
+  },
+
+  async scarps(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    setActiveWorldSeed('q2');
+    const run = getScarpsInBounds(2000, -3000, 3500, -2000)[0];
+    const mid = run[Math.floor(run.length / 2)];
+    const at = (d) => [mid.x + mid.nx * d, mid.y + mid.ny * d];
+    await loadModified(page, (s) => { s.worldSeed = 'q2'; placeFamily(s, ...at(26)); });
+    await shot(page, 'skarpa');
+
+    // Wprost nie przejdą, choć idą prosto na ścianę
+    const above = (p) => (p.x - mid.x) * mid.nx + (p.y - mid.y) * mid.ny < 0;
+    await holdKey(page, Math.abs(mid.nx) > Math.abs(mid.ny) ? 'd' : 'w', 2500);
+    assert.ok(!above(father(await saved(page))), 'Ściana zatrzymuje');
+
+    // Stuknięcie na górę: idą dookoła i dochodzą
+    await loadModified(page, (s) => placeFamily(s, ...at(26)));
+    const box = await page.locator('canvas').first().boundingBox();
+    const scale = box.width / 960;
+    const [tx, ty] = at(-60);
+    const me = father(await saved(page));
+    await page.mouse.click(box.x + box.width / 2 + (tx - me.x) * scale, box.y + box.height / 2 + (ty - me.y) * scale);
+    await page.waitForTimeout(1500);
+    await shot(page, 'skarpa-obejscie');
+    let end = null;
+    for (let i = 0; i < 30; i++) {
+      await page.waitForTimeout(1000);
+      end = father(await saved(page));
+      if (Math.hypot(end.x - tx, end.y - ty) < 12) break;
+    }
+    assert.ok(Math.hypot(end.x - tx, end.y - ty) < 12, `Doszli na górę: ${Math.round(end.x - tx)}, ${Math.round(end.y - ty)}`);
+    await loadModified(page, (s) => { s.survivalState.worldCondition = { type: 'snow', endsAt: s.weather.gameHours + 48 }; placeFamily(s, ...at(26)); });
+    await shot(page, 'skarpa-snieg');
+    await page.setViewportSize({ width: 412, height: 839 });
+    await loadModified(page, (s) => { s.survivalState.worldCondition = null; });
+    await shot(page, 'skarpa-telefon');
     return page;
   },
 
