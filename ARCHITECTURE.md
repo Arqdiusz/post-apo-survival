@@ -108,12 +108,13 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 - `TASKS.md` — pełna historia ukończonych zadań i szablon raportu.
 - `INTERIORS_SPEC.md` — specyfikacja wnętrz.
 - `docs/RESEARCH_BRIEF.md` — instrukcja kontekstowa dla researchu (np. Perplexity). **Uwaga dla Perplexity:** zawsze krótki, unikalny tytuł w 1. linii promptu, a odwołanie do `docs/RESEARCH_BRIEF.md` w 2. linii.
-- Gotowe specyfikacje w `docs/`:
+- Gotowe specyfikacje i roadmapy w `docs/`:
+  - **`WORLD_V2_ROADMAP.md`** — **aktywny roadmap przebudowy świata („Gra Drogi”: biomy, lasy, woda/rzeki, rzadkie dopieszczone POI z ciągiem przyczynowym, stany Przed/Po, znaczniki za dnia — etapy `W2.0–W2.5`)**.
   - `WEATHER_SPEC.md`, `EVENTS_SPEC.md`, `FAMILY_MODEL_SPEC.md`, `WORLD_GEN_SPEC.md`, `RESOURCE_ECONOMY_SPEC.md`, `UI_CONTROLS_SPEC.md`, `ENCOUNTERS_TURN_SPEC.md`, `VISIBILITY_CARRY_SPEC.md`.
 
 ---
 
-## 6. Plan porządkowania fundamentów (aktywny)
+## 6. Plan porządkowania fundamentów (ukończony)
 
 | Etap | Zakres | Status |
 |---|---|---|
@@ -122,4 +123,4 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 | **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | **Ukończony** |
 | **Etap 4** | Rozbicie `index.html` (cz. 2): wydzielenie `js/game.js` (75 linii w `index.html`) + podgląd Desktop/Mobile | **Ukończony** |
 
-Po zakończeniu Etapu 4 na czystym fundamencie wchodzą: **klikanie podświetlonych obiektów**, **Panel Testowy (Dev)**, a następnie Milestone 5 (`v0.6.0`: spotkania turowe + „Zły sen”).
+**Aktualny kolejny priorytet:** przebudowa świata wg `docs/WORLD_V2_ROADMAP.md` (etapy `W2.0 → W2.5`), a następnie Milestone 5 (`v0.6.0`: spotkania turowe wg `docs/ENCOUNTERS_TURN_SPEC.md` + mechanika „Złego snu”).
