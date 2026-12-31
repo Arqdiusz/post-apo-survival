@@ -659,11 +659,29 @@ function drawWaterTower(c, b) {
   c.fillRect(x, tankY - 4, 3, 2);
 }
 
+const SNOWY_ROOF = Object.freeze({
+  roofTop: '#ccd2d3', roofBot: '#adb7bb', ridge: '#e2e6e5',
+  roofBase: '#adb7bb', roofMid: '#ccd2d3', tankTop: '#e2e6e5'
+});
+const snowyRoofs = new WeakMap();
+let isSnowOnRoofs = false;
+
+export function setSnowOnRoofs(isOn) {
+  isSnowOnRoofs = isOn;
+}
+
+/** Ten sam budynek z ośnieżonym dachem; kopia powstaje raz. */
+function withSnowyRoof(b) {
+  if (!snowyRoofs.has(b)) snowyRoofs.set(b, { ...b, ...SNOWY_ROOF });
+  return snowyRoofs.get(b);
+}
+
 /**
  * Rysuje budynek na kontekście `ctx` w układzie kamery `(camX, camY)`.
  * Dla kontekstu już przesuniętego o `(-camX, -camY)` przekaż `0, 0`.
  */
-export function drawBuilding(ctx, b, camX = 0, camY = 0) {
+export function drawBuilding(ctx, building, camX = 0, camY = 0) {
+  const b = isSnowOnRoofs ? withSnowyRoof(building) : building;
   ctx.save();
   if (camX !== 0 || camY !== 0) ctx.translate(-camX, -camY);
   if (b.kind === 'silo') drawSilo(ctx, b);

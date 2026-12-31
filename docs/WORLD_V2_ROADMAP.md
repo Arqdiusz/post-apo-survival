@@ -131,13 +131,13 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 |---|---|---|
 | `INTERIORS_SPEC.md` | Wejście do domów, przeszukiwanie mebli; stałe układy zastąpił generator pomieszczeń i kondygnacji | Nic pilnego |
 | `WORLD_GEN_SPEC.md` | Drogi, pola, lasy, woda, farmy i wioski (rozwinięte w tym roadmapie) | Etap `W2.6` |
-| `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Śnieg i spalona ziemia (`W2.6`) |
+| `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Spalona ziemia (`W2.6`) |
 | `FAMILY_MODEL_SPEC.md` | Potrzeby, morale, choroba z inkubacją, zadania Dziecka przy przeszukiwaniu, ciasne przejścia | Nic pilnego |
 | `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Pojazdy (Paliwo zasila agregaty od `v0.5.23`) |
 | `UI_CONTROLS_SPEC.md` | WASD, kliknięcie, Dotyk i Pad, plecak, pełny ekran | Mapa podróży i opisy statusów (§4.1) |
 | `VISIBILITY_CARRY_SPEC.md` | Udźwig i wagi, latarka z ładowaniem, pochodnia, mgła | Dźwięk (mrok i światło w domach działają od `v0.5.23`) |
 | `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Nic pilnego |
-| `WORLD_CONDITION_SPEC.md` | Podtopienia (`v0.5.27`). Świadome różnice: wylew zależy od pogody bez dodatkowego losowania (inaczej zdarzałby się raz na kilkadziesiąt dni), a rozlana woda nie blokuje drogi | Skrytka po wodzie, głębokie rozlewiska, śnieg, spalona ziemia |
+| `WORLD_CONDITION_SPEC.md` | Podtopienia (`v0.5.27`) i śnieg (`v0.5.29`). Świadome różnice: wylew zależy od pogody bez dodatkowego losowania (inaczej zdarzałby się raz na kilkadziesiąt dni), a rozlana woda nie blokuje drogi | Skrytka po wodzie, głębokie rozlewiska, tropy na śniegu, spalona ziemia |
 | `ANIMAL_ENCOUNTER_SPEC.md` | Tylko lis przy plecaku na postoju (`v0.5.26`) | Wilk (`v0.6.0`), potem wątek lisa. Do poprawienia przy wdrożeniu: Dziecko ma w grze zdrowie, wbrew raportowi; żółta smuga obejścia kłóci się z minimalistycznym ekranem |
 | `VEHICLES_SPEC.md` | Nic, wraki tylko się przeszukuje | Całość, po `v0.6.0`. Do przeliczenia: rodzina idzie 28 px/s, nie 45; start za 3 Paliwa to przy obecnym łupie około 3 dni zbierania |
 | `TERRAIN_BARRIERS_SPEC.md` | Tylko szybszy marsz drogami (`v0.5.28`) | Etapy `T1`–`T4` (§4.3) |
@@ -153,7 +153,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 2. ~~**Błysk w oddali**: drzwi szop i blacha kontenerów błyskają w mroku, szelest przy zwierzętach~~ (`v0.5.25`). Bez obozowisk i ognisk, bo sugerują ludzi (Arek).
 3. ~~**Zdarzenia na postoju**: pięć kart z wyborem podczas odpoczynku w drodze~~ (`v0.5.26`, `js/roadEvents.js`).
 4. ~~**`W2.6`, część 1**: podtopienia, z zalewaniem szosy, domów i piwnic~~ (`v0.5.27`, `js/worldCondition.js`).
-5. **`W2.6`, część 2**: skrytka po opadnięciu wody, śnieg, potem spalona ziemia.
+5. ~~**`W2.6`, część 2**: śnieg~~ (`v0.5.29`). Zostaje: skrytka po opadnięciu wody, tropy na śniegu, spalona ziemia.
 6. **Szkic mapy podróży** (§4.1) i opisy statusów.
    - **Rzeźba terenu i wyrwy** (pomysł Arka, 2026-12-31; raport `TERRAIN_BARRIERS_SPEC.md`). Miejsce w kolejce wybiera Arek. Etapy, każdy jako osobna wersja:
      - `T1` łagodne wzniesienia: jaśniejszy płaskowyż, przerywany kontur, wolniejszy marsz, bez blokad; szosa bez kary.

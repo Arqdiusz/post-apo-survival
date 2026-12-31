@@ -1376,6 +1376,20 @@ export const SHORE_WATER = Object.freeze({
   raw: Object.freeze({ minutes: 5, water: 3, thirstTo: 90, illnessChance: 0.12 })
 });
 
+export const SNOW_WATER = Object.freeze({ minutes: 15, wood: 1, water: 2 });
+
+/** Topienie śniegu w garnku; w domu z prądem bez Opału. */
+export function meltSnow(survivalState, inventory, powerHours = 0) {
+  const wood = powerHours > 0 ? 0 : SNOW_WATER.wood;
+  if (!spendResource(inventory, 'wood', wood)) return { ok: false, minutes: 0, message: 'Brak opału, nie ma na czym stopić śniegu.' };
+  addResource(inventory, 'water', SNOW_WATER.water);
+  return {
+    ok: true,
+    minutes: SNOW_WATER.minutes,
+    message: `Pełen garnek śniegu, a wody tylko na dnie (+${SNOW_WATER.water} Woda${wood ? `, -${wood} Opał` : ''}).`
+  };
+}
+
 /** Powód, dla którego nie da się teraz przegotować wody na brzegu, albo `null`. */
 export function getBoilObstacle(inventory, isDownpour) {
   if (isDownpour) return 'ulewa zgasi ogień';

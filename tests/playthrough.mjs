@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -555,6 +555,55 @@ const scenarios = {
     });
     await rest();
     assert.ok((await saved(page)).chronicle.some((e) => /Woda zeszła/.test(e.text)), 'Wiadomość o opadnięciu wody');
+    return page;
+  },
+
+  async snow(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    const worldSeed = 'q2';
+    const seedU32 = seedToUint32(worldSeed);
+    setActiveWorldSeed(worldSeed);
+    const snowy = (hoursLeft) => (s) => {
+      s.worldSeed = worldSeed;
+      s.weather.gameHours = 35;
+      s.survivalState.worldCondition = { type: 'snow', endsAt: 35 + hoursLeft };
+    };
+    // Środek rzeki na północ od rancza, z dala od mostu
+    let ice = null;
+    for (let y = -200; y > -4000 && !ice; y -= 6) {
+      const x = getGlobalMainRoadX(y) + 170;
+      if ([-8, 0, 8].every((d) => sampleWaterSignedDepth(seedU32, x, y + d) > 0.6)) ice = [x, y];
+    }
+    assert.ok(ice, 'Jest rzeka');
+
+    // Po zamarzniętej rzece da się przejść, a woda jest w przerębli
+    await loadModified(page, (s) => { snowy(48)(s); placeFamily(s, ...ice); s.inventory.wood = 3; });
+    const start = father(await saved(page));
+    assert.ok(Math.hypot(start.x - ice[0], start.y - ice[1]) < 6, 'Rodzina stoi na lodzie');
+    await expectMove(page, 'Marsz po lodzie', () => holdKey(page, 's', 900), 0, 1);
+    await shot(page, 'snieg-rzeka');
+    await page.keyboard.press('e');
+    await page.locator('#micro-event-card').getByText('Przerębel', { exact: true }).waitFor();
+    await page.locator('#micro-event-options button').last().click();
+
+    // Topienie śniegu w panelu rodziny
+    const before = (await saved(page)).inventory;
+    await page.keyboard.press('Tab');
+    await page.locator('[data-key="melt-snow"]').click();
+    await shot(page, 'snieg-panel');
+    await page.keyboard.press('Tab');
+    const after = (await saved(page)).inventory;
+    assert.deepEqual([after.water, after.wood], [before.water + 2, before.wood - 1]);
+
+    // Odwilż podczas postoju na lodzie: rodzina schodzi na brzeg
+    await loadModified(page, (s) => { snowy(3.5)(s); placeFamily(s, ...ice); });
+    await page.click('#inventory-hud');
+    await page.locator('[data-key="rest-short"]').click();
+    const thawed = father(await saved(page));
+    assert.ok(sampleWaterSignedDepth(seedU32, thawed.x, thawed.y) <= 0.15, 'Po odwilży stoją na brzegu');
+    await loadModified(page, (s) => { snowy(48)(s); placeFamily(s, 340 + 0.4 * 270, 270); });
+    await holdKey(page, 'd', 900);
+    await shot(page, 'snieg-ranczo');
     return page;
   },
 

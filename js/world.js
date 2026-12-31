@@ -17,6 +17,7 @@ import { makeCircle, makeObb, makeSegment } from './engine.js';
 import {
   GEO_CONFIG,
   getOutsideRanchFactor,
+  isSnowDrift,
   sampleFloodDepth,
   sampleForestStrength,
   sampleWaterSignedDepth,
@@ -51,8 +52,23 @@ const FLOOD_PALETTE = Object.freeze([
   [44, 58, 58],
 ]);
 const FLOOD_WET_TINT = Object.freeze([34, 42, 38, 46]);
-const FLOOD_GRID = 6; // co ile pikseli liczona jest głębokość, reszta to interpolacja
+// Śnieg: od zagłębień po grzbiety, na końcu cień pod zaspą
+const SNOW_PALETTE = Object.freeze([
+  [184, 193, 197],
+  [198, 205, 207],
+  [210, 215, 216],
+  [223, 226, 225],
+]);
+const SNOW_DRIFT_SHADE = Object.freeze([158, 170, 178]);
+const ICE_PALETTE = Object.freeze([
+  [104, 124, 132],
+  [124, 143, 149],
+  [146, 162, 166],
+]);
+const SNOW_COVER = Object.freeze([0, 0.36, 0.62, 2]); // przy topnieniu śnieg zostaje płatami
+const LAYER_GRID = 6; // co ile pikseli liczona jest głębokość, reszta to interpolacja
 let floodLevel = 0;
+let snowLevel = 0;
 
 /** Poziom podtopień 0–3. Zwraca `true`, gdy trzeba przemalować gotowy teren. */
 export function setFloodLevel(level) {
@@ -62,6 +78,15 @@ export function setFloodLevel(level) {
 }
 
 export const getActiveFloodLevel = () => floodLevel;
+
+/** Poziom śniegu 0–3. Zwraca `true`, gdy trzeba przemalować gotowy teren. */
+export function setSnowLevel(level) {
+  if (level === snowLevel) return false;
+  snowLevel = level;
+  return true;
+}
+
+export const getActiveSnowLevel = () => snowLevel;
 
 const WATER_BANK_PALETTE = Object.freeze([
   [60, 62, 44],
@@ -183,12 +208,19 @@ export const ROAD_CONFIG = Object.freeze({
 // Tempo marszu względem podwórka (1): drogą idzie się szybciej niż na przełaj, najwolniej przez las
 export const TERRAIN_SPEED = Object.freeze({ asphalt: 1.15, dirt: 1.08, field: 0.88, forest: 0.76, edge: 4 });
 
-/** Mnożnik tempa marszu w punkcie świata. `sideRoadDist` to odległość od najbliższej drogi bocznej. */
-export function getTerrainSpeed(wx, wy, sideRoadDist = Infinity, seed = WORLD_CONFIG.seed) {
+/** Czy punkt leży na szosie albo drodze gruntowej. `sideRoadDist` to odległość od najbliższej drogi bocznej. */
+export function isOnRoad(wx, wy, sideRoadDist = Infinity) {
   const { halfWidth, sideRoadHalfWidth, ranchDirtHalfWidth } = ROAD_CONFIG;
-  if (Math.abs(wx - getGlobalMainRoadX(wy)) <= halfWidth + TERRAIN_SPEED.edge) return TERRAIN_SPEED.asphalt;
-  if (sideRoadDist <= sideRoadHalfWidth + TERRAIN_SPEED.edge) return TERRAIN_SPEED.dirt;
-  if (Math.abs(wy - getRanchDirtRoadY(wx)) <= ranchDirtHalfWidth + TERRAIN_SPEED.edge) return TERRAIN_SPEED.dirt;
+  const { edge } = TERRAIN_SPEED;
+  return Math.abs(wx - getGlobalMainRoadX(wy)) <= halfWidth + edge ||
+    sideRoadDist <= sideRoadHalfWidth + edge ||
+    Math.abs(wy - getRanchDirtRoadY(wx)) <= ranchDirtHalfWidth + edge;
+}
+
+/** Mnożnik tempa marszu w punkcie świata. */
+export function getTerrainSpeed(wx, wy, sideRoadDist = Infinity, seed = WORLD_CONFIG.seed) {
+  if (Math.abs(wx - getGlobalMainRoadX(wy)) <= ROAD_CONFIG.halfWidth + TERRAIN_SPEED.edge) return TERRAIN_SPEED.asphalt;
+  if (isOnRoad(wx, wy, sideRoadDist)) return TERRAIN_SPEED.dirt;
   if (getOutsideRanchFactor(wx, wy) === 0) return 1;
   return sampleForestStrength(seedToUint32(seed), wx, wy) >= GEO_CONFIG.forestEdgeStart ? TERRAIN_SPEED.forest : TERRAIN_SPEED.field;
 }
@@ -2331,20 +2363,17 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = nu
   return finishChunkRenderJob(createChunkRenderJob(chunkData, config, overlay));
 }
 
-/** Warstwa rozlanej wody na gotowym terenie. Rzeki, jeziora i most zostają takie, jakie były. */
-function drawFloodLayer(ctx, x0, y0, { chunkW, chunkH, seed }) {
-  const seedU32 = seedToUint32(seed);
-  const cols = Math.ceil(chunkW / FLOOD_GRID) + 1;
-  const rows = Math.ceil(chunkH / FLOOD_GRID) + 1;
-  const flood = new Float32Array(cols * rows);
-  const base = new Float32Array(cols * rows);
+/**
+ * Nakłada na gotowy teren półprzezroczystą warstwę. `sample(wx, wy)` zwraca liczby liczone co `LAYER_GRID` pikseli
+ * (między nimi interpolacja), a `shade(out, values, wx, wy, bayer, roadX)` wpisuje kolor RGBA do `out`.
+ */
+function drawTerrainLayer(ctx, x0, y0, { chunkW, chunkH }, sample, shade) {
+  const cols = Math.ceil(chunkW / LAYER_GRID) + 1;
+  const rows = Math.ceil(chunkH / LAYER_GRID) + 1;
+  const count = sample(x0, y0).length;
+  const grid = new Float32Array(cols * rows * count);
   for (let gy = 0; gy < rows; gy++) {
-    for (let gx = 0; gx < cols; gx++) {
-      const wx = x0 + gx * FLOOD_GRID;
-      const wy = y0 + gy * FLOOD_GRID;
-      flood[gy * cols + gx] = sampleFloodDepth(seedU32, wx, wy, floodLevel);
-      base[gy * cols + gx] = sampleWaterSignedDepth(seedU32, wx, wy, 0, Math.abs(wx - getGlobalMainRoadX(wy)));
-    }
+    for (let gx = 0; gx < cols; gx++) grid.set(sample(x0 + gx * LAYER_GRID, y0 + gy * LAYER_GRID), (gy * cols + gx) * count);
   }
   const layer = document.createElement('canvas');
   layer.width = chunkW;
@@ -2352,42 +2381,104 @@ function drawFloodLayer(ctx, x0, y0, { chunkW, chunkH, seed }) {
   const layerCtx = layer.getContext('2d');
   const img = layerCtx.createImageData(chunkW, chunkH);
   const { data } = img;
+  const values = new Float32Array(count);
+  const out = [0, 0, 0, 0];
   for (let ly = 0; ly < chunkH; ly++) {
     const wy = y0 + ly;
     const roadX = getGlobalMainRoadX(wy);
-    const fy = ly / FLOOD_GRID;
-    const gy = Math.floor(fy);
-    const ty = fy - gy;
+    const gy = Math.floor(ly / LAYER_GRID);
+    const ty = ly / LAYER_GRID - gy;
     for (let lx = 0; lx < chunkW; lx++) {
-      const fx = lx / FLOOD_GRID;
-      const gx = Math.floor(fx);
-      const tx = fx - gx;
-      const i = gy * cols + gx;
-      const mix = (grid) => (grid[i] * (1 - tx) + grid[i + 1] * tx) * (1 - ty) + (grid[i + cols] * (1 - tx) + grid[i + cols + 1] * tx) * ty;
       const wx = x0 + lx;
-      const bayer = BAYER4[wy & 3][wx & 3] * 0.0625;
-      const depth = mix(flood) + (bayer - 0.5) * 0.05;
-      const river = mix(base);
-      const out = (ly * chunkW + lx) * 4;
-      const isBridge = river > -0.35 && Math.abs(wx - roadX) < ROAD_CONFIG.halfWidth;
-      if (depth < 0.06 || river > 0 || isBridge) {
-        data[out] = FLOOD_WET_TINT[0];
-        data[out + 1] = FLOOD_WET_TINT[1];
-        data[out + 2] = FLOOD_WET_TINT[2];
-        data[out + 3] = FLOOD_WET_TINT[3];
-        continue;
+      const gx = Math.floor(lx / LAYER_GRID);
+      const tx = lx / LAYER_GRID - gx;
+      const i = (gy * cols + gx) * count;
+      const below = i + cols * count;
+      for (let k = 0; k < count; k++) {
+        const top = grid[i + k] * (1 - tx) + grid[i + count + k] * tx;
+        const bottom = grid[below + k] * (1 - tx) + grid[below + count + k] * tx;
+        values[k] = top * (1 - ty) + bottom * ty;
       }
-      const ripple = Math.sin(wx * 0.11 + wy * 0.3 + Math.sin(wx * 0.031 - wy * 0.017) * 4);
-      const shade = ripple > 0.9 && bayer > 0.3 && Math.sin(wx * 0.047 + wy * 0.09) + Math.sin(wx * 0.021 - wy * 0.13) > 0.9 ? 0 : Math.min(3, Math.floor(depth * 2.6 + bayer) + (depth < 0.1 ? 0 : 1));
-      const color = FLOOD_PALETTE[shade];
-      data[out] = color[0];
-      data[out + 1] = color[1];
-      data[out + 2] = color[2];
-      data[out + 3] = Math.min(225, 128 + depth * 120);
+      shade(out, values, wx, wy, BAYER4[wy & 3][wx & 3] * 0.0625, roadX);
+      const p = (ly * chunkW + lx) * 4;
+      data[p] = out[0];
+      data[p + 1] = out[1];
+      data[p + 2] = out[2];
+      data[p + 3] = out[3];
     }
   }
   layerCtx.putImageData(img, 0, 0);
   ctx.drawImage(layer, 0, 0);
+}
+
+function setPixel(out, color, alpha) {
+  out[0] = color[0];
+  out[1] = color[1];
+  out[2] = color[2];
+  out[3] = alpha;
+}
+
+const sampleBaseWater = (seedU32, wx, wy) => sampleWaterSignedDepth(seedU32, wx, wy, 0, Math.abs(wx - getGlobalMainRoadX(wy)));
+
+/** Warstwa rozlanej wody. Rzeki, jeziora i most zostają takie, jakie były. */
+function drawFloodLayer(ctx, x0, y0, config) {
+  const seedU32 = seedToUint32(config.seed);
+  const sample = (wx, wy) => [sampleFloodDepth(seedU32, wx, wy, floodLevel), sampleBaseWater(seedU32, wx, wy)];
+  drawTerrainLayer(ctx, x0, y0, config, sample, (out, [flood, river], wx, wy, bayer, roadX) => {
+    const depth = flood + (bayer - 0.5) * 0.05;
+    const isBridge = river > -0.35 && Math.abs(wx - roadX) < ROAD_CONFIG.halfWidth;
+    if (depth < 0.06 || river > 0 || isBridge) {
+      setPixel(out, FLOOD_WET_TINT, FLOOD_WET_TINT[3]);
+      return;
+    }
+    const isRipple = Math.sin(wx * 0.11 + wy * 0.3 + Math.sin(wx * 0.031 - wy * 0.017) * 4) > 0.9 &&
+      bayer > 0.3 && Math.sin(wx * 0.047 + wy * 0.09) + Math.sin(wx * 0.021 - wy * 0.13) > 0.9;
+    const tone = isRipple ? 0 : Math.min(3, Math.floor(depth * 2.6 + bayer) + (depth < 0.1 ? 0 : 1));
+    setPixel(out, FLOOD_PALETTE[tone], Math.min(225, 128 + depth * 120));
+  });
+}
+
+/** Warstwa śniegu: drogi prześwitują, rzeki i jeziora zamarzają, w polu leżą zaspy. */
+function drawSnowLayer(ctx, x0, y0, config, sideRoads) {
+  const seedU32 = seedToUint32(config.seed);
+  const cover = SNOW_COVER[snowLevel];
+  const isFrozen = snowLevel >= 2;
+  const sample = (wx, wy) => {
+    const dirt = Math.min(Math.abs(wy - getRanchDirtRoadY(wx)), distToSideRoads(wx, wy, sideRoads), 60);
+    return [
+      sampleBaseWater(seedU32, wx, wy),
+      dirt,
+      valueNoise2D(seedU32, wx * 0.013, wy * 0.013, 0xd3a1) * 0.65 + valueNoise2D(seedU32, wx * 0.05, wy * 0.05, 0xd3b7) * 0.35
+    ];
+  };
+  drawTerrainLayer(ctx, x0, y0, config, sample, (out, [river, dirt, n], wx, wy, bayer, roadX) => {
+    const road = Math.abs(wx - roadX);
+    const isBridge = river > -0.35 && road < ROAD_CONFIG.halfWidth;
+    if (river > 0 && !isBridge) {
+      if (!isFrozen) {
+        out[3] = 0;
+        return;
+      }
+      const crack = Math.abs(Math.sin(wx * 0.045 + Math.sin(wy * 0.06) * 2.2) + Math.sin(wy * 0.05 - wx * 0.017)) < 0.025;
+      if (n > 0.6 + bayer * 0.12) setPixel(out, SNOW_PALETTE[1], 235);
+      else setPixel(out, crack ? SNOW_PALETTE[2] : ICE_PALETTE[Math.min(2, Math.floor((1 - Math.min(1, river)) * 1.6 + n * 0.8 + bayer * 0.8))], 240);
+      return;
+    }
+    if (n + bayer * 0.12 > cover) {
+      out[3] = 0;
+      return;
+    }
+    const isDirt = dirt < ROAD_CONFIG.sideRoadHalfWidth;
+    if (road < ROAD_CONFIG.halfWidth || isDirt) {
+      // Koleiny i środek jezdni wystają spod śniegu, więc drogę widać z daleka
+      const inRut = isDirt ? Math.abs(dirt - 3.2) < 1.3 : Math.abs(road - 7.5) < 2.4;
+      setPixel(out, SNOW_PALETTE[bayer > 0.5 ? 1 : 0], inRut ? 70 : isDirt ? 150 : 138);
+      return;
+    }
+    if (isSnowDrift(seedU32, wx, wy)) setPixel(out, SNOW_PALETTE[3], 250);
+    else if (isSnowDrift(seedU32, wx, wy - 4)) setPixel(out, SNOW_DRIFT_SHADE, 240);
+    else setPixel(out, SNOW_PALETTE[Math.max(0, Math.min(2, Math.floor(n * 3.4 - 0.6 + bayer)))], 226);
+  });
 }
 
 function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
@@ -2497,6 +2588,7 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   ctx.restore();
 
   if (floodLevel > 0) drawFloodLayer(ctx, x0, y0, config);
+  if (snowLevel > 0) drawSnowLayer(ctx, x0, y0, config, sideRoads);
 
   // Słupy energetyczne i zwisające przewody (na samej górze, ciągłe przez granice chunków)
   drawPowerLinesOnChunk(ctx, poles, x0, y0);

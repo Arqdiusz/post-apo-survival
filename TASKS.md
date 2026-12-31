@@ -649,6 +649,18 @@ Zakres:
 - W rozlanej wodzie liczy się tylko głębokość, nie droga pod spodem.
 - Po kliknięciu rodzina nadal idzie najkrótszą trasą, nie najszybszą.
 
+### W2.6b — Śnieg, druga odmiana świata (`v0.5.29`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/worldCondition.js`, `js/world.js`, `js/worldGeo.js`, `js/game.js`, `js/familyNeeds.js`, `js/ui.js`, `js/trees.js`, `js/buildings.js`
+
+- Po śnieżycy (siła od 0,45) przeczekanej pod dachem leży 48–72 h, w ostatnich 9 h topnieje płatami. Śnieżyca tej siły trafia się średnio raz na 8 dni gry. Jedna odmiana naraz.
+- Rzeki i jeziora zamarzają i stają się przejściem. Lód puszcza tylko podczas postoju albo odpoczynku, a rodzina schodzi wtedy na brzeg i nikt się nie topi.
+- Tempo: droga 90%, pole i las 80%, zaspa 65% zwykłego. Ciepło na dworze ucieka o 40% szybciej, pod dachem bez zmian.
+- Woda: „Topienie śniegu” w panelu Rodzina (15 min, 1 Opał, +2 Woda, w domu z prądem bez Opału) albo przerębel (10 min dłużej, Ojciec się męczy).
+- Ślady rodziny na śniegu przez 10 s. Panel Testowy: „Odmiana świata”, „Śnieg”. Scenariusz `snow`.
+- Zostaje: tropy zwierząt prowadzące do skrytki, skrytka po opadnięciu wody, spalona ziemia.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

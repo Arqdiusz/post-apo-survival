@@ -236,6 +236,11 @@ export function sampleFloodDepth(seedU32, wx, wy, level) {
   return clamp(river > pond ? river : pond, 0, 1);
 }
 
+/** Czy w tym miejscu nawiało zaspę (poza drogami, o tym decyduje wywołujący). */
+export function isSnowDrift(seedU32, wx, wy) {
+  return valueNoise2D(seedU32, wx * 0.011 + wy * 0.004, wy * 0.021, 0xd51f) > 0.72;
+}
+
 /**
  * Pełna informacja o wodzie w punkcie świata `(wx, wy)` z opcjonalnym sprawdzeniem mostu/brodu.
  *

@@ -1,11 +1,11 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, setFloodLevel, getActiveFloodLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
-import { WADING, getFloodLevel, tryStartFlood } from './worldCondition.js';
-import { sampleWaterSignedDepth, sampleFloodDepth, getWaterAt } from './worldGeo.js';
-import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './trees.js';
+import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
+import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './worldCondition.js';
+import { sampleWaterSignedDepth, sampleFloodDepth, isSnowDrift, getWaterAt } from './worldGeo.js';
+import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, setSnowOnTrees } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
-import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding } from './buildings.js';
+import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding, setSnowOnRoofs } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
@@ -37,7 +37,21 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.28';
+  const FOOTPRINT = Object.freeze({ step: 5, lifeSec: 10 });
+  // Słowa Matki, gdy odmiana świata się zaczyna, słabnie i mija
+  const CONDITION_LINES = {
+    flooded: [
+      'Słyszycie? Woda wyszła z brzegów. Na zewnątrz wszystko wygląda inaczej.',
+      'Woda powoli opada. Widać już ślady na ścianach.',
+      'Woda zeszła. Zostało błoto i cisza.'
+    ],
+    snow: [
+      'Cicho jakoś… Zasypało wszystko. Rzeka chyba stanęła.',
+      'Kapie z dachu. Śnieg siada, uważajcie na lód.',
+      'Śnieg puścił. Znowu widać ziemię.'
+    ]
+  };
+  const GAME_VERSION = 'v0.5.29';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -355,7 +369,7 @@ import { createInteractionController } from './interactions.js';
   function passTime(minutes) {
     advanceWeather(weatherState, minutes / GAME_TIME_SCALE, GAME_TIME_SCALE);
     const { isDownpour, coldMultiplier } = getWeatherSeverityInfo(weatherState);
-    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour, coldMultiplier, inventory };
+    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour, coldMultiplier: coldMultiplier * getGroundCold(), inventory };
     tickSurvivalNeeds(survivalState, minutes / 60, env, survivalRng);
     syncClockAndStatusHud();
     syncCampAlertDot();
@@ -432,6 +446,7 @@ import { createInteractionController } from './interactions.js';
     if (saved.survivalState && typeof saved.survivalState === 'object') {
       Object.assign(survivalState, saved.survivalState);
     }
+    syncCondition(); // przed ustawieniem rodziny: na zamarzniętej rzece da się stać
     if (Array.isArray(saved.chronicle)) {
       dialogueState.chronicle = saved.chronicle.slice(-60);
     }
@@ -490,7 +505,6 @@ import { createInteractionController } from './interactions.js';
         placeFamilyAt(locationState.returnPos.x, locationState.returnPos.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
       }
     }
-    syncFlood();
     syncInventoryHud();
     syncClockAndStatusHud();
     return true;
@@ -633,31 +647,87 @@ import { createInteractionController } from './interactions.js';
     const house = entryState.targetBuilding;
     return Boolean(house) && getFloodDepth(house.x, house.y) > 0;
   }
-  /** Przemalowuje teren, gdy woda przybrała albo opadła. */
-  function syncFlood() {
-    const changed = setFloodLevel(getFloodLevel(survivalState.worldCondition, weatherState.gameHours));
-    if (changed && chunkManager) chunkManager.reset();
-    return changed;
+  /** Przemalowuje teren, gdy woda albo śnieg przybrały lub ustąpiły. */
+  function syncCondition() {
+    const { worldCondition } = survivalState;
+    const snow = getConditionLevel(worldCondition, 'snow', weatherState.gameHours);
+    const floodChanged = setFloodLevel(getConditionLevel(worldCondition, 'flooded', weatherState.gameHours));
+    const snowChanged = setSnowLevel(snow);
+    if (!floodChanged && !snowChanged) return false;
+    setSnowOnTrees(snow > 1);
+    setSnowOnRoofs(snow > 1);
+    footprints.length = 0;
+    if (chunkManager) chunkManager.reset();
+    return true;
+  }
+  /** Lód puścił pod rodziną: stają na najbliższym brzegu, nikt się nie topi. */
+  function leaveThawedIce() {
+    const [lead] = family;
+    if (locationState.mode !== 'exterior' || !isPointInDeepWater(lead.x, lead.y)) return;
+    for (let r = 12; r < 1600; r += 12) {
+      for (let i = 0; i < 24; i++) {
+        const x = lead.x + Math.cos((i * Math.PI) / 12) * r;
+        const y = lead.y + Math.sin((i * Math.PI) / 12) * r;
+        if (isPointInDeepWater(x, y) || resolveCollision(x, y, PLAYER_R, getWorldCollidersNear(x, y, 24)).collided) continue;
+        placeFamilyAt(x, y, lead.facing, resolveWorldPos, [[-6, 4], [6, 4]]);
+        return;
+      }
+    }
   }
   /** Po odpoczynku, gotowaniu i postoju: tylko wtedy świat może się zmienić. */
   function onTimeSkipped(cycleBefore) {
-    const before = getActiveFloodLevel();
-    if (locationState.mode === 'interior') tryStartFlood(survivalState, weatherState, cycleBefore);
-    if (!syncFlood()) return;
-    const level = getActiveFloodLevel();
+    const before = getActiveFloodLevel() + getActiveSnowLevel();
+    if (locationState.mode === 'interior') tryStartCondition(survivalState, weatherState, cycleBefore);
+    if (!syncCondition()) return;
+    leaveThawedIce();
     const { activeInterior } = locationState;
     if (activeInterior && !activeInterior.shelterOnly && activeInterior.currentFloor === -1 && getFloodAtShelter()) {
       const spot = switchInteriorFloor(activeInterior, 0);
       placeFamilyAt(spot.x, spot.y, 'down', resolveActivePos, [[-6, 4], [6, 4]]);
     }
-    let text = 'Woda powoli opada. Widać już ślady na ścianach.';
-    if (level > before) text = 'Słyszycie? Woda wyszła z brzegów. Na zewnątrz wszystko wygląda inaczej.';
-    else if (level === 0) text = 'Woda zeszła. Zostało błoto i cisza.';
+    const level = getActiveFloodLevel() + getActiveSnowLevel();
+    const [starts, eases, ends] = CONDITION_LINES[survivalState.worldCondition.type];
+    const text = level > before ? starts : level === 0 ? ends : eases;
     queueDialogue(dialogueState, { speakerRole: 'mother', text, duration: 5.5, priority: true });
     recordChronicle(dialogueState, { kind: 'event', speakerRole: 'mother', text });
   }
+  const isFrozen = () => getActiveSnowLevel() >= SNOW_WALK.iceLevel;
+  /** O ile szybciej ucieka ciepło na dworze: w wodzie albo na śniegu. */
+  function getGroundCold() {
+    if (locationState.mode !== 'exterior') return 1;
+    if (getActiveSnowLevel() > 0) return SNOW_WALK.coldMultiplier;
+    return getFloodDepth(family[0].x, family[0].y) > 0 ? WADING.coldMultiplier : 1;
+  }
+  /** Tempo marszu w tym miejscu: droga, pole, las, woda albo śnieg. */
+  function getGroundSpeed(x, y) {
+    const wading = getFloodDepth(x, y);
+    // W wodzie nie ma znaczenia, czy pod spodem jest droga
+    if (wading > 0) return wading < WADING.knee ? WADING.ankleSpeed : WADING.kneeSpeed;
+    const sideRoad = chunkManager.getSideRoadDistance(x, y);
+    const speed = getTerrainSpeed(x, y, sideRoad);
+    if (getActiveSnowLevel() === 0) return speed;
+    if (isOnRoad(x, y, sideRoad)) return speed * SNOW_WALK.road;
+    return speed * (isFrozen() && isSnowDrift(WORLD_SEED_U32, x, y) ? SNOW_WALK.drift : SNOW_WALK.field);
+  }
+  /** Ślady stóp na śniegu: ostatnie kroki całej rodziny, bledną po kilku sekundach. */
+  const footprints = [];
+  function updateFootprints() {
+    while (footprints.length && gameElapsedSec - footprints[0].t > FOOTPRINT.lifeSec) footprints.shift();
+    if (getActiveSnowLevel() === 0 || locationState.mode !== 'exterior') return;
+    family.forEach((m, i) => {
+      const last = footprints.findLast((f) => f.i === i);
+      if (last && Math.hypot(m.x - last.x, m.y - last.y) < FOOTPRINT.step) return;
+      footprints.push({ x: m.x, y: m.y, i, side: last ? -last.side : 1, t: gameElapsedSec });
+    });
+  }
+  function drawFootprints(c) {
+    for (const f of footprints) {
+      c.fillStyle = `rgba(84, 98, 110, ${(0.75 * (1 - (gameElapsedSec - f.t) / FOOTPRINT.lifeSec)).toFixed(2)})`;
+      c.fillRect(Math.round(f.x) + f.side, Math.round(f.y), 1, 2);
+    }
+  }
   function isPointInDeepWater(x, y) {
-    return getWaterInfo(x, y).isImpassable;
+    return !isFrozen() && getWaterInfo(x, y).isImpassable;
   }
   /** Miejsce, z którego można nabrać wody, w zasięgu ręki; z mostu się nie da. */
   const shore = { x: NaN, y: NaN, spot: null };
@@ -669,7 +739,7 @@ import { createInteractionController } from './interactions.js';
       const x = px + Math.cos((i * Math.PI) / 4) * 18;
       const y = py + Math.sin((i * Math.PI) / 4) * 18;
       const w = getWaterInfo(x, y);
-      if (w.isWater && !w.isBridge) shore.spot = { x, y };
+      if (w.isWater && !w.isBridge) shore.spot = { x, y, ice: isFrozen() };
       else if (getFloodDepth(x, y) > 0) shore.spot = { x, y, flood: true };
     }
     return shore.spot;
@@ -680,6 +750,7 @@ import { createInteractionController } from './interactions.js';
     const key = `${Math.round(px / 24)},${Math.round(py / 24)}`;
     if (river.key === key) return river.spot;
     Object.assign(river, { key, spot: null });
+    if (isFrozen()) return null; // pod lodem nie szumi
     for (let r = 40; r <= 340 && !river.spot; r += 30) {
       for (let i = 0; i < 16 && !river.spot; i++) {
         const x = px + Math.cos((i * Math.PI) / 8) * r;
@@ -823,9 +894,11 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     if (group === 'world') {
-      survivalState.worldCondition = val === 'flood' ? { type: 'flooded', endsAt: weatherState.gameHours + 48 } : null;
-      syncFlood();
-      hud.showSearchToast(val === 'flood' ? '[Dev] Świat: podtopienia na 48 h.' : '[Dev] Świat: bez zmian.');
+      survivalState.worldCondition = val === 'normal' ? null : { type: val, endsAt: weatherState.gameHours + 48 };
+      syncCondition();
+      leaveThawedIce();
+      const names = { flooded: 'podtopienia na 48 h', snow: 'śnieg na 48 h', normal: 'zwykły' };
+      hud.showSearchToast(`[Dev] Świat: ${names[val]}.`);
       hud.closeGameMenu();
       return;
     }
@@ -900,6 +973,9 @@ import { createInteractionController } from './interactions.js';
     onRoadStop: () => interactions.openRoadEvent(),
     getFloodAtShelter,
     onTimeSkipped,
+    getGroundCold,
+    isSnowy: () => getActiveSnowLevel() > 0,
+    passTime,
     onResizeRequested: () => resizeCanvas(),
     onDevAction: handleDevAction
   });
@@ -1045,7 +1121,7 @@ import { createInteractionController } from './interactions.js';
       dtHours,
       {
         isInterior: locationState.mode === 'interior',
-        coldMultiplier: severity.coldMultiplier * (locationState.mode === 'exterior' && getFloodDepth(family[0].x, family[0].y) > 0 ? WADING.coldMultiplier : 1),
+        coldMultiplier: severity.coldMultiplier * getGroundCold(),
         isDownpour: severity.isDownpour,
         dtSec: dt,
         inventory,
@@ -1075,6 +1151,7 @@ import { createInteractionController } from './interactions.js';
     syncClockAndStatusHud(severity);
     updateDialogue(dialogueState, dt);
     updateFloatingTexts(floatingTextState, dt);
+    updateFootprints();
     const isFullyInterior = locationState.mode === 'interior' && entryState.interiorBlend >= 1;
     if (!isFullyInterior) {
       const lx = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos.x : family[0].x;
@@ -1155,9 +1232,7 @@ import { createInteractionController } from './interactions.js';
       lastAimAngle = Math.atan2(my, mx);
     }
     const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
-    const wading = isInterior ? 0 : getFloodDepth(family[0].x, family[0].y);
-    // W wodzie nie ma znaczenia, czy pod spodem jest droga
-    const groundSpeed = isInterior ? 1 : wading === 0 ? getTerrainSpeed(family[0].x, family[0].y, chunkManager.getSideRoadDistance(family[0].x, family[0].y)) : wading < WADING.knee ? WADING.ankleSpeed : WADING.kneeSpeed;
+    const groundSpeed = isInterior ? 1 : getGroundSpeed(family[0].x, family[0].y);
     mx *= moveSpeedMult * groundSpeed;
     my *= moveSpeedMult * groundSpeed;
     const famRes = updateFamily(family, mx, my, dt, resolveActivePos);
@@ -1401,6 +1476,7 @@ import { createInteractionController } from './interactions.js';
     renderWeatherGroundEffects(bctx, weatherState, camX, camY, W, H);
     bctx.save();
     bctx.translate(-camX, -camY);
+    drawFootprints(bctx);
     renderWildlifeGround(bctx, wildlifeState, camX, camY, W, H);
     drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'exterior');
     renderWorldEntities(bctx, worldScene, camX, camY, W, H);
