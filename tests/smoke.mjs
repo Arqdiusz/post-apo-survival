@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
 import { GENERATOR, fixGenerator, fuelGenerator, getPowerHours } from '../js/generator.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -1086,6 +1087,25 @@ runTest('W2.5: agregat zamienia Paliwo w prąd, a prąd zastępuje Opał i ładu
     }
   }
   assert.ok(generators > houses * 0.15 && generators < houses * 0.7, `agregaty: ${generators}/${houses}`);
+});
+
+runTest('Błysk w oddali: szopy i kontenery migają z daleka, a z bliska i poza zasięgiem nie', () => {
+  let lures = 0;
+  for (let cy = -40; cy < 40; cy++) {
+    const cx = Math.floor(getGlobalMainRoadX(cy * WORLD_CONFIG.chunkH + 270) / WORLD_CONFIG.chunkW);
+    for (const dx of [-1, 0, 1]) {
+      const { buildings, props } = buildChunkData(cx + dx, cy, WORLD_CONFIG);
+      for (const o of [...buildings, ...props].filter(isLure)) {
+        lures++;
+        const glow = (dist) => Array.from({ length: 70 }, (_, i) => getLureGlow(o, dist, i / 10));
+        assert.ok(Math.max(...glow(400)) > 0.9 && glow(400).filter((g) => g === 0).length > 40, 'Krótki błysk, nie stałe światło');
+        assert.equal(Math.max(...glow(LURE.range + 1), ...glow(10)), 0);
+        const p = getLurePoint(o);
+        assert.ok(Math.hypot(p.x - o.x, p.y - o.y) < 40);
+      }
+    }
+  }
+  assert.ok(lures >= 20, `błyskających obiektów: ${lures}`);
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {
