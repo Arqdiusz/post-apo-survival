@@ -422,11 +422,11 @@ const LINK_SPACING = 48;
 
 /** Wymiary przejść między kondygnacjami. `flat` = właz w podłodze, po którym da się chodzić. */
 const LINK_KINDS = {
-  stairs_up:   { w: 22, h: 30, flat: false },
-  stairs_down: { w: 24, h: 28, flat: false },
-  ladder_up:   { w: 12, h: 11, flat: false },
-  hatch_down:  { w: 20, h: 15, flat: true },
-  cellar_hatch: { w: 24, h: 20, flat: false }
+  stairs_up:   { w: 28, h: 32, flat: false },
+  stairs_down: { w: 28, h: 30, flat: false },
+  ladder_up:   { w: 16, h: 13, flat: false },
+  hatch_down:  { w: 26, h: 18, flat: true },
+  cellar_hatch: { w: 42, h: 24, flat: false }
 };
 
 /** Wstawia schody, drabiny i włazy, zanim pokój dostanie meble. Zwraca `false`, gdy któregoś nie da się zmieścić. */

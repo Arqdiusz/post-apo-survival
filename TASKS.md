@@ -519,6 +519,15 @@ Zakres:
 - Zapis tylko przy odpoczynku pod dachem. „Zły sen” zostawia miejsca znane przed odpoczynkiem, reszta świata dostaje nowe domy, wraki i łup.
 - Bilans (symulacja marszu szosą, 12 światów, przeszukane wszystko po drodze, na 16 godzin aktywności): Jedzenie 16,3 → 7,2, Woda 11,9 → 7,0. Potrzeba na dobę: 3,3 Jedzenia i 5 Wody z gotowaniem albo 4,7 i 4 bez. W najgorszym świecie było 3,8 Jedzenia i 4,3 Wody.
 
+### W2.4e — Czytelne przejścia między kondygnacjami (`v0.5.14`)
+
+**Status:** ukończone  
+**Pliki:** `js/furniture.js`, `js/interiorPlan.js`, `js/interiors.js`
+
+- Drabina na strych wychodzi ponad ścianę do odchylonej klapy (wcześniej ciemny otwór na ścianie wyglądał jak okno).
+- Zejście do piwnicy ma prawie dwa razy większą szerokość i dwuskrzydłową klapę rozłożoną na boki, więc nic nie zasłania go od góry.
+- Schody na piętro jaśnieją ku górze i mają widoczne podstopnice, schody w dół ciemnieją w głąb.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

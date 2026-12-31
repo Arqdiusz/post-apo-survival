@@ -12,7 +12,7 @@
 //               getInteriorInteractionTrigger(), searchInteriorFurniture()
 // - Renderer:   renderInterior()
 
-import { drawChildGap, drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
+import { LINK_RISE, drawChildGap, drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
 import { cutWallsByDoors, generateInteriorPlan, getInteriorShape, getLevelShape } from './interiorPlan.js';
 import { makeObb, resolveCollision } from './engine.js';
 import { addResource, rollFurnitureLoot } from './inventory.js';
@@ -1017,8 +1017,7 @@ export function getInteriorTapTarget(interior, x, y) {
   });
   let link = null;
   for (const l of floor.links || []) {
-    // Drabina i uniesiona klapa wystają ponad swój obrys
-    const rise = l.kind === 'ladder_up' ? 22 : l.kind === 'cellar_hatch' ? 11 : 0;
+    const rise = LINK_RISE[l.kind] || 0;
     const dist = distTo({ x: l.x, y: l.y - rise, w: l.w, h: l.h + rise }, x, y);
     if (dist <= LINK_TAP_PAD && (!link || dist < link.dist)) link = { l, dist };
   }
