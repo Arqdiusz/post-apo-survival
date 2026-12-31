@@ -321,6 +321,19 @@ Zakres:
 - Nowy `js/familyNeeds.js`: ukryte potrzeby `0–100`, 4-etapowa choroba, jakościowy stan bez 18 pasków HP, 4 przepisy gotowania Matki w domu (w tym *Ciepły rosół*) i odpoczynek 2 h.
 - Nowy `js/ui.js`: responsywny panel `Plecak [Tab]` (desktop bok 360 px / mobile dolna szuflada) z 4 zakładkami (**Rodzina**, **Postój**, **Zasoby**, **Kronika**), prolog wprowadzający mechaniki w dymkach `[×]` oraz pełny autozapis w `js/save.js` wstecznie kompatybilny z `v0.3.0`.
 
+### U2 — Fala 4A: Pauza/Menu, ikony SVG zasobów, LIFO dymki, gęsta mgła, udźwig i poprawki mobile
+
+**Status:** ukończone (v0.4.1)  
+**Zależności:** F1, G2  
+**Pliki:** `js/dialogue.js`, `js/weather.js`, `js/familyNeeds.js`, `js/ui.js`, `index.html`, `PROJECT_BRIEF.md`
+
+Zakres:
+- Dymki bez ucinania na telefonie (`getVisibleBufferRect` → `visibleRect`) + stos LIFO (najnowsze na wierzchu) z licznikiem `4/4 → 3/4 → 2/4 → 1/4`.
+- Kwadratowy przycisk `Akcja` (`rounded-sm`) oraz odwrócona etykieta przełącznika sterowania (`Dotyk` w trybie `Pad`, `Pad` w trybie `Dotyk`).
+- Aktywna pauza i minimalistyczne Menu (`Menu` / `P` / `Esc`: `Wznów`, `Zapisz teraz`, `Nowa gra`) w pełni zatrzymujące zegar, pogodę, zwierzęta i potrzeby.
+- Pikselowe ikony SVG + liczby na HUD i w pasku nad zakładkami `Plecaka`, zegar gry (`Dzień · Godzina`) oraz statusy grupowe (`Zmoknięci`, `Spowolnieni`, `Przeciążeni`, `Słaba widoczność`) realnie wpływające na prędkość marszu.
+- Gęsta mgła zasłaniająca świat (radialny prześwit wokół rodziny), miękki udźwig, siekiera widoczna w statusie dopiero gdy stępiona/zniszczona, wybór komu dać jedzenie/wodę/leki przy >1 potrzebującej osobie, osobny pod-ekran `Gotowanie Matki →` oraz realny koszt odpoczynku (2 h / nocleg 6 h + zapis).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

@@ -32,9 +32,14 @@ const TEXT_CONTROLS_GAP = 8;
 const HIT_TEST_MARGIN = 6;
 
 const TAIL_BASE_HALF_W = 4;     // szerokość podstawy ogonka przy pasku (~8 px)
-const TAIL_EDGE_MARGIN = 10;    // minimalny odstęp osi ogonka od lewego/prawego rogu paska
+const TAIL_EDGE_MARGIN = 10;    // minimalny odstęp osi ogonka od lewego rogu paska
+const TAIL_RIGHT_MARGIN = 36;   // minimalny odstęp osi ogonka od prawego rogu (omija licznik i [×])
 const TAIL_HEAD_OFFSET_Y = 12;  // punkt docelowy nad głową postaci: (sx, sy - 12)
 const TAIL_MIN_LENGTH = 4;      // minimalna wysokość ogonka w px poniżej paska
+
+const VISIBLE_RECT_MARGIN_X = 12;
+const VISIBLE_RECT_MIN_MAX_W = 180;
+const VISIBLE_RECT_MAX_W = 540;
 
 // Paleta Wariantu A (zgodna ze STYLE_GUIDE.md)
 const DIALOGUE_FONT = '11px monospace';
@@ -70,22 +75,28 @@ function computeDialogueAlpha(elapsed, duration, autoDismiss) {
   return Math.min(inAlpha, outAlpha);
 }
 
-/** Pobiera następną kwestię z kolejki i inicjalizuje jej stan. */
+/** Tworzy obiekt aktywnego dymku dialogowego na podstawie wpisu. */
+function createActiveDialogue(entry) {
+  return {
+    speakerRole: entry.speakerRole,
+    text: entry.text,
+    duration: entry.duration,
+    autoDismiss: Boolean(entry.autoDismiss),
+    elapsed: 0,
+    alpha: 0
+  };
+}
+
+/** Pobiera następną kwestię ze stosu i inicjalizuje jej stan. */
 function activateNextDialogue(state) {
   state.boxRect = null;
   if (!Array.isArray(state.queue) || !state.queue.length) {
     state.active = null;
+    state.stackPeak = 0;
     return;
   }
   const next = state.queue.shift();
-  state.active = {
-    speakerRole: next.speakerRole,
-    text: next.text,
-    duration: next.duration,
-    autoDismiss: Boolean(next.autoDismiss),
-    elapsed: 0,
-    alpha: 0
-  };
+  state.active = createActiveDialogue(next);
 }
 
 /** Przycina tekst wielokropkiem, jeśli przekracza maksymalną szerokość linii. */
@@ -145,12 +156,13 @@ function wrapDialogueLines(ctx, text, maxWidth) {
 
 /**
  * Tworzy początkowy stan systemu dialogowego oraz Kroniki.
- * @returns {{ active: object|null, queue: Array, recentLines: Array<string>, boxRect: object|null, chronicle: Array }}
+ * @returns {{ active: object|null, queue: Array, stackPeak: number, recentLines: Array<string>, boxRect: object|null, chronicle: Array }}
  */
 export function createDialogueState() {
   return {
     active: null,
     queue: [],
+    stackPeak: 0,
     recentLines: [],
     boxRect: null,
     chronicle: []
@@ -195,11 +207,12 @@ export function recordChronicle(state, entry) {
 }
 
 /**
- * Dodaje kwestię dialogową do kolejki (unikając powtórzeń z ostatnich 5 linii)
+ * Dodaje kwestię dialogową na wierzch stosu LIFO (najnowsza kwestia od razu staje się aktywna,
+ * poprzednia spada na stos `state.queue`), unikając powtórzeń z ostatnich 5 linii,
  * i automatycznie zapisuje ją w Kronice.
  * @param {object} state
  * @param {{ speakerRole?: 'father'|'mother'|'child'|null, text: string, duration?: number, priority?: boolean, autoDismiss?: boolean }} options
- * @returns {boolean} `true`, jeśli kwestia została przyjęta do kolejki.
+ * @returns {boolean} `true`, jeśli kwestia została przyjęta.
  */
 export function queueDialogue(state, options) {
   if (!state || typeof state !== 'object' || !options) return false;
@@ -224,11 +237,14 @@ export function queueDialogue(state, options) {
     autoDismiss: options.autoDismiss === true
   };
 
-  if (options.priority) {
-    state.queue.unshift(entry);
-  } else {
-    state.queue.push(entry);
+  if (state.active) {
+    state.queue.unshift(state.active);
   }
+  state.active = createActiveDialogue(entry);
+  state.boxRect = null;
+
+  const total = 1 + state.queue.length;
+  state.stackPeak = Math.max(Number(state.stackPeak) || 0, total);
 
   state.recentLines.push(rawText);
   if (state.recentLines.length > RECENT_LINES_LIMIT) {
@@ -245,7 +261,7 @@ export function queueDialogue(state, options) {
 }
 
 /**
- * Zamyka aktywny dymek dialogowy i od razu przechodzi do kolejnego z kolejki (jeśli jest).
+ * Zamyka aktywny dymek dialogowy i od razu przechodzi do kolejnego ze stosu (jeśli jest).
  * @param {object} state
  * @returns {boolean} `true`, jeśli aktywny dymek był otwarty i został zamknięty.
  */
@@ -255,6 +271,8 @@ export function dismissDialogue(state) {
   state.boxRect = null;
   if (Array.isArray(state.queue) && state.queue.length > 0) {
     activateNextDialogue(state);
+  } else {
+    state.stackPeak = 0;
   }
   return true;
 }
@@ -327,13 +345,14 @@ export function updateDialogue(state, dt) {
 }
 
 /**
- * Renderuje aktywny górny pasek dialogowy, przycisk [×], licznik kolejki i ogonek/szpilkę na buforze 960×540.
+ * Renderuje aktywny górny pasek dialogowy, przycisk [×], licznik stosu i ogonek/szpilkę na buforze 960×540.
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} state
  * @param {number} [viewW=960]
  * @param {(role: string|null) => ({ x: number, y: number }|null)} [getSpeakerScreenPos]
+ * @param {{ x: number, y: number, w: number, h: number }|null} [visibleRect=null]
  */
-export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScreenPos = null) {
+export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScreenPos = null, visibleRect = null) {
   if (!state || typeof state !== 'object') return;
   if (!ctx || !state.active) {
     state.boxRect = null;
@@ -352,8 +371,26 @@ export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScre
     ? ctx.canvas.height
     : LOGICAL_HEIGHT;
 
+  const hasVisibleRect = Boolean(
+    visibleRect &&
+    typeof visibleRect === 'object' &&
+    Number.isFinite(visibleRect.x) &&
+    Number.isFinite(visibleRect.y) &&
+    Number.isFinite(visibleRect.w) &&
+    Number.isFinite(visibleRect.h) &&
+    visibleRect.w > 0 &&
+    visibleRect.h > 0
+  );
+
+  const maxBoxW = hasVisibleRect
+    ? Math.min(VISIBLE_RECT_MAX_W, Math.max(VISIBLE_RECT_MIN_MAX_W, Math.floor(visibleRect.w - VISIBLE_RECT_MARGIN_X * 2)))
+    : BAR_MAX_W;
+  const minBoxW = Math.min(BAR_MIN_W, maxBoxW);
+
   const queueCount = Array.isArray(state.queue) ? state.queue.length : 0;
-  const queueLabel = queueCount > 0 ? '+' + queueCount : '';
+  const totalCount = 1 + queueCount;
+  const stackPeak = Math.max(Number(state.stackPeak) || 0, totalCount);
+  const queueLabel = stackPeak > 1 ? `${totalCount}/${stackPeak}` : '';
 
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -371,7 +408,7 @@ export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScre
     CLOSE_MARGIN_RIGHT;
 
   ctx.font = DIALOGUE_FONT;
-  const maxTextW = Math.max(40, BAR_MAX_W - BAR_PAD_LEFT - rightReserve);
+  const maxTextW = Math.max(40, maxBoxW - BAR_PAD_LEFT - rightReserve);
   const lines = wrapDialogueLines(ctx, active.text, maxTextW);
   let widestLine = 0;
   for (let i = 0; i < lines.length; i++) {
@@ -379,10 +416,14 @@ export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScre
     if (w > widestLine) widestLine = w;
   }
 
-  const barW = clamp(Math.ceil(widestLine) + BAR_PAD_LEFT + rightReserve, BAR_MIN_W, BAR_MAX_W);
+  const barW = clamp(Math.ceil(widestLine) + BAR_PAD_LEFT + rightReserve, minBoxW, maxBoxW);
   const barH = lines.length > 1 ? BAR_H_DOUBLE : BAR_H_SINGLE;
-  const barX = Math.round((logicalW - barW) * 0.5);
-  const barY = BAR_TOP_Y;
+  const barX = hasVisibleRect
+    ? Math.round(visibleRect.x + (visibleRect.w - barW) * 0.5)
+    : Math.round((logicalW - barW) * 0.5);
+  const barY = hasVisibleRect
+    ? Math.round(visibleRect.y + BAR_TOP_Y)
+    : BAR_TOP_Y;
   const barBottom = barY + barH;
 
   state.boxRect = { x: barX, y: barY, w: barW, h: barH };
@@ -403,7 +444,9 @@ export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScre
       const tipX = Math.round(pos.x);
       const tipY = Math.round(pos.y - TAIL_HEAD_OFFSET_Y);
       if (tipY >= barBottom + TAIL_MIN_LENGTH) {
-        const attachX = clamp(tipX, barX + TAIL_EDGE_MARGIN, barX + barW - TAIL_EDGE_MARGIN);
+        const minAttachX = barX + TAIL_EDGE_MARGIN;
+        const maxAttachX = Math.max(minAttachX, barX + barW - TAIL_RIGHT_MARGIN);
+        const attachX = clamp(tipX, minAttachX, maxAttachX);
         const baseLeft = Math.round(attachX - TAIL_BASE_HALF_W);
         const baseRight = Math.round(attachX + TAIL_BASE_HALF_W);
         tail = { baseLeft, baseRight, tipX, tipY };

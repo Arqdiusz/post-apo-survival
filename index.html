@@ -9,7 +9,7 @@
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background-color: #0b0b09; }
     #gameCanvas { image-rendering: -moz-crisp-edges; image-rendering: -webkit-crisp-edges; image-rendering: pixelated; image-rendering: crisp-edges; display: block; flex-shrink: 0; max-width: none; max-height: none; touch-action: none; }
-    #mobile-controls-deck, #mobile-action-btn, #mobile-camp-btn, #mobile-mode-btn, #camp-panel-btn, #fullscreen-btn, #entry-prompt, #reset-save-btn { touch-action: none; }
+    #mobile-controls-deck, #mobile-action-btn, #mobile-camp-btn, #mobile-mode-btn, #camp-panel-btn, #fullscreen-btn, #menu-btn, #entry-prompt, #game-menu-backdrop, #reset-save-btn { touch-action: none; }
     .joystick-base { background: rgba(16, 15, 11, 0.54); border: 1.5px solid rgba(196, 178, 132, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(0, 0, 0, 0.45); touch-action: none; }
     .joystick-knob { background: rgba(114, 86, 48, 0.85); border: 1.5px solid rgba(236, 203, 133, 0.88); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65); touch-action: none; will-change: transform; }
   </style>
@@ -26,12 +26,12 @@
       </div>
     </div>
     <div class="ml-auto flex items-center gap-2 pointer-events-auto">
-      <button id="mobile-camp-btn" type="button" data-ui-hit aria-label="Plecak i Postój" class="min-w-[54px] min-h-[54px] px-3 py-2 rounded-full inline-flex items-center justify-center gap-1.5 text-center text-[11px] leading-tight font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 cursor-pointer active:scale-95"><span class="camp-alert-dot inline-block w-2 h-2 rounded-full bg-[#7a9a5a] shrink-0"></span><span>Plecak</span></button>
-      <button id="mobile-action-btn" type="button" data-ui-hit aria-label="Akcja kontekstowa" class="min-w-[60px] min-h-[60px] max-w-[168px] px-4 py-2 rounded-full flex items-center justify-center text-center text-[11px] leading-tight font-mono tracking-wide text-[#9c9278] bg-[#14120e]/80 border border-[#c4b284]/30 opacity-45 cursor-pointer active:scale-95">Akcja</button>
+      <button id="mobile-camp-btn" type="button" data-ui-hit aria-label="Plecak i Postój" class="min-w-[54px] min-h-[54px] px-3 py-2 rounded-sm inline-flex items-center justify-center gap-1.5 text-center text-[11px] leading-tight font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 cursor-pointer active:scale-95"><span class="camp-alert-dot inline-block w-2 h-2 rounded-full bg-[#7a9a5a] shrink-0"></span><span>Plecak</span></button>
+      <button id="mobile-action-btn" type="button" data-ui-hit aria-label="Akcja kontekstowa" class="min-w-[60px] min-h-[60px] max-w-[168px] px-4 py-2 rounded-sm flex items-center justify-center text-center text-[11px] leading-tight font-mono tracking-wide text-[#9c9278] bg-[#14120e]/80 border border-[#c4b284]/30 opacity-45 cursor-pointer active:scale-95">Akcja</button>
     </div>
   </div>
   <button id="entry-prompt" type="button" data-ui-hit class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>
-  <div id="search-toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/88 border border-[#c4b284]/45 rounded-sm pointer-events-none max-w-[90vw] truncate"></div>
+  <div id="search-toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-[70] px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/88 border border-[#c4b284]/45 rounded-sm pointer-events-none max-w-[90vw] truncate"></div>
   <div id="micro-event-backdrop" data-ui-hit class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 bg-[#0b0b09]/45">
     <div id="micro-event-card" role="dialog" aria-modal="true" class="w-[min(92vw,340px)] bg-[#14120e]/95 border border-[#c4b284]/55 rounded-sm p-3 font-mono text-[#e2d5b5] shadow-xl">
       <div id="micro-event-title" class="text-xs font-bold tracking-wide text-[#e2d5b5] mb-1"></div>
@@ -39,12 +39,29 @@
       <div id="micro-event-options" class="flex flex-col gap-1.5"></div>
     </div>
   </div>
-  <div id="inventory-hud" data-ui-hit class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 px-2.5 py-1 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap">JEDZ 2 · WODA 2 · LEKI 1</div>
-  <button id="reset-save-btn" type="button" data-ui-hit class="fixed bottom-1 left-[54px] z-20 px-1 py-0.5 text-[10px] leading-none font-mono text-[#7d756b] hover:text-[#e2d5b5] bg-transparent border-0 cursor-pointer">Nowa gra</button>
-  <div id="top-right-hud" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 flex items-center gap-1.5" style="top: max(10px, env(safe-area-inset-top, 10px)); right: max(10px, env(safe-area-inset-right, 10px));">
+  <div id="game-menu-backdrop" data-ui-hit class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 bg-[#0b0b09]/65">
+    <div id="game-menu-card" role="dialog" aria-modal="true" aria-label="Menu pauzy" class="w-[min(88vw,280px)] bg-[#14120e]/92 border border-[#c4b284]/55 rounded-sm p-4 font-mono text-[#e2d5b5] shadow-xl flex flex-col gap-2.5">
+      <div class="flex items-baseline justify-between border-b border-[#c4b284]/25 pb-2">
+        <span class="text-xs font-bold tracking-[0.14em] uppercase text-[#e2d5b5]">PAUZA</span>
+        <span id="game-menu-clock" class="text-[11px] text-[#c4b284]">Dzień 1 · 09:00</span>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button id="menu-resume-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono font-bold tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/45 rounded-sm cursor-pointer">Wznów</button>
+        <button id="menu-save-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">Zapisz teraz</button>
+        <button id="reset-save-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#d4cab0] hover:text-[#e2d5b5] bg-[#1d1a14]/70 hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/25 rounded-sm cursor-pointer">Nowa gra</button>
+      </div>
+    </div>
+  </div>
+  <div id="clock-hud" class="fixed top-2.5 left-2.5 z-20 pointer-events-none flex flex-col gap-1" style="top: max(10px, env(safe-area-inset-top, 10px)); left: max(10px, env(safe-area-inset-left, 10px));">
+    <div id="clock-hud-time" class="self-start px-2 py-1 text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm whitespace-nowrap">Dzień 1 · 09:00</div>
+    <div id="clock-hud-statuses" class="hidden flex flex-wrap items-center gap-1 max-w-[44vw] sm:max-w-[320px]"></div>
+  </div>
+  <div id="inventory-hud" data-ui-hit class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap"></div>
+  <div id="top-right-hud" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 flex flex-wrap items-center justify-end gap-1.5 max-w-[66vw] sm:max-w-none" style="top: max(10px, env(safe-area-inset-top, 10px)); right: max(10px, env(safe-area-inset-right, 10px));">
     <button id="camp-panel-btn" type="button" data-ui-hit aria-label="Plecak i Postój" class="px-2.5 py-1.5 min-h-[32px] inline-flex items-center gap-1.5 text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95"><span class="camp-alert-dot inline-block w-2 h-2 rounded-full bg-[#7a9a5a] shrink-0"></span><span id="camp-panel-btn-label">Plecak [Tab]</span></button>
-    <button id="mobile-mode-btn" type="button" data-ui-hit aria-label="Przełącz tryb sterowania Dotyk lub Pad" class="hidden px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">Dotyk</button>
+    <button id="mobile-mode-btn" type="button" data-ui-hit aria-label="Przełącz tryb sterowania Dotyk lub Pad" class="hidden px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">Pad</button>
     <button id="fullscreen-btn" type="button" data-ui-hit aria-label="Pełny ekran" class="px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">[⛶] Pełny ekran</button>
+    <button id="menu-btn" type="button" data-ui-hit aria-label="Menu i pauza" class="px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">Menu</button>
   </div>
   <script type="module">
     import { WORLD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, buildChunkData, renderChunkCanvas, ChunkManager, updateCamera } from './js/world.js';
@@ -57,10 +74,10 @@
     import { createLocationState, hashLocationSeed, enterInterior, exitInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, searchInteriorFurniture, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
     import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, recordChronicle, updateDialogue, renderDialogue } from './js/dialogue.js';
     import { createFloatingTextState, spawnFloatingText, updateFloatingTexts, renderFloatingTexts, getResourceFloatColor } from './js/floatingText.js';
-    import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere } from './js/weather.js';
+    import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getFormattedGameClock, renderWeatherGroundEffects, renderWeatherAtmosphere } from './js/weather.js';
     import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './js/wildlife.js';
-    import { createSurvivalState, tickSurvivalNeeds, getFamilyAlertLevel, quickFeedFamily, quickDrinkFamily, useMedsOnFamily, cookMealByMother, repairFatherAxe, chopWoodByFather, restInShelter } from './js/familyNeeds.js';
-    import { createCampPanelUI } from './js/ui.js';
+    import { createSurvivalState, tickSurvivalNeeds, getFamilyAlertLevel, getCarryStatus, getGroupActiveStatuses, getFamilyMoveSpeedMultiplier, quickFeedFamily, quickDrinkFamily, useMedsOnFamily, cookMealByMother, repairFatherAxe, chopWoodByFather, restInShelter } from './js/familyNeeds.js';
+    import { createCampPanelUI, renderResourceHudHTML } from './js/ui.js';
     import { saveGame, loadGame, clearSave } from './js/save.js';
     import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './js/input.js';
 
@@ -68,7 +85,7 @@
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.4.0';
+      const GAME_VERSION = 'v0.4.1';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -395,6 +412,8 @@
             placeFamilyAt(locationState.returnPos.x, locationState.returnPos.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
           }
         }
+        syncInventoryHud();
+        syncClockAndStatusHud();
         return true;
       }
       function getSpeakerScreenPos(role) {
@@ -415,6 +434,42 @@
           };
         }
         return { x: ch.x - lastCamX, y: ch.y - lastCamY };
+      }
+      function getVisibleBufferRect() {
+        if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
+          return { x: 0, y: 0, w: W, h: H };
+        }
+        const cRect = canvas.getBoundingClientRect();
+        if (!cRect || cRect.width <= 0 || cRect.height <= 0) {
+          return { x: 0, y: 0, w: W, h: H };
+        }
+        const sRect = canvasContainerEl && typeof canvasContainerEl.getBoundingClientRect === 'function'
+          ? canvasContainerEl.getBoundingClientRect()
+          : null;
+        if (!sRect || sRect.width <= 0 || sRect.height <= 0) {
+          return { x: 0, y: 0, w: W, h: H };
+        }
+        const visLeft = Math.max(cRect.left, sRect.left);
+        const visRight = Math.min(cRect.right, sRect.right);
+        const visTop = Math.max(cRect.top, sRect.top);
+        const visBottom = Math.min(cRect.bottom, sRect.bottom);
+        if (visRight <= visLeft || visBottom <= visTop) {
+          return { x: 0, y: 0, w: W, h: H };
+        }
+        const x0 = ((visLeft - cRect.left) / cRect.width) * W;
+        const x1 = ((visRight - cRect.left) / cRect.width) * W;
+        const y0 = ((visTop - cRect.top) / cRect.height) * H;
+        const y1 = ((visBottom - cRect.top) / cRect.height) * H;
+        const x = Math.max(0, Math.min(W, x0));
+        const y = Math.max(0, Math.min(H, y0));
+        const right = Math.max(x, Math.min(W, x1));
+        const bottom = Math.max(y, Math.min(H, y1));
+        const w = right - x;
+        const h = bottom - y;
+        if (w <= 0 || h <= 0) {
+          return { x: 0, y: 0, w: W, h: H };
+        }
+        return { x, y, w, h };
       }
       function isWildlifeBlocked(x, y) {
         if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
@@ -481,11 +536,140 @@
       const entryPromptBtn = document.getElementById('entry-prompt');
       const searchToastEl = document.getElementById('search-toast');
       const inventoryHudEl = document.getElementById('inventory-hud');
+      const clockHudTimeEl = document.getElementById('clock-hud-time');
+      const clockHudStatusesEl = document.getElementById('clock-hud-statuses');
+      const menuBtn = document.getElementById('menu-btn');
+      const gameMenuBackdropEl = document.getElementById('game-menu-backdrop');
+      const gameMenuClockEl = document.getElementById('game-menu-clock');
+      const menuResumeBtn = document.getElementById('menu-resume-btn');
+      const menuSaveBtn = document.getElementById('menu-save-btn');
+      const resetSaveBtn = document.getElementById('reset-save-btn');
       const microEventBackdropEl = document.getElementById('micro-event-backdrop');
       const microEventTitleEl = document.getElementById('micro-event-title');
       const microEventTextEl = document.getElementById('micro-event-text');
       const microEventOptionsEl = document.getElementById('micro-event-options');
       const ALERT_DOT_COLORS = { calm: '#7a9a5a', tense: '#c99846', alert: '#b84a39' };
+      let isMenuOpen = false;
+      let resetArmed = false;
+      let resetArmTimer = null;
+      let lastClockLabel = '';
+      let lastStatusesKey = '';
+      let lastCarryOverKey = '';
+      function disarmResetBtn() {
+        resetArmed = false;
+        if (resetArmTimer) {
+          clearTimeout(resetArmTimer);
+          resetArmTimer = null;
+        }
+        if (resetSaveBtn) resetSaveBtn.textContent = 'Nowa gra';
+      }
+      function openGameMenu() {
+        if (isMenuOpen) return;
+        if (campPanelUI && campPanelUI.isOpen()) return;
+        if (exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
+        isMenuOpen = true;
+        disarmResetBtn();
+        clearNavPath();
+        if (input) input.clearMoveTarget();
+        if (gameMenuClockEl) {
+          gameMenuClockEl.textContent = getFormattedGameClock(weatherState).label;
+        }
+        if (gameMenuBackdropEl) {
+          gameMenuBackdropEl.classList.remove('hidden');
+        }
+        if (menuResumeBtn) {
+          menuResumeBtn.focus();
+        }
+      }
+      function closeGameMenu() {
+        if (!isMenuOpen) return;
+        isMenuOpen = false;
+        disarmResetBtn();
+        if (gameMenuBackdropEl) {
+          gameMenuBackdropEl.classList.add('hidden');
+        }
+      }
+      window.addEventListener('keydown', (e) => {
+        if (!e || e.repeat) return;
+        const target = e.target;
+        const tag = target && typeof target.tagName === 'string' ? target.tagName.toUpperCase() : '';
+        if (target && (target.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')) return;
+        const k = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+        if (k === 'p') {
+          if (isMenuOpen) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            closeGameMenu();
+          } else if ((!campPanelUI || !campPanelUI.isOpen()) && !exteriorSearchState.activeEvent && entryState.transition === 'idle') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            openGameMenu();
+          }
+          return;
+        }
+        if (k === 'escape') {
+          if (isMenuOpen) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            closeGameMenu();
+            return;
+          }
+          if (campPanelUI && campPanelUI.isOpen()) return;
+          if (dialogueState.active) return;
+          if (exteriorSearchState.activeEvent) return;
+          if (entryState.transition === 'idle') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            openGameMenu();
+          }
+        }
+      }, true);
+      if (menuBtn) {
+        menuBtn.addEventListener('click', () => {
+          menuBtn.blur();
+          if (isMenuOpen) closeGameMenu();
+          else openGameMenu();
+        });
+      }
+      if (menuResumeBtn) {
+        menuResumeBtn.addEventListener('click', () => {
+          menuResumeBtn.blur();
+          closeGameMenu();
+        });
+      }
+      if (menuSaveBtn) {
+        menuSaveBtn.addEventListener('click', () => {
+          menuSaveBtn.blur();
+          persistGameState();
+          autosaveTimer = 0;
+          showSearchToast('Stan gry zapisany.');
+        });
+      }
+      if (gameMenuBackdropEl) {
+        gameMenuBackdropEl.addEventListener('click', (e) => {
+          if (e.target === gameMenuBackdropEl) {
+            closeGameMenu();
+          }
+        });
+      }
+      if (resetSaveBtn) {
+        resetSaveBtn.addEventListener('click', () => {
+          resetSaveBtn.blur();
+          if (!resetArmed) {
+            resetArmed = true;
+            resetSaveBtn.textContent = 'Na pewno?';
+            if (resetArmTimer) clearTimeout(resetArmTimer);
+            resetArmTimer = setTimeout(() => {
+              disarmResetBtn();
+            }, 3000);
+            return;
+          }
+          disarmResetBtn();
+          saveDisabledForReset = true;
+          clearSave();
+          window.location.reload();
+        });
+      }
       function syncCampAlertDot() {
         const level = getFamilyAlertLevel(survivalState);
         const color = ALERT_DOT_COLORS[level] || ALERT_DOT_COLORS.calm;
@@ -499,7 +683,46 @@
       }
       function lerp(a, b, t) { return a + (b - a) * t; }
       function syncInventoryHud() {
-        if (inventoryHudEl) inventoryHudEl.textContent = formatInventorySummary(inventory);
+        if (!inventoryHudEl) return;
+        const carry = getCarryStatus(survivalState, inventory);
+        inventoryHudEl.innerHTML = renderResourceHudHTML(inventory, carry);
+        lastCarryOverKey = carry.overencumbered ? '1' : '0';
+      }
+      function syncClockAndStatusHud(severityOverride = null) {
+        const clockLabel = getFormattedGameClock(weatherState).label;
+        if (clockHudTimeEl && clockLabel !== lastClockLabel) {
+          lastClockLabel = clockLabel;
+          clockHudTimeEl.textContent = clockLabel;
+        }
+        if (gameMenuClockEl && isMenuOpen) {
+          gameMenuClockEl.textContent = clockLabel;
+        }
+        const carry = getCarryStatus(survivalState, inventory);
+        const nextCarryKey = carry.overencumbered ? '1' : '0';
+        if (nextCarryKey !== lastCarryOverKey) {
+          syncInventoryHud();
+        }
+        if (clockHudStatusesEl) {
+          const sev = severityOverride || getWeatherSeverityInfo(weatherState);
+          const isInt = locationState.mode === 'interior';
+          const statuses = getGroupActiveStatuses(survivalState, inventory, sev, isInt);
+          const key = statuses.join('|');
+          if (key !== lastStatusesKey) {
+            lastStatusesKey = key;
+            clockHudStatusesEl.innerHTML = '';
+            if (statuses.length === 0) {
+              clockHudStatusesEl.classList.add('hidden');
+            } else {
+              clockHudStatusesEl.classList.remove('hidden');
+              for (let i = 0; i < statuses.length; i++) {
+                const chip = document.createElement('span');
+                chip.className = 'px-1.5 py-0.5 text-[10px] leading-none font-mono tracking-wide text-[#f0d0b4] bg-[#2a1d14]/88 border border-[#c48454]/50 rounded-sm whitespace-nowrap';
+                chip.textContent = statuses[i];
+                clockHudStatusesEl.appendChild(chip);
+              }
+            }
+          }
+        }
       }
       let campPanelUI = null;
       function buildCampPanelSnapshot() {
@@ -520,6 +743,7 @@
       function applyCampActionFeedback(res, chronicleRole, chronicleKind) {
         syncInventoryHud();
         syncCampAlertDot();
+        syncClockAndStatusHud();
         if (res && res.message) {
           if (campPanelUI) campPanelUI.setFeedback(res.message);
           showSearchToast(res.message);
@@ -535,16 +759,16 @@
         return res;
       }
       campPanelUI = createCampPanelUI({
-        onQuickFeed() {
-          const res = quickFeedFamily(survivalState, inventory, survivalRng);
+        onQuickFeed(targetRole) {
+          const res = quickFeedFamily(survivalState, inventory, survivalRng, targetRole);
           return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
         },
-        onQuickDrink() {
-          const res = quickDrinkFamily(survivalState, inventory, survivalRng);
+        onQuickDrink(targetRole) {
+          const res = quickDrinkFamily(survivalState, inventory, survivalRng, targetRole);
           return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
         },
-        onUseMeds() {
-          const res = useMedsOnFamily(survivalState, inventory, survivalRng);
+        onUseMeds(targetRole) {
+          const res = useMedsOnFamily(survivalState, inventory, targetRole, survivalRng);
           return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
         },
         onCook(recipeId) {
@@ -555,17 +779,28 @@
           const res = repairFatherAxe(survivalState, inventory);
           return applyCampActionFeedback(res, res.ok ? 'father' : null, 'craft');
         },
-        onRest(hours) {
+        onRest(mode) {
           if (locationState.mode !== 'interior') {
             const fail = { ok: false, message: 'Wejdź do domu, aby bezpiecznie odpocząć.' };
             return applyCampActionFeedback(fail, null, 'rest');
           }
-          const h = Number.isFinite(hours) ? hours : 2;
-          const res = restInShelter(survivalState, h);
+          const resolvedMode = mode === 'night' ? 'night' : 'short';
+          const res = restInShelter(survivalState, inventory, resolvedMode);
           if (res && res.ok) {
-            advanceWeather(weatherState, (h * 60) / 1.5, 1.5);
+            const hours = Number.isFinite(res.hours) ? res.hours : 2;
+            advanceWeather(weatherState, (hours * 60) / 1.5, 1.5);
+            syncClockAndStatusHud();
+            if (res.savedCheckpoint) {
+              recordChronicle(dialogueState, {
+                kind: 'rest',
+                speakerRole: 'mother',
+                text: res.message || 'Rodzina przespała noc w kryjówce. Zapisano stan.'
+              });
+              persistGameState();
+              autosaveTimer = 0;
+            }
           }
-          return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'rest');
+          return applyCampActionFeedback(res, res.ok && !res.savedCheckpoint ? 'mother' : null, 'rest');
         },
         onClose() {
           syncCampAlertDot();
@@ -577,7 +812,7 @@
           campPanelUI.close();
           return;
         }
-        if (entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
+        if (isMenuOpen || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
         clearNavPath();
         if (input) input.clearMoveTarget();
         campPanelUI.render(buildCampPanelSnapshot());
@@ -624,6 +859,7 @@
         const applied = applySearchOption(option, active.budget, active.resource, familyByRole);
         addResource(inventory, applied.resource, applied.amount);
         syncInventoryHud();
+        syncClockAndStatusHud();
         const sourceProp = active.prop;
         closeMicroEventCard();
         if (sourceProp) {
@@ -703,8 +939,9 @@
         return bestTree ? { tree: bestTree, treeKey: bestKey } : null;
       }
       syncInventoryHud();
+      syncClockAndStatusHud();
       function syncEntryPrompt() {
-        const activeTrigger = entryState.activeTrigger !== null && entryState.transition === 'idle' && exteriorSearchState.activeEvent === null
+        const activeTrigger = !isMenuOpen && entryState.activeTrigger !== null && entryState.transition === 'idle' && exteriorSearchState.activeEvent === null
           ? entryState.activeTrigger
           : null;
         const isDesktop = currentLayout.mode === LayoutMode.DESKTOP;
@@ -729,7 +966,7 @@
         }
       }
       function startEntryTransition(trigger) {
-        if (!trigger || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
+        if (!trigger || isMenuOpen || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
         clearNavPath();
         if (input) input.clearMoveTarget();
         if (trigger.action === 'search' && trigger.furniture) {
@@ -953,11 +1190,21 @@
       }
       function update(dt){
         const snap = input.consume();
+        if (isMenuOpen) {
+          updateSearchToast(dt);
+          return;
+        }
         if (snap.panelPressed) {
           toggleCampPanel();
         }
         if (campPanelUI && campPanelUI.isOpen()) {
           if (snap.cancelPressed) campPanelUI.close();
+          updateSearchToast(dt);
+          return;
+        }
+        if (exteriorSearchState.activeEvent) {
+          if (snap.choiceIndex >= 0) chooseMicroEventOption(snap.choiceIndex);
+          if (snap.cancelPressed) dismissDialogue(dialogueState);
           updateSearchToast(dt);
           return;
         }
@@ -1019,6 +1266,7 @@
         }
         syncCampAlertDot();
         updateEntryState(dt);
+        syncClockAndStatusHud(severity);
         updateDialogue(dialogueState, dt);
         updateFloatingTexts(floatingTextState, dt);
         if (entryState.transition === 'idle') {
@@ -1048,11 +1296,6 @@
           );
         }
         if (entryState.transition !== 'idle') {
-          if (snap.cancelPressed) dismissDialogue(dialogueState);
-          return updateFamily(family, 0, 0, dt, resolveActivePos);
-        }
-        if (exteriorSearchState.activeEvent) {
-          if (snap.choiceIndex >= 0) chooseMicroEventOption(snap.choiceIndex);
           if (snap.cancelPressed) dismissDialogue(dialogueState);
           return updateFamily(family, 0, 0, dt, resolveActivePos);
         }
@@ -1105,6 +1348,10 @@
             my = lmy;
           }
         }
+        const isInterior = locationState.mode === 'interior';
+        const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
+        mx *= moveSpeedMult;
+        my *= moveSpeedMult;
         const famRes = updateFamily(family, mx, my, dt, resolveActivePos);
         if (usingTarget) {
           const moved = Math.hypot(family[0].x - navPath.lastX, family[0].y - navPath.lastY);
@@ -1231,13 +1478,13 @@
             bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
           }
           renderWeatherAtmosphere(bctx, weatherState, W, H, entryState.interiorBlend >= 1);
-          renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos);
+          renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
           drawVersion(bctx);
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
           return;
         }
-        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); lastCamX=camX; lastCamY=camY; const extraTrees=chunkManager?chunkManager.getVisibleTrees(camX,camY):[]; worldScene.trees=extraTrees.length?TREES.concat(extraTrees):TREES; if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } renderWeatherGroundEffects(bctx,weatherState,camX,camY,W,H); bctx.save(); bctx.translate(-camX,-camY); renderWildlifeGround(bctx,wildlifeState,camX,camY,W,H); drawMoveTargetMarker(bctx,input.state.moveTarget,gameElapsedSec,'exterior'); renderWorldEntities(bctx,worldScene,camX,camY,W,H); renderWildlifeSky(bctx,wildlifeState,camX,camY,W,H); renderFloatingTexts(bctx,floatingTextState,'exterior'); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } const focusPos={x:family[0].x-camX,y:family[0].y-camY}; renderWeatherAtmosphere(bctx,weatherState,W,H,false,focusPos); renderDialogue(bctx,dialogueState,W,getSpeakerScreenPos); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
+        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); lastCamX=camX; lastCamY=camY; const extraTrees=chunkManager?chunkManager.getVisibleTrees(camX,camY):[]; worldScene.trees=extraTrees.length?TREES.concat(extraTrees):TREES; if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } renderWeatherGroundEffects(bctx,weatherState,camX,camY,W,H); bctx.save(); bctx.translate(-camX,-camY); renderWildlifeGround(bctx,wildlifeState,camX,camY,W,H); drawMoveTargetMarker(bctx,input.state.moveTarget,gameElapsedSec,'exterior'); renderWorldEntities(bctx,worldScene,camX,camY,W,H); renderWildlifeSky(bctx,wildlifeState,camX,camY,W,H); renderFloatingTexts(bctx,floatingTextState,'exterior'); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } const focusPos={x:family[0].x-camX,y:family[0].y-camY}; renderWeatherAtmosphere(bctx,weatherState,W,H,false,focusPos); renderDialogue(bctx,dialogueState,W,getSpeakerScreenPos,getVisibleBufferRect()); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
       }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
       function syncMobileControlsUi() {
@@ -1248,7 +1495,7 @@
         }
         if (mobileModeBtn) {
           mobileModeBtn.classList.toggle('hidden', isDesktop);
-          mobileModeBtn.textContent = mode === MobileControlMode.PAD ? 'Pad' : 'Dotyk';
+          mobileModeBtn.textContent = mode === MobileControlMode.PAD ? 'Dotyk' : 'Pad';
           mobileModeBtn.setAttribute('aria-pressed', mode === MobileControlMode.PAD ? 'true' : 'false');
         }
         if (joystickWrapEl) {
@@ -1307,23 +1554,6 @@
             inventoryHudEl.style.transform = 'translateX(-50%)';
           }
         }
-        if (resetSaveBtn) {
-          if (layout.mode === LayoutMode.DESKTOP) {
-            resetSaveBtn.style.cssText = '';
-          } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
-            resetSaveBtn.style.top = 'auto';
-            resetSaveBtn.style.bottom = 'max(8px, env(safe-area-inset-bottom, 8px))';
-            resetSaveBtn.style.left = '50%';
-            resetSaveBtn.style.right = 'auto';
-            resetSaveBtn.style.transform = 'translateX(-50%)';
-          } else {
-            resetSaveBtn.style.top = 'max(10px, env(safe-area-inset-top, 10px))';
-            resetSaveBtn.style.bottom = 'auto';
-            resetSaveBtn.style.left = 'max(10px, env(safe-area-inset-left, 10px))';
-            resetSaveBtn.style.right = 'auto';
-            resetSaveBtn.style.transform = 'none';
-          }
-        }
         if (searchToastEl) {
           if (layout.mode === LayoutMode.DESKTOP) {
             searchToastEl.style.bottom = '';
@@ -1340,7 +1570,7 @@
         joystickBase: joystickBaseEl,
         joystickKnob: joystickKnobEl,
         onCanvasTap(bufX, bufY, pointerType) {
-          if (campPanelUI && campPanelUI.isOpen()) return;
+          if (isMenuOpen || (campPanelUI && campPanelUI.isOpen())) return;
           if (hitTestDialogue(dialogueState, bufX, bufY)) {
             dismissDialogue(dialogueState);
             return;
@@ -1400,32 +1630,6 @@
       window.addEventListener('resize', resizeCanvas);
       if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', resizeCanvas);
-      }
-      const resetSaveBtn = document.getElementById('reset-save-btn');
-      let resetArmed = false;
-      let resetArmTimer = null;
-      if (resetSaveBtn) {
-        resetSaveBtn.addEventListener('click', () => {
-          resetSaveBtn.blur();
-          if (!resetArmed) {
-            resetArmed = true;
-            resetSaveBtn.textContent = 'Na pewno?';
-            if (resetArmTimer) clearTimeout(resetArmTimer);
-            resetArmTimer = setTimeout(() => {
-              resetArmed = false;
-              resetArmTimer = null;
-              resetSaveBtn.textContent = 'Nowa gra';
-            }, 3000);
-            return;
-          }
-          if (resetArmTimer) {
-            clearTimeout(resetArmTimer);
-            resetArmTimer = null;
-          }
-          saveDisabledForReset = true;
-          clearSave();
-          window.location.reload();
-        });
       }
       const fullscreenBtn = document.getElementById('fullscreen-btn');
       function isFullscreenActive() {

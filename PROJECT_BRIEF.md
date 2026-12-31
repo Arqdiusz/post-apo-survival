@@ -33,29 +33,27 @@ To nie horror, strzelanka ani gra o budowaniu bazy. To spokojna, melancholijna p
 - Pixel art 1:1, rozdzielczość `960×540`, skalowanie nearest-neighbor.
 - Bez minimapy z ikonami. Jest mapa, kompas i pamięć.
 
-## Aktualna architektura
+## Aktualna architektura (`v0.4.1`)
 
-- `index.html` — działająca gra, pętla renderowania, rodzina, sterowanie i interfejs.
-- `js/world.js` — deterministyczne chunki, generator terenu, cache i kamera.
-- `WORLD_GENERATION.md` — pełny kanon świata.
-- `STYLE_GUIDE.md` — zasady grafiki i budowy mapy.
-- `AGENTS.md` — techniczne ograniczenia pracy z kodem.
-
-Chunk `(0,0)` zawiera ręcznie zbudowane ranczo. Kolejne obszary są generowane proceduralnie. Kamera centruje lidera rodziny, a świat nie ma twardej granicy ekranu.
+- `index.html` — punkt wejścia, pętla gry, HUD, Menu/Pauza, responsywny layout desktop/mobile (`65%/35%` w pionie) i prolog.
+- `js/engine.js` — kolizje (OBB, koła, odcinki), sortowanie głębi DAG oraz pathfinding A* + `snapTargetToWalkable`.
+- `js/world.js` — jeden zunifikowany, deterministyczny generator terenu (`Bayer 4×4`, ukośne pola pod skosem rancza `0.27`, ciągła szosa i droga gruntowa C2, lasy-klastry, helper `blendPoiGround`).
+- `js/buildings.js`, `js/ranchProps.js`, `js/trees.js` — zabudowa rancza (~80°), rekwizyty, ogrodzenie z bramami, sterty opału i organiczne korony drzew/krzaków.
+- `js/family.js` — 3-osobowa rodzina (Ojciec, Matka, Dziecko), podążanie po śladzie lidera (*breadcrumb trail*) i 3 warianty sylwetek.
+- `js/interiors.js` — wnętrza w Stylu B (`-3.5°`, wysoka północna ściana 3D bez zasłaniania, niskie cokoły działowe, Aktywny Pokój z półmrokiem, 6 deterministycznych wariantów + BFS, wielokondygnacyjność `floors`).
+- `js/inventory.js`, `js/familyNeeds.js` — 6 ogólnych pul zasobów (`food`, `water`, `wood`, `meds`, `fuel`, `parts`), realistyczny loot per pokój, mikro-eventy `[E] Przeszukaj`, miękki udźwig, ukryte potrzeby `0–100`, 4-etapowa choroba, wbudowana siekiera Ojca i gotowanie Matki.
+- `js/weather.js`, `js/wildlife.js` — rozregulowany klimat bez pór roku (9 typów, lekki deszczyk, MEGA ulewa i gęsta mgła z kręgiem widoczności, zegar gry) + ptaki i płochliwe jelenie.
+- `js/dialogue.js`, `js/floatingText.js`, `js/input.js`, `js/ui.js`, `js/save.js` — dymki *Robin Hood* (stos LIFO `4/4..1/4`, `visibleRect` na mobile, Kronika), unoszący się tekst lootu, wymienne WASD + click-to-move + `Dotyk / Pad`, panel `Plecak [Tab]` (4 zakładki) i autozapis `localStorage`.
+- `docs/` — pełne specyfikacje (`RESEARCH_BRIEF.md`, `WEATHER_SPEC.md`, `EVENTS_SPEC.md`, `FAMILY_MODEL_SPEC.md`, `WORLD_GEN_SPEC.md`, `RESOURCE_ECONOMY_SPEC.md`, `UI_CONTROLS_SPEC.md`) oraz `INTERIORS_SPEC.md`.
 
 ## Aktualny etap
 
-Najbliższy milestone to **wejście do głównego domu i system wnętrz**.
+Ukończono: **Milestone 1 (Dom i wnętrza T1–T5 + Styl B)**, **Milestone 2 (Zunifikowany świat, pogoda, natura, dymki, autozapis)** oraz **Milestone 3 (A* click-to-move, MEGA ulewa i mgła, Opał + siekiera Ojca, potrzeby i gotowanie Matki, panel `[Tab]` z Kroniką, pauza i Menu)**.
 
-Kolejność prac:
-
-1. Wyzwalacz przy drzwiach i płynne przejście z przyciemnieniem.
-2. Stan lokacji: `locationId`, `seed`, pozycja powrotu.
-3. Wnętrze z 5 pokojami w klimacie lat 90.
-4. Proceduralny układ wnętrz i zapamiętywanie stanu.
-5. Przeszukiwanie mebli i prosty ekwipunek.
-
-Dopiero po tym warto rozbudowywać potrzeby rodziny, choroby, pogodę i lokalną eksplorację.
+Najbliższe kroki (Fala 4B / `v0.5.0`):
+1. Mechanika „Złego snu” Ojca/Matki (powrót do ostatniego bezpiecznego odpoczynku zamiast permanentnej śmierci).
+2. Turowy tryb groźnych spotkań (zwierzę / człowiek) wg przyszłego `docs/ENCOUNTERS_TURN_SPEC.md`.
+3. Proceduralne lokacje (POI klas A/B/C) wzdłuż dróg poza ranczem `(0,0)`.
 
 ## Otwarte decyzje
 

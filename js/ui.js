@@ -14,8 +14,96 @@ import {
   AXE_STATE,
   AXE_STATE_LABELS,
   getMemberQualitativeStatus,
+  getCarryStatus,
+  getNeedingMembers,
   canAffordRecipe
 } from './familyNeeds.js';
+
+const RESOURCE_SVG_ICONS = Object.freeze({
+  // Puszka / konserwa
+  food:
+    '<svg class="res-hud-svg" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' +
+    '<rect x="2" y="2" width="8" height="2" fill="#d6c294"/>' +
+    '<rect x="2" y="4" width="8" height="6" fill="#a88a56"/>' +
+    '<rect x="3" y="5" width="6" height="3" fill="#c9ae77"/>' +
+    '<rect x="2" y="10" width="8" height="1" fill="#705a36"/>' +
+    '</svg>',
+  // Kropla wody
+  water:
+    '<svg class="res-hud-svg" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' +
+    '<rect x="5" y="1" width="2" height="2" fill="#8cb4cc"/>' +
+    '<rect x="4" y="3" width="4" height="2" fill="#7aa3bd"/>' +
+    '<rect x="3" y="5" width="6" height="4" fill="#648fa9"/>' +
+    '<rect x="4" y="9" width="4" height="2" fill="#4f748c"/>' +
+    '<rect x="4" y="5" width="1" height="2" fill="#b7d7ea"/>' +
+    '</svg>',
+  // Polano opału
+  wood:
+    '<svg class="res-hud-svg" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' +
+    '<rect x="1" y="5" width="8" height="4" fill="#8f633b"/>' +
+    '<rect x="2" y="4" width="7" height="1" fill="#a8794d"/>' +
+    '<rect x="2" y="9" width="7" height="1" fill="#5e3e22"/>' +
+    '<rect x="9" y="5" width="2" height="4" fill="#c9a373"/>' +
+    '<rect x="4" y="6" width="3" height="1" fill="#6b4728"/>' +
+    '</svg>',
+  // Krzyżyk apteczki
+  meds:
+    '<svg class="res-hud-svg" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' +
+    '<rect x="1" y="2" width="10" height="8" fill="#dfd5be"/>' +
+    '<rect x="2" y="3" width="8" height="6" fill="#ede4cf"/>' +
+    '<rect x="5" y="3" width="2" height="6" fill="#c2594a"/>' +
+    '<rect x="3" y="5" width="6" height="2" fill="#c2594a"/>' +
+    '</svg>',
+  // Kanister paliwa
+  fuel:
+    '<svg class="res-hud-svg" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' +
+    '<rect x="3" y="1" width="4" height="1" fill="#8c552b"/>' +
+    '<rect x="7" y="2" width="2" height="2" fill="#d19a5e"/>' +
+    '<rect x="2" y="3" width="8" height="8" fill="#b06d38"/>' +
+    '<rect x="3" y="4" width="6" height="6" fill="#995b2c"/>' +
+    '<rect x="4" y="5" width="4" height="1" fill="#c9884f"/>' +
+    '<rect x="4" y="8" width="4" height="1" fill="#c9884f"/>' +
+    '</svg>',
+  // Klucz / zębatka części
+  parts:
+    '<svg class="res-hud-svg" width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' +
+    '<rect x="5" y="1" width="2" height="2" fill="#a8b0b3"/>' +
+    '<rect x="5" y="9" width="2" height="2" fill="#7d8588"/>' +
+    '<rect x="1" y="5" width="2" height="2" fill="#a8b0b3"/>' +
+    '<rect x="9" y="5" width="2" height="2" fill="#7d8588"/>' +
+    '<rect x="3" y="3" width="6" height="6" fill="#969ea1"/>' +
+    '<rect x="5" y="5" width="2" height="2" fill="#2c2924"/>' +
+    '</svg>'
+});
+
+/**
+ * Zwraca minimalistyczny HTML paska zasobów: wyłącznie pikselowe ikony SVG 12×12 px + liczba
+ * (zero napisów JEDZ/WODA), z tooltipem w atrybucie `title`.
+ *
+ * @param {object} inventory
+ * @param {{ overencumbered?: boolean, weight?: number, capacity?: number } | null} [carryStatus]
+ * @returns {string}
+ */
+export function renderResourceHudHTML(inventory, carryStatus = null) {
+  const inv = inventory && typeof inventory === 'object' ? inventory : {};
+  const chunks = [];
+  for (let i = 0; i < RESOURCE_TYPES.length; i++) {
+    const key = RESOURCE_TYPES[i];
+    const meta = RESOURCE_META[key];
+    const count = Number.isFinite(inv[key]) ? Math.max(0, Math.floor(inv[key])) : 0;
+    const label = meta ? meta.label : key;
+    const svg = RESOURCE_SVG_ICONS[key] || '';
+    chunks.push(
+      `<span class="res-hud-item" title="${label}: ${count}">${svg}<span class="res-hud-val">${count}</span></span>`
+    );
+  }
+  if (carryStatus && carryStatus.overencumbered) {
+    chunks.push(
+      '<span class="res-hud-carry is-over" title="Rodzina jest przeciążona — wolniejszy marsz">Przeciążeni</span>'
+    );
+  }
+  return chunks.join('');
+}
 
 const STYLE_ID = 'camp-panel-styles';
 const BACKDROP_ID = 'camp-panel-backdrop';
@@ -159,6 +247,135 @@ const PANEL_CSS = `
 #${BACKDROP_ID} .cp-tab:focus-visible {
   outline: 1px solid #c4b284;
   outline-offset: -2px;
+}
+
+.res-hud-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e8dec4;
+  line-height: 1;
+}
+
+.res-hud-svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.res-hud-val {
+  min-width: 1ch;
+}
+
+.res-hud-carry.is-over {
+  font-family: monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #c99c57;
+  margin-left: 4px;
+}
+
+#${BACKDROP_ID} .cp-res-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 14px;
+  background: rgba(12, 11, 9, 0.72);
+  border-bottom: 1px solid rgba(196, 178, 132, 0.25);
+}
+
+#${BACKDROP_ID} .cp-res-strip-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+#${BACKDROP_ID} .cp-carry-badge {
+  font-size: 10px;
+  color: #a99d84;
+  white-space: nowrap;
+}
+
+#${BACKDROP_ID} .cp-carry-badge.is-over {
+  color: #c99c57;
+  font-weight: 700;
+}
+
+#${BACKDROP_ID} .cp-target-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  background: rgba(196, 178, 132, 0.08);
+  border: 1px solid rgba(196, 178, 132, 0.34);
+  border-radius: 3px;
+}
+
+#${BACKDROP_ID} .cp-target-label {
+  font-size: 11px;
+  color: #c4b284;
+  margin-right: 2px;
+}
+
+#${BACKDROP_ID} .cp-target-btn {
+  min-height: 32px;
+  padding: 4px 8px;
+  background: rgba(196, 178, 132, 0.14);
+  border: 1px solid rgba(196, 178, 132, 0.45);
+  color: #e8dec4;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+#${BACKDROP_ID} .cp-target-btn:hover,
+#${BACKDROP_ID} .cp-target-btn:focus-visible {
+  background: rgba(196, 178, 132, 0.26);
+  outline: none;
+}
+
+#${BACKDROP_ID} .cp-back-btn {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 6px 10px;
+  background: rgba(196, 178, 132, 0.09);
+  border: 1px solid rgba(196, 178, 132, 0.4);
+  color: #e8dec4;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+#${BACKDROP_ID} .cp-back-btn:hover,
+#${BACKDROP_ID} .cp-back-btn:focus-visible {
+  background: rgba(196, 178, 132, 0.2);
+  outline: none;
+}
+
+#${BACKDROP_ID} .cp-axe-subtle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(30, 27, 21, 0.48);
+  border: 1px solid rgba(196, 178, 132, 0.18);
+  border-radius: 3px;
+  font-size: 11px;
+  color: #a99d84;
 }
 
 #${BACKDROP_ID} .cp-feedback {
@@ -425,6 +642,8 @@ export function createCampPanelUI(callbacks = {}) {
   let lastSnapshot = null;
   let feedbackText = '';
   let previousFocus = null;
+  let pendingCareKind = null;
+  let campSubView = 'main';
 
   if (typeof document === 'undefined') {
     // Bezpieczny stub dla środowisk bez DOM (np. testy jednostkowe w Node.js)
@@ -497,6 +716,14 @@ export function createCampPanelUI(callbacks = {}) {
   header.appendChild(closeBtn);
   panel.appendChild(header);
 
+  // Zawsze widoczny pasek zasobów (ikony SVG 12×12 + liczby) oraz status udźwigu
+  const resStripEl = el('div', 'cp-res-strip');
+  const resStripItemsEl = el('div', 'cp-res-strip-items');
+  const resStripCarryEl = el('span', 'cp-carry-badge', 'Udźwig: OK');
+  resStripEl.appendChild(resStripItemsEl);
+  resStripEl.appendChild(resStripCarryEl);
+  panel.appendChild(resStripEl);
+
   // Zakładki
   const tabsBar = el('div', 'cp-tabs');
   tabsBar.setAttribute('role', 'tablist');
@@ -549,11 +776,51 @@ export function createCampPanelUI(callbacks = {}) {
   function setTab(nextTab) {
     if (!TABS.some((t) => t.id === nextTab)) return;
     activeTab = nextTab;
+    pendingCareKind = null;
+    campSubView = 'main';
     for (const [id, btn] of tabButtons.entries()) {
       const active = id === activeTab;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     }
+    if (lastSnapshot) {
+      renderBody(lastSnapshot);
+    }
+  }
+
+  function getCareTargetHint(survivalState, role, kind) {
+    const m = survivalState?.members?.[role];
+    if (!m) return '';
+    const isFem = role === 'mother';
+    const isNeut = role === 'child';
+    const form = (male, fem, neut) => (isFem ? fem : (isNeut ? neut : male));
+
+    if (kind === 'food') {
+      if (m.food < 25) return form('bardzo głodny', 'bardzo głodna', 'bardzo głodne');
+      return form('głodny', 'głodna', 'głodne');
+    }
+    if (kind === 'water') {
+      if (m.water < 25) return form('odwodniony', 'odwodniona', 'odwodnione');
+      return form('spragniony', 'spragniona', 'spragnione');
+    }
+    if (kind === 'meds') {
+      const stage = m.illness?.stage || 'healthy';
+      if (stage === 'acute') return isNeut ? 'gorączka' : form('chory', 'chora', 'chore');
+      if (stage === 'prodrome') return form('podziębiony', 'podziębiona', 'zakatarzone');
+      if (stage === 'recovery') return 'wraca do sił';
+      return form('osłabiony', 'osłabiona', 'osłabione');
+    }
+    return '';
+  }
+
+  function handleCareButtonClick(survivalState, kind, actionFn) {
+    const needing = getNeedingMembers(survivalState, kind);
+    if (needing.length <= 1) {
+      pendingCareKind = null;
+      invokeAction(actionFn, needing.length === 1 ? needing[0] : null);
+      return;
+    }
+    pendingCareKind = pendingCareKind === kind ? null : kind;
     if (lastSnapshot) {
       renderBody(lastSnapshot);
     }
@@ -586,40 +853,85 @@ export function createCampPanelUI(callbacks = {}) {
     bodyEl.appendChild(el('div', 'cp-section-title', 'Szybka opieka'));
     const actionsRow = el('div', 'cp-actions-row');
 
-    const feedBtn = el('button', 'cp-btn', `Jedz (-1)`);
+    const feedBtn = el('button', 'cp-btn', 'Jedz (-1)');
     feedBtn.type = 'button';
     feedBtn.setAttribute('data-ui-hit', 'true');
     feedBtn.disabled = (inv.food ?? 0) < 1;
-    feedBtn.addEventListener('click', () => invokeAction(cb.onQuickFeed));
+    feedBtn.addEventListener('click', () => handleCareButtonClick(survivalState, 'food', cb.onQuickFeed));
 
-    const drinkBtn = el('button', 'cp-btn', `Pij (-1)`);
+    const drinkBtn = el('button', 'cp-btn', 'Pij (-1)');
     drinkBtn.type = 'button';
     drinkBtn.setAttribute('data-ui-hit', 'true');
     drinkBtn.disabled = (inv.water ?? 0) < 1;
-    drinkBtn.addEventListener('click', () => invokeAction(cb.onQuickDrink));
+    drinkBtn.addEventListener('click', () => handleCareButtonClick(survivalState, 'water', cb.onQuickDrink));
 
-    const medsBtn = el('button', 'cp-btn', `Leki (-1)`);
+    const medsBtn = el('button', 'cp-btn', 'Leki (-1)');
     medsBtn.type = 'button';
     medsBtn.setAttribute('data-ui-hit', 'true');
     medsBtn.disabled = (inv.meds ?? 0) < 1;
-    medsBtn.addEventListener('click', () => invokeAction(cb.onUseMeds));
+    medsBtn.addEventListener('click', () => handleCareButtonClick(survivalState, 'meds', cb.onUseMeds));
 
     actionsRow.appendChild(feedBtn);
     actionsRow.appendChild(drinkBtn);
     actionsRow.appendChild(medsBtn);
     bodyEl.appendChild(actionsRow);
+
+    if (pendingCareKind) {
+      const resourceKey = pendingCareKind;
+      const hasStock = (inv[resourceKey] ?? 0) >= 1;
+      const needing = hasStock ? getNeedingMembers(survivalState, pendingCareKind) : [];
+      if (needing.length >= 2) {
+        const picker = el('div', 'cp-target-picker');
+        picker.appendChild(el('span', 'cp-target-label', 'Komu dać?'));
+        const actionFn =
+          pendingCareKind === 'food'
+            ? cb.onQuickFeed
+            : (pendingCareKind === 'water' ? cb.onQuickDrink : cb.onUseMeds);
+
+        for (let i = 0; i < needing.length; i++) {
+          const role = needing[i];
+          const hint = getCareTargetHint(survivalState, role, pendingCareKind);
+          const label = hint ? `${ROLE_LABELS[role]} (${hint})` : ROLE_LABELS[role];
+          const targetBtn = el('button', 'cp-target-btn', label);
+          targetBtn.type = 'button';
+          targetBtn.setAttribute('data-ui-hit', 'true');
+          targetBtn.addEventListener('click', () => {
+            pendingCareKind = null;
+            invokeAction(actionFn, role);
+          });
+          picker.appendChild(targetBtn);
+        }
+        bodyEl.appendChild(picker);
+      } else {
+        pendingCareKind = null;
+      }
+    }
   }
 
-  function renderCampTab(snapshot) {
+  function renderCampCookingSubView(snapshot) {
     const survivalState = snapshot.survivalState;
     const inv = snapshot.inventory || {};
     const isInterior = Boolean(snapshot.isInterior);
 
-    // 1. Gotowanie Matki
-    bodyEl.appendChild(el('div', 'cp-section-title', 'Gotowanie Matki'));
+    const backBtn = el('button', 'cp-back-btn', '← Wróć do Postoju');
+    backBtn.type = 'button';
+    backBtn.setAttribute('data-ui-hit', 'true');
+    backBtn.addEventListener('click', () => {
+      campSubView = 'main';
+      if (lastSnapshot) renderBody(lastSnapshot);
+    });
+    bodyEl.appendChild(backBtn);
+
+    bodyEl.appendChild(el('div', 'cp-section-title', 'Przepisy gotowania Matki'));
     if (!isInterior) {
       bodyEl.appendChild(el('div', 'cp-note', 'Wejdź do domu, aby gotować.'));
     }
+
+    const motherUnwell = Boolean(
+      survivalState?.members?.mother &&
+        (survivalState.members.mother.health < 25 ||
+          survivalState.members.mother.illness?.stage === 'acute')
+    );
 
     for (let i = 0; i < COOK_RECIPES.length; i++) {
       const recipe = COOK_RECIPES[i];
@@ -638,73 +950,118 @@ export function createCampPanelUI(callbacks = {}) {
       const cookBtn = el('button', 'cp-btn', 'Ugotuj dla rodziny');
       cookBtn.type = 'button';
       cookBtn.setAttribute('data-ui-hit', 'true');
-      const motherUnwell = Boolean(
-        survivalState?.members?.mother &&
-          (survivalState.members.mother.health < 25 ||
-            survivalState.members.mother.illness?.stage === 'acute')
-      );
       cookBtn.disabled = !isInterior || motherUnwell || !canAffordRecipe(inv, recipe);
       cookBtn.addEventListener('click', () => invokeAction(cb.onCook, recipe.id));
       card.appendChild(cookBtn);
 
       bodyEl.appendChild(card);
     }
+  }
 
-    // 2. Siekiera Ojca
-    bodyEl.appendChild(el('div', 'cp-section-title', 'Siekiera Ojca'));
-    const axeCard = el('div', 'cp-card');
-    const axeState = survivalState?.axe?.state || AXE_STATE.SHARP;
-    const axeLabel = AXE_STATE_LABELS[axeState] || AXE_STATE_LABELS.sharp;
-    const axeRow = el('div', 'cp-row');
-    axeRow.appendChild(el('div', 'cp-member-name', 'Stan siekiery'));
-    axeRow.appendChild(
-      el('span', axeState === AXE_STATE.SHARP ? 'cp-tag' : 'cp-tag is-warn', axeLabel)
-    );
-    axeCard.appendChild(axeRow);
-
-    const repairBtn = el('button', 'cp-btn', 'Napraw (-1 Części)');
-    repairBtn.type = 'button';
-    repairBtn.setAttribute('data-ui-hit', 'true');
-    const alreadyMaxSharp =
-      axeState === AXE_STATE.SHARP && (survivalState?.axe?.usesLeft ?? 4) >= 4;
-    repairBtn.disabled = alreadyMaxSharp || (inv.parts ?? 0) < 1;
-    repairBtn.addEventListener('click', () => invokeAction(cb.onRepairAxe));
-    axeCard.appendChild(repairBtn);
-
-    if (typeof cb.onChopWood === 'function') {
-      const chopBtn = el(
-        'button',
-        'cp-btn',
-        isInterior ? 'Rąbanie opału (wyjdź na zewnątrz)' : 'Rąb opał (męczy Ojca)'
-      );
-      chopBtn.type = 'button';
-      chopBtn.setAttribute('data-ui-hit', 'true');
-      chopBtn.disabled = isInterior || axeState === AXE_STATE.BROKEN;
-      chopBtn.addEventListener('click', () => invokeAction(cb.onChopWood));
-      axeCard.appendChild(chopBtn);
+  function renderCampTab(snapshot) {
+    if (campSubView === 'cooking') {
+      renderCampCookingSubView(snapshot);
+      return;
     }
 
-    bodyEl.appendChild(axeCard);
+    const survivalState = snapshot.survivalState;
+    const inv = snapshot.inventory || {};
+    const isInterior = Boolean(snapshot.isInterior);
 
-    // 3. Odpoczynek w schronieniu
-    bodyEl.appendChild(el('div', 'cp-section-title', 'Odpoczynek'));
-    const restCard = el('div', 'cp-card');
-    restCard.appendChild(
+    // 1. Gotowanie Matki — skrót do dedykowanego pod-ekranu 4 przepisów
+    bodyEl.appendChild(el('div', 'cp-section-title', 'Gotowanie Matki'));
+    const cookCard = el('div', 'cp-card');
+    cookCard.appendChild(
       el(
         'div',
         'cp-muted',
         isInterior
-          ? 'Krótki sen w domu obniża zmęczenie i pozwala rodzinie się ogrzać.'
-          : 'Wejdź do domu, aby bezpiecznie odpocząć pod dachem.'
+          ? 'Ciepłe posiłki dla całej rodziny (wymagają opału i schronienia).'
+          : 'Wejdź do domu, aby gotować ciepłe posiłki dla rodziny.'
       )
     );
-    const restBtn = el('button', 'cp-btn', 'Odpocznij 2 h');
-    restBtn.type = 'button';
-    restBtn.setAttribute('data-ui-hit', 'true');
-    restBtn.disabled = !isInterior;
-    restBtn.addEventListener('click', () => invokeAction(cb.onRest, 2));
-    restCard.appendChild(restBtn);
+    const openRecipesBtn = el('button', 'cp-btn', 'Otwórz przepisy gotowania →');
+    openRecipesBtn.type = 'button';
+    openRecipesBtn.setAttribute('data-ui-hit', 'true');
+    openRecipesBtn.addEventListener('click', () => {
+      campSubView = 'cooking';
+      if (lastSnapshot) renderBody(lastSnapshot);
+    });
+    cookCard.appendChild(openRecipesBtn);
+    bodyEl.appendChild(cookCard);
+
+    // 2. Odpoczynek w kryjówce — 2 czytelne przyciski z jawnym kosztem
+    bodyEl.appendChild(el('div', 'cp-section-title', 'Odpoczynek w kryjówce'));
+    const restCard = el('div', 'cp-card');
+    if (!isInterior) {
+      restCard.appendChild(
+        el('div', 'cp-muted', 'Wejdź do domu, aby bezpiecznie odpocząć pod dachem.')
+      );
+    }
+
+    const shortRestBtn = el('button', 'cp-btn', 'Krótki odpoczynek 2 h (-1 Woda)');
+    shortRestBtn.type = 'button';
+    shortRestBtn.setAttribute('data-ui-hit', 'true');
+    shortRestBtn.disabled = !isInterior || (inv.water ?? 0) < 1;
+    shortRestBtn.addEventListener('click', () => invokeAction(cb.onRest, 'short'));
+    restCard.appendChild(shortRestBtn);
+
+    const nightRestBtn = el('button', 'cp-btn', 'Nocleg i zapis 6 h (-1 Jedz, -1 Woda, -1 Opał)');
+    nightRestBtn.type = 'button';
+    nightRestBtn.setAttribute('data-ui-hit', 'true');
+    nightRestBtn.disabled =
+      !isInterior || (inv.food ?? 0) < 1 || (inv.water ?? 0) < 1 || (inv.wood ?? 0) < 1;
+    nightRestBtn.addEventListener('click', () => invokeAction(cb.onRest, 'night'));
+    restCard.appendChild(nightRestBtn);
+
     bodyEl.appendChild(restCard);
+
+    // 3. Siekiera Ojca — wyraźna sekcja gdy stępiona/zniszczona, dyskretna 1 linia gdy ostra
+    const axeState = survivalState?.axe?.state || AXE_STATE.SHARP;
+    const axeLabel = AXE_STATE_LABELS[axeState] || AXE_STATE_LABELS.sharp;
+    const needsRepair = axeState === AXE_STATE.DULL || axeState === AXE_STATE.BROKEN;
+
+    bodyEl.appendChild(el('div', 'cp-section-title', 'Siekiera Ojca'));
+    if (needsRepair) {
+      const axeCard = el('div', 'cp-card');
+      const axeRow = el('div', 'cp-row');
+      axeRow.appendChild(el('div', 'cp-member-name', 'Stan siekiery'));
+      axeRow.appendChild(el('span', 'cp-tag is-warn', axeLabel));
+      axeCard.appendChild(axeRow);
+
+      const repairBtn = el('button', 'cp-btn', 'Napraw (-1 Części)');
+      repairBtn.type = 'button';
+      repairBtn.setAttribute('data-ui-hit', 'true');
+      repairBtn.disabled = (inv.parts ?? 0) < 1;
+      repairBtn.addEventListener('click', () => invokeAction(cb.onRepairAxe));
+      axeCard.appendChild(repairBtn);
+
+      if (typeof cb.onChopWood === 'function' && axeState !== AXE_STATE.BROKEN) {
+        const chopBtn = el(
+          'button',
+          'cp-btn',
+          isInterior ? 'Rąbanie opału (wyjdź na zewnątrz)' : 'Rąb opał (męczy Ojca)'
+        );
+        chopBtn.type = 'button';
+        chopBtn.setAttribute('data-ui-hit', 'true');
+        chopBtn.disabled = isInterior;
+        chopBtn.addEventListener('click', () => invokeAction(cb.onChopWood));
+        axeCard.appendChild(chopBtn);
+      }
+
+      bodyEl.appendChild(axeCard);
+    } else {
+      const subtleRow = el('div', 'cp-axe-subtle');
+      subtleRow.appendChild(el('span', '', 'Siekiera Ojca: ostra, gotowa do pracy'));
+      if (typeof cb.onChopWood === 'function' && !isInterior) {
+        const chopMiniBtn = el('button', 'cp-target-btn', 'Rąb opał');
+        chopMiniBtn.type = 'button';
+        chopMiniBtn.setAttribute('data-ui-hit', 'true');
+        chopMiniBtn.addEventListener('click', () => invokeAction(cb.onChopWood));
+        subtleRow.appendChild(chopMiniBtn);
+      }
+      bodyEl.appendChild(subtleRow);
+    }
   }
 
   function renderResourcesTab(snapshot) {
@@ -754,6 +1111,12 @@ export function createCampPanelUI(callbacks = {}) {
       bodyEl.removeChild(bodyEl.firstChild);
     }
 
+    const inv = snapshot.inventory || {};
+    const carry = snapshot.carryStatus || getCarryStatus(snapshot.survivalState, inv);
+    resStripItemsEl.innerHTML = renderResourceHudHTML(inv, null);
+    resStripCarryEl.textContent = carry.overencumbered ? 'Przeciążeni' : 'Udźwig: OK';
+    resStripCarryEl.classList.toggle('is-over', Boolean(carry.overencumbered));
+
     const placeLabel = snapshot.isInterior ? 'W schronieniu' : 'Na zewnątrz';
     const weatherText = snapshot.weatherLabel ? ` · ${snapshot.weatherLabel}` : '';
     subtitleEl.textContent = `${placeLabel}${weatherText}`;
@@ -772,6 +1135,8 @@ export function createCampPanelUI(callbacks = {}) {
   function open(tab) {
     if (tab && TABS.some((t) => t.id === tab)) {
       activeTab = tab;
+      pendingCareKind = null;
+      campSubView = 'main';
       for (const [id, btn] of tabButtons.entries()) {
         const active = id === activeTab;
         btn.classList.toggle('is-active', active);
@@ -795,6 +1160,8 @@ export function createCampPanelUI(callbacks = {}) {
   function close() {
     if (!openState) return;
     openState = false;
+    pendingCareKind = null;
+    campSubView = 'main';
     backdrop.classList.remove('is-open');
     backdrop.setAttribute('aria-hidden', 'true');
     setFeedback('');

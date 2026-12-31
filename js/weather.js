@@ -3,7 +3,7 @@
 //
 // Separacja warstw:
 // - Model / State:  WEATHER, createWeatherState()
-// - Systems / Logic: advanceWeather(), getMotherWeatherLine(), getWeatherWindVector(), getWeatherSeverityInfo()
+// - Systems / Logic: advanceWeather(), getMotherWeatherLine(), getWeatherWindVector(), getWeatherSeverityInfo(), getFormattedGameClock()
 // - Renderer / View: renderWeatherGroundEffects(), renderWeatherAtmosphere() (wyłącznie odczyt stanu)
 
 export const WEATHER = {
@@ -87,6 +87,14 @@ const MAX_BIRDS = 9;
 
 const DRIZZLE_APPROACH_THRESHOLD = 0.55;
 const DOWNPOUR_RAIN_THRESHOLD = 0.55;
+
+const FOG_INNER_RADIUS = 34;
+const FOG_OUTER_RADIUS = 92;
+const FOG_MIN_ALPHA = 0.78;
+const FOG_MAX_ALPHA = 0.86;
+const FOG_INTERIOR_INNER_RADIUS = 185;
+const FOG_INTERIOR_OUTER_RADIUS = 380;
+const FOG_INTERIOR_ALPHA_SCALE = 0.36;
 
 // ---------------------------------------------------------------------------
 // Deterministyczne PRNG (zero Math.random)
@@ -520,8 +528,38 @@ export function getWeatherWindVector(state) {
 }
 
 /**
+ * Zwraca sformatowany zegar czasu gry na podstawie `state.gameHours`
+ * (start 9.0 = Dzień 1 · 09:00).
+ *
+ * @param {object} state
+ * @returns {{ day: number, hour: number, minute: number, label: string }}
+ */
+export function getFormattedGameClock(state) {
+  const rawHours = (state && typeof state.gameHours === 'number' && Number.isFinite(state.gameHours))
+    ? Math.max(0, state.gameHours)
+    : DEFAULT_START_HOUR;
+
+  const totalMinutes = Math.floor(rawHours * 60 + 1e-7);
+  const day = Math.floor(totalMinutes / (24 * 60)) + 1;
+  const minuteOfDay = totalMinutes % (24 * 60);
+  const hour = Math.floor(minuteOfDay / 60);
+  const minute = minuteOfDay % 60;
+
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
+
+  return {
+    day,
+    hour,
+    minute,
+    label: `Dzień ${day} · ${hh}:${mm}`,
+  };
+}
+
+/**
  * Zwraca ustrukturyzowaną ocenę dotkliwości bieżącej pogody (lekki deszczyk,
- * ulewa/burza, współczynnik ograniczenia widoczności, mnożnik wychłodzenia i etykieta PL).
+ * ulewa/burza, gęsta mgła, przemoczenie, ograniczona widoczność, mnożnik prędkości ruchu,
+ * mnożnik wychłodzenia i etykieta PL).
  * Gotowe dla js/familyNeeds.js, js/dialogue.js, prologu i renderera atmosfery.
  */
 export function getWeatherSeverityInfo(state) {
@@ -529,8 +567,12 @@ export function getWeatherSeverityInfo(state) {
     return {
       isDrizzle: false,
       isDownpour: false,
+      isHeavyFog: false,
+      isWet: false,
+      isLowVisibility: false,
       downpourFactor: 0,
       coldMultiplier: 1.0,
+      moveSpeedMultiplier: 1.0,
       label: 'pogodnie',
     };
   }
@@ -539,6 +581,7 @@ export function getWeatherSeverityInfo(state) {
   const type = state.type || 'clear';
   const intensity = clamp(typeof state.intensity === 'number' ? state.intensity : 0, 0, 1);
   const rain = clamp(typeof state.rain === 'number' ? state.rain : 0, 0, 1);
+  const snow = clamp(typeof state.snow === 'number' ? state.snow : 0, 0, 1);
   const approachProgress = clamp(typeof state.approachProgress === 'number' ? state.approachProgress : 0, 0, 1);
   const nextType = state.nextFront ? state.nextFront.type : null;
 
@@ -549,6 +592,9 @@ export function getWeatherSeverityInfo(state) {
     (intensity >= DOWNPOUR_RAIN_THRESHOLD || rain >= DOWNPOUR_RAIN_THRESHOLD);
 
   const isDownpour = isStormActive || isHeavyRainActive;
+  const isHeavyFog = type === 'fog';
+  const isWet = isDownpour || type === 'rain' || type === 'storm';
+  const isLowVisibility = isDownpour || isHeavyFog;
 
   let downpourFactor = 0;
   if (isStormActive) {
@@ -601,6 +647,17 @@ export function getWeatherSeverityInfo(state) {
 
   coldMultiplier = Math.round(coldMultiplier * 100) / 100;
 
+  let moveSpeedMultiplier = 1.0;
+  if (isDownpour || (phase === 'FRONT_ACTIVE' && (type === 'storm' || type === 'snow'))) {
+    moveSpeedMultiplier = 0.72;
+  } else if (isHeavyFog || (phase === 'FRONT_ACTIVE' && type === 'windstorm') || type === 'flood') {
+    moveSpeedMultiplier = 0.84;
+  } else if (phase === 'FRONT_ACTIVE' && type === 'rain' && !isDrizzle) {
+    moveSpeedMultiplier = 0.86;
+  } else if (isDrizzle || (phase === 'FRONT_DECAY' && (snow > 0.02 || rain > 0.02))) {
+    moveSpeedMultiplier = 0.92;
+  }
+
   let label = 'pogodnie';
   if (isDownpour) {
     label = type === 'storm' ? 'burza i ulewa' : 'ulewa';
@@ -625,8 +682,12 @@ export function getWeatherSeverityInfo(state) {
   return {
     isDrizzle,
     isDownpour,
+    isHeavyFog,
+    isWet,
+    isLowVisibility,
     downpourFactor,
     coldMultiplier,
+    moveSpeedMultiplier,
     label,
   };
 }
@@ -1130,24 +1191,7 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     // 1. Odlot ptaków jako diegetyczny sygnał przed frontem
     renderDepartingBirds(ctx, state, w, h);
 
-    // 2. Delikatna mgła (fog)
-    if (state.type === 'fog' || (state.phase === 'FRONT_APPROACH' && state.type === 'fog')) {
-      const fogAlpha = clamp(0.08 + (state.intensity || 0.25) * 0.14, 0.06, 0.20);
-      ctx.save();
-      ctx.fillStyle = '#c4cacd';
-      ctx.globalAlpha = fogAlpha * 0.55;
-      ctx.fillRect(0, 0, w, h);
-
-      // 2 powolne pasma mgły
-      ctx.globalAlpha = fogAlpha * 0.45;
-      for (let i = 0; i < 2; i++) {
-        const bandY = Math.round(posMod(i * 230 + Math.sin(t * 0.15 + i) * 28, h));
-        ctx.fillRect(0, bandY, w, 90);
-      }
-      ctx.restore();
-    }
-
-    // 3. Deszcz: lekki deszczyk (drizzle), zwykły deszcz oraz MEGA ULEWA (downpour)
+    // 2. Deszcz: lekki deszczyk (drizzle), zwykły deszcz oraz MEGA ULEWA (downpour)
     if (severity.isDownpour) {
       const df = severity.downpourFactor;
       const dropCount = Math.min(MAX_RAIN_DROPS, Math.max(180, Math.round(180 + df * 60)));
@@ -1287,7 +1331,52 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     ctx.restore();
   }
 
-  // 7. Zasłona MEGA ULEWY z delikatnym kręgiem widoczności / poświatą wokół rodziny (tylko na zewnątrz)
+  // 7. Gęsta mleczno-szara mgła z radialnym prześwitem wokół rodziny (we wnętrzu tylko lekko na zewnątrz)
+  const isFogActive = state.type === 'fog';
+  const isFogApproaching =
+    state.phase === 'FRONT_APPROACH' &&
+    state.nextFront &&
+    state.nextFront.type === 'fog';
+
+  if (isFogActive || isFogApproaching) {
+    const intensityNorm = clamp(typeof state.intensity === 'number' ? state.intensity : 0.35, 0, 1);
+    const fogAlpha = isFogActive
+      ? lerp(FOG_MIN_ALPHA, FOG_MAX_ALPHA, intensityNorm)
+      : lerp(0.18, FOG_MIN_ALPHA, clamp(state.approachProgress || 0, 0, 1));
+
+    const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
+    const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
+
+    ctx.save();
+    if (!isInterior) {
+      if (typeof ctx.createRadialGradient === 'function') {
+        const fogVeil = ctx.createRadialGradient(fx, fy, FOG_INNER_RADIUS, fx, fy, FOG_OUTER_RADIUS);
+        fogVeil.addColorStop(0.0, 'rgba(155, 162, 154, 0.000)');
+        fogVeil.addColorStop(0.38, `rgba(155, 162, 154, ${(fogAlpha * 0.44).toFixed(3)})`);
+        fogVeil.addColorStop(0.74, `rgba(155, 162, 154, ${(fogAlpha * 0.84).toFixed(3)})`);
+        fogVeil.addColorStop(1.0, `rgba(155, 162, 154, ${fogAlpha.toFixed(3)})`);
+        ctx.fillStyle = fogVeil;
+        ctx.fillRect(0, 0, w, h);
+      } else {
+        ctx.fillStyle = `rgba(155, 162, 154, ${fogAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+    } else if (typeof ctx.createRadialGradient === 'function') {
+      const outerAlpha = fogAlpha * FOG_INTERIOR_ALPHA_SCALE;
+      const interiorFog = ctx.createRadialGradient(
+        fx, fy, FOG_INTERIOR_INNER_RADIUS,
+        fx, fy, FOG_INTERIOR_OUTER_RADIUS
+      );
+      interiorFog.addColorStop(0.0, 'rgba(155, 162, 154, 0.000)');
+      interiorFog.addColorStop(0.45, `rgba(155, 162, 154, ${(outerAlpha * 0.45).toFixed(3)})`);
+      interiorFog.addColorStop(1.0, `rgba(155, 162, 154, ${outerAlpha.toFixed(3)})`);
+      ctx.fillStyle = interiorFog;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
+  }
+
+  // 8. Zasłona MEGA ULEWY z delikatnym kręgiem widoczności / poświatą wokół rodziny (tylko na zewnątrz)
   if (!isInterior && severity.downpourFactor > 0) {
     const df = severity.downpourFactor;
     const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
