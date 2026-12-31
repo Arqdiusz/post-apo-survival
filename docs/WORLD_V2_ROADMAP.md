@@ -150,8 +150,8 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 4. **`W2.6`, część 1**: pierwsza odmiana świata (najpierw raport `WORLD_CONDITION_SPEC.md`).
 5. **`W2.6`, część 2**: pozostałe odmiany, zalewanie dróg, domów i piwnic (§4.1).
 6. **Szkic mapy podróży** (§4.1) i opisy statusów.
-7. **`v0.6.0`**: pierwsze spotkanie turowe z jednym zwierzęciem, potem ludzie. Od tego kroku można włączyć stałych specjalistów (Świat, Rozgrywka, Silnik; `ARCHITECTURE.md` §4), wcześniej jeden wątek.
-8. **Dźwięk** (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, pojazdy.
+7. **`v0.6.0`**: pierwsze spotkanie turowe z jednym zwierzęciem (najpierw raport `ANIMAL_ENCOUNTER_SPEC.md`), potem ludzie. Od tego kroku można włączyć stałych specjalistów (Świat, Rozgrywka, Silnik; `ARCHITECTURE.md` §4), wcześniej jeden wątek.
+8. **Dźwięk** (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, pojazdy (najpierw raport `VEHICLES_SPEC.md`).
 
 Plan zaakceptowany przez Arka 2026-12-31. Każdy krok to osobna mała wersja.
 
