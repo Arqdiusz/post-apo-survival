@@ -219,6 +219,17 @@ Zakres:
 - Ciągła funkcja głównej szosy klasy C2 (`getGlobalMainRoadX(worldY)`), idealnie spasowana na granicach `y = 0` i `y = 540` z chunkiem `(0,0)`, z rowem, słupami energetycznymi z przewodami i deterministycznymi drogami bocznymi.
 - Parcelacja pól dopasowana kątem do szosy (`plowed`, `stubble`, `fallow`, `meadow`) z miedzami i krzakami oraz globalne klastry leśne (`1920×1080`) z drzewami `js/trees.js` i koliderami pni/słupów podpiętymi w `index.html` (`getVisibleTrees`, `getCollidersNear`).
 
+### W1.5 — Unifikacja terenu `(0,0)` i całego świata (Bayer 4×4 pixel art, zero szwów)
+
+**Status:** ukończone (v0.2.1)  
+**Zależności:** W1  
+**Pliki:** `js/world.js`, `index.html`, `docs/RESEARCH_BRIEF.md`
+
+Zakres:
+- Usunięto osobne `buildTerrain()` i `drawPowerLines()` z `index.html`: cały świat włącznie z ranczem `(0,0)` używa jednego wspólnego generatora w `js/world.js` (ranczo nakłada wyłącznie miękką elipsę podwórza, podjazd, płot i cienie obiektów przez `ranchOverlay`).
+- Globalna, ciągła (klasy C2) droga gruntowa rancza (`getRanchDirtRoadY(worldX)`) płynnie wychodząca poza `x = 0` i `x = 960`.
+- Filmowa, chropowata faktura Bayer 4×4 + 3-oktawowy fBm + organicznie postrzępione miedze w całym świecie — zweryfikowane na wszystkich 4 granicach chunku `(0,0)` (0 niezgodnych pikseli, średnia różnica RGB na styku W=0.09, E=0.03, N=0.23).
+
 ### G1 — Obiekty `[E] Przeszukaj` na zewnątrz i mikro-eventy ról
 
 **Status:** ukończone (v0.2.0)  

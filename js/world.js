@@ -1,6 +1,7 @@
 // world.js — deterministyczny, bezszwowy generator świata 2D i zarządzanie chunkami.
-// Zapewnia ciągłą sieć dróg (C1 z ręcznym chunkiem (0,0)), parcelację pól dopasowaną
-// do osi szosy, miedze z krzakami, klastry leśne (drzewa z js/trees.js + kolidery z js/engine.js)
+// Zapewnia jednolity generator terenu (fBm + Bayer 4x4) dla całego świata włącznie z chunkiem (0,0),
+// ciągłą sieć dróg (główna szosa C2 + ciągła droga gruntowa rancza C2 + drogi boczne),
+// organiczne pola i miedze dopasowane do osi szosy, klastry leśne (js/trees.js + js/engine.js)
 // oraz LRU cache rekordów chunków z pełną kompatybilnością wsteczną.
 
 import {
@@ -22,7 +23,7 @@ export const WORLD_CONFIG = Object.freeze({
   cacheLimit: 10,
 });
 
-// Parametry głównej szosy i infrastruktury (zgodne z chunkiem (0,0) w index.html)
+// Parametry głównej szosy, drogi gruntowej rancza i infrastruktury
 export const ROAD_CONFIG = Object.freeze({
   ranchStartY: 0,
   ranchEndY: 540,
@@ -37,6 +38,14 @@ export const ROAD_CONFIG = Object.freeze({
   poleBaseY: 20,
   poleSpacing: 64,
   poleColliderR: 3,
+  // Globalna droga gruntowa rancza (ciągła C2 przez x=0 i x=960)
+  ranchDirtX0: 376,       // OX + 216 = 160 + 216
+  ranchDirtY0: 252,       // OY + 162 = 90 + 162
+  ranchDirtSlope: -0.27,  // dy/dx na odcinku rancza
+  ranchDirtStartX: 0,
+  ranchDirtEndX: 960,
+  ranchDirtBlendLen: 640,
+  ranchDirtHalfWidth: 9.5,
   sideRoadSpacing: 1080,
   sideRoadHalfWidth: 9.5,
 });
@@ -45,7 +54,8 @@ export const ROAD_CONFIG = Object.freeze({
 export const FIELD_CONFIG = Object.freeze({
   widthU: 320,
   depthV: 220,
-  miedzaHalfW: 4.5, // łączna szerokość miedzy ~9 px
+  vOffset: 73,      // przesunięcie fazy rzędów, by pozioma miedza nie pokrywała się z krawędzią y=0
+  miedzaHalfW: 4.5, // łączna szerokość miedzy ~9 px (organicznie modulowana)
   miedzaBushStep: 28,
   roadClearanceWest: 42,
   roadClearanceEast: 46,
@@ -67,45 +77,47 @@ export const FOREST_CONFIG = Object.freeze({
   sideRoadExclusion: 22,
 });
 
-const BAYER4 = [
+export const BAYER4 = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],
   [3, 11, 1, 9],
   [15, 7, 13, 5],
 ];
 
-// Palety 4 typów pól (zgaszona paleta z STYLE_GUIDE.md — zero jaskrawych zieleni)
+// Palety 4 typów pól (zgaszona, filmowa paleta post-apo zgodna z STYLE_GUIDE.md i ranczem)
 const FIELD_PALETTES = Object.freeze({
   plowed: [
-    [70, 62, 42],
-    [82, 73, 49],
-    [95, 84, 56],
+    [58, 52, 35],
+    [74, 66, 44],
+    [92, 82, 54],
     [108, 95, 64],
+    [118, 108, 68],
   ],
   stubble: [
-    [109, 101, 65],
-    [125, 114, 73],
-    [141, 128, 82],
-    [152, 138, 88],
+    [78, 74, 46],
+    [102, 95, 58],
+    [124, 114, 70],
+    [146, 130, 80],
   ],
   fallow: [
-    [63, 66, 42],
-    [77, 79, 50],
-    [91, 92, 59],
-    [107, 104, 68],
+    [56, 60, 36],
+    [74, 78, 47],
+    [96, 94, 58],
+    [118, 110, 66],
   ],
   meadow: [
-    [74, 79, 49],
-    [86, 91, 56],
-    [100, 104, 66],
-    [115, 114, 74],
+    [60, 64, 38],
+    [84, 86, 52],
+    [114, 108, 66],
+    [142, 128, 78],
   ],
 });
 
 const MIEDZA_PALETTE = [
-  [56, 58, 37],
-  [68, 70, 44],
-  [82, 82, 53],
+  [54, 58, 35],
+  [66, 70, 43],
+  [82, 84, 51],
+  [98, 94, 58],
 ];
 
 const STONE_COLORS = ['#6d695e', '#555248', '#837d6f'];
@@ -170,9 +182,66 @@ function posMod(n, m) {
   return ((n % m) + m) % m;
 }
 
+/** Szybki deterministyczny hash 2D -> [0, 1) dla siatki value noise. */
+function gridHash01(seedU32, ix, iy, salt) {
+  let h = (seedU32 ^ Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ salt) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) * 2.3283064365386963e-10;
+}
+
+/** Ciągły 2D value noise na dowolnych globalnych współrzędnych (również ujemnych). */
+function valueNoise2D(seedU32, x, y, salt) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+
+  const y0h = Math.imul(iy, 668265263) ^ salt ^ seedU32;
+  const y1h = Math.imul(iy + 1, 668265263) ^ salt ^ seedU32;
+  const x0h = Math.imul(ix, 374761393);
+  const x1h = Math.imul(ix + 1, 374761393);
+
+  let h00 = (y0h ^ x0h) >>> 0;
+  h00 = Math.imul(h00 ^ (h00 >>> 13), 1274126177) >>> 0;
+  const v00 = ((h00 ^ (h00 >>> 16)) >>> 0) * 2.3283064365386963e-10;
+
+  let h10 = (y0h ^ x1h) >>> 0;
+  h10 = Math.imul(h10 ^ (h10 >>> 13), 1274126177) >>> 0;
+  const v10 = ((h10 ^ (h10 >>> 16)) >>> 0) * 2.3283064365386963e-10;
+
+  let h01 = (y1h ^ x0h) >>> 0;
+  h01 = Math.imul(h01 ^ (h01 >>> 13), 1274126177) >>> 0;
+  const v01 = ((h01 ^ (h01 >>> 16)) >>> 0) * 2.3283064365386963e-10;
+
+  let h11 = (y1h ^ x1h) >>> 0;
+  h11 = Math.imul(h11 ^ (h11 >>> 13), 1274126177) >>> 0;
+  const v11 = ((h11 ^ (h11 >>> 16)) >>> 0) * 2.3283064365386963e-10;
+
+  const a = v00 + (v10 - v00) * ux;
+  const b = v01 + (v11 - v01) * ux;
+  return a + (b - a) * uy;
+}
+
+/** Wielowarstwowy 3-oktawowy fBm dla naturalnej, chropowatej faktury terenu. */
+export function fbmTerrain(seedU32, wx, wy) {
+  const n1 = valueNoise2D(seedU32, wx * 0.015625, wy * 0.015625, 0x11a3); // ~64 px
+  const n2 = valueNoise2D(seedU32, wx * 0.041667, wy * 0.041667, 0x22b5); // ~24 px
+  const n3 = valueNoise2D(seedU32, wx * 0.111111, wy * 0.111111, 0x33c7); // ~9 px
+  return n1 * 0.52 + n2 * 0.31 + n3 * 0.17;
+}
+
+/** Globalne, ciągłe zaburzenie granic pól (organiczne, nie-liniowe miedze). */
+function fieldWarp(seedU32, wx, wy, salt, midNoise) {
+  const w1 = valueNoise2D(seedU32, wx * 0.014, wy * 0.014, salt);
+  const w2 = midNoise !== undefined ? midNoise : valueNoise2D(seedU32, wx * 0.041667, wy * 0.041667, 0x22b5);
+  return (w1 * 0.72 + w2 * 0.28 - 0.5) * 20; // [-10, +10] px
+}
+
 /**
  * Globalna, ciągła (klasy C2) funkcja osi głównej szosy asfaltowej.
- * Dla 0 <= worldY <= 540 zwraca dokładnie 340 + 0.4 * worldY (idealne spasowanie z chunkiem (0,0)).
+ * Dla 0 <= worldY <= 540 zwraca dokładnie 340 + 0.4 * worldY (idealne spasowanie z ranczem).
  * Poza [0, 540] płynnie (ciągła pozycja i pochodna dx/dy = 0.4) przechodzi w łagodny meander.
  */
 export function getGlobalMainRoadX(worldY) {
@@ -220,8 +289,67 @@ export function getGlobalMainRoadSlope(worldY) {
   const dw = smoothstep01Deriv(t) / blendLen;
   const m = -84 * Math.sin(s / 910) - 32 * Math.sin(s / 365) + 22 * Math.sin(s / 620);
   const dm = (-84 / 910) * Math.cos(s / 910) - (32 / 365) * Math.cos(s / 365) + (22 / 620) * Math.cos(s / 620);
-  // dx/dy = -dx/ds = -(-ranchSlope + dw*m + w*dm) = ranchSlope - (dw*m + w*dm)
   return ranchSlope - (dw * m + w * dm);
+}
+
+/**
+ * Globalna, ciągła (klasy C2) funkcja osi drogi gruntowej przechodzącej przez ranczo.
+ * Dla 0 <= worldX <= 960 zwraca dokładnie 252 - (worldX - 376) * 0.27 (zgodne z bramami rancza).
+ * Poza [0, 960] płynnie ciągnie się dalej na zachód i wschód z łagodnym meandrem (zero urwań!).
+ */
+export function getRanchDirtRoadY(worldX) {
+  const {
+    ranchDirtX0,
+    ranchDirtY0,
+    ranchDirtSlope,
+    ranchDirtStartX,
+    ranchDirtEndX,
+    ranchDirtBlendLen,
+  } = ROAD_CONFIG;
+
+  if (worldX >= ranchDirtStartX && worldX <= ranchDirtEndX) {
+    return ranchDirtY0 + (worldX - ranchDirtX0) * ranchDirtSlope;
+  }
+
+  if (worldX > ranchDirtEndX) {
+    const s = worldX - ranchDirtEndX;
+    const base = ranchDirtY0 + (ranchDirtEndX - ranchDirtX0) * ranchDirtSlope + s * ranchDirtSlope;
+    const w = smoothstep01(s / ranchDirtBlendLen);
+    const meander = 58 * Math.sin(s / 780) + 22 * Math.sin(s / 310);
+    return base + w * meander;
+  }
+
+  const s = ranchDirtStartX - worldX;
+  const base = ranchDirtY0 + (ranchDirtStartX - ranchDirtX0) * ranchDirtSlope - s * ranchDirtSlope;
+  const w = smoothstep01(s / ranchDirtBlendLen);
+  const meander = -54 * Math.sin(s / 740) + 24 * Math.sin(s / 330);
+  return base + w * meander;
+}
+
+/** Analityczna pochodna dy/dx drogi gruntowej rancza (ciągła wszędzie, w [0, 960] równa -0.27). */
+export function getRanchDirtRoadSlope(worldX) {
+  const { ranchDirtSlope, ranchDirtStartX, ranchDirtEndX, ranchDirtBlendLen } = ROAD_CONFIG;
+  if (worldX >= ranchDirtStartX && worldX <= ranchDirtEndX) {
+    return ranchDirtSlope;
+  }
+
+  if (worldX > ranchDirtEndX) {
+    const s = worldX - ranchDirtEndX;
+    const t = s / ranchDirtBlendLen;
+    const w = smoothstep01(t);
+    const dw = smoothstep01Deriv(t) / ranchDirtBlendLen;
+    const m = 58 * Math.sin(s / 780) + 22 * Math.sin(s / 310);
+    const dm = (58 / 780) * Math.cos(s / 780) + (22 / 310) * Math.cos(s / 310);
+    return ranchDirtSlope + dw * m + w * dm;
+  }
+
+  const s = ranchDirtStartX - worldX;
+  const t = s / ranchDirtBlendLen;
+  const w = smoothstep01(t);
+  const dw = smoothstep01Deriv(t) / ranchDirtBlendLen;
+  const m = -54 * Math.sin(s / 740) + 24 * Math.sin(s / 330);
+  const dm = (-54 / 740) * Math.cos(s / 740) + (24 / 330) * Math.cos(s / 330);
+  return ranchDirtSlope - (dw * m + w * dm);
 }
 
 /** Zwraca listę deterministycznych dróg bocznych (gruntowych) przecinających dany zakres świata. */
@@ -233,11 +361,10 @@ export function getSideRoadsInBounds(seed, x0, y0, x1, y1, margin = 32) {
   const out = [];
 
   for (let k = firstK; k <= lastK; k++) {
-    // Pomijamy k === 0, aby drogi boczne nie wchodziły w ręczny chunk (0,0)
+    // Pomijamy k === 0, aby drogi boczne nie nakładały się na drogę gruntową rancza
     if (k === 0) continue;
 
     const anchorY = k * sideRoadSpacing + 220 + rand2D(seed, k, 11, 71) * 640;
-    // Dodatkowe zabezpieczenie strefy buforowej wokół chunku (0,0)
     if (anchorY > -180 && anchorY < 720) continue;
 
     const anchorX = getGlobalMainRoadX(anchorY);
@@ -247,7 +374,6 @@ export function getSideRoadsInBounds(seed, x0, y0, x1, y1, margin = 32) {
     const ty = invLen;
 
     const dir = (k & 1) === 0 ? -1 : 1;
-    // Wektor prostopadły do osi szosy (w stronę dir: -1 zachód, +1 wschód)
     const nx = dir * ty;
     const ny = -dir * tx;
 
@@ -339,40 +465,52 @@ function distToSideRoads(wx, wy, sideRoads) {
   return bestSq === Infinity ? Infinity : Math.sqrt(bestSq);
 }
 
-/** Zwraca deterministyczne metadane działki dla współrzędnych lokalnych względem drogi (u, v). */
-export function getFieldInfo(seed, u, v) {
-  const { widthU, depthV, miedzaHalfW } = FIELD_CONFIG;
-  const row = Math.floor(v / depthV);
-  const uShift = (rand2D(seed, row, 1, 211) - 0.5) * 140;
-  const shiftedU = u + uShift;
+/** Określa deterministyczny typ działki (0: plowed, 1: stubble, 2: fallow, 3: meadow) dla (col, row). */
+function getFieldTypeIndex(seedU32, col, row, rowUShift) {
+  const { widthU } = FIELD_CONFIG;
+  const colCenterU = (col + 0.5) * widthU - rowUShift;
+  const nearRoad = Math.abs(colCenterU) < 480;
+  const roll = rand2D(seedU32, col, row, 223);
+  if (nearRoad) {
+    if (roll < 0.32) return 0; // plowed
+    if (roll < 0.58) return 1; // stubble
+    if (roll < 0.80) return 2; // fallow
+    return 3;                  // meadow
+  }
+  if (roll < 0.22) return 0;
+  if (roll < 0.44) return 1;
+  if (roll < 0.72) return 2;
+  return 3;
+}
+
+const FIELD_TYPE_NAMES = ['plowed', 'stubble', 'fallow', 'meadow'];
+
+/** Zwraca deterministyczne metadane działki dla współrzędnych lokalnych względem drogi (u, v) z organicznym zaburzeniem. */
+export function getFieldInfo(seed, u, v, wx = null, wy = null) {
+  const seedU32 = seedToUint32(seed);
+  const { widthU, depthV, vOffset, miedzaHalfW } = FIELD_CONFIG;
+  const sampleX = wx === null ? u : wx;
+  const sampleY = wy === null ? v : wy;
+  const wu = u + fieldWarp(seedU32, sampleX, sampleY, 0x41d1);
+  const wv = v + vOffset + fieldWarp(seedU32, sampleX + 173, sampleY - 97, 0x62e3);
+
+  const row = Math.floor(wv / depthV);
+  const uShift = (rand2D(seedU32, row, 1, 211) - 0.5) * 140;
+  const shiftedU = wu + uShift;
   const col = Math.floor(shiftedU / widthU);
 
   const localU = shiftedU - col * widthU;
-  const localV = v - row * depthV;
+  const localV = wv - row * depthV;
   const isMiedza =
     localU < miedzaHalfW ||
     localU > widthU - miedzaHalfW ||
     localV < miedzaHalfW ||
     localV > depthV - miedzaHalfW;
 
-  // Typ działki (lekko preferujemy pola uprawne bliżej szosy, łąki/ugory dalej)
-  const roll = rand2D(seed, col, row, 223);
-  const nearRoad = Math.abs(u) < 420;
-  let type;
-  if (nearRoad) {
-    if (roll < 0.34) type = 'plowed';
-    else if (roll < 0.62) type = 'stubble';
-    else if (roll < 0.82) type = 'fallow';
-    else type = 'meadow';
-  } else {
-    if (roll < 0.24) type = 'plowed';
-    else if (roll < 0.48) type = 'stubble';
-    else if (roll < 0.74) type = 'fallow';
-    else type = 'meadow';
-  }
-
-  const furrowAxis = rand2D(seed, col, row, 229) < 0.6 ? 0 : 1; // 0: wzdłuż szosy, 1: w poprzek
-  const furrowPeriod = 6 + Math.floor(rand2D(seed, col, row, 233) * 3); // 6..8 px
+  const typeIdx = getFieldTypeIndex(seedU32, col, row, uShift);
+  const type = FIELD_TYPE_NAMES[typeIdx];
+  const furrowAxis = rand2D(seedU32, col, row, 229) < 0.6 ? 0 : 1;
+  const furrowPeriod = 6 + Math.floor(rand2D(seedU32, col, row, 233) * 3);
 
   return { row, col, localU, localV, isMiedza, type, furrowAxis, furrowPeriod };
 }
@@ -442,8 +580,17 @@ function getPowerPolesInRange(y0, y1, margin = 80) {
   return poles;
 }
 
-function isInsideRanchChunk(wx, wy) {
-  return wx >= 0 && wx < WORLD_CONFIG.chunkW && wy >= 0 && wy < WORLD_CONFIG.chunkH;
+/**
+ * Strefa podwórza i zabudowań rancza (w środku chunku (0,0), z dużym zapasem od wszystkich 4 krawędzi).
+ * Wyklucza jedynie globalne drzewa leśne i krzaki na miedzach z terenu podwórza oraz punktu startu rodziny,
+ * zachowując 100% bezszwową ciągłość na wszystkich granicach chunku (0,0).
+ */
+function isInsideRanchYard(wx, wy) {
+  if (wx > 410 && wx < 685 && wy > 100 && wy < 340) return true;
+  // Strefa spawnu rodziny (OX + 312 = 472, OY + 298 = 388)
+  const dx = wx - 472;
+  const dy = wy - 388;
+  return dx * dx + dy * dy < 36 * 36;
 }
 
 /**
@@ -466,10 +613,10 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   const forestBushes = [];
   const colliders = [];
 
-  // Kolidery słupów energetycznych wewnątrz chunka
+  // Kolidery słupów energetycznych wewnątrz chunka (jednolity system w całym świecie, łącznie z (0,0))
   for (let i = 0; i < poles.length; i++) {
     const p = poles[i];
-    if (p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1 && !isInsideRanchChunk(p.x, p.y)) {
+    if (p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1) {
       colliders.push(makeCircle(p.x, p.y, ROAD_CONFIG.poleColliderR));
     }
   }
@@ -497,12 +644,11 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
         if (wx < x0 - shadowMargin || wx >= x1 + shadowMargin || wy < y0 - shadowMargin || wy >= y1 + shadowMargin) {
           continue;
         }
-        if (isInsideRanchChunk(wx, wy)) continue;
+        if (isInsideRanchYard(wx, wy)) continue;
 
         const density = sampleForestDensity(wx, wy, clusters);
         if (density <= 0) continue;
 
-        // Szansa pojawienia się drzewa rośnie ku środkowi klastra (naturalna krawędź lasu)
         const spawnRoll = rand2D(seed, gx, gy, 303);
         const spawnProb = 0.12 + density * 0.44;
         if (spawnRoll > spawnProb) continue;
@@ -512,18 +658,20 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
         const u = wx - roadX;
         if (u > -roadExclusionWest && u < roadExclusionEast) continue;
 
+        // Wykluczenie globalnej drogi gruntowej rancza
+        if (Math.abs(wy - getRanchDirtRoadY(wx)) < sideRoadExclusion) continue;
+
         // Wykluczenie dróg bocznych
         if (sideRoads.length > 0 && distToSideRoads(wx, wy, sideRoads) < sideRoadExclusion) {
           continue;
         }
 
         // Wykluczenie wnętrza zaoranych pól uprawnych (plowed)
-        const field = getFieldInfo(seed, u, wy);
+        const field = getFieldInfo(seed, u, wy, wx, wy);
         if (field.type === 'plowed' && !field.isMiedza) continue;
 
-        // Na samych obrzeżach klastra czasem rysujemy płaski krzak zamiast drzewa
         if (density < 0.18 && rand2D(seed, gx, gy, 304) < 0.38) {
-          const br = 3 + Math.floor(rand2D(seed, gx, gy, 305) * 3); // 3..5 (< TREE_MIN_RADIUS)
+          const br = 3 + Math.floor(rand2D(seed, gx, gy, 305) * 3);
           forestBushes.push({ x: wx, y: wy, r: br });
           continue;
         }
@@ -555,14 +703,6 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   };
 }
 
-/** Ciągły, globalny szum powierzchniowy zgodny z chunkiem (0,0) w index.html. */
-function surfaceNoise(wx, wy) {
-  const n1 = Math.sin(wx * 0.024 + wy * 0.018) * 0.5 + 0.5;
-  const n2 = Math.cos(wx * 0.062 - wy * 0.048) * 0.5 + 0.5;
-  const n3 = Math.sin((wx + wy) * 0.095) * 0.5 + 0.5;
-  return n1 * 0.5 + n2 * 0.32 + n3 * 0.18;
-}
-
 /** Rysuje łaty smoły i drobne spękania wzdłuż głównej szosy (deterministycznie, globalnie). */
 function drawRoadPatches(ctx, seed, x0, y0, chunkW, chunkH) {
   const stepY = 4;
@@ -584,15 +724,15 @@ function drawRoadPatches(ctx, seed, x0, y0, chunkW, chunkH) {
   }
 }
 
-/** Rysuje krzaki (drawBush) i kamienie wzdłuż miedz między polami (w globalnym układzie dla bezszwowości). */
+/** Rysuje krzaki (drawBush) i kamienie wzdłuż organicznych miedz między polami. */
 function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
-  const { widthU, depthV, miedzaBushStep, roadClearanceWest, roadClearanceEast } = FIELD_CONFIG;
-  const pad = 16;
+  const seedU32 = seedToUint32(seed);
+  const { widthU, depthV, vOffset, miedzaBushStep, roadClearanceWest, roadClearanceEast } = FIELD_CONFIG;
+  const pad = 20;
 
-  const minRow = Math.floor((y0 - pad) / depthV) - 1;
-  const maxRow = Math.ceil((y1 + pad) / depthV) + 1;
+  const minRow = Math.floor((y0 + vOffset - pad) / depthV) - 1;
+  const maxRow = Math.ceil((y1 + vOffset + pad) / depthV) + 1;
 
-  // Zakres u dla chunku (z marginesem)
   const roadTop = getGlobalMainRoadX(y0);
   const roadBot = getGlobalMainRoadX(y1);
   const minRoadX = Math.min(roadTop, roadBot);
@@ -603,11 +743,11 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
   ctx.save();
   ctx.translate(-x0, -y0);
 
-  // 1. Poziome miedze (wzdłuż stałego v = row * depthV)
+  // 1. Poziome miedze (wzdłuż stałego wv = row * depthV, z odwrotnym przesunięciem warpV)
   for (let row = minRow; row <= maxRow; row++) {
-    const wy = row * depthV;
-    if (wy < y0 - pad || wy > y1 + pad) continue;
-    const roadX = getGlobalMainRoadX(wy);
+    const baseWy = row * depthV - vOffset;
+    if (baseWy < y0 - pad - 12 || baseWy > y1 + pad + 12) continue;
+    const roadX = getGlobalMainRoadX(baseWy);
     const startStep = Math.floor(minU / miedzaBushStep);
     const endStep = Math.ceil(maxU / miedzaBushStep);
 
@@ -615,18 +755,20 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
       const u = s * miedzaBushStep + (rand2D(seed, s, row, 601) - 0.5) * 10;
       if (u > -roadClearanceWest && u < roadClearanceEast) continue;
 
-      const wx = Math.round(roadX + u);
-      const jy = Math.round(wy + (rand2D(seed, s, row, 602) - 0.5) * 5);
+      const rawWx = roadX + u;
+      const wv = fieldWarp(seedU32, rawWx + 173, baseWy - 97, 0x62e3);
+      const wx = Math.round(rawWx);
+      const jy = Math.round(baseWy - wv + (rand2D(seed, s, row, 602) - 0.5) * 4);
       if (wx < x0 - pad || wx > x1 + pad || jy < y0 - pad || jy > y1 + pad) continue;
-      if (isInsideRanchChunk(wx, jy)) continue;
+      if (isInsideRanchYard(wx, jy)) continue;
+      if (Math.abs(jy - getRanchDirtRoadY(wx)) < 14) continue;
       if (sideRoads.length > 0 && distToSideRoads(wx, jy, sideRoads) < 14) continue;
 
       const roll = rand2D(seed, s, row, 603);
       if (roll < 0.28) {
-        const br = 3 + Math.floor(rand2D(seed, s, row, 604) * 3); // 3..5
+        const br = 3 + Math.floor(rand2D(seed, s, row, 604) * 3);
         drawBush(ctx, wx, jy, br);
       } else if (roll < 0.42) {
-        // Drobny kamień polny
         const stCol = STONE_COLORS[Math.floor(rand2D(seed, s, row, 605) * STONE_COLORS.length)];
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
         ctx.fillRect(wx - 1, jy + 1, 3, 2);
@@ -636,11 +778,11 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
     }
   }
 
-  // 2. Pionowe miedze (wzdłuż u + uShift = col * widthU dla każdego rzędu)
+  // 2. Pionowe miedze (wzdłuż wu + uShift = col * widthU, z odwrotnym przesunięciem warpU)
   for (let row = minRow; row <= maxRow; row++) {
-    const vStart = row * depthV;
+    const vStart = row * depthV - vOffset;
     const vEnd = vStart + depthV;
-    if (vEnd < y0 - pad || vStart > y1 + pad) continue;
+    if (vEnd < y0 - pad - 12 || vStart > y1 + pad + 12) continue;
 
     const uShift = (rand2D(seed, row, 1, 211) - 0.5) * 140;
     const minCol = Math.floor((minU + uShift) / widthU) - 1;
@@ -655,9 +797,12 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
         const wy = Math.round(vStart + k * miedzaBushStep + (rand2D(seed, col, row * 31 + k, 611) - 0.5) * 10);
         if (wy < y0 - pad || wy > y1 + pad) continue;
 
-        const wx = Math.round(getGlobalMainRoadX(wy) + u + (rand2D(seed, col, row * 31 + k, 612) - 0.5) * 5);
+        const rawWx = getGlobalMainRoadX(wy) + u;
+        const wu = fieldWarp(seedU32, rawWx, wy, 0x41d1);
+        const wx = Math.round(rawWx - wu + (rand2D(seed, col, row * 31 + k, 612) - 0.5) * 4);
         if (wx < x0 - pad || wx > x1 + pad) continue;
-        if (isInsideRanchChunk(wx, wy)) continue;
+        if (isInsideRanchYard(wx, wy)) continue;
+        if (Math.abs(wy - getRanchDirtRoadY(wx)) < 14) continue;
         if (sideRoads.length > 0 && distToSideRoads(wx, wy, sideRoads) < 14) continue;
 
         const roll = rand2D(seed, col, row * 31 + k, 613);
@@ -678,7 +823,7 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
   ctx.restore();
 }
 
-/** Rysuje słupy energetyczne i zwisające przewody (identyczny styl jak w index.html). */
+/** Rysuje słupy energetyczne i zwisające przewody (jednolity styl dla całego świata). */
 function drawPowerLinesOnChunk(ctx, poles, x0, y0) {
   if (poles.length === 0) return;
 
@@ -718,40 +863,52 @@ function drawPowerLinesOnChunk(ctx, poles, x0, y0) {
   ctx.restore();
 }
 
-/** Renderuje kompletny canvas chunka na podstawie jego danych logicznych. */
-export function renderChunkCanvas(chunkData, config = WORLD_CONFIG) {
+/**
+ * Wypełnia bufor RGBA (chunkW * chunkH * 4) bazowym terenem pixel art (fBm + Bayer 4x4).
+ * Czysta funkcja bez zależności od DOM — używana przez renderChunkCanvas oraz testy ciągłości w Node.js.
+ */
+export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
   const { chunkW, chunkH, seed } = config;
-  const { x0, y0, x1, y1 } = chunkData.bounds;
-  const { sideRoads, poles, shadowTrees, forestBushes } = chunkData;
+  const { x0, y0 } = chunkData.bounds;
+  const { sideRoads } = chunkData;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = chunkW;
-  canvas.height = chunkH;
-  const ctx = canvas.getContext('2d', { alpha: false });
-  if (!ctx) throw new Error('Nie udało się utworzyć kontekstu 2D dla chunku.');
-  ctx.imageSmoothingEnabled = false;
-
-  const img = ctx.createImageData(chunkW, chunkH);
-  const data = img.data;
-
-  // Wstępne próbkowanie osi głównej szosy dla każdej linii y (540 wywołań zamiast 518 400)
+  // Wstępne próbkowanie osi głównej szosy (540 próbek) i drogi gruntowej rancza (960 próbek)
   const roadXRow = new Float64Array(chunkH);
   for (let ly = 0; ly < chunkH; ly++) {
     roadXRow[ly] = getGlobalMainRoadX(y0 + ly);
   }
+  const ranchDirtYCol = new Float64Array(chunkW);
+  for (let lx = 0; lx < chunkW; lx++) {
+    ranchDirtYCol[lx] = getRanchDirtRoadY(x0 + lx);
+  }
 
   const seedU32 = seedToUint32(seed);
   const hasSideRoads = sideRoads.length > 0;
-  const { halfWidth, asphaltHalfWidth, ditchOffset, ditchHalfWidth } = ROAD_CONFIG;
-  const { widthU, depthV, miedzaHalfW } = FIELD_CONFIG;
+  const {
+    halfWidth,
+    asphaltHalfWidth,
+    ditchOffset,
+    ditchHalfWidth,
+    ranchDirtHalfWidth,
+    sideRoadHalfWidth,
+  } = ROAD_CONFIG;
+  const { widthU, depthV, vOffset, miedzaHalfW } = FIELD_CONFIG;
+
   const palPlowed = FIELD_PALETTES.plowed;
   const palStubble = FIELD_PALETTES.stubble;
   const palFallow = FIELD_PALETTES.fallow;
   const palMeadow = FIELD_PALETTES.meadow;
 
-  // Wypełnianie terenu 1:1 (z cachowaniem metadanych rzędu i kolumny działki — zero alokacji w pętli)
+  // Prosty cache metadanych (row, col) w pętli — zero alokacji obiektów
   let cachedRow = NaN;
-  let rowUShift = 0;
+  let cachedRowUShift = 0;
+  let cachedCol = NaN;
+  let cachedColRow = NaN;
+  let colType = 3;
+  let colPal = palMeadow;
+  let colPalMax = 3;
+  let colFurrowAxis = 0;
+  let colFurrowPeriod = 7;
 
   for (let ly = 0; ly < chunkH; ly++) {
     const wy = y0 + ly;
@@ -759,38 +916,29 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG) {
     const bayerRow = BAYER4[wy & 3];
     const rowOff = ly * chunkW;
 
-    const row = Math.floor(wy / depthV);
-    if (row !== cachedRow) {
-      cachedRow = row;
-      rowUShift = (rand2D(seedU32, row, 1, 211) - 0.5) * 140;
-    }
-    const localV = wy - row * depthV;
-    const isRowMiedza = localV < miedzaHalfW || localV > depthV - miedzaHalfW;
-
-    let cachedCol = NaN;
-    let cachedNearRoad = false;
-    let colType = 0; // 0: plowed, 1: stubble, 2: fallow, 3: meadow
-    let colPal = palMeadow;
-    let colFurrowAxis = 0;
-    let colFurrowPeriod = 7;
-
     for (let lx = 0; lx < chunkW; lx++) {
       const wx = x0 + lx;
       const idx = (rowOff + lx) * 4;
-      const bayer = bayerRow[wx & 3] * 0.0625;
-      const n = surfaceNoise(wx, wy);
+      const bayer = bayerRow[wx & 3] * 0.0625; // [0, 15/16]
+      const n1 = valueNoise2D(seedU32, wx * 0.015625, wy * 0.015625, 0x11a3);
+      const n2 = valueNoise2D(seedU32, wx * 0.041667, wy * 0.041667, 0x22b5);
+      const n3 = valueNoise2D(seedU32, wx * 0.111111, wy * 0.111111, 0x33c7);
+      const n = n1 * 0.52 + n2 * 0.31 + n3 * 0.17;
 
       const u = wx - roadX;
       const distMain = Math.abs(u);
+      const distRanchDirt = Math.abs(wy - ranchDirtYCol[lx]);
       const distSide = hasSideRoads ? distToSideRoads(wx, wy, sideRoads) : Infinity;
+      const distDirt = distRanchDirt < distSide ? distRanchDirt : distSide;
+      const dirtLimit = distRanchDirt < distSide ? ranchDirtHalfWidth : sideRoadHalfWidth;
 
       let r;
       let g;
       let b;
 
       if (distMain < halfWidth) {
-        // Główna szosa asfaltowa + zakurzone pobocze (identyczna stylistyka jak chunk (0,0))
-        const edgeW = (n - 0.5) * 2.8;
+        // Główna szosa asfaltowa + zakurzone pobocze
+        const edgeW = (n - 0.5) * 3.0;
         if (distMain + edgeW > asphaltHalfWidth) {
           if (bayer > 0.45) {
             r = 124; g = 112; b = 82;
@@ -798,7 +946,8 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG) {
             r = 94; g = 86; b = 62;
           }
         } else {
-          const asp = 104 + Math.floor((n - 0.5) * 24 + (bayer - 0.5) * 12);
+          const grain = (gridHash01(seedU32, wx, wy, 0x81a1) - 0.5) * 8;
+          const asp = 104 + Math.floor((n - 0.5) * 24 + (bayer - 0.5) * 12 + grain);
           r = asp;
           g = asp - 2;
           b = asp - 8;
@@ -811,17 +960,17 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG) {
             r -= 8; g -= 8; b -= 7;
           }
         }
-      } else if (distSide < ROAD_CONFIG.sideRoadHalfWidth) {
-        // Droga boczna / gruntowa ze śladami kół
-        const edgeW = (n - 0.5) * 2.2;
-        if (distSide + edgeW > 7.8) {
+      } else if (distDirt < dirtLimit) {
+        // Ciągła droga gruntowa rancza oraz drogi boczne ze śladami kół
+        const edgeW = (n - 0.5) * 2.4;
+        if (distDirt + edgeW > 7.8) {
           if (bayer > 0.5) {
             r = 116; g = 104; b = 72;
           } else {
             r = 86; g = 78; b = 54;
           }
         } else {
-          const rut = Math.abs(distSide - 3.2) < 1.1 ? -12 : 0;
+          const rut = Math.abs(distDirt - 3.2) < 1.1 ? -12 : 0;
           if (bayer > 0.5) {
             r = 136 + rut; g = 118 + rut; b = 86 + rut;
           } else {
@@ -829,68 +978,92 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG) {
           }
         }
       } else {
-        // Rów melioracyjny po zachodniej stronie szosy (przerywany przy zjazdach)
+        // Rów melioracyjny po zachodniej stronie szosy (przerywany przy zjazdach i drodze gruntowej)
         const distDitch = Math.abs(u - ditchOffset);
-        if (distDitch < ditchHalfWidth && distSide > ROAD_CONFIG.sideRoadHalfWidth + 4) {
+        if (distDitch < ditchHalfWidth && distDirt > dirtLimit + 3) {
           if (distDitch < 1.6) {
             r = 52; g = 54; b = 36;
           } else if (u > ditchOffset && distDitch > 2.4) {
-            // Lekko rozjaśniona krawędź od strony jezdni
             r = 82; g = 80; b = 52;
           } else {
             r = 68; g = 70; b = 44;
           }
         } else {
-          // Parcelacja pól uprawnych i miedze w układzie (u, v)
-          const shiftedU = u + rowUShift;
+          // Organicznie zniekształcone współrzędne parcelacji pól (miedze NIE od linijki)
+          const warpU = fieldWarp(seedU32, wx, wy, 0x41d1, n2);
+          const warpV = fieldWarp(seedU32, wx + 173, wy - 97, 0x62e3, n2);
+          const wu = u + warpU;
+          const wv = wy + vOffset + warpV;
+
+          const row = Math.floor(wv / depthV);
+          if (row !== cachedRow) {
+            cachedRow = row;
+            cachedRowUShift = (rand2D(seedU32, row, 1, 211) - 0.5) * 140;
+          }
+
+          const shiftedU = wu + cachedRowUShift;
           const col = Math.floor(shiftedU / widthU);
           const localU = shiftedU - col * widthU;
-          const isMiedza = isRowMiedza || localU < miedzaHalfW || localU > widthU - miedzaHalfW;
+          const localV = wv - row * depthV;
 
-          if (isMiedza) {
-            const mIdx = Math.min(2, Math.max(0, Math.floor((n * 0.7 + bayer * 0.45) * 3)));
+          const dU = localU < widthU - localU ? localU : widthU - localU;
+          const dV = localV < depthV - localV ? localV : depthV - localV;
+          const edgeDist = dU < dV ? dU : dV;
+          const miedzaThresh = miedzaHalfW + (n - 0.5) * 4.2 + (bayer - 0.5) * 2.6;
+
+          const grain = gridHash01(seedU32, wx, wy, 0x77e9) - 0.5;
+
+          if (edgeDist < miedzaThresh) {
+            // Zarośnięta miedza z chropowatym Bayer 4x4 ditheringiem
+            const mt = Math.max(0, Math.min(1, n * 0.76 + grain * 0.22 + 0.08));
+            const mIdx = Math.min(3, Math.floor(mt * 3 + bayer));
             const mc = MIEDZA_PALETTE[mIdx];
             r = mc[0]; g = mc[1]; b = mc[2];
           } else {
-            const nearRoad = distMain < 420;
-            if (col !== cachedCol || nearRoad !== cachedNearRoad) {
+            if (col !== cachedCol || row !== cachedColRow) {
               cachedCol = col;
-              cachedNearRoad = nearRoad;
-              const roll = rand2D(seedU32, col, row, 223);
-              if (nearRoad) {
-                if (roll < 0.34) { colType = 0; colPal = palPlowed; }
-                else if (roll < 0.62) { colType = 1; colPal = palStubble; }
-                else if (roll < 0.82) { colType = 2; colPal = palFallow; }
-                else { colType = 3; colPal = palMeadow; }
-              } else {
-                if (roll < 0.24) { colType = 0; colPal = palPlowed; }
-                else if (roll < 0.48) { colType = 1; colPal = palStubble; }
-                else if (roll < 0.74) { colType = 2; colPal = palFallow; }
-                else { colType = 3; colPal = palMeadow; }
-              }
+              cachedColRow = row;
+              colType = getFieldTypeIndex(seedU32, col, row, cachedRowUShift);
               if (colType === 0) {
+                colPal = palPlowed;
+                colPalMax = palPlowed.length - 1;
                 colFurrowAxis = rand2D(seedU32, col, row, 229) < 0.6 ? 0 : 1;
                 colFurrowPeriod = 6 + Math.floor(rand2D(seedU32, col, row, 233) * 3);
+              } else if (colType === 1) {
+                colPal = palStubble;
+                colPalMax = palStubble.length - 1;
+              } else if (colType === 2) {
+                colPal = palFallow;
+                colPalMax = palFallow.length - 1;
+              } else {
+                colPal = palMeadow;
+                colPalMax = palMeadow.length - 1;
               }
             }
 
-            let shade = n * 0.56 + bayer * 0.28;
+            let t;
             if (colType === 0) {
-              const coord = colFurrowAxis === 0 ? u : wy;
-              const phase = posMod(coord, colFurrowPeriod) / colFurrowPeriod;
-              shade += phase < 0.35 ? -0.26 : (phase < 0.65 ? 0.14 : 0.02);
+              // Zaorane pole: miękkie, chropowate bruzdy orne z przeplataniem ziemi i wyblakłej oliwki
+              const coord = colFurrowAxis === 0 ? u + warpU * 0.22 : wy + warpV * 0.22;
+              const furrow = Math.sin((coord / colFurrowPeriod) * 6.283185307179586) * 0.5 + 0.5;
+              t = n * 0.52 + furrow * 0.36 + grain * 0.18;
             } else if (colType === 1) {
-              const micro = ((wx * 7 + wy * 13) & 7) === 0 ? 0.16 : 0;
-              shade += 0.08 + micro;
+              // Przykurzone ściernisko: kępy suchego siana + prześwity ziemi (zero płaskiego beżu)
+              const clump = valueNoise2D(seedU32, wx * 0.21, wy * 0.21, 0x91f3);
+              const mow = Math.sin((u + warpU * 0.3) * 0.42) * 0.05;
+              t = n * 0.50 + clump * 0.34 + mow + grain * 0.24;
             } else if (colType === 2) {
-              const clump = Math.sin(u * 0.11 + wy * 0.07) * Math.cos(u * 0.06 - wy * 0.13);
-              shade += clump * 0.22;
+              // Zarośnięty ugór: bogaty dithering ciemnej i średniej oliwki z kępkami chwastów
+              const weeds = valueNoise2D(seedU32, wx * 0.08, wy * 0.08, 0xa3c1);
+              t = n * 0.54 + weeds * 0.36 + grain * 0.20 - 0.06;
             } else {
-              const wave = Math.sin(u * 0.045 + wy * 0.032) * 0.14;
-              shade += wave;
+              // Spłowiała łąka: łagodne plamy suchej i wilgotniejszej trawy (zero kratki materaca)
+              t = n * 0.80 + grain * 0.20 + 0.04;
             }
 
-            const pIdx = Math.min(3, Math.max(0, Math.floor(shade * 4)));
+            if (t < 0) t = 0;
+            else if (t > 1) t = 1;
+            const pIdx = Math.min(colPalMax, Math.floor(t * colPalMax + bayer));
             const colRgb = colPal[pIdx];
             r = colRgb[0]; g = colRgb[1]; b = colRgb[2];
           }
@@ -903,14 +1076,46 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG) {
       data[idx + 3] = 255;
     }
   }
+}
+
+/**
+ * Renderuje kompletny canvas chunka na podstawie jego danych logicznych.
+ * Opcjonalny parametr `overlay` pozwala domalować specyficzne elementy lokacji (np. podwórze rancza (0,0))
+ * bezpośrednio na wspólnym bazowym terenie bez naruszania ciągłości krawędzi chunku.
+ */
+export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = null) {
+  const { chunkW, chunkH, seed } = config;
+  const { x0, y0, x1, y1 } = chunkData.bounds;
+  const { sideRoads, poles, shadowTrees, forestBushes } = chunkData;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = chunkW;
+  canvas.height = chunkH;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) throw new Error('Nie udało się utworzyć kontekstu 2D dla chunku.');
+  ctx.imageSmoothingEnabled = false;
+
+  const img = ctx.createImageData(chunkW, chunkH);
+  fillTerrainPixels(img.data, chunkData, config);
+
+  if (overlay && typeof overlay.onImageData === 'function') {
+    overlay.onImageData(img, chunkData);
+  }
 
   ctx.putImageData(img, 0, 0);
 
   // Detale na asfalcie (łaty smoły i drobne spękania)
   drawRoadPatches(ctx, seed, x0, y0, chunkW, chunkH);
 
-  // Krzaki i kamienie na miedzach między polami
+  // Krzaki i kamienie na organicznych miedzach między polami
   drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads);
+
+  // Specyficzna nakładka lokacji (np. podjazd, płot, cienie wraków i budynków rancza)
+  if (typeof overlay === 'function') {
+    overlay(ctx, chunkData);
+  } else if (overlay && typeof overlay.onCanvas === 'function') {
+    overlay.onCanvas(ctx, chunkData);
+  }
 
   // Krzaki na obrzeżach zagajników + cienie drzew (w globalnych współrzędnych dla idealnej bezszwowości)
   ctx.save();
@@ -924,7 +1129,7 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG) {
   }
   ctx.restore();
 
-  // Słupy energetyczne i zwisające przewody
+  // Słupy energetyczne i zwisające przewody (na samej górze, ciągłe przez granice chunków)
   drawPowerLinesOnChunk(ctx, poles, x0, y0);
 
   return canvas;
@@ -950,8 +1155,11 @@ export class ChunkManager {
             canvas: custom.canvas,
             cx,
             cy,
+            bounds: custom.bounds,
             trees: Array.isArray(custom.trees) ? custom.trees : [],
             colliders: Array.isArray(custom.colliders) ? custom.colliders : [],
+            poles: Array.isArray(custom.poles) ? custom.poles : [],
+            sideRoads: Array.isArray(custom.sideRoads) ? custom.sideRoads : [],
           };
         }
         return {
