@@ -64,15 +64,12 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/VERTICAL_ACCESS_SPEC.md` — piętra, poddasza, piwnice, łom, ciasne przejścia dla Dziecka.
 - `docs/MANAGEMENT_PANEL_SPEC.md` — panel „Rodzina”, zakładki, zasoby, ogólny status.
 - `docs/GAME_RULES_SPEC.md` — zbiór zasad, balans, stan przy zamknięciu karty, zdarzenia na postoju.
+- `docs/WORLD_CONDITION_SPEC.md` — podtopienia, śnieg i spalona ziemia po przeczekanej pogodzie.
+- `docs/AUDIO_SPEC.md` — oszczędny dźwięk w przeglądarce.
+- `docs/ANIMAL_ENCOUNTER_SPEC.md` — pierwsze spotkanie z wilkiem, ostrzeżenia, wątek lisa.
+- `docs/VEHICLES_SPEC.md` — pojazd na jeden etap drogi.
 - `docs/WORLD_V2_ROADMAP.md` §4.2 — co z tych raportów już działa, a co zostało.
 
-## 7. Zamówione raporty (stan na `v0.5.26`)
+## 7. Zamówione raporty (stan na `v0.5.27`)
 
-| Raport | Do którego kroku | Temat |
-|---|---|---|
-| `WORLD_CONDITION_SPEC.md` | `W2.6` | Śnieg, podtopienia i spalona ziemia po przeczekanej pogodzie |
-| `ANIMAL_ENCOUNTER_SPEC.md` | `v0.6.0` | Pierwsze spotkanie ze zwierzęciem, uzupełnia `ENCOUNTERS_TURN_SPEC.md` |
-| `AUDIO_SPEC.md` | po `v0.6.0` | Oszczędny dźwięk w przeglądarce |
-| `VEHICLES_SPEC.md` | po `v0.6.0` | Rzadki pojazd na jeden etap drogi |
-
-Szkic mapy podróży i reżyser zdarzeń nie wymagają nowego raportu (`WORLD_V2_ROADMAP.md` §4.1, `EVENTS_SPEC.md`).
+Wszystkie zamówione raporty są już w repo. Kolejne tematy wyznacza kolejka w `docs/WORLD_V2_ROADMAP.md` §4.3.

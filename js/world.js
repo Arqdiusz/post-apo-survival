@@ -17,6 +17,7 @@ import { makeCircle, makeObb, makeSegment } from './engine.js';
 import {
   GEO_CONFIG,
   getOutsideRanchFactor,
+  sampleFloodDepth,
   sampleForestStrength,
   sampleWaterSignedDepth,
 } from './worldGeo.js';
@@ -41,6 +42,26 @@ const WATER_PALETTE = Object.freeze([
   [54, 74, 76],
   [72, 92, 90],
 ]);
+
+// Rozlana woda: mętna, przebija spod niej droga i pole
+const FLOOD_PALETTE = Object.freeze([
+  [92, 98, 82],
+  [74, 84, 74],
+  [56, 70, 66],
+  [44, 58, 58],
+]);
+const FLOOD_WET_TINT = Object.freeze([34, 42, 38, 46]);
+const FLOOD_GRID = 6; // co ile pikseli liczona jest głębokość, reszta to interpolacja
+let floodLevel = 0;
+
+/** Poziom podtopień 0–3. Zwraca `true`, gdy trzeba przemalować gotowy teren. */
+export function setFloodLevel(level) {
+  if (level === floodLevel) return false;
+  floodLevel = level;
+  return true;
+}
+
+export const getActiveFloodLevel = () => floodLevel;
 
 const WATER_BANK_PALETTE = Object.freeze([
   [60, 62, 44],
@@ -2297,6 +2318,65 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = nu
   return finishChunkRenderJob(createChunkRenderJob(chunkData, config, overlay));
 }
 
+/** Warstwa rozlanej wody na gotowym terenie. Rzeki, jeziora i most zostają takie, jakie były. */
+function drawFloodLayer(ctx, x0, y0, { chunkW, chunkH, seed }) {
+  const seedU32 = seedToUint32(seed);
+  const cols = Math.ceil(chunkW / FLOOD_GRID) + 1;
+  const rows = Math.ceil(chunkH / FLOOD_GRID) + 1;
+  const flood = new Float32Array(cols * rows);
+  const base = new Float32Array(cols * rows);
+  for (let gy = 0; gy < rows; gy++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const wx = x0 + gx * FLOOD_GRID;
+      const wy = y0 + gy * FLOOD_GRID;
+      flood[gy * cols + gx] = sampleFloodDepth(seedU32, wx, wy, floodLevel);
+      base[gy * cols + gx] = sampleWaterSignedDepth(seedU32, wx, wy, 0, Math.abs(wx - getGlobalMainRoadX(wy)));
+    }
+  }
+  const layer = document.createElement('canvas');
+  layer.width = chunkW;
+  layer.height = chunkH;
+  const layerCtx = layer.getContext('2d');
+  const img = layerCtx.createImageData(chunkW, chunkH);
+  const { data } = img;
+  for (let ly = 0; ly < chunkH; ly++) {
+    const wy = y0 + ly;
+    const roadX = getGlobalMainRoadX(wy);
+    const fy = ly / FLOOD_GRID;
+    const gy = Math.floor(fy);
+    const ty = fy - gy;
+    for (let lx = 0; lx < chunkW; lx++) {
+      const fx = lx / FLOOD_GRID;
+      const gx = Math.floor(fx);
+      const tx = fx - gx;
+      const i = gy * cols + gx;
+      const mix = (grid) => (grid[i] * (1 - tx) + grid[i + 1] * tx) * (1 - ty) + (grid[i + cols] * (1 - tx) + grid[i + cols + 1] * tx) * ty;
+      const wx = x0 + lx;
+      const bayer = BAYER4[wy & 3][wx & 3] * 0.0625;
+      const depth = mix(flood) + (bayer - 0.5) * 0.05;
+      const river = mix(base);
+      const out = (ly * chunkW + lx) * 4;
+      const isBridge = river > -0.35 && Math.abs(wx - roadX) < ROAD_CONFIG.halfWidth;
+      if (depth < 0.06 || river > 0 || isBridge) {
+        data[out] = FLOOD_WET_TINT[0];
+        data[out + 1] = FLOOD_WET_TINT[1];
+        data[out + 2] = FLOOD_WET_TINT[2];
+        data[out + 3] = FLOOD_WET_TINT[3];
+        continue;
+      }
+      const ripple = Math.sin(wx * 0.11 + wy * 0.3 + Math.sin(wx * 0.031 - wy * 0.017) * 4);
+      const shade = ripple > 0.9 && bayer > 0.3 && Math.sin(wx * 0.047 + wy * 0.09) + Math.sin(wx * 0.021 - wy * 0.13) > 0.9 ? 0 : Math.min(3, Math.floor(depth * 2.6 + bayer) + (depth < 0.1 ? 0 : 1));
+      const color = FLOOD_PALETTE[shade];
+      data[out] = color[0];
+      data[out + 1] = color[1];
+      data[out + 2] = color[2];
+      data[out + 3] = Math.min(225, 128 + depth * 120);
+    }
+  }
+  layerCtx.putImageData(img, 0, 0);
+  ctx.drawImage(layer, 0, 0);
+}
+
 function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   const { chunkW, chunkH, seed } = config;
   const { x0, y0, x1, y1 } = chunkData.bounds;
@@ -2402,6 +2482,8 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
     drawTreeShadow(ctx, shadowTrees[i]);
   }
   ctx.restore();
+
+  if (floodLevel > 0) drawFloodLayer(ctx, x0, y0, config);
 
   // Słupy energetyczne i zwisające przewody (na samej górze, ciągłe przez granice chunków)
   drawPowerLinesOnChunk(ctx, poles, x0, y0);

@@ -131,12 +131,16 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 |---|---|---|
 | `INTERIORS_SPEC.md` | Wejście do domów, przeszukiwanie mebli; stałe układy zastąpił generator pomieszczeń i kondygnacji | Nic pilnego |
 | `WORLD_GEN_SPEC.md` | Drogi, pola, lasy, woda, farmy i wioski (rozwinięte w tym roadmapie) | Etap `W2.6` |
-| `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Trwała zmiana krajobrazu po froncie (`W2.6`) |
+| `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Śnieg i spalona ziemia (`W2.6`) |
 | `FAMILY_MODEL_SPEC.md` | Potrzeby, morale, choroba z inkubacją, zadania Dziecka przy przeszukiwaniu, ciasne przejścia | Nic pilnego |
 | `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Pojazdy (Paliwo zasila agregaty od `v0.5.23`) |
 | `UI_CONTROLS_SPEC.md` | WASD, kliknięcie, Dotyk i Pad, plecak, pełny ekran | Mapa podróży i opisy statusów (§4.1) |
 | `VISIBILITY_CARRY_SPEC.md` | Udźwig i wagi, latarka z ładowaniem, pochodnia, mgła | Dźwięk (mrok i światło w domach działają od `v0.5.23`) |
-| `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Zalewanie piwnic (§4.1) |
+| `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Nic pilnego |
+| `WORLD_CONDITION_SPEC.md` | Podtopienia (`v0.5.27`). Świadome różnice: wylew zależy od pogody bez dodatkowego losowania (inaczej zdarzałby się raz na kilkadziesiąt dni), a rozlana woda nie blokuje drogi | Skrytka po wodzie, głębokie rozlewiska, śnieg, spalona ziemia |
+| `ANIMAL_ENCOUNTER_SPEC.md` | Tylko lis przy plecaku na postoju (`v0.5.26`) | Wilk (`v0.6.0`), potem wątek lisa. Do poprawienia przy wdrożeniu: Dziecko ma w grze zdrowie, wbrew raportowi; żółta smuga obejścia kłóci się z minimalistycznym ekranem |
+| `VEHICLES_SPEC.md` | Nic, wraki tylko się przeszukuje | Całość, po `v0.6.0`. Do przeliczenia: rodzina idzie 28 px/s, nie 45; start za 3 Paliwa to przy obecnym łupie około 3 dni zbierania |
+| `AUDIO_SPEC.md` | Nic, gra nie ma dźwięku | Całość; pierwszy krok to wiatr z kodu i wyciszenie w menu |
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
@@ -147,11 +151,13 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 1. ~~**`W2.5`** głębszy mrok i wskazówki zmysłowe, w tym latarka w piwnicy~~ (`v0.5.23`, razem z agregatami na Paliwo).
 2. ~~**Błysk w oddali**: drzwi szop i blacha kontenerów błyskają w mroku, szelest przy zwierzętach~~ (`v0.5.25`). Bez obozowisk i ognisk, bo sugerują ludzi (Arek).
 3. ~~**Zdarzenia na postoju**: pięć kart z wyborem podczas odpoczynku w drodze~~ (`v0.5.26`, `js/roadEvents.js`).
-4. **`W2.6`, część 1**: pierwsza odmiana świata (najpierw raport `WORLD_CONDITION_SPEC.md`).
-5. **`W2.6`, część 2**: pozostałe odmiany, zalewanie dróg, domów i piwnic (§4.1).
+4. ~~**`W2.6`, część 1**: podtopienia, z zalewaniem szosy, domów i piwnic~~ (`v0.5.27`, `js/worldCondition.js`).
+5. **`W2.6`, część 2**: skrytka po opadnięciu wody, śnieg, potem spalona ziemia.
 6. **Szkic mapy podróży** (§4.1) i opisy statusów.
-7. **`v0.6.0`**: pierwsze spotkanie turowe z jednym zwierzęciem (najpierw raport `ANIMAL_ENCOUNTER_SPEC.md`), potem ludzie. Od tego kroku można włączyć stałych specjalistów (Świat, Rozgrywka, Silnik; `ARCHITECTURE.md` §4), wcześniej jeden wątek.
-8. **Dźwięk** (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, pojazdy (najpierw raport `VEHICLES_SPEC.md`).
+7. **`v0.6.0`**: pierwsze spotkanie turowe z jednym zwierzęciem (wilk, raport `ANIMAL_ENCOUNTER_SPEC.md`), potem ewentualnie ludzie. Od tego kroku można włączyć stałych specjalistów (Świat, Rozgrywka, Silnik; `ARCHITECTURE.md` §4), wcześniej jeden wątek.
+8. **Dźwięk** (raport `AUDIO_SPEC.md` gotowy), reżyser zdarzeń, pojazdy (raport `VEHICLES_SPEC.md` gotowy).
+
+**Decyzje Arka potrzebne przed `v0.6.0`:** czy przegrana z wilkiem kończy się „Złym snem”; czy wilk może zginąć (raport radzi: nie); czy Dziecko może zostać ranne; czy lis zostaje tylko „znajomym” zamiast towarzysza; czy w grze w ogóle pojawią się ludzie. **Przed pojazdami:** czy pierwszy ma być stary diesel spod plandeki, bez śladów niedawnej obecności ludzi.
 
 Plan zaakceptowany przez Arka 2026-12-31. Każdy krok to osobna mała wersja.
 

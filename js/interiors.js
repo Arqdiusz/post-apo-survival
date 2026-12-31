@@ -1859,6 +1859,18 @@ function drawInteriorHeader(ctx, interior, alpha) {
   ctx.restore();
 }
 
+/** Mętna woda po kostki na parterze: przebijają spod niej deski i dywany. */
+function drawFloodedFloor(ctx, { innerX, innerY, innerW, innerH }) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(56, 74, 70, 0.62)';
+  ctx.fillRect(innerX, innerY, innerW, innerH);
+  ctx.fillStyle = 'rgba(134, 148, 132, 0.4)';
+  for (let y = innerY + 5; y < innerY + innerH - 2; y += 9) {
+    for (let x = innerX + 4 + ((y * 7) % 23); x < innerX + innerW - 12; x += 31) ctx.fillRect(Math.round(x), Math.round(y + ((x * 3) % 5)), 5 + (Math.round(x) % 4), 1);
+  }
+  ctx.restore();
+}
+
 /**
  * Renderuje wnętrze budynku w Stylu B (wysoka północna ściana 3D bez zasłaniania,
  * niskie przekroje działowe, płynny półmrok sąsiednich pokoi i ludzkie proporcje postaci `1.32×`).
@@ -1889,6 +1901,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   drawRoomsFloors(ctx, floor);
   drawFloorProps(ctx, floor);
   for (const link of floor.links) if (link.flat) drawFloorLink(ctx, link);
+  if (opts.flooded && interior.currentFloor === 0) drawFloodedFloor(ctx, floor);
   drawNorthBackWallAndPartitions(ctx, floor);
   if (floor.gap) drawChildGap(ctx, floor.gap);
   if (opts.daylight === undefined || opts.daylight > 0.02) {

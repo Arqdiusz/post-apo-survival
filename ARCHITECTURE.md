@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.26`.
+- **Aktualna wersja gry:** `v0.5.27`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -44,6 +44,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/ui.js` | ~600 | **Gameplay** | Ikony SVG zasobów na HUD, responsywny panel `Rodzina [Tab]` (zakładki Rodzina i Zasoby) | `renderResourceHudHTML`, `createCampPanelUI` |
 | `js/dialogue.js` | 545 | **Gameplay** | Dymki dialogowe *Robin Hood* (stos LIFO `4/4..1/4`, ręczne `[×]`, `visibleRect` bez ucinania na mobile) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle`, `renderDialogue` |
 | `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |
+| `js/worldCondition.js` | ~50 | **World** | Odmiana świata po przeczekanej pogodzie: kiedy zaczynają się podtopienia, jak długo trwają i jak opadają | `FLOOD`, `WADING`, `getFloodLevel`, `tryStartFlood` |
 | `js/searchedLook.js` | ~150 | **World** | Wygląd obiektów i budynków po przeszukaniu oraz oznaczanie koliderów drewna (`clearedBy`), które znikają po zebraniu | `drawSearchedProp`, `drawSearchedBuilding`, `getPropCollider` |
 | `js/interiorPlan.js` | ~560 | **World** | Generator układu pomieszczeń: podział na pokoje, role, drzwi, okna, meble. Czyste dane bez Canvas | `generateInteriorPlan`, `getInteriorShape`, `cutWallsByDoors` |
 | `js/furniture.js` | ~1370 | **World** | Rysunek mebli (`style` = kształt, `finish` = wykończenie), stan po przeszukaniu, chodniki, schody, drabiny i włazy | `drawFurnitureItem`, `drawFloorLink`, `drawHallRunner` |

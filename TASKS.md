@@ -628,6 +628,18 @@ Zakres:
 - Pięć zdarzeń zaakceptowanych przez Arka: szelest przy plecaku (lis, jeż albo wiatr), jagody, pęknięty pasek, zapach deszczu (tylko gdy deszcz naprawdę idzie), „Dokąd idziemy?”. Bez ludzi, walki i śmierci.
 - Pomysł na później: ten sam lis wraca i powoli się oswaja.
 
+### W2.6a — Podtopienia, pierwsza odmiana świata (`v0.5.27`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/worldCondition.js` (nowy), `js/worldGeo.js`, `js/world.js`, `js/game.js`, `js/hud.js`, `js/interactions.js`, `js/interiors.js`, `js/save.js`
+
+- Po ulewie albo burzy zakończonej wylewem, przeczekanej pod dachem, rzeki wychodzą z brzegów, a jeziora zalewają też szosę. Geografia i numer świata się nie zmieniają, woda jest osobną warstwą na gotowym terenie. Najwyższy poziom zalewa dodatkowo około 22% świata.
+- Trwa 36–60 h, w ostatnich 9 h woda opada co 3 h. Poziom zmienia się tylko przy odpoczynku, gotowaniu i postoju, więc nic nie zacina marszu. Pierwsza doba gry i 24 h po opadnięciu są zawsze suche. Ranczo nigdy nie jest zalane.
+- Do kostek 85% tempa, do kolan 55%, w wodzie o 15% szybciej ucieka ciepło. Rozlana woda nigdy nie blokuje przejścia, więc nie da się utknąć. Można z niej nabrać wody.
+- Zalany dom i szopę można przeszukać, ale nie da się w nich spać ani gotować. Piwnica czeka, aż woda opadnie.
+- Panel Testowy: „Odmiana świata”. Sprawdza to scenariusz `flood`.
+- Zostaje: skrytka po opadnięciu wody, głębokie rozlewiska do obejścia, ślady osadu, potem śnieg i spalona ziemia.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
