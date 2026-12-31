@@ -499,6 +499,16 @@ Zakres:
 - Po zablokowaniu rodzina szuka nowej drogi zamiast napierać.
 - Testy: smoke `2b` i scenariusz `paths` w `tests/playthrough.mjs`.
 
+### Splądrowane domy, właz i stukanie w przejścia (`v0.5.12`)
+
+**Status:** ukończone (`v0.5.12`)
+
+- Traktor, maszyny i silos nie dostają już czarnych otworów po przeszukaniu; ciemne wnęki mebli są brązowe.
+- Domy zastajemy splądrowane: około 70% schowków stoi otwartych i pustych, przeszukać można tylko resztę.
+- Do piwnicy prowadzi właz z klapą i murowanymi stopniami, na piętro schody, na poddasze drabina.
+- Jedno stuknięcie w schody, właz albo szafkę: rodzina podchodzi i od razu wchodzi lub przeszukuje.
+- Przejścia trafiają w miarę możliwości do różnych pokoi.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

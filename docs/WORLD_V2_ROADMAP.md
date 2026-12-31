@@ -109,7 +109,7 @@ Każdy etap dotyka **1–2 plików**, kończy się testem `node tests/smoke.mjs`
 | **W2.4** | **Dwa stany wizualne obiektów (Przed / Po przeszukaniu)** | `js/searchedLook.js`, `js/interiors.js`, `js/game.js` | **UKOŃCZONY (`v0.5.8`).** Otwarte i puste wraki, kontenery, skrzynie, szopy, silos i meble; zebrane drewno znika razem z kolizją; stan pamiętany po `F5` | Zrobione |
 | **W2.4b** *(życzenie Arka, 2026-12-31)* | **Generator pomieszczeń i budynków w silniku gry** | `js/interiorPlan.js`, `js/interiors.js`, `js/buildings.js`, `js/poiPrefabs.js` | **UKOŃCZONY (`v0.5.9`).** Od 2 do 8 pokoi, z korytarzem lub bez; 4 rodzaje dachów, chatki, długie domy, przybudówki; wnętrze wynika z bryły domu; stare zapisy zachowują dawne układy | Zrobione |
 | **W2.4c** *(życzenie Arka, 2026-12-31)* | **Odmiany mebli, piętra, poddasza i piwnice** | `js/furniture.js`, `js/interiorPlan.js`, `js/interiors.js`, `js/buildings.js` | **UKOŃCZONY (`v0.5.10`).** 3 kształty i 5 wykończeń mebli, krótsze i przetarte chodniki, kondygnacje widoczne z zewnątrz, część wejść zablokowana | Zrobione |
-| **W2.4d** *(życzenie Arka, 2026-12-31)* | **Trudne wejścia: łom i ciasne przejścia dla dziecka** | `js/interactions.js`, `js/inventory.js` | **NASTĘPNY.** Czeka na raport `docs/VERTICAL_ACCESS_SPEC.md` (Perplexity) i zgodę Arka na zasady | Zablokowane wejście da się otworzyć zgodnie z ustaloną zasadą |
+| **W2.4d** *(życzenie Arka, 2026-12-31)* | **Trudne wejścia: łom i ciasne przejścia dla dziecka** | `js/interactions.js`, `js/inventory.js` | **NASTĘPNY.** Raport `docs/VERTICAL_ACCESS_SPEC.md` jest, różnice względem kodu w §4.5. Czeka na zgodę Arka na zasady | Zablokowane wejście da się otworzyć zgodnie z ustaloną zasadą |
 | **W2.5** | **Głębszy mrok bez latarki + gwiazdki zmysłowe i „szum” rzeki** | `js/weather.js`, `js/game.js` | Bardzo ciemna noc i MEGA ulewa (ciasny, ciemny pierścień wokół rodziny — realna widoczność daje dopiero latarka/pochodnia); rezygnacja z napisu „trzask” we mgle na rzecz dyskretnych **gwiazdek/iskiereczek** (także w nocy i za dnia); napis **„szum”** zarezerwowany dla rzeki/wody | Bez latarki w nocy/ulewie ledwo widać pod nogi; gwiazdki subtelnie sygnalizują kierunek POI, a „szum” prowadzi do rzeki |
 | **W2.6** | **Odmiana Świata po schronieniu (`snow` / `flooded` / `scorched`)** | `js/world.js`, `js/worldGeo.js`, `js/weather.js`, `js/save.js` | Rzadka, niespodziewana zmiana `worldCondition` po przeczekaniu silnego frontu w domu (śnieg, podtopienia z wyższym poziomem wody, spalona ziemia z popiołem) + zapis stanu w `save.js` + przełącznik w Panelu Testowym | Wychodzisz rano ze znanego domu — ten sam teren, ale pod śniegiem / pod wodą / w popiele; działa po `F5` |
 
@@ -123,7 +123,7 @@ Każdy etap dotyka **1–2 plików**, kończy się testem `node tests/smoke.mjs`
 - **Rysowana na bieżąco odręczna Mapa / Szkic podróży** (zakładka w `Plecak [Tab]`, bez minimapy z ikonami na HUD): odkrywa w trakcie marszu przebytą szosę, rzeki, ranczo `(0,0)` i napotkane farmy/wioski, żeby gracz nigdy nie czuł się bezradnie zagubiony szukając odwiedzonej farmy.
 - **Opisy aktywnych statusów i ogólny stan / morale rodziny** w zakładce `Rodzina` w `Plecak [Tab]` (każdy status typu `Zmoknięci` / `Ciężki plecak` ma krótki opis wpływu na grupę + ogólne, jakościowe morale/kondycja rodziny).
 
-### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.11`)
+### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.12`)
 
 Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdrażamy dopiero wtedy, gdy trafią do kolejki w §4.3.
 
@@ -136,6 +136,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Zastosowanie dla Paliwa (razem z pojazdami) |
 | `UI_CONTROLS_SPEC.md` | WASD, kliknięcie, Dotyk i Pad, plecak, pełny ekran | Mapa podróży i opisy statusów (§4.1) |
 | `VISIBILITY_CARRY_SPEC.md` | Udźwig i wagi, latarka z ładowaniem, pochodnia, mgła | Ciemniejsza noc (`W2.5`), światło w piwnicach, dźwięk |
+| `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, część wejść zablokowana | Otwieranie blokad, ciasne przejścia, światło i zalewanie piwnic (`W2.4d`) |
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
 
@@ -148,13 +149,26 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 5. **`v0.6.0`** spotkania turowe.
 6. Dźwięk (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, pojazdy i zastosowanie Paliwa.
 
-**Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; po kliknięciu rodzina sama znajduje drogę.
+**Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; domy są dawno splądrowane, więc łupu jest mało, za to nieotwarta piwnica może być nietknięta; dom służy głównie jako schronienie; bez czarnych otworów na traktorze i silosie; po kliknięciu rodzina sama znajduje drogę.
 
 **Propozycja do decyzji:** losowane scenariusze testowe z numerem widocznym w Panelu Testowym, żeby zgłoszenie dało się odtworzyć.
 
 ### 4.4. Raport przed większym krokiem
 
 Przed każdym większym krokiem przygotowujemy Arkowi gotowe zapytanie do Perplexity (wzór i zasady: `docs/RESEARCH_BRIEF.md`). Odpowiedź zapisujemy jako `docs/<TEMAT>_SPEC.md`, dopisujemy ją do tabeli w §4.2 i dopiero potem planujemy wdrożenie. Naprawy błędów i drobne zmiany nie wymagają raportu.
+
+### 4.5. `W2.4d`: czym raport różni się od kodu
+
+| Raport | Kod w `v0.5.12` | Co zrobić przy wdrożeniu |
+|---|---|---|
+| Żadne przejście nie jest zablokowane na zawsze | Komunikat o zawalonych schodach mówi, że nie da się wejść; zablokowana kondygnacja nie ma wygenerowanego wnętrza | Zmienić komunikat i generować kondygnację także za blokadą; gdy się nie zmieści, usunąć przejście |
+| Dom z jednym przejściem ma je zawsze otwarte, blokad jest 55–65% w domach z kilkoma | Każde przejście losowane osobno: 20% piętro, 30% poddasze, 30% piwnica | Losować blokady dla całego domu |
+| Dom może mieć piętro i poddasze naraz | Poddasze powstaje tylko w domach bez piętra | Zostawić, bryła domu z zewnątrz tego nie pokazuje |
+| Łomu może użyć też Matka, wolniej | Przykład `canUseBlocker` w raporcie zwraca tylko Ojca | Wybór osoby jak w obecnych zdarzeniach |
+| Bez Części można próbować, ale z ryzykiem | Ten sam przykład odmawia bez Części | Przyjąć zasadę z tabeli |
+| Porażka nie zabiera zdrowia | Tabela wspomina skręcenie nogi | Pominąć skręcenie, zostaje czas i zmęczenie |
+| Przykład czyta `link.level` | Przejścia mają pole `to` | Użyć `to` |
+| 2–5 jednostek łupu na każdej kondygnacji | Domy są splądrowane, zostaje około 30% schowków | Pełny łup tylko za wejściami, których nikt wcześniej nie otworzył |
 
 ---
 

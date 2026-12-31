@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.11`.
+- **Aktualna wersja gry:** `v0.5.12`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -120,7 +120,7 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 - `docs/RESEARCH_BRIEF.md` — instrukcja kontekstowa dla researchu (np. Perplexity). **Uwaga dla Perplexity:** zawsze krótki, unikalny tytuł w 1. linii promptu, a odwołanie do `docs/RESEARCH_BRIEF.md` w 2. linii.
 - Gotowe specyfikacje i roadmapy w `docs/`:
   - **`WORLD_V2_ROADMAP.md`** — **aktywny roadmap przebudowy świata („Gra Drogi”: biomy, lasy, woda/rzeki, rzadkie dopieszczone POI z ciągiem przyczynowym, stany Przed/Po, znaczniki za dnia — etapy `W2.0–W2.5`)**.
-  - `WEATHER_SPEC.md`, `EVENTS_SPEC.md`, `FAMILY_MODEL_SPEC.md`, `WORLD_GEN_SPEC.md`, `RESOURCE_ECONOMY_SPEC.md`, `UI_CONTROLS_SPEC.md`, `ENCOUNTERS_TURN_SPEC.md`, `VISIBILITY_CARRY_SPEC.md`.
+  - `WEATHER_SPEC.md`, `EVENTS_SPEC.md`, `FAMILY_MODEL_SPEC.md`, `WORLD_GEN_SPEC.md`, `RESOURCE_ECONOMY_SPEC.md`, `UI_CONTROLS_SPEC.md`, `ENCOUNTERS_TURN_SPEC.md`, `VISIBILITY_CARRY_SPEC.md`, `VERTICAL_ACCESS_SPEC.md`.
 
 ---
 

@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
-import { createLocationState, enterInterior, getActiveFloor, getInteriorInteractionTrigger } from '../js/interiors.js';
+import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
 import { createRanchProps } from '../js/ranchProps.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -243,6 +243,23 @@ const scenarios = {
       await page.keyboard.press('e');
       await page.waitForTimeout(600);
       assert.equal((await saved(page)).location.floor, 0, `Powrót: ${name}`);
+
+      // Jedno stuknięcie od progu domu: rodzina dochodzi i od razu przechodzi
+      const floor = interior.floors[0];
+      await loadModified(page, (s) => placeFamily(s, floor.spawn.x, floor.spawn.y));
+      await shot(page, `stukniecie-${name}`);
+      const box = await page.locator('canvas').first().boundingBox();
+      const k = (box.width / 960) * getAdaptiveInteriorZoom(1280);
+      const dx = link.x + link.w / 2 - floor.w / 2;
+      const dy = link.y + link.h / 2 - (floor.h - floor.backWallH + floor.foundationH) / 2;
+      const [ca, sa] = [Math.cos(INTERIOR_TARGET_ANGLE), Math.sin(INTERIOR_TARGET_ANGLE)];
+      await page.mouse.click(box.x + box.width / 2 + (dx * ca - dy * sa) * k, box.y + box.height / 2 + (dx * sa + dy * ca) * k);
+      let level2 = 0;
+      for (let i = 0; i < 24 && level2 !== level; i++) {
+        await page.waitForTimeout(500);
+        level2 = (await saved(page)).location.floor;
+      }
+      assert.equal(level2, level, `Stuknięcie w przejście: ${name}`);
     }
     return page;
   },

@@ -417,12 +417,16 @@ function getClearZones(doors, shape) {
   return zones;
 }
 
+/** Bliżej niż tyle px dwa przejścia myliły się przy klikaniu. */
+const LINK_SPACING = 48;
+
 /** Wymiary przejść między kondygnacjami. `flat` = właz w podłodze, po którym da się chodzić. */
 const LINK_KINDS = {
   stairs_up:   { w: 22, h: 30, flat: false },
   stairs_down: { w: 24, h: 28, flat: false },
   ladder_up:   { w: 12, h: 11, flat: false },
-  hatch_down:  { w: 20, h: 15, flat: true }
+  hatch_down:  { w: 20, h: 15, flat: true },
+  cellar_hatch: { w: 24, h: 20, flat: false }
 };
 
 /** Wstawia schody, drabiny i włazy, zanim pokój dostanie meble. Zwraca `false`, gdy któregoś nie da się zmieścić. */
@@ -438,7 +442,10 @@ function placeLinks(plan, wanted, zones, shape, rnd) {
       .filter((r) => (isLadder ? r.isTop : shape.level ? r === plan.entry : order.includes(r.role)))
       .sort((a, b) => rank(a) - rank(b));
     // Właz do piwnicy najchętniej w kuchni lub spiżarni
-    if (flat && !shape.level) rooms.sort((a, b) => (b.wallStyle === 'kitchen') - (a.wallStyle === 'kitchen'));
+    if (link.kind === 'cellar_hatch') rooms.sort((a, b) => (b.wallStyle === 'kitchen') - (a.wallStyle === 'kitchen'));
+    // Każde przejście w innym pokoju, o ile się da
+    const taken = new Set(plan.links.map((l) => l.roomId));
+    rooms.sort((a, b) => taken.has(a.id) - taken.has(b.id));
     let best = null;
     for (const room of rooms) {
       const top = room.y + room.northFaceH;
@@ -452,7 +459,8 @@ function placeLinks(plan, wanted, zones, shape, rnd) {
         const box = { x, y, w, h };
         const front = { x: x - 1, y: y + h, w: w + 2, h: 17 };
         if (front.y + front.h > bottom || zones.some((z) => overlaps(box, z) || (!flat && overlaps(front, z) && z.solid))) continue;
-        const d = Math.abs(x - preferX);
+        const crowded = plan.links.some((l) => Math.hypot(l.x + l.w / 2 - x - w / 2, l.y + l.h / 2 - y - h / 2) < LINK_SPACING);
+        const d = Math.abs(x - preferX) + (crowded ? 1000 : 0);
         if (!best || d < best.d) best = { box, front, d, room };
       }
       if (best) break;
