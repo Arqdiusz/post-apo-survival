@@ -2,39 +2,46 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Post-Apo Road Trip — 960×540</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #0b0b09; }
-    #gameCanvas { image-rendering: -moz-crisp-edges; image-rendering: -webkit-crisp-edges; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background-color: #0b0b09; }
+    #gameCanvas { image-rendering: -moz-crisp-edges; image-rendering: -webkit-crisp-edges; image-rendering: pixelated; image-rendering: crisp-edges; display: block; flex-shrink: 0; max-width: none; max-height: none; touch-action: none; }
+    #mobile-controls-deck, #mobile-action-btn, #mobile-mode-btn, #fullscreen-btn, #entry-prompt, #reset-save-btn { touch-action: none; }
     .joystick-base { background: rgba(16, 15, 11, 0.54); border: 1.5px solid rgba(196, 178, 132, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(0, 0, 0, 0.45); touch-action: none; }
     .joystick-knob { background: rgba(114, 86, 48, 0.85); border: 1.5px solid rgba(236, 203, 133, 0.88); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65); touch-action: none; will-change: transform; }
   </style>
 </head>
-<body class="relative w-full h-full flex items-center justify-center bg-[#0b0b09]">
-  <div id="canvas-container" class="relative w-full h-full flex items-center justify-center overflow-hidden">
+<body class="relative w-full h-full flex flex-col items-center justify-center bg-[#0b0b09] overflow-hidden">
+  <div id="canvas-container" class="relative w-full h-full flex items-center justify-center overflow-hidden shrink-0">
     <canvas id="gameCanvas"></canvas>
   </div>
-  <div class="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-20 flex flex-col items-center">
-    <div id="joystick-base" class="joystick-base relative w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center cursor-pointer">
-      <div class="absolute w-1.5 h-1.5 rounded-full bg-[#c4b284]/35"></div>
-      <div id="joystick-knob" class="joystick-knob w-8 h-8 sm:w-9 sm:h-9 rounded-full"></div>
+  <div id="mobile-controls-deck" class="hidden z-20 flex items-center justify-between w-full shrink-0">
+    <div id="joystick-wrap" class="flex items-center justify-center pointer-events-auto">
+      <div id="joystick-base" data-ui-hit class="joystick-base relative w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center cursor-pointer">
+        <div class="absolute w-1.5 h-1.5 rounded-full bg-[#c4b284]/35"></div>
+        <div id="joystick-knob" class="joystick-knob w-10 h-10 sm:w-11 sm:h-11 rounded-full"></div>
+      </div>
     </div>
+    <button id="mobile-action-btn" type="button" data-ui-hit aria-label="Akcja kontekstowa" class="ml-auto pointer-events-auto min-w-[60px] min-h-[60px] max-w-[168px] px-4 py-2 rounded-full flex items-center justify-center text-center text-[11px] leading-tight font-mono tracking-wide text-[#9c9278] bg-[#14120e]/80 border border-[#c4b284]/30 opacity-45 cursor-pointer active:scale-95">Akcja</button>
   </div>
-  <button id="entry-prompt" type="button" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>
+  <button id="entry-prompt" type="button" data-ui-hit class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>
   <div id="search-toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/88 border border-[#c4b284]/45 rounded-sm pointer-events-none max-w-[90vw] truncate"></div>
-  <div id="micro-event-backdrop" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 bg-[#0b0b09]/45">
+  <div id="micro-event-backdrop" data-ui-hit class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 bg-[#0b0b09]/45">
     <div id="micro-event-card" role="dialog" aria-modal="true" class="w-[min(92vw,340px)] bg-[#14120e]/95 border border-[#c4b284]/55 rounded-sm p-3 font-mono text-[#e2d5b5] shadow-xl">
       <div id="micro-event-title" class="text-xs font-bold tracking-wide text-[#e2d5b5] mb-1"></div>
       <p id="micro-event-text" class="text-[11px] leading-snug text-[#d4cab0] mb-2.5"></p>
       <div id="micro-event-options" class="flex flex-col gap-1.5"></div>
     </div>
   </div>
-  <div id="inventory-hud" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 px-2.5 py-1 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm pointer-events-none">JEDZ 2 · WODA 2 · LEKI 1</div>
-  <button id="reset-save-btn" type="button" class="fixed bottom-1 left-[54px] z-20 px-1 py-0.5 text-[10px] leading-none font-mono text-[#7d756b] hover:text-[#e2d5b5] bg-transparent border-0 cursor-pointer">Nowa gra</button>
-  <button id="fullscreen-btn" type="button" aria-label="Pełny ekran" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 px-2.5 py-1.5 text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">[⛶] Pełny ekran</button>
+  <div id="inventory-hud" data-ui-hit class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 px-2.5 py-1 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap">JEDZ 2 · WODA 2 · LEKI 1</div>
+  <button id="reset-save-btn" type="button" data-ui-hit class="fixed bottom-1 left-[54px] z-20 px-1 py-0.5 text-[10px] leading-none font-mono text-[#7d756b] hover:text-[#e2d5b5] bg-transparent border-0 cursor-pointer">Nowa gra</button>
+  <div id="top-right-hud" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 flex items-center gap-1.5" style="top: max(10px, env(safe-area-inset-top, 10px)); right: max(10px, env(safe-area-inset-right, 10px));">
+    <button id="mobile-mode-btn" type="button" data-ui-hit aria-label="Przełącz tryb sterowania Dotyk lub Pad" class="hidden px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">Dotyk</button>
+    <button id="fullscreen-btn" type="button" data-ui-hit aria-label="Pełny ekran" class="px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">[⛶] Pełny ekran</button>
+  </div>
   <script type="module">
     import { WORLD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, buildChunkData, renderChunkCanvas, ChunkManager, updateCamera } from './js/world.js';
     import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './js/trees.js';
@@ -44,17 +51,18 @@
     import { createRanchProps, createRanchFence } from './js/ranchProps.js';
     import { RESOURCE_LABELS, createInventory, addResource, formatInventorySummary, rollExteriorSearch, applySearchOption } from './js/inventory.js';
     import { createLocationState, hashLocationSeed, enterInterior, exitInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, searchInteriorFurniture, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
-    import { createDialogueState, queueDialogue, updateDialogue, renderDialogue } from './js/dialogue.js';
+    import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue } from './js/dialogue.js';
     import { createFloatingTextState, spawnFloatingText, updateFloatingTexts, renderFloatingTexts, getResourceFloatColor } from './js/floatingText.js';
     import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, renderWeatherGroundEffects, renderWeatherAtmosphere } from './js/weather.js';
     import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './js/wildlife.js';
     import { saveGame, loadGame, clearSave } from './js/save.js';
+    import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './js/input.js';
 
     (function () {
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.2.4';
+      const GAME_VERSION = 'v0.3.0';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -192,8 +200,8 @@
         }
       }
       const exteriorSearchState = { searchedIds: new Set(), dryStreak: 0, lastWasEvent: false, activeEvent: null };
-      const keys={up:false,down:false,left:false,right:false};
-      const joystick={active:false,dx:0,dy:0,pointerId:null};
+      let input = null;
+      let currentLayout = computeViewportLayout(window.innerWidth, window.innerHeight, W, H, isTouchDevice());
       const locationState = createLocationState(WORLD_CONFIG.seed);
       const inventory = createInventory();
       const dialogueState = createDialogueState();
@@ -378,6 +386,7 @@
         return resolveWorldPos(nx, ny, r);
       }
       function placeFamilyAt(x, y, facing, resolvePos, followerOffsets) {
+        if (input) input.clearMoveTarget();
         const lead = family[0];
         const leadPos = resolvePos(x, y, PLAYER_R);
         lead.x = leadPos.x;
@@ -410,6 +419,13 @@
         baseCamCenterX: W / 2,
         baseCamCenterY: H / 2
       };
+      const canvasContainerEl = document.getElementById('canvas-container');
+      const mobileControlsDeckEl = document.getElementById('mobile-controls-deck');
+      const joystickWrapEl = document.getElementById('joystick-wrap');
+      const joystickBaseEl = document.getElementById('joystick-base');
+      const joystickKnobEl = document.getElementById('joystick-knob');
+      const mobileActionBtn = document.getElementById('mobile-action-btn');
+      const mobileModeBtn = document.getElementById('mobile-mode-btn');
       const entryPromptBtn = document.getElementById('entry-prompt');
       const searchToastEl = document.getElementById('search-toast');
       const inventoryHudEl = document.getElementById('inventory-hud');
@@ -473,8 +489,7 @@
       }
       function openMicroEventCard(searchRes, prop = null) {
         exteriorSearchState.activeEvent = { ...searchRes, prop };
-        keys.up = keys.down = keys.left = keys.right = false;
-        releaseKnob();
+        if (input) input.clearMoveTarget();
         if (!microEventBackdropEl || !microEventTitleEl || !microEventTextEl || !microEventOptionsEl) return;
         microEventTitleEl.textContent = searchRes.event.title;
         microEventTextEl.textContent = searchRes.event.text;
@@ -504,13 +519,33 @@
       }
       syncInventoryHud();
       function syncEntryPrompt() {
-        if (!entryPromptBtn) return;
-        const visible = entryState.activeTrigger !== null && entryState.transition === 'idle' && exteriorSearchState.activeEvent === null;
-        entryPromptBtn.classList.toggle('hidden', !visible);
-        if (visible) entryPromptBtn.textContent = entryState.activeTrigger.label;
+        const activeTrigger = entryState.activeTrigger !== null && entryState.transition === 'idle' && exteriorSearchState.activeEvent === null
+          ? entryState.activeTrigger
+          : null;
+        const isDesktop = currentLayout.mode === LayoutMode.DESKTOP;
+        if (entryPromptBtn) {
+          const showPrompt = isDesktop && activeTrigger !== null;
+          entryPromptBtn.classList.toggle('hidden', !showPrompt);
+          if (showPrompt) entryPromptBtn.textContent = activeTrigger.label;
+        }
+        if (mobileActionBtn) {
+          if (activeTrigger) {
+            const shortLabel = String(activeTrigger.label || 'Akcja').replace(/^\[E\]\s*/i, '');
+            mobileActionBtn.textContent = shortLabel;
+            mobileActionBtn.classList.remove('opacity-45', 'text-[#9c9278]', 'border-[#c4b284]/30');
+            mobileActionBtn.classList.add('text-[#e2d5b5]', 'border-[#c4b284]/75', 'bg-[#252016]/95');
+            mobileActionBtn.setAttribute('aria-disabled', 'false');
+          } else {
+            mobileActionBtn.textContent = 'Akcja';
+            mobileActionBtn.classList.add('opacity-45', 'text-[#9c9278]', 'border-[#c4b284]/30');
+            mobileActionBtn.classList.remove('text-[#e2d5b5]', 'border-[#c4b284]/75', 'bg-[#252016]/95');
+            mobileActionBtn.setAttribute('aria-disabled', 'true');
+          }
+        }
       }
       function startEntryTransition(trigger) {
         if (!trigger || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
+        if (input) input.clearMoveTarget();
         if (trigger.action === 'search' && trigger.furniture) {
           const result = searchInteriorFurniture(locationState, trigger.furniture.id, inventory);
           if (result) {
@@ -640,7 +675,16 @@
         syncEntryPrompt();
       }
       if (entryPromptBtn) {
-        entryPromptBtn.addEventListener('click', () => startEntryTransition(entryState.activeTrigger));
+        entryPromptBtn.addEventListener('click', () => {
+          entryPromptBtn.blur();
+          startEntryTransition(entryState.activeTrigger);
+        });
+      }
+      if (mobileActionBtn) {
+        mobileActionBtn.addEventListener('click', () => {
+          mobileActionBtn.blur();
+          startEntryTransition(entryState.activeTrigger);
+        });
       }
       function update(dt){
         advanceWeather(weatherState, dt, 1.5);
@@ -694,14 +738,27 @@
             isWildlifeBlocked
           );
         }
-        if(entryState.transition!=='idle'||exteriorSearchState.activeEvent) return updateFamily(family, 0, 0, dt, resolveActivePos);
-        let mx=0,my=0;
-        if(joystick.active){ mx=joystick.dx; my=joystick.dy; }
-        else {
-          if(keys.left)mx-=1; if(keys.right)mx+=1; if(keys.up)my-=1; if(keys.down)my+=1;
-          const mag=Math.hypot(mx,my); if(mag>0){ mx/=mag; my/=mag; }
+        const snap = input.consume();
+        if (entryState.transition !== 'idle') {
+          if (snap.cancelPressed) dismissDialogue(dialogueState);
+          return updateFamily(family, 0, 0, dt, resolveActivePos);
         }
-        if (locationState.mode === 'interior' && locationState.activeInterior && (mx !== 0 || my !== 0)) {
+        if (exteriorSearchState.activeEvent) {
+          if (snap.choiceIndex >= 0) chooseMicroEventOption(snap.choiceIndex);
+          if (snap.cancelPressed) dismissDialogue(dialogueState);
+          return updateFamily(family, 0, 0, dt, resolveActivePos);
+        }
+        if (snap.cancelPressed) {
+          if (!dismissDialogue(dialogueState)) input.clearMoveTarget();
+        }
+        if (snap.contextPressed) {
+          startEntryTransition(entryState.activeTrigger);
+          if (entryState.transition !== 'idle' || exteriorSearchState.activeEvent) {
+            return updateFamily(family, 0, 0, dt, resolveActivePos);
+          }
+        }
+        let { mx, my, usingTarget } = input.computeMoveVector(family[0].x, family[0].y, locationState.mode);
+        if (locationState.mode === 'interior' && locationState.activeInterior && !usingTarget && (mx !== 0 || my !== 0)) {
           const a = INTERIOR_TARGET_ANGLE;
           if (a !== 0) {
             const ca = Math.cos(a), sa = Math.sin(a);
@@ -812,6 +869,7 @@
             if (interiorAngle !== 0) bctx.rotate(interiorAngle);
             if (interiorZoom !== 1) bctx.scale(interiorZoom, interiorZoom);
             bctx.translate(-originX, -originY);
+            drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'interior');
             renderFloatingTexts(bctx, floatingTextState, 'interior');
             bctx.restore();
           }
@@ -827,20 +885,155 @@
           ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
           return;
         }
-        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); lastCamX=camX; lastCamY=camY; const extraTrees=chunkManager?chunkManager.getVisibleTrees(camX,camY):[]; worldScene.trees=extraTrees.length?TREES.concat(extraTrees):TREES; if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } renderWeatherGroundEffects(bctx,weatherState,camX,camY,W,H); bctx.save(); bctx.translate(-camX,-camY); renderWildlifeGround(bctx,wildlifeState,camX,camY,W,H); renderWorldEntities(bctx,worldScene,camX,camY,W,H); renderWildlifeSky(bctx,wildlifeState,camX,camY,W,H); renderFloatingTexts(bctx,floatingTextState,'exterior'); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } renderWeatherAtmosphere(bctx,weatherState,W,H,false); renderDialogue(bctx,dialogueState,W,getSpeakerScreenPos); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
+        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); lastCamX=camX; lastCamY=camY; const extraTrees=chunkManager?chunkManager.getVisibleTrees(camX,camY):[]; worldScene.trees=extraTrees.length?TREES.concat(extraTrees):TREES; if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } renderWeatherGroundEffects(bctx,weatherState,camX,camY,W,H); bctx.save(); bctx.translate(-camX,-camY); renderWildlifeGround(bctx,wildlifeState,camX,camY,W,H); drawMoveTargetMarker(bctx,input.state.moveTarget,gameElapsedSec,'exterior'); renderWorldEntities(bctx,worldScene,camX,camY,W,H); renderWildlifeSky(bctx,wildlifeState,camX,camY,W,H); renderFloatingTexts(bctx,floatingTextState,'exterior'); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } renderWeatherAtmosphere(bctx,weatherState,W,H,false); renderDialogue(bctx,dialogueState,W,getSpeakerScreenPos); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
       }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
-      function resizeCanvas(){ const box=document.getElementById('canvas-container'),cw=box.clientWidth||window.innerWidth,ch=box.clientHeight||window.innerHeight,aspect=W/H; let dw=cw,dh=cw/aspect; if(dh>ch){ dh=ch; dw=ch*aspect; } canvas.width=W; canvas.height=H; canvas.style.width=Math.floor(dw)+'px'; canvas.style.height=Math.floor(dh)+'px'; ctx.imageSmoothingEnabled=false; }
-      window.addEventListener('resize',resizeCanvas);
-      window.addEventListener('keydown',e=>{ if(exteriorSearchState.activeEvent){ if(!e.repeat&&(e.key==='1'||e.key==='2'||e.key==='3'))chooseMicroEventOption(Number(e.key)-1); return; } const k=e.key.toLowerCase(); if(k==='w'||k==='arrowup')keys.up=true; if(k==='s'||k==='arrowdown')keys.down=true; if(k==='a'||k==='arrowleft')keys.left=true; if(k==='d'||k==='arrowright')keys.right=true; if(k==='e'&&!e.repeat)startEntryTransition(entryState.activeTrigger); });
-      window.addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if(k==='w'||k==='arrowup')keys.up=false; if(k==='s'||k==='arrowdown')keys.down=false; if(k==='a'||k==='arrowleft')keys.left=false; if(k==='d'||k==='arrowright')keys.right=false; });
-      const joystickBase=document.getElementById('joystick-base'),joystickKnob=document.getElementById('joystick-knob');
-      function moveKnob(clientX,clientY){ const rect=joystickBase.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,maxR=rect.width*0.34; let dx=clientX-cx,dy=clientY-cy; const d=Math.hypot(dx,dy); if(d>maxR){ dx=dx/d*maxR; dy=dy/d*maxR; } joystickKnob.style.transform=`translate(${dx}px, ${dy}px)`; joystick.dx=dx/maxR; joystick.dy=dy/maxR; }
-      function releaseKnob(){ joystick.active=false; joystick.dx=0; joystick.dy=0; joystick.pointerId=null; joystickKnob.style.transform='translate(0px, 0px)'; }
-      joystickBase.addEventListener('pointerdown',e=>{ e.preventDefault(); joystick.active=true; joystick.pointerId=e.pointerId; joystickBase.setPointerCapture(e.pointerId); moveKnob(e.clientX,e.clientY); });
-      joystickBase.addEventListener('pointermove',e=>{ if(!joystick.active||e.pointerId!==joystick.pointerId)return; e.preventDefault(); moveKnob(e.clientX,e.clientY); });
-      joystickBase.addEventListener('pointerup',e=>{ if(e.pointerId===joystick.pointerId)releaseKnob(); });
-      joystickBase.addEventListener('pointercancel',releaseKnob);
+      function syncMobileControlsUi() {
+        const mode = input ? input.state.mobileMode : MobileControlMode.TOUCH;
+        const isDesktop = currentLayout.mode === LayoutMode.DESKTOP;
+        if (mobileModeBtn) {
+          mobileModeBtn.classList.toggle('hidden', isDesktop);
+          mobileModeBtn.textContent = mode === MobileControlMode.PAD ? 'Pad' : 'Dotyk';
+          mobileModeBtn.setAttribute('aria-pressed', mode === MobileControlMode.PAD ? 'true' : 'false');
+        }
+        if (joystickWrapEl) {
+          joystickWrapEl.classList.toggle('hidden', isDesktop || mode !== MobileControlMode.PAD);
+        }
+      }
+      function resizeCanvas(){
+        const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+        const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+        const layout = computeViewportLayout(vw, vh, W, H, isTouchDevice());
+        currentLayout = layout;
+        currentInteriorZoom = getAdaptiveInteriorZoom(vw);
+        canvas.width = W;
+        canvas.height = H;
+        canvas.style.width = layout.canvasW + 'px';
+        canvas.style.height = layout.canvasH + 'px';
+        ctx.imageSmoothingEnabled = false;
+        if (canvasContainerEl) {
+          canvasContainerEl.style.width = layout.stageW + 'px';
+          canvasContainerEl.style.height = layout.stageH + 'px';
+        }
+        document.body.classList.toggle('justify-center', layout.mode !== LayoutMode.MOBILE_PORTRAIT);
+        document.body.classList.toggle('justify-start', layout.mode === LayoutMode.MOBILE_PORTRAIT);
+        if (mobileControlsDeckEl) {
+          if (layout.mode === LayoutMode.DESKTOP) {
+            mobileControlsDeckEl.className = 'hidden';
+            mobileControlsDeckEl.style.cssText = '';
+          } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
+            mobileControlsDeckEl.className = 'relative z-20 flex items-center justify-between w-full shrink-0 px-5 bg-[#0b0b09] border-t border-[#c4b284]/25 pointer-events-auto';
+            mobileControlsDeckEl.style.height = layout.controlsH + 'px';
+            mobileControlsDeckEl.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)';
+          } else {
+            mobileControlsDeckEl.className = 'fixed bottom-0 left-0 right-0 z-20 flex items-end justify-between w-full pointer-events-none';
+            mobileControlsDeckEl.style.height = 'auto';
+            mobileControlsDeckEl.style.background = 'linear-gradient(to top, rgba(11,11,9,0.52), rgba(11,11,9,0))';
+            mobileControlsDeckEl.style.paddingTop = '12px';
+            mobileControlsDeckEl.style.paddingBottom = 'max(14px, env(safe-area-inset-bottom, 14px))';
+            mobileControlsDeckEl.style.paddingLeft = 'max(16px, env(safe-area-inset-left, 16px))';
+            mobileControlsDeckEl.style.paddingRight = 'max(16px, env(safe-area-inset-right, 16px))';
+          }
+        }
+        if (inventoryHudEl) {
+          if (layout.mode === LayoutMode.DESKTOP) {
+            inventoryHudEl.style.cssText = '';
+          } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
+            inventoryHudEl.style.top = (layout.stageH + 10) + 'px';
+            inventoryHudEl.style.bottom = 'auto';
+            inventoryHudEl.style.left = '50%';
+            inventoryHudEl.style.right = 'auto';
+            inventoryHudEl.style.transform = 'translateX(-50%)';
+          } else {
+            inventoryHudEl.style.top = 'auto';
+            inventoryHudEl.style.bottom = 'max(14px, env(safe-area-inset-bottom, 14px))';
+            inventoryHudEl.style.left = '50%';
+            inventoryHudEl.style.right = 'auto';
+            inventoryHudEl.style.transform = 'translateX(-50%)';
+          }
+        }
+        if (resetSaveBtn) {
+          if (layout.mode === LayoutMode.DESKTOP) {
+            resetSaveBtn.style.cssText = '';
+          } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
+            resetSaveBtn.style.top = 'auto';
+            resetSaveBtn.style.bottom = 'max(8px, env(safe-area-inset-bottom, 8px))';
+            resetSaveBtn.style.left = '50%';
+            resetSaveBtn.style.right = 'auto';
+            resetSaveBtn.style.transform = 'translateX(-50%)';
+          } else {
+            resetSaveBtn.style.top = 'max(10px, env(safe-area-inset-top, 10px))';
+            resetSaveBtn.style.bottom = 'auto';
+            resetSaveBtn.style.left = 'max(10px, env(safe-area-inset-left, 10px))';
+            resetSaveBtn.style.right = 'auto';
+            resetSaveBtn.style.transform = 'none';
+          }
+        }
+        if (searchToastEl) {
+          if (layout.mode === LayoutMode.DESKTOP) {
+            searchToastEl.style.bottom = '';
+          } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
+            searchToastEl.style.bottom = (layout.controlsH + 10) + 'px';
+          } else {
+            searchToastEl.style.bottom = 'max(78px, calc(env(safe-area-inset-bottom, 0px) + 78px))';
+          }
+        }
+        syncMobileControlsUi();
+        syncEntryPrompt();
+      }
+      input = createInputController(canvas, {
+        joystickBase: joystickBaseEl,
+        joystickKnob: joystickKnobEl,
+        onCanvasTap(bufX, bufY) {
+          if (hitTestDialogue(dialogueState, bufX, bufY)) {
+            dismissDialogue(dialogueState);
+            return;
+          }
+          if (exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
+          if (locationState.mode === 'interior' && locationState.activeInterior) {
+            const interior = locationState.activeInterior;
+            const floor = interior.floors && interior.floors[interior.currentFloor];
+            const originX = floor ? floor.w / 2 : interior.w / 2;
+            const originY = floor ? (floor.h - floor.backWallH + floor.foundationH) / 2 : interior.h / 2;
+            const zoom = currentInteriorZoom || 1;
+            const sx = (bufX - W / 2) / zoom;
+            const sy = (bufY - H / 2) / zoom;
+            const cosNeg = Math.cos(-currentInteriorAngle);
+            const sinNeg = Math.sin(-currentInteriorAngle);
+            const localX = sx * cosNeg - sy * sinNeg + originX;
+            const localY = sx * sinNeg + sy * cosNeg + originY;
+            input.setMoveTarget(localX, localY, 'interior');
+            return;
+          }
+          input.setMoveTarget(lastCamX + bufX, lastCamY + bufY, 'exterior');
+        },
+        onMobileModeChange() {
+          syncMobileControlsUi();
+        }
+      });
+      canvas.addEventListener('pointerup', (e) => {
+        if (!e || e.pointerType === 'mouse') return;
+        if (!input || input.state.mobileMode !== MobileControlMode.PAD || !dialogueState.active) return;
+        const { bufX, bufY, inside } = clientToBufferCoords(canvas, e.clientX, e.clientY, W, H);
+        if (inside && hitTestDialogue(dialogueState, bufX, bufY)) {
+          dismissDialogue(dialogueState);
+        }
+      });
+      if (mobileModeBtn) {
+        mobileModeBtn.addEventListener('click', () => {
+          mobileModeBtn.blur();
+          const nextMode = input.state.mobileMode === MobileControlMode.PAD
+            ? MobileControlMode.TOUCH
+            : MobileControlMode.PAD;
+          input.setMobileMode(nextMode);
+          saveMobileControlMode(nextMode);
+          syncMobileControlsUi();
+        });
+      }
+      window.addEventListener('resize', resizeCanvas);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resizeCanvas);
+      }
       const resetSaveBtn = document.getElementById('reset-save-btn');
       let resetArmed = false;
       let resetArmTimer = null;

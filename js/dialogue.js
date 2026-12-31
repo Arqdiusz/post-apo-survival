@@ -2,27 +2,34 @@
 // Wariant A (ciemny, filmowy): wyśrodkowany górny pasek + zwężający się ogonek/szpilka nad głową mówcy.
 // Separacja warstw:
 // - State:    createDialogueState()
-// - Logic:    queueDialogue(), updateDialogue()
-// - Renderer: renderDialogue() (wyłącznie odczyt stanu)
+// - Logic:    queueDialogue(), dismissDialogue(), hitTestDialogue(), recordChronicle(), updateDialogue()
+// - Renderer: renderDialogue() (wyłącznie odczyt stanu poza aktualizacją boxRect dla hit-testu UI)
 
 const LOGICAL_WIDTH = 960;
 const LOGICAL_HEIGHT = 540;
 
 const VALID_ROLES = new Set(['father', 'mother', 'child']);
 const RECENT_LINES_LIMIT = 5;
+const CHRONICLE_LIMIT = 60;
 const DEFAULT_DURATION_SEC = 4.2;
-const FADE_IN_SEC = 0.2;
+const FADE_IN_SEC = 0.18;
 const FADE_OUT_SEC = 0.3;
 
-// Geometria paska dialogowego i ogonka (Wariant A)
+// Geometria paska dialogowego, przycisku [×] i ogonka (Wariant A)
 const BAR_TOP_Y = 10;
-const BAR_MIN_W = 96;
+const BAR_MIN_W = 120;
 const BAR_MAX_W = 560;
-const BAR_PAD_X = 14;
+const BAR_PAD_LEFT = 14;
 const BAR_H_SINGLE = 24;
 const BAR_H_DOUBLE = 36;
 const BAR_LINE_HEIGHT = 13;
 const BAR_MAX_LINES = 2;
+
+const CLOSE_BTN_SIZE = 13;
+const CLOSE_MARGIN_RIGHT = 6;
+const QUEUE_GAP = 4;
+const TEXT_CONTROLS_GAP = 8;
+const HIT_TEST_MARGIN = 6;
 
 const TAIL_BASE_HALF_W = 4;     // szerokość podstawy ogonka przy pasku (~8 px)
 const TAIL_EDGE_MARGIN = 10;    // minimalny odstęp osi ogonka od lewego/prawego rogu paska
@@ -31,9 +38,13 @@ const TAIL_MIN_LENGTH = 4;      // minimalna wysokość ogonka w px poniżej pas
 
 // Paleta Wariantu A (zgodna ze STYLE_GUIDE.md)
 const DIALOGUE_FONT = '11px monospace';
+const QUEUE_FONT = '9px monospace';
 const BAR_BG_COLOR = 'rgba(22, 20, 16, 0.92)';
 const BAR_SHADOW_COLOR = 'rgba(8, 7, 5, 0.45)';
 const BAR_BORDER_COLOR = 'rgba(196, 178, 132, 0.60)'; // #c4b284
+const CLOSE_BG_COLOR = 'rgba(196, 178, 132, 0.10)';
+const CLOSE_BORDER_COLOR = 'rgba(196, 178, 132, 0.55)';
+const QUEUE_TEXT_COLOR = '#c4b284';
 const TAIL_BG_COLOR = 'rgba(22, 20, 16, 0.88)';       // #161410
 const TAIL_BORDER_COLOR = 'rgba(196, 178, 132, 0.55)';// #c4b284
 const TEXT_COLOR = '#e8dec4';
@@ -49,18 +60,20 @@ function normalizeRole(role) {
   return VALID_ROLES.has(role) ? role : null;
 }
 
-/** Oblicza aktualną przezroczystość kwestii z faz fade-in / fade-out. */
-function computeDialogueAlpha(elapsed, duration) {
-  if (duration <= 0) return 0;
+/** Oblicza aktualną przezroczystość kwestii (domyślnie bez auto-znikania). */
+function computeDialogueAlpha(elapsed, duration, autoDismiss) {
   const inAlpha = FADE_IN_SEC > 0 ? clamp(elapsed / FADE_IN_SEC, 0, 1) : 1;
+  if (!autoDismiss) return inAlpha;
+  if (duration <= 0) return 0;
   const remaining = duration - elapsed;
   const outAlpha = FADE_OUT_SEC > 0 ? clamp(remaining / FADE_OUT_SEC, 0, 1) : 1;
   return Math.min(inAlpha, outAlpha);
 }
 
-/** Pobiera następną kwestię z kolejki i inicjalizuje jej licznik czasu. */
+/** Pobiera następną kwestię z kolejki i inicjalizuje jej stan. */
 function activateNextDialogue(state) {
-  if (!state.queue.length) {
+  state.boxRect = null;
+  if (!Array.isArray(state.queue) || !state.queue.length) {
     state.active = null;
     return;
   }
@@ -69,6 +82,7 @@ function activateNextDialogue(state) {
     speakerRole: next.speakerRole,
     text: next.text,
     duration: next.duration,
+    autoDismiss: Boolean(next.autoDismiss),
     elapsed: 0,
     alpha: 0
   };
@@ -130,21 +144,61 @@ function wrapDialogueLines(ctx, text, maxWidth) {
 }
 
 /**
- * Tworzy początkowy stan systemu dialogowego.
- * @returns {{ active: object|null, queue: Array, recentLines: Array<string> }}
+ * Tworzy początkowy stan systemu dialogowego oraz Kroniki.
+ * @returns {{ active: object|null, queue: Array, recentLines: Array<string>, boxRect: object|null, chronicle: Array }}
  */
 export function createDialogueState() {
   return {
     active: null,
     queue: [],
-    recentLines: []
+    recentLines: [],
+    boxRect: null,
+    chronicle: []
   };
 }
 
 /**
- * Dodaje kwestię dialogową do kolejki, unikając powtórzeń z ostatnich 5 linii.
+ * Dopisuje wpis do Kroniki (`state.chronicle`, maks. 60 wpisów), unikając duplikatu z ostatnim wpisem.
  * @param {object} state
- * @param {{ speakerRole?: 'father'|'mother'|'child'|null, text: string, duration?: number, priority?: boolean }} options
+ * @param {{ kind?: string, speakerRole?: 'father'|'mother'|'child'|null, text: string }} entry
+ * @returns {boolean}
+ */
+export function recordChronicle(state, entry) {
+  if (!state || typeof state !== 'object' || !entry || typeof entry !== 'object') return false;
+  const cleanText = typeof entry.text === 'string' ? entry.text.trim() : '';
+  if (!cleanText) return false;
+
+  const cleanKind = typeof entry.kind === 'string' && entry.kind.trim()
+    ? entry.kind.trim()
+    : 'dialogue';
+  const cleanRole = normalizeRole(entry.speakerRole);
+
+  if (!Array.isArray(state.chronicle)) state.chronicle = [];
+
+  const last = state.chronicle[state.chronicle.length - 1];
+  if (last && last.kind === cleanKind && last.speakerRole === cleanRole && last.text === cleanText) {
+    return false;
+  }
+
+  state.chronicle.push({
+    kind: cleanKind,
+    speakerRole: cleanRole,
+    text: cleanText,
+    ts: Date.now()
+  });
+
+  while (state.chronicle.length > CHRONICLE_LIMIT) {
+    state.chronicle.shift();
+  }
+
+  return true;
+}
+
+/**
+ * Dodaje kwestię dialogową do kolejki (unikając powtórzeń z ostatnich 5 linii)
+ * i automatycznie zapisuje ją w Kronice.
+ * @param {object} state
+ * @param {{ speakerRole?: 'father'|'mother'|'child'|null, text: string, duration?: number, priority?: boolean, autoDismiss?: boolean }} options
  * @returns {boolean} `true`, jeśli kwestia została przyjęta do kolejki.
  */
 export function queueDialogue(state, options) {
@@ -166,7 +220,8 @@ export function queueDialogue(state, options) {
   const entry = {
     speakerRole: normalizeRole(options.speakerRole),
     text: rawText,
-    duration
+    duration,
+    autoDismiss: options.autoDismiss === true
   };
 
   if (options.priority) {
@@ -180,11 +235,58 @@ export function queueDialogue(state, options) {
     state.recentLines.shift();
   }
 
+  recordChronicle(state, {
+    kind: 'dialogue',
+    speakerRole: entry.speakerRole,
+    text: entry.text
+  });
+
   return true;
 }
 
 /**
- * Aktualizuje czas i płynne przenikanie aktywnej kwestii oraz przełącza na kolejną z kolejki.
+ * Zamyka aktywny dymek dialogowy i od razu przechodzi do kolejnego z kolejki (jeśli jest).
+ * @param {object} state
+ * @returns {boolean} `true`, jeśli aktywny dymek był otwarty i został zamknięty.
+ */
+export function dismissDialogue(state) {
+  if (!state || typeof state !== 'object' || !state.active) return false;
+  state.active = null;
+  state.boxRect = null;
+  if (Array.isArray(state.queue) && state.queue.length > 0) {
+    activateNextDialogue(state);
+  }
+  return true;
+}
+
+/**
+ * Sprawdza, czy punkt logiczny `(bufX, bufY)` na buforze 960×540 trafia w pasek dialogowy
+ * (z marginesem 6 px dla wygody dotyku).
+ * @param {object} state
+ * @param {number} bufX
+ * @param {number} bufY
+ * @returns {boolean}
+ */
+export function hitTestDialogue(state, bufX, bufY) {
+  if (!state || typeof state !== 'object' || !state.active || !state.boxRect) return false;
+  if (!Number.isFinite(bufX) || !Number.isFinite(bufY)) return false;
+
+  const { x, y, w, h } = state.boxRect;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) {
+    return false;
+  }
+  if (w <= 0 || h <= 0) return false;
+
+  return (
+    bufX >= x - HIT_TEST_MARGIN &&
+    bufX <= x + w + HIT_TEST_MARGIN &&
+    bufY >= y - HIT_TEST_MARGIN &&
+    bufY <= y + h + HIT_TEST_MARGIN
+  );
+}
+
+/**
+ * Aktualizuje płynne pojawianie się aktywnej kwestii (oraz opcjonalne auto-znikanie, jeśli włączone).
  * @param {object} state
  * @param {number} dt Czas klatki w sekundach.
  */
@@ -194,45 +296,82 @@ export function updateDialogue(state, dt) {
 
   if (!state.active) {
     activateNextDialogue(state);
-    if (!state.active) return;
+    if (!state.active) {
+      state.boxRect = null;
+      return;
+    }
   }
 
   state.active.elapsed += step;
 
-  if (state.active.elapsed >= state.active.duration) {
+  if (state.active.autoDismiss && state.active.elapsed >= state.active.duration) {
     state.active = null;
     activateNextDialogue(state);
-    if (!state.active) return;
-    state.active.alpha = computeDialogueAlpha(state.active.elapsed, state.active.duration);
+    if (!state.active) {
+      state.boxRect = null;
+      return;
+    }
+    state.active.alpha = computeDialogueAlpha(
+      state.active.elapsed,
+      state.active.duration,
+      state.active.autoDismiss
+    );
     return;
   }
 
-  state.active.alpha = computeDialogueAlpha(state.active.elapsed, state.active.duration);
+  state.active.alpha = computeDialogueAlpha(
+    state.active.elapsed,
+    state.active.duration,
+    state.active.autoDismiss
+  );
 }
 
 /**
- * Renderuje aktywny górny pasek dialogowy i ogonek/szpilkę nad głową mówcy na buforze 960×540.
+ * Renderuje aktywny górny pasek dialogowy, przycisk [×], licznik kolejki i ogonek/szpilkę na buforze 960×540.
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} state
  * @param {number} [viewW=960]
  * @param {(role: string|null) => ({ x: number, y: number }|null)} [getSpeakerScreenPos]
  */
 export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScreenPos = null) {
-  if (!ctx || !state || !state.active) return;
+  if (!state || typeof state !== 'object') return;
+  if (!ctx || !state.active) {
+    state.boxRect = null;
+    return;
+  }
+
   const active = state.active;
   const alpha = clamp(Number(active.alpha) || 0, 0, 1);
-  if (alpha <= ALPHA_EPSILON) return;
+  if (alpha <= ALPHA_EPSILON) {
+    state.boxRect = null;
+    return;
+  }
 
   const logicalW = Number.isFinite(viewW) && viewW > 0 ? viewW : LOGICAL_WIDTH;
   const logicalH = (ctx.canvas && Number.isFinite(ctx.canvas.height) && ctx.canvas.height > 0)
     ? ctx.canvas.height
     : LOGICAL_HEIGHT;
 
+  const queueCount = Array.isArray(state.queue) ? state.queue.length : 0;
+  const queueLabel = queueCount > 0 ? '+' + queueCount : '';
+
   ctx.save();
   ctx.globalAlpha *= alpha;
-  ctx.font = DIALOGUE_FONT;
 
-  const maxTextW = BAR_MAX_W - BAR_PAD_X * 2;
+  let queueLabelW = 0;
+  if (queueLabel) {
+    ctx.font = QUEUE_FONT;
+    queueLabelW = Math.ceil(ctx.measureText(queueLabel).width);
+  }
+
+  const rightReserve =
+    TEXT_CONTROLS_GAP +
+    (queueLabel ? queueLabelW + QUEUE_GAP : 0) +
+    CLOSE_BTN_SIZE +
+    CLOSE_MARGIN_RIGHT;
+
+  ctx.font = DIALOGUE_FONT;
+  const maxTextW = Math.max(40, BAR_MAX_W - BAR_PAD_LEFT - rightReserve);
   const lines = wrapDialogueLines(ctx, active.text, maxTextW);
   let widestLine = 0;
   for (let i = 0; i < lines.length; i++) {
@@ -240,11 +379,13 @@ export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScre
     if (w > widestLine) widestLine = w;
   }
 
-  const barW = clamp(Math.ceil(widestLine) + BAR_PAD_X * 2, BAR_MIN_W, BAR_MAX_W);
+  const barW = clamp(Math.ceil(widestLine) + BAR_PAD_LEFT + rightReserve, BAR_MIN_W, BAR_MAX_W);
   const barH = lines.length > 1 ? BAR_H_DOUBLE : BAR_H_SINGLE;
   const barX = Math.round((logicalW - barW) * 0.5);
   const barY = BAR_TOP_Y;
   const barBottom = barY + barH;
+
+  state.boxRect = { x: barX, y: barY, w: barW, h: barH };
 
   // Wyznacz pozycję mówcy na ekranie, jeśli jest w jego granicach
   let tail = null;
@@ -318,13 +459,43 @@ export function renderDialogue(ctx, state, viewW = LOGICAL_WIDTH, getSpeakerScre
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  const textCenterX = Math.round(barX + barW * 0.5);
+  const textAreaLeft = barX + BAR_PAD_LEFT;
+  const textAreaW = Math.max(1, barW - BAR_PAD_LEFT - rightReserve);
+  const textCenterX = Math.round(textAreaLeft + textAreaW * 0.5);
   if (lines.length === 1) {
     ctx.fillText(lines[0], textCenterX, Math.round(barY + barH * 0.5) + 0.5);
   } else {
     const firstLineY = Math.round(barY + (barH - BAR_LINE_HEIGHT) * 0.5) + 0.5;
     ctx.fillText(lines[0], textCenterX, firstLineY);
     ctx.fillText(lines[1], textCenterX, firstLineY + BAR_LINE_HEIGHT);
+  }
+
+  // Przycisk zamknięcia [×] na prawym końcu paska (+ opcjonalny licznik kolejki)
+  const closeX = barX + barW - CLOSE_MARGIN_RIGHT - CLOSE_BTN_SIZE;
+  const closeY = Math.round(barY + (barH - CLOSE_BTN_SIZE) * 0.5);
+
+  if (queueLabel) {
+    ctx.font = QUEUE_FONT;
+    ctx.fillStyle = QUEUE_TEXT_COLOR;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(queueLabel, closeX - QUEUE_GAP, Math.round(barY + barH * 0.5) + 0.5);
+  }
+
+  ctx.fillStyle = CLOSE_BG_COLOR;
+  ctx.fillRect(closeX + 1, closeY + 1, CLOSE_BTN_SIZE - 2, CLOSE_BTN_SIZE - 2);
+
+  ctx.fillStyle = CLOSE_BORDER_COLOR;
+  ctx.fillRect(closeX, closeY, CLOSE_BTN_SIZE, 1);
+  ctx.fillRect(closeX, closeY + CLOSE_BTN_SIZE - 1, CLOSE_BTN_SIZE, 1);
+  ctx.fillRect(closeX, closeY + 1, 1, CLOSE_BTN_SIZE - 2);
+  ctx.fillRect(closeX + CLOSE_BTN_SIZE - 1, closeY + 1, 1, CLOSE_BTN_SIZE - 2);
+
+  // Ostry pikselowy znak × (5×5 px wycentrowany w przycisku 13×13)
+  ctx.fillStyle = TEXT_COLOR;
+  for (let i = 0; i < 5; i++) {
+    ctx.fillRect(closeX + 4 + i, closeY + 4 + i, 1, 1);
+    ctx.fillRect(closeX + 8 - i, closeY + 4 + i, 1, 1);
   }
 
   ctx.restore();

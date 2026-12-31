@@ -279,6 +279,17 @@ Zakres:
 - Autozapis co `5 s`, po każdym wejściu/wyjściu z domu, przeszukaniu i mikro-evencie oraz na `beforeunload` / `visibilitychange`.
 - Dyskretny przycisk `Nowa gra` (`#reset-save-btn` z dwuklikowym potwierdzeniem `Na pewno?`) w lewym dolnym rogu obok wersji gry.
 
+### U1 — Sterowanie wieloplatformowe (`js/input.js`), układ mobile `65%/35%` i dymki `[×]`
+
+**Status:** ukończone (v0.3.0)  
+**Zależności:** D1, S1  
+**Pliki:** `js/input.js`, `js/dialogue.js`, `index.html`
+
+Zakres:
+- Nowy moduł `js/input.js` wg `docs/UI_CONTROLS_SPEC.md`: wymienne WASD + *click-to-move* ze znacznikiem celu `#b89a62` (na zewnątrz i we wnętrzu), natychmiastowe anulowanie celu przez WASD/joystick, rezerwacja PPM, przełącznik `Dotyk / Pad` na telefonie zapisywany w `localStorage`.
+- Responsywny układ ekranu (`100dvh`, `safe-area`): Desktop `contain`, Mobile Portrait `65%` kadr `cover` + `35%` dedykowana strefa sterowania (joystick po lewej, duży przycisk akcji po prawej), Mobile Landscape `cover` z półprzezroczystą nakładką.
+- `js/dialogue.js`: dymki wiszą do ręcznego zamknięcia (`[×]` na pasku, klik/tap w dymek lub `Spacja`/`Esc`), wskaźnik kolejki `+N` oraz automatyczny zapis każdej kwestii do `chronicle` (gotowe pod zakładkę Kronika w panelu `[Tab]`).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
