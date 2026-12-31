@@ -506,6 +506,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
   const safeEnv = {
     isInterior: Boolean(env && env.isInterior),
     coldMultiplier: Number.isFinite(env && env.coldMultiplier) ? env.coldMultiplier : 1.0,
+    hungerMultiplier: Number.isFinite(env && env.hungerMultiplier) && !(env && env.isInterior) ? env.hungerMultiplier : 1.0,
     isDownpour: Boolean(env && env.isDownpour),
     moraleMultiplier: Number.isFinite(env && env.moraleMultiplier) ? env.moraleMultiplier : 1.0,
     sleeping: Boolean(env && env.sleeping),
@@ -598,7 +599,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
         : 1.0;
 
     member.water = clamp(member.water - rates.water * dtHours * sleepFactor, 0, 100);
-    member.food = clamp(member.food - rates.food * dtHours * sleepFactor, 0, 100);
+    member.food = clamp(member.food - rates.food * dtHours * sleepFactor * safeEnv.hungerMultiplier, 0, 100);
 
     // Ciepło: we wnętrzu powoli wraca do komfortu, na zewnątrz spada (znacznie szybciej w ulewie)
     if (safeEnv.isInterior) {
@@ -1348,11 +1349,11 @@ export function getRoadStopObstacle(inventory, isDownpour) {
 }
 
 /** Postój w drodze: godzina siedzenia, woda na spółkę. Chłód działa tak jak w marszu. */
-export function restOnRoad(survivalState, inventory, { isDownpour = false, coldMultiplier = 1 } = {}) {
+export function restOnRoad(survivalState, inventory, { isDownpour = false, coldMultiplier = 1, hungerMultiplier = 1 } = {}) {
   const obstacle = getRoadStopObstacle(inventory, isDownpour);
   if (obstacle) return { ok: false, mode: 'road', hours: 0, savedCheckpoint: false, message: obstacle };
   spendResource(inventory, 'water', ROAD_STOP.water);
-  tickSurvivalNeeds(survivalState, ROAD_STOP.hours, { isInterior: false, isDownpour, coldMultiplier, sleeping: true, inventory }, null);
+  tickSurvivalNeeds(survivalState, ROAD_STOP.hours, { isInterior: false, isDownpour, coldMultiplier, hungerMultiplier, sleeping: true, inventory }, null);
   for (const role of FAMILY_ROLES) {
     const m = survivalState.members[role];
     m.water = clamp(m.water + ROAD_STOP.drink, 0, 100);
@@ -1422,13 +1423,23 @@ export function takeShoreWater(survivalState, inventory, { boil, isDownpour = fa
   };
 }
 
+// Opał na nocleg; przy śniegu schodzi więcej, a z jedną sztuką rodzina prześpi noc, ale zmarznie
+export const NIGHT_WOOD = Object.freeze({ usual: 1, snowy: 2, chilledWarmth: 45 });
+
+/** Ile Opału spali nocleg i czy braknie go przed świtem. Z prądem grzeje farelka. */
+export function getNightWood(inventory, powerHours = 0, isSnowy = false) {
+  if (powerHours > 0) return { wood: 0, isShort: false };
+  const isShort = isSnowy && (inventory.wood ?? 0) === NIGHT_WOOD.usual;
+  return { wood: isSnowy && !isShort ? NIGHT_WOOD.snowy : NIGHT_WOOD.usual, isShort };
+}
+
 /**
  * Odpoczynek rodziny w schronieniu z realnym kosztem zasobów:
  * - mode === 'short': 2 h, koszt 1 Woda, zmniejsza zmęczenie i lekko ogrzewa.
- * - mode === 'night': 6 h, koszt 1 Jedzenie + 1 Woda + 1 Opał, mocna regeneracja,
+ * - mode === 'night': 6 h, koszt 1 Jedzenie + 1 Woda + Opał (`getNightWood`), mocna regeneracja,
  *   resetuje `cookedToday = false` i zwraca `savedCheckpoint: true`.
  */
-export function restInShelter(survivalState, inventory, mode = 'short', powerHours = 0) {
+export function restInShelter(survivalState, inventory, mode = 'short', powerHours = 0, isSnowy = false) {
   if (!survivalState || !survivalState.members || !inventory) {
     return { ok: false, hours: 0, timeMin: 0, savedCheckpoint: false, message: 'Nie można teraz odpocząć.' };
   }
@@ -1436,7 +1447,7 @@ export function restInShelter(survivalState, inventory, mode = 'short', powerHou
   const resolvedMode = mode === 'night' ? 'night' : 'short';
 
   if (resolvedMode === 'night') {
-    const wood = powerHours > 0 ? 0 : 1; // farelka zamiast ognia
+    const { wood, isShort } = getNightWood(inventory, powerHours, isSnowy);
     if ((inventory.food ?? 0) < 1 || (inventory.water ?? 0) < 1 || (inventory.wood ?? 0) < wood) {
       return {
         ok: false,
@@ -1472,7 +1483,7 @@ export function restInShelter(survivalState, inventory, mode = 'short', powerHou
       const m = survivalState.members[FAMILY_ROLES[i]];
       if (!m) continue;
       m.fatigue = clamp(m.fatigue - 10, 0, 100);
-      m.warmth = clamp(m.warmth + 15, 0, 95);
+      m.warmth = isShort ? Math.min(m.warmth, NIGHT_WOOD.chilledWarmth) : clamp(m.warmth + 15, 0, 95);
       const healBoost = m.illness?.stage === 'acute' ? 6 : 12;
       m.health = clamp(m.health + healBoost, 0, 100);
       m.morale = clamp(m.morale + 10, 0, 100);
@@ -1486,8 +1497,10 @@ export function restInShelter(survivalState, inventory, mode = 'short', powerHou
       hours,
       timeMin: hours * 60,
       savedCheckpoint: true,
-      message: wood
-        ? 'Rodzina przespała noc w kryjówce (6 h, -1 Jedz, -1 Woda, -1 Opał). Zapisano stan.'
+      message: isShort
+        ? 'Opał skończył się przed świtem i rodzina zmarzła (6 h, -1 Jedz, -1 Woda, -1 Opał). Zapisano stan.'
+        : wood
+        ? `Rodzina przespała noc w kryjówce (6 h, -1 Jedz, -1 Woda, -${wood} Opał). Zapisano stan.`
         : 'Rodzina przespała noc przy cieple z agregatu (6 h, -1 Jedz, -1 Woda). Zapisano stan.'
     };
   }

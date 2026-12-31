@@ -1202,6 +1202,32 @@ runTest('Wzniesienia: z dala od wody i rancza, bez uskoków na granicach, stok z
   assert.ok(fieldSlope <= TERRAIN_SPEED.field * TERRAIN_SPEED.slope + 1e-9, `Stok w polu: ${fieldSlope}`);
 });
 
+runTest('Koszty śniegu: nocleg za 2 Opału, z jednym zmarznięci, głód szybszy tylko na dworze', () => {
+  const night = (wood, power, snowy) => {
+    const s = createSurvivalState();
+    const inv = createInventory({ food: 5, water: 5, wood, meds: 0, fuel: 0, parts: 0 });
+    const res = restInShelter(s, inv, 'night', power, snowy);
+    return { ok: res.ok, saved: res.savedCheckpoint, burned: wood - inv.wood, warmth: s.members.child.warmth };
+  };
+  assert.equal(night(5, 0, false).burned, 1);
+  assert.equal(night(5, 0, true).burned, 2);
+  assert.equal(night(5, 6, true).burned, 0, 'Z prądem bez Opału');
+  assert.equal(night(0, 0, true).ok, false);
+  const short = night(1, 0, true);
+  assert.deepEqual([short.ok, short.saved, short.burned], [true, true, 1], 'Jeden Opał wystarcza na zapis');
+  assert.ok(short.warmth <= 45 && short.warmth > 40 && night(5, 0, true).warmth > 80, `Zmarznięci: ${short.warmth}`);
+
+  const hunger = (env) => {
+    const s = createSurvivalState();
+    const before = s.members.father.food;
+    tickSurvivalNeeds(s, 5, { coldMultiplier: 1, ...env }, null);
+    return before - s.members.father.food;
+  };
+  const usual = hunger({ isInterior: false });
+  assert.ok(Math.abs(hunger({ isInterior: false, hungerMultiplier: 1.2 }) / usual - 1.2) < 1e-6);
+  assert.equal(hunger({ isInterior: true, hungerMultiplier: 1.2 }), hunger({ isInterior: true }), 'Pod dachem bez zmian');
+});
+
 runTest('Śnieg: po śnieżycy przeczekanej pod dachem, woda z topienia kosztuje opał', () => {
   const survival = createSurvivalState();
   const cycle = { decayFloodLevel: 0, frontType: 'snow', frontIntensity: 0.6, frontStartHours: 60, frontEndHours: 70 };

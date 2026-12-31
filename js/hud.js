@@ -61,6 +61,7 @@ export function createHudController(ctx) {
     getFloodAtShelter,
     onTimeSkipped,
     getGroundCold,
+    getGroundHunger,
     isSnowy,
     passTime,
     onResizeRequested,
@@ -353,14 +354,14 @@ export function createHudController(ctx) {
 
   function getRoadWeather() {
     const severity = getWeatherSeverityInfo(weatherState);
-    return { ...severity, coldMultiplier: severity.coldMultiplier * getGroundCold() };
+    return { ...severity, coldMultiplier: severity.coldMultiplier * getGroundCold(), hungerMultiplier: getGroundHunger() };
   }
 
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
     if (sheltered && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
     const res = sheltered
-      ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short', getHousePower())
+      ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short', getHousePower(), isSnowy())
       : restOnRoad(survivalState, inventory, getRoadWeather());
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;

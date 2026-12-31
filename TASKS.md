@@ -658,6 +658,7 @@ Zakres:
 - Rzeki i jeziora zamarzają i stają się przejściem. Lód puszcza tylko podczas postoju albo odpoczynku, a rodzina schodzi wtedy na brzeg i nikt się nie topi.
 - Tempo: droga 90%, pole i las 80%, zaspa 65% zwykłego. Ciepło na dworze ucieka o 40% szybciej, pod dachem bez zmian.
 - Woda: „Topienie śniegu” w panelu Rodzina (15 min, 1 Opał, +2 Woda, w domu z prądem bez Opału) albo przerębel (10 min dłużej, Ojciec się męczy).
+- Koszty za zgodą Arka (`v0.5.31`): nocleg za 2 Opału (z jednym da się spać i zapisać, ale rodzina budzi się z Ciepłem 45; z prądem bez Opału), głód na dworze o 20% szybszy.
 - Ślady rodziny na śniegu przez 10 s. Panel Testowy: „Odmiana świata”, „Śnieg”. Scenariusz `snow`.
 - Zostaje: tropy zwierząt prowadzące do skrytki, skrytka po opadnięciu wody, spalona ziemia.
 

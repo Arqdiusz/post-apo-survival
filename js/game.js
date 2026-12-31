@@ -51,7 +51,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.30';
+  const GAME_VERSION = 'v0.5.31';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -369,7 +369,7 @@ import { createInteractionController } from './interactions.js';
   function passTime(minutes) {
     advanceWeather(weatherState, minutes / GAME_TIME_SCALE, GAME_TIME_SCALE);
     const { isDownpour, coldMultiplier } = getWeatherSeverityInfo(weatherState);
-    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour, coldMultiplier: coldMultiplier * getGroundCold(), inventory };
+    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour, coldMultiplier: coldMultiplier * getGroundCold(), hungerMultiplier: getGroundHunger(), inventory };
     tickSurvivalNeeds(survivalState, minutes / 60, env, survivalRng);
     syncClockAndStatusHud();
     syncCampAlertDot();
@@ -698,6 +698,7 @@ import { createInteractionController } from './interactions.js';
     if (getActiveSnowLevel() > 0) return SNOW_WALK.coldMultiplier;
     return getFloodDepth(family[0].x, family[0].y) > 0 ? WADING.coldMultiplier : 1;
   }
+  const getGroundHunger = () => (locationState.mode === 'exterior' && getActiveSnowLevel() > 0 ? SNOW_WALK.hungerMultiplier : 1);
   /** Tempo marszu w tym miejscu: droga, pole, las, woda albo śnieg. */
   function getGroundSpeed(x, y) {
     const wading = getFloodDepth(x, y);
@@ -997,6 +998,7 @@ import { createInteractionController } from './interactions.js';
     getFloodAtShelter,
     onTimeSkipped,
     getGroundCold,
+    getGroundHunger,
     isSnowy: () => getActiveSnowLevel() > 0,
     passTime,
     onResizeRequested: () => resizeCanvas(),
@@ -1055,6 +1057,7 @@ import { createInteractionController } from './interactions.js';
     maybeTriggerFirstResourceProlog,
     passTime,
     getShorePoint,
+    isSnowy: () => getActiveSnowLevel() > 0,
     getFloodAtShelter,
     isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
     hud
@@ -1145,6 +1148,7 @@ import { createInteractionController } from './interactions.js';
       {
         isInterior: locationState.mode === 'interior',
         coldMultiplier: severity.coldMultiplier * getGroundCold(),
+        hungerMultiplier: getGroundHunger(),
         isDownpour: severity.isDownpour,
         dtSec: dt,
         inventory,
