@@ -399,6 +399,18 @@ Zakres:
 - Panel Dev: dodane skoki w 4 kierunkach (**Północ / Południe / Zachód / Wschód**) oraz naprawiona synchronizacja `_cycle` w `setWeatherPresetForDev` / `setTimeOfDayForDev`, dzięki czemu wybrana pogoda utrzymuje się po `advanceWeather()`.
 - Rozszerzony `tests/smoke.mjs` (`11 OK, 0 FAIL`) + weryfikacja wizualna w przeglądarce (rzeka, most, gęste lasy, utrzymująca się MEGA Ulewa, 0 błędów JS).
 
+### W2.2 — Rozbudowana sieć dróg bocznych z rozwidleniami + zniszczone ogrodzenia pól z wyrwami
+
+**Status:** ukończone (`v0.5.4`)  
+**Zależności:** W2.1  
+**Pliki:** `js/world.js`, `js/game.js`, `tests/smoke.mjs`, `docs/WORLD_V2_ROADMAP.md`, `TASKS.md`
+
+Zakres:
+- `js/world.js`: niemal 2× gęstsza sieć dróg bocznych (`sideRoadSpacing: 560`, długość `560–1080 px`) z drugorzędnymi rozwidleniami (duktami polnymi/leśnymi) oraz `ChunkManager.getSideRoadDistance` dla pełnej przechodniości kamienistych brodów na rzekach.
+- `js/world.js`: deterministyczne zniszczone ogrodzenia drewniane wzdłuż ~45% krawędzi pól uprawnych (poza lasami, wodą, drogami i ranczem `(0,0)`) z celowymi, przechodnimi wyrwami (~38% przęseł + powalone słupki na ziemi) i koliderami `makeSegment` tylko na stojących odcinkach.
+- `docs/WORLD_V2_ROADMAP.md`: dopisano nowe pomysły użytkownika (odręczna mapa/szkic podróży, głębszy mrok bez latarki, gwiazdki zmysłowe zamiast „trzasku” + „szum” dla rzeki, opisy statusów i morale w zakładce Rodzina).
+- Rozszerzony `tests/smoke.mjs` (`12 OK, 0 FAIL`) + podgląd w przeglądarce Desktop (0 błędów JS).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

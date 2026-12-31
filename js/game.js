@@ -23,7 +23,7 @@ import { createInteractionController } from './interactions.js';
   'use strict';
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.3';
+  const GAME_VERSION = 'v0.5.4';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -456,11 +456,13 @@ import { createInteractionController } from './interactions.js';
     return { x, y, w, h };
   }
   function isPointInDeepWater(x, y) {
+    const distRanchDirt = Math.abs(y - getRanchDirtRoadY(x));
+    const distSide = chunkManager ? chunkManager.getSideRoadDistance(x, y) : Infinity;
     const w = getWaterAt(WORLD_SEED_U32, x, y, {
       distMainRoad: Math.abs(x - getGlobalMainRoadX(y)),
       mainRoadHalfW: ROAD_CONFIG.halfWidth,
-      distDirtRoad: Math.abs(y - getRanchDirtRoadY(x)),
-      dirtRoadHalfW: ROAD_CONFIG.ranchDirtHalfWidth
+      distDirtRoad: distRanchDirt < distSide ? distRanchDirt : distSide,
+      dirtRoadHalfW: ROAD_CONFIG.sideRoadHalfWidth
     });
     return w.isImpassable;
   }

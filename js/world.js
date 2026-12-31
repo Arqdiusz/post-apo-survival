@@ -12,9 +12,10 @@ import {
   drawBush,
   drawTreeShadow,
 } from './trees.js';
-import { makeCircle, makeObb } from './engine.js';
+import { makeCircle, makeObb, makeSegment } from './engine.js';
 import {
   GEO_CONFIG,
+  getOutsideRanchFactor,
   sampleForestStrength,
   sampleWaterSignedDepth,
 } from './worldGeo.js';
@@ -78,7 +79,7 @@ export const ROAD_CONFIG = Object.freeze({
   ranchDirtEndX: 960,
   ranchDirtBlendLen: 640,
   ranchDirtHalfWidth: 9.5,
-  sideRoadSpacing: 1080,
+  sideRoadSpacing: 560,
   sideRoadHalfWidth: 9.5,
 });
 
@@ -465,60 +466,32 @@ export function getRanchDirtRoadSlope(worldX) {
   return ranchDirtSlope - (dw * m + w * dm);
 }
 
-/** Zwraca listę deterministycznych dróg bocznych (gruntowych) przecinających dany zakres świata. */
+/** Zwraca listę deterministycznych dróg bocznych (gruntowych + odnóg leśnych) przecinających dany zakres świata. */
 export function getSideRoadsInBounds(seed, x0, y0, x1, y1, margin = 32) {
   const { sideRoadSpacing, sideRoadHalfWidth } = ROAD_CONFIG;
-  const padY = 900;
+  const padY = 1100;
   const firstK = Math.floor((y0 - padY) / sideRoadSpacing) - 1;
   const lastK = Math.ceil((y1 + padY) / sideRoadSpacing) + 1;
   const out = [];
+  const pad = sideRoadHalfWidth + margin;
 
-  for (let k = firstK; k <= lastK; k++) {
-    // Pomijamy k === 0, aby drogi boczne nie nakładały się na drogę gruntową rancza
-    if (k === 0) continue;
-
-    const anchorY = k * sideRoadSpacing + 220 + rand2D(seed, k, 11, 71) * 640;
-    if (anchorY > -180 && anchorY < 720) continue;
-
-    const anchorX = getGlobalMainRoadX(anchorY);
-    const slope = getGlobalMainRoadSlope(anchorY);
-    const invLen = 1 / Math.hypot(slope, 1);
-    const tx = slope * invLen;
-    const ty = invLen;
-
-    const dir = (k & 1) === 0 ? -1 : 1;
-    const nx = dir * ty;
-    const ny = -dir * tx;
-
-    const length = 540 + rand2D(seed, k, 12, 73) * 420;
-    const curveAmp = (rand2D(seed, k, 13, 79) - 0.5) * 96;
-    const segCount = 12;
-    const points = [];
+  function pushCurveRoad(id, anchorX, anchorY, dir, length, halfWidth, points) {
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
-
-    for (let i = 0; i <= segCount; i++) {
-      const t = i / segCount;
-      const along = t * length;
-      const bend = Math.sin(t * Math.PI) * curveAmp;
-      const px = anchorX + nx * along + tx * bend;
-      const py = anchorY + ny * along + ty * bend;
-      points.push({ x: px, y: py });
-      if (px < minX) minX = px;
-      if (py < minY) minY = py;
-      if (px > maxX) maxX = px;
-      if (py > maxY) maxY = py;
+    for (let i = 0; i < points.length; i++) {
+      const pt = points[i];
+      if (pt.x < minX) minX = pt.x;
+      if (pt.y < minY) minY = pt.y;
+      if (pt.x > maxX) maxX = pt.x;
+      if (pt.y > maxY) maxY = pt.y;
     }
-
-    const pad = sideRoadHalfWidth + margin;
     if (maxX + pad < x0 || minX - pad > x1 || maxY + pad < y0 || minY - pad > y1) {
-      continue;
+      return;
     }
-
     const segments = [];
-    for (let i = 0; i < segCount; i++) {
+    for (let i = 0; i < points.length - 1; i++) {
       const a = points[i];
       const b = points[i + 1];
       const dx = b.x - a.x;
@@ -537,14 +510,13 @@ export function getSideRoadsInBounds(seed, x0, y0, x1, y1, margin = 32) {
         maxY: Math.max(a.y, b.y) + pad,
       });
     }
-
     out.push({
-      id: `side:${k}`,
+      id,
       anchorX,
       anchorY,
       dir,
       length,
-      halfWidth: sideRoadHalfWidth,
+      halfWidth,
       minX: minX - pad,
       minY: minY - pad,
       maxX: maxX + pad,
@@ -553,11 +525,68 @@ export function getSideRoadsInBounds(seed, x0, y0, x1, y1, margin = 32) {
     });
   }
 
+  for (let k = firstK; k <= lastK; k++) {
+    // Pomijamy k === 0, aby drogi boczne nie nakładały się na drogę gruntową rancza
+    if (k === 0) continue;
+
+    const anchorY = k * sideRoadSpacing + 110 + rand2D(seed, k, 11, 71) * 340;
+    if (anchorY > -150 && anchorY < 690) continue;
+
+    const anchorX = getGlobalMainRoadX(anchorY);
+    const slope = getGlobalMainRoadSlope(anchorY);
+    const invLen = 1 / Math.hypot(slope, 1);
+    const tx = slope * invLen;
+    const ty = invLen;
+
+    const dir = (k & 1) === 0 ? -1 : 1;
+    const nx = dir * ty;
+    const ny = -dir * tx;
+
+    const length = 560 + rand2D(seed, k, 12, 73) * 520;
+    const curveAmp = (rand2D(seed, k, 13, 79) - 0.5) * 120;
+    const segCount = 12;
+    const points = [];
+
+    for (let i = 0; i <= segCount; i++) {
+      const t = i / segCount;
+      const along = t * length;
+      const bend = Math.sin(t * Math.PI) * curveAmp;
+      points.push({
+        x: anchorX + nx * along + tx * bend,
+        y: anchorY + ny * along + ty * bend,
+      });
+    }
+
+    pushCurveRoad(`side:${k}`, anchorX, anchorY, dir, length, sideRoadHalfWidth, points);
+
+    // Ok. 55% dróg bocznych rozwidla się w drugorzędny dukt polny/leśny
+    if (rand2D(seed, k, 14, 83) < 0.55) {
+      const branchIdx = 5 + Math.floor(rand2D(seed, k, 15, 89) * 4);
+      const startPt = points[branchIdx];
+      const bSign = rand2D(seed, k, 16, 97) < 0.5 ? -1 : 1;
+      const bnx = tx * bSign * 0.92 + nx * 0.39;
+      const bny = ty * bSign * 0.92 + ny * 0.39;
+      const bLen = 280 + rand2D(seed, k, 17, 101) * 260;
+      const bCurve = (rand2D(seed, k, 18, 103) - 0.5) * 70;
+      const bPts = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        const along = t * bLen;
+        const bend = Math.sin(t * Math.PI) * bCurve;
+        bPts.push({
+          x: startPt.x + bnx * along - bny * bend,
+          y: startPt.y + bny * along + bnx * bend,
+        });
+      }
+      pushCurveRoad(`side:${k}:branch`, startPt.x, startPt.y, bSign, bLen, sideRoadHalfWidth * 0.85, bPts);
+    }
+  }
+
   return out;
 }
 
 /** Najkrótsza odległość punktu (wx, wy) do listy dróg bocznych. */
-function distToSideRoads(wx, wy, sideRoads) {
+export function distToSideRoads(wx, wy, sideRoads) {
   let bestSq = Infinity;
   for (let i = 0; i < sideRoads.length; i++) {
     const sr = sideRoads[i];
@@ -1444,6 +1473,70 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
 
   trees.sort((a, b) => a.y - b.y);
 
+  // Zniszczone ogrodzenia pól uprawnych z celowymi, przechodnimi wyrwami (W2.2)
+  const fieldFences = [];
+  if (cx !== 0 || cy !== 0) {
+    const { depthV, vSlope, vOffset } = FIELD_CONFIG;
+    const spanLen = 34;
+    const padF = 24;
+    // Zakres rzędów v przecinających chunk (uwzględniając skos vSlope)
+    const roadMid = getGlobalMainRoadX((y0 + y1) * 0.5);
+    const uMin = (x0 - roadMid) - 180;
+    const uMax = (x1 - roadMid) + 180;
+    const vMin = y0 + Math.min(uMin * vSlope, uMax * vSlope) + vOffset - depthV;
+    const vMax = y1 + Math.max(uMin * vSlope, uMax * vSlope) + vOffset + depthV;
+    const rowStart = Math.floor(vMin / depthV);
+    const rowEnd = Math.ceil(vMax / depthV);
+
+    for (let row = rowStart; row <= rowEnd; row++) {
+      const baseV = row * depthV - vOffset;
+      const spanStart = Math.floor(uMin / spanLen);
+      const spanEnd = Math.ceil(uMax / spanLen);
+
+      for (let sIdx = spanStart; sIdx <= spanEnd; sIdx++) {
+        // Grupujemy przęsła po ~6 szt. (jedna krawędź działki), ogrodzenie pojawia się na ~45% krawędzi
+        const parcelIdx = Math.floor(sIdx / 6);
+        if (rand2D(seed, row, parcelIdx, 411) >= 0.45) continue;
+
+        const u1 = sIdx * spanLen;
+        const u2 = u1 + spanLen;
+        // Wyznaczamy pozycję świata (wy = baseV - u * vSlope)
+        const wy1 = baseV - u1 * vSlope;
+        const wy2 = baseV - u2 * vSlope;
+        const wx1 = getGlobalMainRoadX(wy1) + u1;
+        const wx2 = getGlobalMainRoadX(wy2) + u2;
+        const mx = (wx1 + wx2) * 0.5;
+        const my = (wy1 + wy2) * 0.5;
+
+        if (mx < x0 - padF || mx > x1 + padF || my < y0 - padF || my > y1 + padF) continue;
+        if (getOutsideRanchFactor(mx, my) < 0.45) continue;
+        if (Math.abs(u1) < 40 || Math.abs(u2) < 40) continue;
+        if (Math.abs(my - getRanchDirtRoadY(mx)) < 22) continue;
+        if (sideRoads.length > 0 && distToSideRoads(mx, my, sideRoads) < 22) continue;
+        if (sampleForestStrength(seedU32, mx, my) >= GEO_CONFIG.forestEdgeStart) continue;
+        if (sampleWaterSignedDepth(seedU32, mx, my) > -0.35) continue;
+        if (poiZones.length > 0 && isInsidePoiZones(mx, my, poiZones)) continue;
+        if (props.length > 0 && isNearPoiProps(mx, my, props, 24)) continue;
+
+        // Celowe wyrwy (~38% przęseł + gwarantowana wyrwa co 5. przęsło — nigdy nie zamyka gracza)
+        const isGap = ((sIdx % 5) + 5) % 5 === 2 || rand2D(seed, row, sIdx, 419) < 0.36;
+        const fallenDebris = isGap && rand2D(seed, row, sIdx, 423) < 0.58;
+        fieldFences.push({
+          x1: wx1,
+          y1: wy1,
+          x2: wx2,
+          y2: wy2,
+          broken: isGap,
+          fallenDebris,
+        });
+
+        if (!isGap && mx >= x0 && mx < x1 && my >= y0 && my < y1) {
+          colliders.push(makeSegment(wx1, wy1, wx2, wy2, 2.2));
+        }
+      }
+    }
+  }
+
   return {
     cx,
     cy,
@@ -1454,6 +1547,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
     props,
     poiPads,
     poiZones,
+    fieldFences,
     trees,
     shadowTrees,
     forestBushes,
@@ -2053,6 +2147,7 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = nu
     buildings = [],
     props = [],
     poiZones = null,
+    fieldFences = [],
     shadowTrees,
     forestBushes,
   } = chunkData;
@@ -2078,6 +2173,61 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = nu
 
   // Krzaki i kamienie na organicznych miedzach między polami (z wykluczeniem podwórzy POI)
   drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads, poiZones, props);
+
+  // Zniszczone ogrodzenia pól uprawnych z wyrwami (W2.2)
+  if (fieldFences.length > 0) {
+    ctx.save();
+    ctx.translate(-x0, -y0);
+    for (let i = 0; i < fieldFences.length; i++) {
+      const f = fieldFences[i];
+      if (f.broken) {
+        if (f.fallenDebris) {
+          const mx = Math.round((f.x1 + f.x2) * 0.5);
+          const my = Math.round((f.y1 + f.y2) * 0.5);
+          // Powalony słupek i złamana żerdź na ziemi (przechodnia wyrwa)
+          ctx.strokeStyle = 'rgba(24, 22, 16, 0.32)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(mx - 6, my + 2);
+          ctx.lineTo(mx + 6, my + 5);
+          ctx.stroke();
+          ctx.strokeStyle = '#6c5c46';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(mx - 6, my + 1);
+          ctx.lineTo(mx + 5, my + 4);
+          ctx.stroke();
+          ctx.fillStyle = '#4c3e2e';
+          ctx.fillRect(Math.round(f.x1) - 1, Math.round(f.y1) - 1, 2, 2);
+        }
+        continue;
+      }
+      // Cień ogrodzenia na ziemi
+      ctx.strokeStyle = 'rgba(22, 20, 14, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(f.x1 + 2, f.y1 + 2);
+      ctx.lineTo(f.x2 + 2, f.y2 + 2);
+      ctx.stroke();
+      // Dwie wyblakłe drewniane żerdzie
+      ctx.strokeStyle = '#62523d';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1 - 1);
+      ctx.lineTo(f.x2, f.y2 - 1);
+      ctx.stroke();
+      ctx.strokeStyle = '#847156';
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1 - 3);
+      ctx.lineTo(f.x2, f.y2 - 3);
+      ctx.stroke();
+      // Drewniane słupki na końcach przęsła
+      ctx.fillStyle = '#483b2b';
+      ctx.fillRect(Math.round(f.x1) - 1, Math.round(f.y1) - 4, 2, 5);
+      ctx.fillRect(Math.round(f.x2) - 1, Math.round(f.y2) - 4, 2, 5);
+    }
+    ctx.restore();
+  }
 
   // Specyficzna nakładka lokacji (np. podjazd, płot, cienie wraków i budynków rancza)
   if (typeof overlay === 'function') {
@@ -2321,6 +2471,16 @@ export class ChunkManager {
       }
     }
     return out;
+  }
+
+  /** Zwraca najkrótszą odległość punktu (x, y) od najbliższej drogi bocznej w danym chunku. */
+  getSideRoadDistance(x, y) {
+    const { chunkW, chunkH } = this.config;
+    const cx = Math.floor(x / chunkW);
+    const cy = Math.floor(y / chunkH);
+    const rec = this.getChunkRecord(cx, cy);
+    if (!rec || !rec.sideRoads || rec.sideRoads.length === 0) return Infinity;
+    return distToSideRoads(x, y, rec.sideRoads);
   }
 
   clear() {

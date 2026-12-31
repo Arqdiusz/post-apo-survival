@@ -429,6 +429,39 @@ runTest('Weather Dev: presety Mleczna mgła i MEGA Ulewa utrzymują się po adva
   assert.equal(getWeatherSeverityInfo(w).isDownpour, true, 'Zmiana godziny w Dev nie może kasować aktywnej pogody');
 });
 
+// 10. W2.2: gęstsza sieć dróg bocznych z odnogami oraz zniszczone ogrodzenia pól z wyrwami
+runTest('World (W2.2): drogi boczne z rozwidleniami i ogrodzenia pól z przechodnimi wyrwami', () => {
+  const ranchChunk = buildChunkData(0, 0, WORLD_CONFIG);
+  assert.equal(ranchChunk.fieldFences.length, 0, 'Chunk rancza (0,0) nie powinien dostawać proceduralnych płotów pól');
+
+  let sideRoadIds = new Set();
+  let branchCount = 0;
+  let intactFences = 0;
+  let brokenGaps = 0;
+
+  for (let cy = -2; cy <= 2; cy++) {
+    for (let cx = -2; cx <= 2; cx++) {
+      if (cx === 0 && cy === 0) continue;
+      const ch = buildChunkData(cx, cy, WORLD_CONFIG);
+      for (const sr of ch.sideRoads) {
+        if (!sideRoadIds.has(sr.id)) {
+          sideRoadIds.add(sr.id);
+          if (sr.id.endsWith(':branch')) branchCount++;
+        }
+      }
+      for (const f of ch.fieldFences) {
+        if (f.broken) brokenGaps++;
+        else intactFences++;
+      }
+    }
+  }
+
+  assert.ok(sideRoadIds.size >= 4, `Oczekiwano min. 4 dróg bocznych/odnóg w okolicy, jest ${sideRoadIds.size}`);
+  assert.ok(branchCount >= 1, `Oczekiwano min. 1 rozwidlenia drogi bocznej, jest ${branchCount}`);
+  assert.ok(intactFences >= 10, `Oczekiwano stojących przęseł ogrodzeń pól, jest ${intactFences}`);
+  assert.ok(brokenGaps >= 5, `Oczekiwano przechodnich wyrw w ogrodzeniach pól, jest ${brokenGaps}`);
+});
+
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);
