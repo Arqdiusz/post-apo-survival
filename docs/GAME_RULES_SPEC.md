@@ -1,6 +1,6 @@
 # GAME_RULES_SPEC.md — Zbiór zasad i balans przetrwania
 
-> Raport Perplexity z 2026-12-31, zapisany bez zmian w treści. To propozycja: różnice wobec kodu i decyzji Arka są w `docs/WORLD_V2_ROADMAP.md` §4.6.
+> Raport Perplexity z 2026-12-31, zapisany bez zmian w treści. To propozycja, **obowiązujące zasady są w `docs/GAME_RULES.md`**. Różnice wobec kodu i decyzji Arka są w `docs/WORLD_V2_ROADMAP.md` §4.6.
 
 **Status:** raport projektowy, wersja 1.0  
 **Zakres:** zasady rodziny, odpoczynku, zapisu, łupu, „Złego snu”, balansu i zdarzeń postojowych.  

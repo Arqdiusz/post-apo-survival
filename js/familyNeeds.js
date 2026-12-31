@@ -3,6 +3,7 @@
 // i docs/RESOURCE_ECONOMY_SPEC.md.
 // Separacja warstw: wyłącznie State + Logic (zero DOM, zero Canvas, zero Math.random()).
 
+import { INJURIES, tickInjury, treatInjury, injuryNeedsMeds, getInjuryTag, getInjurySpeed } from './injuries.js';
 import { GENERATOR, withoutWood } from './generator.js';
 import {
   COOK_RECIPES,
@@ -137,7 +138,8 @@ function createMemberState(role) {
       t: 0,
       severity: 0
     },
-    buff: null
+    buff: null,
+    injury: null
   };
 }
 
@@ -229,6 +231,9 @@ export function createSurvivalState() {
     lastSignalKey: null,
     /** Zdarzenia z postojów, które już były (patrz js/roadEvents.js). */
     roadEventsSeen: [],
+    /** Licznik zagrożeń w lesie (patrz js/forestHazards.js) i świeże wieści o urazach do wypowiedzenia. */
+    forestHazards: { day: -1, injuries: 0, severe: 0, calmUntil: 0, lostUntil: 0 },
+    injuryNews: [],
     worldCondition: null
   };
 }
@@ -667,6 +672,14 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     // Choroba 4-etapowa
     tickMemberIllness(member, role, dtHours, safeEnv, rngFn);
 
+    const injuryId = member.injury?.id;
+    const change = tickInjury(member, dtHours, safeEnv.sleeping);
+    if (change === 'infected' && member.illness.stage === 'healthy') {
+      // Od razu widoczne objawy, bo rana i rumień są na wierzchu; na tym etapie wystarczy 1 Leki
+      member.illness = { stage: 'prodrome', t: randRange(...ILLNESS_DURATIONS.prodrome, rngFn), severity: 0 };
+    }
+    if (change) survivalState.injuryNews.push({ role, change, injuryId });
+
     // Odliczanie czasu buffa
     if (member.buff && Number.isFinite(member.buff.hours)) {
       member.buff.hours -= dtHours;
@@ -699,6 +712,9 @@ export function getMemberQualitativeStatus(survivalState, role) {
   } else if (stage === 'recovery') {
     tags.push('wraca do sił');
   }
+
+  const injuryTag = getInjuryTag(member, role);
+  if (injuryTag) tags.push(injuryTag);
 
   // Ciepło
   if (member.warmth < 25) {
@@ -777,7 +793,7 @@ function memberCapacity(member, baseKg) {
   const health = clamp((Number.isFinite(member.health) ? member.health : 100) / 100, 0, 1);
   const fatigue = clamp((Number.isFinite(member.fatigue) ? member.fatigue : 0) / 100, 0, 1);
   const condition = clamp(0.55 + health * 0.30 + (1 - fatigue) * 0.15, 0.45, 1.0);
-  return baseKg * condition;
+  return baseKg * condition * (member.injury ? INJURIES[member.injury.id].carry : 1);
 }
 
 /**
@@ -870,6 +886,7 @@ export function getFamilyMoveSpeedMultiplier(
     if (anyFreezing) {
       mult *= 0.92;
     }
+    mult *= getInjurySpeed(members);
   }
 
   return clamp(Math.round(mult * 1000) / 1000, 0.48, 1.0);
@@ -943,7 +960,7 @@ export function getNeedingMembers(survivalState, kind) {
       result.push(role);
     } else if (
       kind === 'meds' &&
-      (m.health < 85 || (m.illness && m.illness.stage !== 'healthy'))
+      (m.health < 85 || injuryNeedsMeds(m) || (m.illness && m.illness.stage !== 'healthy'))
     ) {
       result.push(role);
     }
@@ -987,7 +1004,8 @@ const STATUS_CAUSES = Object.freeze({
   rest: ['zmęczony', 'zmęczona', 'zmęczone'],
   health: ['osłabiony', 'osłabiona', 'osłabione'],
   morale: ['przygnębiony', 'przygnębiona', 'przestraszone'],
-  illness: ['chory', 'chora', 'chore']
+  illness: ['chory', 'chora', 'chore'],
+  injury: ['ranny', 'ranna', 'ranne']
 });
 
 /**
@@ -1001,6 +1019,7 @@ export function getFamilyStatus(survivalState) {
     const values = { water: m.water, food: m.food, warmth: m.warmth, rest: 100 - m.fatigue, health: m.health, morale: m.morale };
     const found = Object.entries(values).map(([need, value]) => ({ need, value, level: STATUS_LIMITS.filter((limit) => value < limit).length }));
     if (m.illness.stage === 'acute') found.push({ need: 'illness', value: 0, level: m.illness.severity >= 2 ? 3 : 2 });
+    if (m.injury) found.push({ need: 'injury', value: 50, level: INJURIES[m.injury.id].level });
     for (const f of found) {
       if (f.level > worst.level || (f.level === worst.level && f.level > 0 && f.value < worst.value)) {
         worst = { level: f.level, value: f.value, cause: `${ROLE_LABELS[role]} ${STATUS_CAUSES[f.need][who]}` };
@@ -1121,7 +1140,7 @@ export function useMedsOnFamily(survivalState, inventory, targetRole = null, rng
   if (chosenRole) {
     target = survivalState.members[chosenRole];
     const isHealthyFull =
-      target.health >= 99 && (!target.illness || target.illness.stage === 'healthy');
+      target.health >= 99 && !injuryNeedsMeds(target) && (!target.illness || target.illness.stage === 'healthy');
     if (isHealthyFull) {
       return { ok: false, message: `${ROLE_LABELS[chosenRole]} nie potrzebuje teraz leków.` };
     }
@@ -1149,6 +1168,7 @@ export function useMedsOnFamily(survivalState, inventory, targetRole = null, rng
   }
 
   spendResource(inventory, 'meds', 1);
+  treatInjury(target);
 
   const il = target.illness;
   if (il && il.stage === 'acute') {

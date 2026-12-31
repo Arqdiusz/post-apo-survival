@@ -3,6 +3,8 @@
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
 import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
+import { FOREST_HAZARDS, applyHazard, createWarning, getInjuryLine, hazardChance, rollForestHazard, stepWarning } from '../js/forestHazards.js';
+import { getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
 import { meltSnow } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
@@ -174,6 +176,8 @@ runTest('Brak Math.random() w deterministycznych modułach symulacji', () => {
     'interiors.js',
     'inventory.js',
     'familyNeeds.js',
+    'injuries.js',
+    'forestHazards.js',
     'wildlife.js',
     'trees.js',
     'buildings.js',
@@ -1416,6 +1420,86 @@ runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na sieb
     }
   }
   assert.ok(houses > 15, `Za mało domów do sprawdzenia: ${houses}`);
+});
+
+runTest('v0.5.34: zagrożenia w lesie — szanse, limity, ostrzeżenie, urazy i leczenie', () => {
+  const calm = { onPath: false, isDark: false, isFoggy: false, isRaining: false, isSnowy: false, isWetGround: false, windSpeed: 8 };
+  assert.equal(hazardChance(calm), 0.012);
+  assert.ok(hazardChance({ ...calm, onPath: true }) < 0.004, 'Ścieżka jest dużo bezpieczniejsza');
+  assert.equal(hazardChance({ ...calm, isDark: true, isRaining: true, isSnowy: true }), 0.032, 'Limit po zsumowaniu');
+
+  // 60 dób po 50 minut marszu nocą w burzy: nigdy więcej niż 2 urazy i 1 ciężki na dobę
+  const state = createSurvivalState();
+  let step32 = 77;
+  const rng = () => (step32 = (step32 * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const storm = { ...calm, isDark: true, isRaining: true, isWetGround: true, windSpeed: 28 };
+  const kinds = new Set();
+  let total = 0;
+  for (let day = 0; day < 60; day++) {
+    let injuries = 0;
+    let severe = 0;
+    for (let minute = 0; minute < 300; minute++) {
+      const at = day * 24 + 6 + minute / 60;
+      const threat = rollForestHazard(storm, state, at, rng);
+      if (!threat) continue;
+      kinds.add(threat.hazard.id);
+      applyHazard(state, threat, at, rng);
+      if (threat.hazard.id !== 'lost') injuries++;
+      if (threat.hazard.isSevere) severe++;
+      for (const m of Object.values(state.members)) Object.assign(m, { injury: null, health: 100 });
+    }
+    assert.ok(injuries <= 2 && severe <= 1, `Doba ${day}: ${injuries} urazów, ${severe} ciężkich`);
+    total += injuries;
+  }
+  assert.equal(kinds.size, FOREST_HAZARDS.length, 'Zdarzają się wszystkie zagrożenia');
+  assert.ok(total > 60);
+  for (let i = 0; i < 5000; i++) {
+    const threat = rollForestHazard(calm, { ...state, forestHazards: { day: -1, injuries: 0, severe: 0, calmUntil: 0, lostUntil: 0 } }, 12, rng);
+    if (threat) assert.ok(['sprain', 'cut', 'tick'].includes(threat.hazard.id), `W ładny dzień: ${threat.hazard.id}`);
+  }
+
+  // Ostrzeżenie: marsz dalej kończy się urazem, ale nie wcześniej niż po 3 s; postój albo ścieżka ratuje
+  const step = { dt: 0.1, movedPx: 4, onPath: false, inForest: true, isDark: false };
+  const threat = { hazard: FOREST_HAZARDS[0], role: 'father' };
+  const march = createWarning(threat, false);
+  let frames = 1;
+  while (!stepWarning(march, step)) frames++;
+  assert.ok(frames >= 30 && frames < 40, `Czas na reakcję: ${frames / 10} s`);
+  assert.equal(stepWarning(createWarning(threat, false), { ...step, onPath: true }), 'avoided');
+  const stand = createWarning(threat, false);
+  frames = 1;
+  while (!stepWarning(stand, { ...step, movedPx: 0 })) frames++;
+  assert.ok(frames <= 11, 'Wystarczy stanąć na chwilę');
+
+  // Najgorszy uraz u wszystkich nie zabija, nie zatrzymuje marszu i goi się przez odpoczynek
+  const hurt = createSurvivalState();
+  const bag = createInventory();
+  const base = getCarryStatus(hurt, bag).capacity;
+  for (const role of ['father', 'mother', 'child']) {
+    hurt.members[role].health = 10;
+    applyHazard(hurt, { hazard: FOREST_HAZARDS.find((h) => h.id === 'branch'), role }, 12, rng);
+    assert.ok(hurt.members[role].health >= 1);
+  }
+  assert.ok(getFamilyMoveSpeedMultiplier(hurt, bag) >= 0.48);
+  assert.ok(getCarryStatus(hurt, bag).capacity < base * 0.25);
+  assert.ok(getMemberQualitativeStatus(hurt, 'mother').includes('mocno potłuczona'));
+  assert.equal(getFamilyStatus(hurt).cause.length > 0, true);
+  bag.meds = 1;
+  assert.ok(useMedsOnFamily(hurt, bag, 'father').ok);
+  assert.ok(hurt.members.father.injury.t <= 18, 'Leki skracają ciężki uraz');
+  for (let i = 0; i < 3; i++) tickSurvivalNeeds(hurt, 6, { isInterior: true, sleeping: true, hasFire: true, coldMultiplier: 0.3 }, null);
+  assert.ok(Object.values(hurt.members).every((m) => m.injury === null), 'Trzy noclegi leczą bez leków');
+
+  // Zakażona rana przechodzi w chorobę po 12 h, kleszcza usuwa postój
+  const sick = createSurvivalState();
+  sick.members.child.injury = { id: 'cut', t: 30, age: 0, infected: true };
+  sick.members.mother.injury = { id: 'tick', t: 12, age: 0, infected: true };
+  tickSurvivalNeeds(sick, 1, { sleeping: true }, null);
+  assert.equal(sick.members.mother.injury, null, 'Postój usuwa kleszcza');
+  tickSurvivalNeeds(sick, 11, { isInterior: true }, null);
+  assert.equal(sick.members.child.illness.stage, 'prodrome');
+  assert.deepEqual(sick.injuryNews.map((n) => n.change), ['tickRemoved', 'infected']);
+  for (const news of sick.injuryNews) assert.ok(getInjuryLine(news).text);
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

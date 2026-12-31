@@ -63,6 +63,7 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/ENCOUNTERS_TURN_SPEC.md` — turowe spotkania i „Zły sen”.
 - `docs/VERTICAL_ACCESS_SPEC.md` — piętra, poddasza, piwnice, łom, ciasne przejścia dla Dziecka.
 - `docs/MANAGEMENT_PANEL_SPEC.md` — panel „Rodzina”, zakładki, zasoby, ogólny status.
+- `docs/GAME_RULES.md` — **obowiązujące zasady i decyzje Arka, przeczytaj zawsze**.
 - `docs/GAME_RULES_SPEC.md` — zbiór zasad, balans, stan przy zamknięciu karty, zdarzenia na postoju.
 - `docs/WORLD_CONDITION_SPEC.md` — podtopienia, śnieg i spalona ziemia po przeczekanej pogodzie.
 - `docs/AUDIO_SPEC.md` — oszczędny dźwięk w przeglądarce.

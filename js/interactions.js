@@ -196,13 +196,20 @@ export function createInteractionController(ctx) {
   function openRoadEvent() {
     const eventCtx = { inventory, survivalState, hoursToRain: getHoursToRain() };
     const event = rollRoadEvent(eventCtx, survivalRng);
-    if (!event) return;
+    if (event) openEventCard(event);
+  }
+
+  /** Karta zdarzenia z danych (`roadEvents.js`, `forestHazards.js`); `run` bez wyniku zamyka ją bez drugiej karty. */
+  function openEventCard(event) {
+    const eventCtx = { inventory, survivalState, hoursToRain: getHoursToRain() };
     hud.closeCampPanel();
     openChoiceCard(event.title, event.text, event.options(eventCtx).map((option) => ({
       label: option.label,
       disabled: option.disabled,
       onChoose: () => {
-        const { message, minutes } = option.run(eventCtx, survivalRng);
+        const result = option.run(eventCtx, survivalRng);
+        if (!result) return;
+        const { message, minutes } = result;
         if (minutes > 0) passTime(minutes);
         hud.syncInventoryHud();
         hud.syncCampAlertDot();
@@ -782,6 +789,7 @@ export function createInteractionController(ctx) {
 
   return {
     openRoadEvent,
+    openEventCard,
     closeMicroEventCard,
     openMicroEventCard,
     chooseMicroEventOption,

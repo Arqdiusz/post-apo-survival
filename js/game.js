@@ -2,7 +2,7 @@
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
 import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, isNearScarp, getScarpsInBounds, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
 import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './worldCondition.js';
-import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt } from './worldGeo.js';
+import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt, FOREST_LAYOUT, getForestDepth, getForestTrailDistance, getForestType, isForestGlade } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, setSnowOnTrees } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding, setSnowOnRoofs } from './buildings.js';
@@ -19,6 +19,7 @@ import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, load
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { getPropCollider, drawSearchedProp } from './searchedLook.js';
+import { FOREST_HAZARDS, rollForestHazard, pickVictim, applyHazard, createWarning, stepWarning, getHazardCard, getInjuryLine } from './forestHazards.js';
 import { createHudController } from './hud.js';
 import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
 import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
@@ -51,7 +52,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.33';
+  const GAME_VERSION = 'v0.5.34';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -727,6 +728,66 @@ import { createInteractionController } from './interactions.js';
     if (isOnRoad(x, y, sideRoad)) return speed * SNOW_WALK.road;
     return speed * (isFrozen() && isSnowDrift(WORLD_SEED_U32, x, y) ? SNOW_WALK.drift : SNOW_WALK.field);
   }
+  // Zagrożenia w głębi lasu: minuta marszu to jedno losowanie, potem ostrzeżenie i czas na reakcję
+  const hazardWatch = { x: 0, y: 0, marchMin: 0, warning: null, devIndex: 0 };
+  function warnAboutHazard(threat, onPath) {
+    const { warnings } = threat.hazard;
+    const text = warnings.find((line) => !dialogueState.recentLines.includes(line));
+    // Bez wypowiedzianego ostrzeżenia nie ma skutku
+    if (!text) return;
+    queueDialogue(dialogueState, { speakerRole: 'mother', text, duration: 6, autoDismiss: true });
+    hazardWatch.warning = createWarning(threat, onPath);
+  }
+  function strikeHazard(threat) {
+    applyHazard(survivalState, threat, weatherState.gameHours, survivalRng);
+    syncCampAlertDot();
+    const card = getHazardCard(threat);
+    if (card) interactions.openEventCard(card);
+  }
+  function updateForestHazards(dt, severity) {
+    for (const news of survivalState.injuryNews.splice(0)) queueDialogue(dialogueState, getInjuryLine(news));
+    const { x, y } = family[0];
+    const movedPx = Math.hypot(x - hazardWatch.x, y - hazardWatch.y);
+    hazardWatch.x = x;
+    hazardWatch.y = y;
+    const { warning } = hazardWatch;
+    // Skok w panelu testowym albo wczytanie zapisu to nie marsz
+    if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || movedPx > 20) {
+      hazardWatch.warning = null;
+      return;
+    }
+    if (!warning && movedPx < 0.05) return;
+    const inForest = Boolean(warning && warning.isForced) ||
+      (getForestDepth(WORLD_SEED_U32, x, y) > FOREST_LAYOUT.coreDepth && !isForestGlade(WORLD_SEED_U32, x, y) && !isOnRoad(x, y, chunkManager.getSideRoadDistance(x, y)));
+    const onPath = inForest && getForestTrailDistance(WORLD_SEED_U32, x, y) < FOREST_LAYOUT.trailHalf;
+    const { flashlightOn, torchOn } = getCurrentLightInfo();
+    const isDark = getDarknessHere(severity) > 0.5 && !flashlightOn && !torchOn;
+    if (warning) {
+      const outcome = stepWarning(warning, { dt, movedPx, onPath, inForest, isDark });
+      if (!outcome) return;
+      hazardWatch.warning = null;
+      if (outcome === 'hit') strikeHazard(warning);
+      else hud.showSearchToast('Idziecie ostrożniej. Nic się nie stało.');
+      return;
+    }
+    if (!inForest) return;
+    hazardWatch.marchMin += dt * GAME_TIME_SCALE;
+    if (hazardWatch.marchMin < 1) return;
+    hazardWatch.marchMin -= 1;
+    const threat = rollForestHazard({
+      onPath,
+      isDark,
+      isFoggy: severity.isHeavyFog,
+      isRaining: severity.isWet,
+      isSnowy: getActiveSnowLevel() > 0,
+      isWetGround: getActiveSnowLevel() === 0 && getForestType(WORLD_SEED_U32, x, y) === 'wet',
+      windSpeed: weatherState.wind.speed
+    }, survivalState, weatherState.gameHours, survivalRng);
+    if (!threat) return;
+    // Zgubienie drogi samo jest kartą z wyborem, więc nie potrzebuje osobnego ostrzeżenia
+    if (threat.hazard.id === 'lost') strikeHazard(threat);
+    else warnAboutHazard(threat, onPath);
+  }
   /** Ślady stóp na śniegu: ostatnie kroki całej rodziny, bledną po kilku sekundach. */
   const footprints = [];
   function updateFootprints() {
@@ -934,6 +995,15 @@ import { createInteractionController } from './interactions.js';
       };
       hud.showSearchToast(`[Dev] Pogoda: ${labels[val] || val}`);
       hud.closeGameMenu();
+      return;
+    }
+    if (group === 'hazard') {
+      const hazard = FOREST_HAZARDS[hazardWatch.devIndex++ % FOREST_HAZARDS.length];
+      const threat = pickVictim(hazard, survivalState, survivalRng);
+      hud.closeGameMenu();
+      if (!threat) hud.showSearchToast('[Dev] Wszyscy są już ranni.');
+      else if (hazard.id === 'lost') strikeHazard(threat);
+      else warnAboutHazard({ ...threat, isForced: true }, true);
       return;
     }
     if (group === 'world') {
@@ -1211,6 +1281,7 @@ import { createInteractionController } from './interactions.js';
     updateDialogue(dialogueState, dt);
     updateFloatingTexts(floatingTextState, dt);
     updateFootprints();
+    updateForestHazards(dt, severity);
     const isFullyInterior = locationState.mode === 'interior' && entryState.interiorBlend >= 1;
     if (!isFullyInterior) {
       const lx = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos.x : family[0].x;
