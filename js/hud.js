@@ -55,6 +55,7 @@ export function createHudController(ctx) {
     getCurrentLayout,
     clearNavPath,
     persistGameState,
+    persistCheckpoint,
     resetAutosaveTimer,
     setSaveDisabledForReset,
     onResizeRequested,
@@ -206,7 +207,7 @@ export function createHudController(ctx) {
           els.clockHudStatusesEl.classList.remove('hidden');
           for (let i = 0; i < statuses.length; i++) {
             const chip = document.createElement('span');
-            chip.className = 'px-1.5 py-0.5 text-[10px] leading-none font-mono tracking-wide text-[#f0d0b4] bg-[#2a1d14]/88 border border-[#c48454]/50 rounded-sm whitespace-nowrap';
+            chip.className = 'px-1.5 py-0.5 text-[10px] leading-none font-mono tracking-wide text-[#f0d0b4] bg-[#2a1d14]/90 border border-[#c48454]/50 rounded-sm whitespace-nowrap';
             chip.textContent = statuses[i];
             els.clockHudStatusesEl.appendChild(chip);
           }
@@ -381,6 +382,7 @@ export function createHudController(ctx) {
             text: res.message || 'Rodzina przespała noc w kryjówce. Zapisano stan.'
           });
           persistGameState();
+          persistCheckpoint();
           resetAutosaveTimer();
         }
       }

@@ -31,6 +31,72 @@ const HOLE_COLOR = '#1f1a16';
 const CHIMNEY_BRICK = '#5c463d';
 const CHIMNEY_FLUE = '#211b18';
 
+/**
+ * Losuje bryłę domu mieszkalnego (W2.4b): proporcje, dach, przybudówkę, ganek, okna i komin.
+ * `roll(i)` zwraca deterministyczną liczbę 0..1. Z tych samych pól interiorPlan.js wylicza kształt wnętrza.
+ */
+export function createHouseShape(roll, annexSide = null) {
+  const size = roll(0);
+  // Chatka / zwykły dom / długi dom
+  const [minW, spanW, minD, spanD] = size < 0.28 ? [36, 5, 22, 3] : size < 0.76 ? [46, 7, 24, 3] : [60, 4, 26, 3];
+  const w = minW + Math.floor(roll(1) * spanW) * 2;
+  const d = minD + Math.floor(roll(2) * spanD) * 2;
+  const hw = w / 2;
+
+  const formRoll = roll(3);
+  const roofForm = formRoll < 0.42 ? 'gable' : formRoll < 0.68 ? 'hip' : formRoll < 0.86 && w >= 44 ? 'cross' : 'skillion';
+  const annex = w <= 54 && roll(4) < 0.42
+    ? { side: annexSide || (roll(5) < 0.5 ? 'left' : 'right'), w: 12, d: d - 6 }
+    : null;
+
+  const doorX = roll(6) < 0.35 ? 0 : Math.round((roll(7) - 0.5) * (w - 26));
+  const porchRoll = roll(8);
+  const porchW = porchRoll < 0.3 ? 0 : porchRoll < 0.75 ? 16 + Math.floor(roll(9) * 4) * 2 : w - 6;
+  const porch = porchW
+    ? { w: porchW, d: 6, offsetX: Math.round(Math.max(-hw + porchW / 2, Math.min(hw - porchW / 2, porchW > w - 10 ? 0 : doorX))), stepX: doorX }
+    : null;
+
+  const windows = [];
+  const slots = w >= 58 ? 4 : w >= 44 ? 3 : 2;
+  for (let i = 0; i < slots; i++) {
+    const offsetX = Math.round(-hw + (w * (i + 0.5)) / slots);
+    if (Math.abs(offsetX - doorX) >= 9 && roll(10 + i) < 0.85) windows.push({ offsetX, yOff: 1, w: 6, h: 3 });
+  }
+
+  // Komin, dziury i rdza nie mogą na siebie zachodzić
+  const hasChimney = roll(14) < 0.75;
+  const chimneyX = Math.round(-hw + 8 + roll(15) * (w - 22));
+  const used = hasChimney ? [[chimneyX + hw - 2, 1, 10, 11]] : [];
+  const patches = (list) => list.flatMap(([i, pw, ph]) => {
+    const p = [4 + Math.floor(roll(i) * (w - pw - 8)), 3 + Math.floor(roll(i + 1) * (d - ph - 6)), pw, ph];
+    if (used.some((u) => p[0] < u[0] + u[2] + 1 && p[0] + pw + 1 > u[0] && p[1] < u[1] + u[3] + 1 && p[1] + ph + 1 > u[1])) return [];
+    used.push(p);
+    return [p];
+  });
+
+  return {
+    w,
+    d,
+    roofForm,
+    annex,
+    door: { offsetX: doorX, w: 6, h: 4, style: 'house' },
+    entryZone: { offsetX: doorX, w: 14, d: 8, label: '[E] Wejdź do domu' },
+    porch,
+    windows,
+    hasChimney,
+    chimneyX,
+    holes: roll(21) < 0.7 ? patches([[22, 6, 4]]) : [],
+    rust: patches(roll(16) < 0.8 ? [[17, 8, 4], [19, 9, 5]] : [[17, 5, 3]])
+  };
+}
+
+/** Prostokąt przybudówki w lokalnym układzie budynku. */
+function getAnnexRect(b) {
+  const hw = Math.floor(b.w / 2);
+  const hd = Math.floor(b.d / 2);
+  return { x: b.annex.side === 'right' ? hw : -hw - b.annex.w, y: hd - 2 - b.annex.d, w: b.annex.w, h: b.annex.d };
+}
+
 /** Tworzy deterministyczny zestaw budynków Rancza dopasowany do osi dróg, rzutu ~80° i skali A1. */
 export function createRanchBuildings(ox, oy, crossAngle) {
   return [
@@ -149,7 +215,7 @@ export function getBuildingSortY(b) {
 
 /** Czy budynek jest potencjalnie widoczny w oknie kamery. */
 export function isBuildingVisible(b, camX, camY, viewW, viewH) {
-  const span = b.kind === 'rect' ? Math.max(b.w, b.d) : b.r * 2;
+  const span = b.kind === 'rect' ? Math.max(b.w, b.d) + (b.annex ? b.annex.w : 0) : b.r * 2;
   const m = span + (b.wallH || WALL_H_TOP_DOWN) + BUILDING_CULL_MARGIN;
   return b.x > camX - m && b.x < camX + viewW + m && b.y > camY - m && b.y < camY + viewH + m;
 }
@@ -188,6 +254,11 @@ export function getBuildingColliders(buildings) {
     const hw = Math.floor(b.w / 2);
     const hd = Math.floor(b.d / 2);
     colliders.push(makeObb(b.x, b.y, b.angle, -hw, -hd, hw, hd + SOUTH_FOOT_BUFFER));
+
+    if (b.annex) {
+      const a = getAnnexRect(b);
+      colliders.push(makeObb(b.x, b.y, b.angle, a.x, a.y, a.x + a.w, a.y + a.h + SOUTH_FOOT_BUFFER));
+    }
 
     if (b.cellarHatch) {
       const h = b.cellarHatch;
@@ -250,6 +321,10 @@ export function drawBuildingShadow(ctx, b) {
   ctx.rotate(b.angle);
   ctx.fillStyle = SHADOW_COLOR;
   ctx.fillRect(-hw + SHADOW_DX, -hd - b.wallH + SHADOW_DY, b.w + 2, b.d + b.wallH);
+  if (b.annex) {
+    const a = getAnnexRect(b);
+    ctx.fillRect(a.x + SHADOW_DX, a.y - 4 + SHADOW_DY, a.w + 1, a.h + 4);
+  }
   if (b.porch) {
     ctx.fillStyle = SHADOW_SOFT;
     ctx.fillRect(b.porch.offsetX - Math.floor(b.porch.w / 2) - 2, hd + 1, b.porch.w + 2, b.porch.d);
@@ -267,7 +342,7 @@ function drawPorch(c, b, hd) {
   for (let py = hd + 1; py < hd + p.d; py += 2) c.fillRect(px, py, p.w, 1);
   // Stopień wejściowy przed drzwiami
   c.fillStyle = PORCH_POST;
-  c.fillRect(p.offsetX - 4, hd + p.d, 8, 2);
+  c.fillRect((p.stepX ?? p.offsetX) - 4, hd + p.d, 8, 2);
   // Słupki ganku
   c.fillRect(px + 1, hd + p.d - 2, 2, 2);
   c.fillRect(px + p.w - 3, hd + p.d - 2, 2, 2);
@@ -292,6 +367,102 @@ function drawCellarHatch(c, b, hw) {
   c.fillRect(hx + h.w - 3, hy + Math.floor(h.d / 2) - 1, 1, 3);
 }
 
+/** Rysuje niską przybudówkę z dachem jednospadowym przy ścianie szczytowej. */
+function drawAnnex(c, b) {
+  const a = getAnnexRect(b);
+  const top = a.y - 4;
+  c.fillStyle = b.wall;
+  c.fillRect(a.x, a.y + a.h - 4, a.w, 4);
+  c.fillStyle = b.wallShade;
+  c.fillRect(a.x, a.y + a.h - 1, a.w, 1);
+  c.fillStyle = WINDOW_FRAME;
+  c.fillRect(a.x + 4, a.y + a.h - 4, 4, 3);
+  c.fillStyle = b.roofBot;
+  c.fillRect(a.x - 1, top, a.w + 2, a.h);
+  c.fillStyle = 'rgba(0,0,0,0.18)';
+  for (let ry = top + 3; ry < top + a.h; ry += 4) c.fillRect(a.x - 1, ry, a.w + 2, 1);
+  // Jaśniejszy brzeg okapu i cień przy wyższej ścianie domu
+  c.fillStyle = b.ridge;
+  c.fillRect(a.x - 1, top, a.w + 2, 1);
+  c.fillStyle = 'rgba(0,0,0,0.25)';
+  c.fillRect(b.annex.side === 'right' ? a.x : a.x + a.w - 3, top + 1, 3, a.h - 1);
+}
+
+/** Rysuje dach: dwuspadowy (domyślny), czterospadowy, jednospadowy albo z poprzecznym szczytem nad wejściem. */
+function drawRoof(c, b, hw, hd, wallH, ov) {
+  const top = -hd - wallH;
+  const mid = -wallH;
+  const left = -hw - ov;
+  const roofW = b.w + ov * 2;
+  const form = b.roofForm || 'gable';
+  const ribStep = b.roofStyle === 'corrugated' ? 3 : 6;
+  const ribs = () => {
+    c.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let rx = -hw + 2; rx < hw; rx += ribStep) c.fillRect(rx, top, 1, b.d);
+  };
+
+  if (form === 'skillion') {
+    c.fillStyle = b.roofTop;
+    c.fillRect(left, top, roofW, hd * 2);
+    c.fillStyle = 'rgba(0,0,0,0.12)';
+    c.fillRect(left, mid + Math.floor(hd * 0.3), roofW, hd * 2 - hd - Math.floor(hd * 0.3));
+    ribs();
+    c.fillStyle = b.ridge;
+    c.fillRect(left, top, roofW, 2);
+    return;
+  }
+
+  c.fillStyle = b.roofTop;
+  c.fillRect(left, top, roofW, hd);
+  c.fillStyle = b.roofBot;
+  c.fillRect(left, mid, roofW, hd);
+  ribs();
+
+  if (form === 'hip') {
+    // Skośne połacie boczne schodkowane co 1 px, kalenica krótsza od dachu
+    const run = Math.min(hd, Math.floor(b.w / 3));
+    for (let i = 0; i < hd * 2; i++) {
+      const reach = Math.round((1 - Math.abs(i - hd) / hd) * run);
+      if (reach <= 0) continue;
+      c.fillStyle = b.roofTop;
+      c.fillRect(left, top + i, reach, 1);
+      c.fillStyle = 'rgba(0,0,0,0.10)';
+      c.fillRect(left, top + i, reach, 1);
+      c.fillStyle = b.roofBot;
+      c.fillRect(left + roofW - reach, top + i, reach, 1);
+      c.fillStyle = 'rgba(0,0,0,0.16)';
+      c.fillRect(left + roofW - reach, top + i, reach, 1);
+      c.fillStyle = b.ridge;
+      c.fillRect(left + reach, top + i, 1, 1);
+      c.fillRect(left + roofW - reach - 1, top + i, 1, 1);
+    }
+    c.fillStyle = b.ridge;
+    c.fillRect(left + run, mid - 1, roofW - run * 2, 2);
+    return;
+  }
+
+  c.fillStyle = b.ridge;
+  c.fillRect(left, mid - 1, roofW, 2);
+
+  if (form === 'cross') {
+    // Poprzeczny szczyt nad wejściem: dwie wąskie połacie z kalenicą biegnącą na południe
+    const half = 9;
+    const cx = Math.max(-hw + half, Math.min(hw - half, b.door ? b.door.offsetX : 0));
+    for (let i = 0; i < hd; i++) {
+      const reach = Math.min(half, i + 1);
+      c.fillStyle = b.roofTop;
+      c.fillRect(cx - reach, mid + i, reach, 1);
+      c.fillStyle = b.roofBot;
+      c.fillRect(cx, mid + i, reach, 1);
+      c.fillStyle = 'rgba(0,0,0,0.28)';
+      c.fillRect(cx + reach, mid + i, 1, 1);
+      c.fillRect(cx - reach - 1, mid + i, 1, 1);
+    }
+    c.fillStyle = b.ridge;
+    c.fillRect(cx - 1, mid, 2, hd);
+  }
+}
+
 /** Rysuje prostokątny budynek w rzucie ~80° (wąska ściana południowa 5 px + dominująca połać dachu). */
 function drawRectBuilding(c, b) {
   const hw = Math.floor(b.w / 2);
@@ -305,6 +476,7 @@ function drawRectBuilding(c, b) {
 
   if (b.porch) drawPorch(c, b, hd);
   if (b.cellarHatch) drawCellarHatch(c, b, hw);
+  if (b.annex) drawAnnex(c, b);
 
   // Wąski pas ściany południowej (5 px) tuż pod okapem dachu
   const wallTop = hd - wallH;
@@ -351,27 +523,14 @@ function drawRectBuilding(c, b) {
     }
   }
 
-  // Dominująca połać dachu w rzucie ~80° (uniesiona tylko o wallH = 5 px)
   const roofTopY = -hd - wallH;
-  const roofMidY = -wallH;
-  const roofW = b.w + ov * 2;
-  c.fillStyle = b.roofTop;
-  c.fillRect(-hw - ov, roofTopY, roofW, hd);
-  c.fillStyle = b.roofBot;
-  c.fillRect(-hw - ov, roofMidY, roofW, hd);
-
-  const ribStep = b.roofStyle === 'corrugated' ? 3 : 6;
-  c.fillStyle = 'rgba(0,0,0,0.18)';
-  for (let rx = -hw + 2; rx < hw; rx += ribStep) c.fillRect(rx, roofTopY, 1, b.d);
-
-  // Kalenica
-  c.fillStyle = b.ridge;
-  c.fillRect(-hw - ov, roofMidY - 1, roofW, 2);
+  drawRoof(c, b, hw, hd, wallH, ov);
 
   // Łaty rdzy
   c.fillStyle = RUST_COLOR;
-  c.fillRect(-hw + 5, roofTopY + 3, 8, 4);
-  c.fillRect(hw - 15, roofMidY + hd - 8, 9, 5);
+  for (const [rx, ry, rw, rh] of b.rust || [[5, 3, 8, 4], [2 * hw - 15, 2 * hd - 8, 9, 5]]) {
+    c.fillRect(-hw + rx, roofTopY + ry, rw, rh);
+  }
 
   // Ubytki w poszyciu
   if (b.holes) {
@@ -381,12 +540,13 @@ function drawRectBuilding(c, b) {
     }
   }
 
-  // Komin ceglany (Dom Główny)
+  // Komin ceglany
   if (b.hasChimney) {
     c.fillStyle = CHIMNEY_BRICK;
-    c.fillRect(hw - 14, roofTopY + 3, 6, 7);
+    const chimneyX = b.chimneyX ?? hw - 14;
+    c.fillRect(chimneyX, roofTopY + 3, 6, 7);
     c.fillStyle = CHIMNEY_FLUE;
-    c.fillRect(hw - 13, roofTopY + 4, 4, 4);
+    c.fillRect(chimneyX + 1, roofTopY + 4, 4, 4);
   }
 
   c.restore();

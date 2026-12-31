@@ -84,6 +84,24 @@ const INTERIOR_WARMTH_RECOVERY_PER_H = 7.5;
 const FIRE_WARMTH_RECOVERY_PER_H = 15.0;
 const SIGNAL_COOLDOWN_HOURS = 0.5;
 
+// Ostrzeżenia przed załamaniem zdrowia (przy 0 rodzina budzi się ze „Złego snu”)
+const CRITICAL_HEALTH = 25;
+const CRITICAL_HEALTH_LINES = Object.freeze({
+  father: 'Ojciec ledwo trzyma się na nogach. Musimy natychmiast stanąć i o niego zadbać.',
+  mother: 'Matka słabnie z każdym krokiem. Bez odpoczynku i pomocy nie da rady.',
+  child: 'Dziecko leci mi przez ręce. Ani kroku dalej, trzeba je ratować.'
+});
+
+export const BAD_DREAM_CONFIG = Object.freeze({
+  dreamerMoraleLoss: 4,
+  othersMoraleLoss: 2,
+  // Minimum po przebudzeniu, żeby nie obudzić się w sytuacji bez wyjścia
+  minHealth: 40,
+  minWater: 35,
+  minFood: 35,
+  minWarmth: 50
+});
+
 function clamp(v, min, max) {
   return v < min ? min : (v > max ? max : v);
 }
@@ -401,6 +419,15 @@ function pickDiscreetSignal(survivalState, env) {
   const { father, mother, child } = survivalState.members;
   const candidates = [];
 
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const role = FAMILY_ROLES[i];
+    if (survivalState.members[role].health >= CRITICAL_HEALTH) continue;
+    candidates.push({
+      key: `critical_${role}`,
+      speakerRole: role === 'mother' ? 'father' : 'mother',
+      text: CRITICAL_HEALTH_LINES[role]
+    });
+  }
   if (child.warmth < 42 && !env.isInterior) {
     candidates.push({
       key: 'child_cold',
@@ -912,6 +939,29 @@ export function getNeedingMembers(survivalState, kind) {
     }
   }
   return result;
+}
+
+/** Zwraca rolę osoby, której zdrowie spadło do zera, albo `null`. */
+export function getCollapsedRole(survivalState) {
+  const members = survivalState && survivalState.members;
+  if (!members) return null;
+  return FAMILY_ROLES.find((role) => members[role] && members[role].health <= 0) || null;
+}
+
+/**
+ * Stosuje skutki „Złego snu” do stanu odtworzonego z ostatniego noclegu.
+ * Traci się tylko morale; zdrowie i potrzeby dostają bezpieczne minimum.
+ */
+export function applyBadDreamWake(survivalState, dreamerRole = 'father') {
+  for (const role of FAMILY_ROLES) {
+    const m = survivalState.members[role];
+    const loss = role === dreamerRole ? BAD_DREAM_CONFIG.dreamerMoraleLoss : BAD_DREAM_CONFIG.othersMoraleLoss;
+    m.morale = clamp(m.morale - loss, 0, 100);
+    m.health = Math.max(m.health, BAD_DREAM_CONFIG.minHealth);
+    m.water = Math.max(m.water, BAD_DREAM_CONFIG.minWater);
+    m.food = Math.max(m.food, BAD_DREAM_CONFIG.minFood);
+    m.warmth = Math.max(m.warmth, BAD_DREAM_CONFIG.minWarmth);
+  }
 }
 
 /** Zwraca ogólny poziom alarmu rodziny (`'calm' | 'tense' | 'alert'`) dla kropki na przycisku Plecak. */

@@ -565,7 +565,16 @@ const FURNITURE_LOOT_TABLE = {
   child_desk:       { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.75 }, { type: 'meds', weight: 0.25 }] },
   child_toy_chest:  { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.66 }, { type: 'meds', weight: 0.22 }, { type: 'food', weight: 0.12 }] },
   child_shelf:      { findChance: 0.24, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.65 }, { type: 'meds', weight: 0.35 }] },
-  child_bed:        { findChance: 0.18, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.60 }, { type: 'parts', weight: 0.40 }] }
+  child_bed:        { findChance: 0.18, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.60 }, { type: 'parts', weight: 0.40 }] },
+
+  // Pokoje spotykane tylko w części domów (generator układów)
+  pantry_shelf:     { findChance: 0.55, doubleChance: 0.16, weights: [{ type: 'food', weight: 0.70 }, { type: 'water', weight: 0.30 }] },
+  pantry_cupboard:  { findChance: 0.46, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.55 }, { type: 'water', weight: 0.45 }] },
+  pantry_chest:     { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
+  study_desk:       { findChance: 0.38, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.75 }, { type: 'meds', weight: 0.25 }] },
+  study_shelf:      { findChance: 0.20, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
+  study_dresser:    { findChance: 0.32, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.50 }, { type: 'parts', weight: 0.50 }] },
+  hall_dresser:     { findChance: 0.28, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.60 }, { type: 'meds', weight: 0.40 }] }
 };
 
 // Profil zapasowy dla nieznanego `furnitureId` — nadal ściśle przestrzega reguł pokoju

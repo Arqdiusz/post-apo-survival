@@ -4,6 +4,7 @@
 import { createSurvivalState, FAMILY_ROLES, AXE_STATE } from './familyNeeds.js';
 
 export const SAVE_STORAGE_KEY = 'post_apo_road_trip_save_v1';
+export const CHECKPOINT_STORAGE_KEY = 'post_apo_road_trip_checkpoint_v1';
 export const SAVE_SCHEMA_VERSION = 1;
 
 const BASE_RESOURCE_KEYS = Object.freeze(['food', 'water', 'meds', 'fuel', 'parts']);
@@ -29,6 +30,15 @@ function getStorage() {
     return null;
   }
   return null;
+}
+
+/** Losuje seed nowej rozgrywki (jedyne miejsce, gdzie świat bierze prawdziwą losowość). */
+export function createNewWorldSeed() {
+  const cryptoApi = globalThis.crypto;
+  const n = cryptoApi && typeof cryptoApi.getRandomValues === 'function'
+    ? cryptoApi.getRandomValues(new Uint32Array(1))[0]
+    : Date.now() >>> 0;
+  return `droga-${n.toString(36)}`;
 }
 
 function sanitizeBuff(rawBuff) {
@@ -372,14 +382,46 @@ export function loadGame() {
   }
 }
 
+// Kopia w pamięci: „Zły sen” działa też wtedy, gdy przeglądarka blokuje localStorage.
+let memoryCheckpoint = null;
+
+/** Zapamiętuje ostatni bezpieczny odpoczynek, do którego wraca „Zły sen”. */
+export function saveCheckpoint(payload) {
+  memoryCheckpoint = JSON.stringify(serializeGameState(payload));
+  const storage = getStorage();
+  if (!storage) return false;
+  try {
+    storage.setItem(CHECKPOINT_STORAGE_KEY, memoryCheckpoint);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Wczytuje ostatni bezpieczny odpoczynek dla świata `worldSeed` albo zwraca `null`. */
+export function loadCheckpoint(worldSeed) {
+  try {
+    const storage = getStorage();
+    const raw = memoryCheckpoint || (storage && storage.getItem(CHECKPOINT_STORAGE_KEY));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!validateSaveData(parsed) || parsed.worldSeed !== worldSeed) return null;
+    return normalizeLoadedSave(parsed);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Usuwa zapis gry z localStorage.
+ * Usuwa zapis gry i ostatni bezpieczny odpoczynek z localStorage.
  */
 export function clearSave() {
+  memoryCheckpoint = null;
   const storage = getStorage();
   if (!storage) return false;
   try {
     storage.removeItem(SAVE_STORAGE_KEY);
+    storage.removeItem(CHECKPOINT_STORAGE_KEY);
     return true;
   } catch {
     return false;

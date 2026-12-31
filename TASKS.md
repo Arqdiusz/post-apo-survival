@@ -441,6 +441,44 @@ Zakres:
 - **Bardzo rzadkie Wioski Outbackowe (`outback_village`)**: 3–5 budynków po obu stronach szosy (w tym 2–3 domy z wejściem `[E]` + warsztaty/szopy, żwirowe place i kontener/skrzynie). Usunięto stary tymczasowy fallback `generateChunkPoiHouse` z `js/world.js`.
 - Rozszerzony `tests/smoke.mjs` (`14 OK, 0 FAIL`) + weryfikacja live w przeglądarce (`v0.5.6`, 0 błędów JS).
 
+### S2 — Domknięcie pętli przetrwania i naprawy (`v0.5.7`)
+
+**Status:** ukończone (`v0.5.7`)  
+**Pliki:** `js/badDream.js`, `js/familyNeeds.js`, `js/save.js`, `js/game.js`, `js/hud.js`, `js/world.js`, `js/worldGeo.js`, `js/trees.js`, `css/`, `index.html`, `tests/smoke.mjs`
+
+Zakres:
+- **„Zły sen”:** zdrowie `0` cofa świat do ostatniego noclegu (`-4` morale śniącego, `-2` pozostałych, bezpieczne minimum potrzeb). Przed załamaniem (`< 25` zdrowia) rodzina ostrzega.
+- **Nowa mapa w każdej nowej grze:** seed zmienia lasy, wodę, POI oraz przebieg szosy i rzek; mapa jest losowana tak, by schronienie było w zasięgu 5 chunków szosy w obie strony. Stare zapisy zachowują swoją mapę.
+- **Płynne wczytywanie terenu:** chunki powstają w tle przed wejściem w kadr.
+- **Lokalny CSS** zamiast skryptu z `cdn.tailwindcss.com`; poprawione tła menu i komunikatów (niepoprawne klasy `/88` i `/92`).
+- Zostaje: zastosowanie dla Paliwa (razem z pojazdami).
+
+### W2.4 — Wygląd obiektów po przeszukaniu, scenariusze w przeglądarce (`v0.5.8`)
+
+**Status:** ukończone (`v0.5.8`)  
+**Pliki:** `js/searchedLook.js`, `js/interiors.js`, `js/game.js`, `js/engine.js`, `js/world.js`, `js/ranchProps.js`, `tests/smoke.mjs`, `tests/playthrough.mjs`
+
+Zakres:
+- Przeszukane wraki, ciężarówki, przyczepy, kontenery, skrzynie, szopy, maszyny i silos są przygaszone, otwarte i puste. Meble mają wysunięte szuflady, otwarte drzwi, zdjęte poduchy.
+- Zebrane stosy drewna i kłody zostawiają płaski ślad i nie blokują przejścia. Stan wraca po `F5`.
+- `tests/playthrough.mjs`: WSAD, klik, dotyk, joystick, dom, nocleg, zapis, „Zły sen”, nowa gra.
+- Zasady testowania i doboru modelu w `AGENTS.md`.
+- Zostaje: ścięte drzewo nadal stoi na mapie (blokowane jest tylko ponowne ścięcie).
+
+### W2.4b — Generator pomieszczeń i budynków (`v0.5.9`)
+
+**Status:** ukończone (`v0.5.9`)  
+**Pliki:** `js/interiorPlan.js`, `js/interiors.js`, `js/buildings.js`, `js/poiPrefabs.js`, `js/inventory.js`, `js/game.js`, `js/interactions.js`, `tests/`
+
+Zakres:
+- Każdy dom dostaje własny układ: 2–8 pokoi, korytarz albo pokoje przechodnie, spiżarnia i gabinet w części domów. Sypialnie i łazienka w miarę możliwości nie są przechodnie.
+- Bryła domu na mapie: chatka, zwykły lub długi dom, 4 rodzaje dachów, przybudówka, różne wejście, ganek, okna, komin. Szerokość, głębokość, drzwi i przybudówka przechodzą na wnętrze.
+- Dom na ranczu z zewnątrz bez zmian, w środku układ zależy od mapy.
+- Na telefonie cały dom mieści się w kadrze (wcześniej boki były ucięte).
+- Domy odwiedzone w starych zapisach zachowują dawny układ i przeszukane meble.
+- Średni łup z domu jest trochę niższy niż dawniej, bo część domów jest mała. Do oceny w grze.
+- Zostaje: stodoły i warsztaty mają nadal proste, stałe bryły bez wnętrz.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

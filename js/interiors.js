@@ -12,6 +12,7 @@
 //               getInteriorInteractionTrigger(), searchInteriorFurniture()
 // - Renderer:   renderInterior()
 
+import { cutWallsByDoors, generateInteriorPlan, getInteriorShape } from './interiorPlan.js';
 import { makeObb, resolveCollision } from './engine.js';
 import { addResource, rollFurnitureLoot } from './inventory.js';
 
@@ -35,7 +36,8 @@ export const SOUTH_WALL_FACE_H = 6;
 export const FOUNDATION_H = 6;
 export const ENTRY_DOOR_W = 24;
 export const ENTRY_DOOR_SHADOW_H = 4;
-export const INTERIOR_VARIANT_COUNT = 6;
+export const INTERIOR_VARIANT_COUNT = 6; // stałe układy: stare zapisy i wyjście awaryjne
+export const GENERATED_VARIANT_ID = 6;   // układ z interiorPlan.js
 
 const EXTERIOR_DEFAULT_ID = 'exterior:0,0';
 const EXIT_TRIGGER_LABEL = '[E] Wyjdź na zewnątrz';
@@ -178,7 +180,7 @@ export function getActiveFloor(interior) {
 
 /** Wyznacza identyfikator aktywnego pokoju, w którym znajduje się punkt `(px, py)`. */
 export function getActiveRoomId(floor, px, py) {
-  if (!floor || !floor.rooms) return 'hall';
+  if (!floor || !floor.rooms || !floor.rooms.length) return 'hall';
   for (let i = 0; i < floor.rooms.length; i++) {
     const r = floor.rooms[i];
     if (px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h) {
@@ -186,7 +188,7 @@ export function getActiveRoomId(floor, px, py) {
     }
   }
   // Jeśli lider stoi dokładnie w progu drzwi, zwróć najbliższy pokój po środku progu
-  let bestId = 'hall';
+  let bestId = floor.rooms[0].id;
   let bestDist = Infinity;
   for (let i = 0; i < floor.rooms.length; i++) {
     const r = floor.rooms[i];
@@ -250,9 +252,9 @@ function mirrorX(x, itemW) {
 }
 
 /** Tworzy wpis mebla z deterministycznym lootem. */
-function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, searchedSet, locationId, worldSeed) {
+function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, searchedSet, locationId, worldSeed, lootRoom = roomId, lootKey = id) {
   const loot = searchable
-    ? rollFurnitureLoot(roomId, id, hashLocationSeed(`${locationId}:${id}`, worldSeed))
+    ? rollFurnitureLoot(lootRoom, lootKey, hashLocationSeed(`${locationId}:${id}`, worldSeed))
     : null;
   return {
     id,
@@ -548,54 +550,51 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     { id: 'D5', orientation: 'horizontal', x: 138, y: 54,  w: 20, h: 4,  rooms: ['bathroom', 'hall'] }
   ];
 
-  // Szczelne kolidery ścian zewnętrznych, niskich ścian działowych oraz mebli
+  const walls = [
+    { x: 116, y: 4,  w: 4,   h: 180, vertical: true },
+    { x: 176, y: 4,  w: 4,   h: 180, vertical: true },
+    { x: 4,   y: 94, w: 112, h: 4,   vertical: false },
+    { x: 180, y: 94, w: 112, h: 4,   vertical: false },
+    { x: 120, y: 54, w: 56,  h: 4,   vertical: false }
+  ];
+
+  return assembleFloor0(record, {
+    w, h, doorX, rooms, walls, doors, windows, wallDecors, floorProps, furniture,
+    entryRoomId: 'hall',
+    southWindows: [44, w - 66]
+  }, { variantId: variant.id, variant, theme });
+}
+
+/** Składa parter z gotowego planu: kolidery, strefy wejścia i dane dla renderera. */
+function assembleFloor0(record, plan, { variantId, variant, theme }) {
+  const { w, h, doorX, rooms, walls, doors, windows, wallDecors, floorProps, furniture, entryRoomId, southWindows } = plan;
+  const t = WALL_THICKNESS;
+  const doorY = h - t;
+  const wallSegments = cutWallsByDoors(walls, doors);
+
   const guard = 12;
   const colliders = [
-    // Ściany zewnętrzne (północna krawędź podłogi to y = 4)
-    makeWallCollider(-guard, -guard, w + guard, innerY),
-    makeWallCollider(-guard, -guard, innerX, h + guard),
+    // Szczelne ściany zewnętrzne (północna krawędź podłogi to y = 4)
+    makeWallCollider(-guard, -guard, w + guard, t),
+    makeWallCollider(-guard, -guard, t, h + guard),
     makeWallCollider(w - t, -guard, w + guard, h + guard),
     makeWallCollider(-guard, doorY, doorX, h + guard),
     makeWallCollider(doorX + ENTRY_DOOR_W, doorY, w + guard, h + guard),
-    makeWallCollider(doorX, h - 3, doorX + ENTRY_DOOR_W, h + guard),
-
-    // Lewa ściana działowa (x = 116..120) z drzwiami D1 (66..86) i D2 (132..152)
-    makeWallCollider(116, 4,   120, 66),
-    makeWallCollider(116, 86,  120, 132),
-    makeWallCollider(116, 152, 120, 184),
-
-    // Prawa ściana działowa (x = 176..180) z drzwiami D3 (66..86) i D4 (132..152)
-    makeWallCollider(176, 4,   180, 66),
-    makeWallCollider(176, 86,  180, 132),
-    makeWallCollider(176, 152, 180, 184),
-
-    // Poziome ściany działowe (niski cokół 4 px + front 4 px -> y = 94..102)
-    makeWallCollider(4,   94, 116, 102),
-    makeWallCollider(180, 94, 292, 102),
-
-    // Ściana Łazienka / Hall (y = 54..62) z drzwiami D5 (x = 138..158)
-    makeWallCollider(120, 54, 138, 62),
-    makeWallCollider(158, 54, 176, 62)
+    makeWallCollider(doorX, h - 3, doorX + ENTRY_DOOR_W, h + guard)
   ];
-
-  // Kolidery nieprzechodnich mebli
-  for (let i = 0; i < furniture.length; i++) {
-    const f = furniture[i];
-    colliders.push(makeWallCollider(f.x, f.y + 1, f.x + f.w, f.y + f.h));
+  // Ściany działowe; poziome mają dodatkowo niski front 4 px
+  for (const s of wallSegments) {
+    colliders.push(makeWallCollider(s.x, s.y, s.x + s.w, s.y + s.h + (s.vertical ? 0 : INNER_NORTH_FACE_H)));
   }
-
-  const spawn = { x: doorX + ENTRY_DOOR_W / 2, y: doorY - 16 };
-  const exitZone = { x: doorX - 4, y: doorY - 14, w: ENTRY_DOOR_W + 8, h: 14 + t };
+  for (const f of furniture) colliders.push(makeWallCollider(f.x, f.y + 1, f.x + f.w, f.y + f.h));
 
   // Stan płynnego doświetlenia Aktywnego Pokoju (Styl B)
   const roomLight = {};
-  for (let i = 0; i < rooms.length; i++) {
-    roomLight[rooms[i].id] = rooms[i].id === 'hall' ? 1 : 0;
-  }
+  for (const room of rooms) roomLight[room.id] = room.id === entryRoomId ? 1 : 0;
 
   return {
     level: 0,
-    variantId: variant.id,
+    variantId,
     variant,
     theme,
     dimAlpha: getFloorDimAlpha(0),
@@ -606,34 +605,49 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
     innerWallThickness: INNER_WALL_THICKNESS,
     southWallFaceH: SOUTH_WALL_FACE_H,
     foundationH: FOUNDATION_H,
-    innerX,
-    innerY,
-    innerW,
-    innerH,
-    door: {
-      x: doorX,
-      y: doorY,
-      w: ENTRY_DOOR_W,
-      h: t,
-      shadowH: ENTRY_DOOR_SHADOW_H
-    },
+    innerX: t,
+    innerY: t,
+    innerW: w - t * 2,
+    innerH: h - t * 2,
+    door: { x: doorX, y: doorY, w: ENTRY_DOOR_W, h: t, shadowH: ENTRY_DOOR_SHADOW_H },
     rooms,
     roomLight,
     doors,
+    walls,
+    wallSegments,
+    southWindows,
     windows,
     wallDecors,
     floorProps,
     furniture,
     colliders,
-    spawn,
-    exitZone,
+    spawn: { x: doorX + ENTRY_DOOR_W / 2, y: doorY - 16 },
+    exitZone: { x: doorX - 4, y: doorY - 14, w: ENTRY_DOOR_W + 8, h: 14 + t },
     woodJoints: buildWoodJoints(rooms, record.seed)
   };
 }
 
+/** Parter z generatora: kształt wynika z bryły domu na mapie, układ z seeda lokacji. */
+function buildGeneratedFloor0(record, worldSeed, building) {
+  const searchedSet = new Set(record.searched || []);
+  const furnitureSet = record.seed % 3;
+  const theme = buildInteriorTheme(furnitureSet, record.seed);
+  return generateInteriorPlan(
+    getInteriorShape(building),
+    (n) => mulberry32(hashLocationSeed(`${record.locationId}:plan:${n}`, worldSeed)),
+    (plan) => {
+      const furniture = plan.furniture.map((f) =>
+        makeFurniture(f.id, f.roomId, f.kind, f.label, f.x, f.y, f.w, f.h, f.faceH, f.searchable, searchedSet, record.locationId, worldSeed, f.role, f.lootKey)
+      );
+      const floor = assembleFloor0(record, { ...plan, furniture }, { variantId: GENERATED_VARIANT_ID, variant: null, theme });
+      return validateInteriorReachability(floor, 4).ok ? floor : null;
+    }
+  );
+}
+
 /**
  * Walidator przechodniości wnętrza (BFS / flood fill na siatce `step` px z promieniem gracza `PLAYER_R = 1.5`).
- * Sprawdza, czy ze spawnu w Hallu można dojść do wszystkich 5 pokoi + Hallu oraz czy nie ma przecieku przez ściany.
+ * Sprawdza, czy od drzwi wejściowych da się dojść do każdego pokoju i przeszukiwalnego mebla oraz czy ściany są szczelne.
  */
 export function validateInteriorReachability(floor, step = 4) {
   if (!floor || !floor.colliders || !floor.rooms || !floor.spawn) {
@@ -662,6 +676,7 @@ export function validateInteriorReachability(floor, step = 4) {
   }
 
   const roomHits = new Map();
+  const unreached = new Set((floor.furniture || []).filter((f) => f.searchable));
   let leaked = false;
   let head = 0;
 
@@ -670,6 +685,12 @@ export function validateInteriorReachability(floor, step = 4) {
     const cy = queue[head++];
     const wx = cx * step;
     const wy = cy * step;
+
+    for (const f of unreached) {
+      const dx = wx - Math.max(f.x, Math.min(wx, f.x + f.w));
+      const dy = wy - Math.max(f.y, Math.min(wy, f.y + f.h));
+      if (dx * dx + dy * dy <= 100) unreached.delete(f);
+    }
 
     const inEntryThreshold = wx >= floor.door.x && wx <= floor.door.x + floor.door.w && wy >= floor.door.y && wy <= floor.h - 3;
     const outsideBounds =
@@ -715,7 +736,8 @@ export function validateInteriorReachability(floor, step = 4) {
   }
 
   return {
-    ok: !leaked && missingRooms.length === 0,
+    ok: !leaked && missingRooms.length === 0 && unreached.size === 0,
+    unreachedFurniture: [...unreached].map((f) => f.id),
     reachableRooms,
     missingRooms,
     leaked
@@ -723,7 +745,12 @@ export function validateInteriorReachability(floor, step = 4) {
 }
 
 /** Buduje parter (`floor: 0`) z gwarancją przechodniości BFS. */
-function buildFloor0(record, worldSeed) {
+function buildFloor0(record, worldSeed, building) {
+  if (record.variantId === GENERATED_VARIANT_ID) {
+    const generated = buildGeneratedFloor0(record, worldSeed, building);
+    if (generated) return generated;
+    return buildFloor0ForVariant(record, worldSeed, record.seed % INTERIOR_VARIANT_COUNT);
+  }
   const candidate = buildFloor0ForVariant(record, worldSeed, record.variantId);
   const check = validateInteriorReachability(candidate, 4);
   if (check.ok || record.variantId === 0) {
@@ -733,14 +760,14 @@ function buildFloor0(record, worldSeed) {
 }
 
 /** Buduje obiekt aktywnego wnętrza (struktura wielokondygnacyjna gotowa na -1/0/1/2). */
-function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TARGET_ANGLE) {
-  const floor0 = buildFloor0(record, worldSeed);
+function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TARGET_ANGLE, building = null) {
+  const floor0 = buildFloor0(record, worldSeed, building);
   return {
     buildingId,
     locationId: record.locationId,
     seed: record.seed,
     variantId: floor0.variantId,
-    label: 'DOM GŁÓWNY',
+    label: ((building && building.name) || 'Dom').toUpperCase(),
     angle,
     currentFloor: 0,
     floors: { 0: floor0 },
@@ -757,14 +784,14 @@ function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TAR
 }
 
 /** Przełącza stan lokacji w tryb `interior`, zapamiętuje pozycję powrotu oraz utrwala odwiedzony budynek. */
-export function enterInterior(locationState, buildingId, returnX, returnY, angle = INTERIOR_TARGET_ANGLE) {
+export function enterInterior(locationState, buildingId, returnX, returnY, angle = INTERIOR_TARGET_ANGLE, building = null) {
   const locationId = `interior:${buildingId}`;
   if (!locationState.visited[locationId]) {
     const seed = hashLocationSeed(locationId, locationState.worldSeed);
     locationState.visited[locationId] = {
       locationId,
       seed,
-      variantId: seed % INTERIOR_VARIANT_COUNT,
+      variantId: GENERATED_VARIANT_ID,
       searched: []
     };
   }
@@ -772,7 +799,7 @@ export function enterInterior(locationState, buildingId, returnX, returnY, angle
   const record = locationState.visited[locationId];
   locationState.returnPos = { x: returnX, y: returnY };
   locationState.locationId = locationId;
-  locationState.activeInterior = buildActiveInterior(record, buildingId, locationState.worldSeed, angle);
+  locationState.activeInterior = buildActiveInterior(record, buildingId, locationState.worldSeed, angle, building);
   locationState.mode = 'interior';
 
   return locationState.activeInterior;
@@ -1036,13 +1063,14 @@ function drawNorthBackWallAndPartitions(ctx, floor) {
     ctx.fillRect(r.x, innerY - 1, r.w, 1);
   }
 
-  // Pionowe przekroje ścian działowych na tylnej ścianie północnej (x = 116..120, x = 176..180)
-  ctx.fillStyle = PALETTE.wallCap;
-  ctx.fillRect(116, wallTopY, 4, backWallH);
-  ctx.fillRect(176, wallTopY, 4, backWallH);
-  ctx.fillStyle = PALETTE.wallCutLine;
-  ctx.fillRect(117, wallTopY, 2, backWallH);
-  ctx.fillRect(177, wallTopY, 2, backWallH);
+  // Pionowe przekroje ścian działowych na tylnej ścianie północnej
+  for (const wall of floor.walls) {
+    if (!wall.vertical || wall.y !== innerY) continue;
+    ctx.fillStyle = PALETTE.wallCap;
+    ctx.fillRect(wall.x, wallTopY, wall.w, backWallH);
+    ctx.fillStyle = PALETTE.wallCutLine;
+    ctx.fillRect(wall.x + 1, wallTopY, wall.w - 2, backWallH);
+  }
 
   // 2. Niskie 3D fronty wewnętrznych ścian działowych (4 px — zero zasłaniania pokoi!)
   for (let i = 0; i < rooms.length; i++) {
@@ -1369,6 +1397,104 @@ function drawWindowLightBeams(ctx, floor) {
     ctx.lineTo(win.x + 3 + Math.round(slant * 0.72), topY + Math.round((botY - topY) * 0.72));
     ctx.closePath();
     ctx.fill();
+  }
+}
+
+/**
+ * Stan mebla po przeszukaniu (W2.4): bryła przygasa, a szuflady, drzwi i wieka zostają otwarte i puste.
+ * Elementy wystają przed front mebla, żeby różnicę było widać z całego pokoju.
+ */
+function drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH) {
+  const inside = '#0f0c09';
+  const bottom = y + h;
+  ctx.fillStyle = 'rgba(16,14,11,0.30)';
+  ctx.fillRect(x, y, w, h);
+
+  // Wysunięta pusta szuflada
+  const drawer = (dx, dw, out) => {
+    ctx.fillStyle = '#5e4b36';
+    ctx.fillRect(dx, bottom - 2, dw, out + 2);
+    ctx.fillStyle = inside;
+    ctx.fillRect(dx + 1, bottom - 2, dw - 2, out);
+    ctx.fillStyle = '#a08057';
+    ctx.fillRect(dx, bottom + out, dw, 2);
+    ctx.fillStyle = '#d6bf85';
+    ctx.fillRect(dx + Math.floor(dw / 2) - 1, bottom + out, 2, 1);
+  };
+  // Pusta wnęka z drzwiami otwartymi na boki
+  const doors = (leaf, leafShade) => {
+    ctx.fillStyle = inside;
+    ctx.fillRect(x + 2, fy + 1, w - 4, faceH - 1);
+    ctx.fillStyle = leaf;
+    ctx.fillRect(x - 1, fy + 1, 2, faceH + 3);
+    ctx.fillRect(x + w - 1, fy + 1, 2, faceH + 3);
+    ctx.fillStyle = leafShade;
+    ctx.fillRect(x + 1, fy + 1, 1, faceH + 2);
+    ctx.fillRect(x + w - 2, fy + 1, 1, faceH + 2);
+  };
+
+  switch (kind) {
+    case 'wall_unit':
+    case 'cupboard':
+    case 'dresser':
+      drawer(x + 2, Math.floor(w * 0.42), 4);
+      drawer(x + w - 2 - Math.floor(w * 0.34), Math.floor(w * 0.34), 2);
+      break;
+    case 'nightstand':
+      drawer(x + 1, w - 2, 3);
+      break;
+    case 'desk':
+      drawer(x + w - 10, 10, 4);
+      break;
+    case 'wardrobe':
+    case 'sink':
+      doors('#7a6147', '#2b2118');
+      break;
+    case 'fridge':
+      doors('#d8d2bf', '#6e6a5f');
+      break;
+    case 'stove':
+      // Opuszczone drzwiczki piekarnika
+      ctx.fillStyle = inside;
+      ctx.fillRect(x + 2, fy + 2, w - 4, faceH - 2);
+      ctx.fillStyle = '#857d6b';
+      ctx.fillRect(x + 2, bottom, w - 4, 4);
+      ctx.fillStyle = '#c9bda2';
+      ctx.fillRect(x + 2, bottom + 3, w - 4, 1);
+      break;
+    case 'toy_chest':
+      // Wieko odchylone do tyłu, skrzynia pusta
+      ctx.fillStyle = inside;
+      ctx.fillRect(x + 2, y + 1, w - 4, h - faceH - 1);
+      ctx.fillStyle = '#9c684d';
+      ctx.fillRect(x, y - 3, w, 3);
+      ctx.fillStyle = '#6e4733';
+      ctx.fillRect(x, y - 1, w, 1);
+      break;
+    case 'sofa':
+      // Poducha zdjęta z siedziska i rzucona na podłogę
+      ctx.fillStyle = inside;
+      ctx.fillRect(x + 5, y + 5, 9, h - faceH - 6);
+      ctx.fillStyle = '#787d5d';
+      ctx.fillRect(x + 4, bottom + 1, 9, 5);
+      ctx.fillStyle = '#8a906c';
+      ctx.fillRect(x + 5, bottom + 1, 7, 2);
+      break;
+    case 'double_bed':
+    case 'child_bed':
+      // Ściągnięta narzuta: odsłonięty materac i zwinięty koc w nogach łóżka
+      ctx.fillStyle = '#b8ae95';
+      ctx.fillRect(x + 2, y + 12, w - 4, h - faceH - 16);
+      ctx.fillStyle = '#8f866f';
+      ctx.fillRect(x + 4, y + 15, w - 9, 1);
+      ctx.fillStyle = '#4f543f';
+      ctx.fillRect(x + 1, fy - 5, w - 2, 5);
+      ctx.fillStyle = '#7f8565';
+      ctx.fillRect(x + 2, fy - 5, w - 6, 2);
+      break;
+    default:
+      ctx.fillStyle = inside;
+      ctx.fillRect(x + 2, fy + 1, Math.max(4, w - 4), Math.max(2, faceH - 2));
   }
 }
 
@@ -2061,44 +2187,8 @@ function drawFurnitureItem(ctx, f, floor, isHighlighted) {
     }
   }
 
-  // Wyraźny, estetyczny stan po przeszukaniu (wysunięta szuflada / uchylone drzwiczki / odchylona narzuta/wieko)
-  if (f.searched) {
-    ctx.fillStyle = 'rgba(18,16,12,0.16)';
-    ctx.fillRect(x, y, w, h);
-
-    if (kind === 'wall_unit' || kind === 'cupboard' || kind === 'dresser' || kind === 'nightstand' || kind === 'desk') {
-      const dw = Math.min(10, Math.max(6, w - 6));
-      const dx = kind === 'desk' ? (x + w - 9) : (x + 3);
-      const dy = fy + Math.max(1, Math.min(2, faceH - 4));
-      ctx.fillStyle = '#18130e';
-      ctx.fillRect(dx, dy, dw, 2);
-      ctx.fillStyle = '#6e5b44';
-      ctx.fillRect(dx, dy + 2, dw, 2);
-      ctx.fillStyle = '#c9b27a';
-      ctx.fillRect(dx + Math.floor(dw / 2) - 1, dy + 2, 2, 1);
-    } else if (kind === 'wardrobe' || kind === 'fridge' || kind === 'sink' || kind === 'stove') {
-      const ox = x + Math.floor(w / 2) - 2;
-      ctx.fillStyle = '#181410';
-      ctx.fillRect(ox, fy + 1, 3, Math.max(3, faceH - 2));
-      ctx.fillStyle = '#52463a';
-      ctx.fillRect(ox + 3, fy + 1, 2, Math.max(3, faceH - 2));
-    } else if (kind === 'toy_chest') {
-      // Odchylone wieko skrzyni z ciemną szczeliną
-      ctx.fillStyle = '#1e1610';
-      ctx.fillRect(x + 2, fy - 1, w - 4, 2);
-      ctx.fillStyle = '#9c684d';
-      ctx.fillRect(x + 2, fy - 2, w - 4, 1);
-    } else if (kind === 'sofa' || kind === 'double_bed' || kind === 'child_bed') {
-      // Odchylony róg narzuty / naruszona poduszka
-      ctx.fillStyle = '#ded6c1';
-      ctx.fillRect(x + 4, y + 13, 6, 4);
-      ctx.fillStyle = 'rgba(26,22,16,0.34)';
-      ctx.fillRect(x + 4, y + 16, 6, 2);
-    } else {
-      ctx.fillStyle = '#241f18';
-      ctx.fillRect(x + 2, fy + 1, Math.max(4, w - 4), 1);
-    }
-  }
+  // Wyraźny, estetyczny stan po przeszukaniu (szuflady, drzwi i wieka zostają otwarte)
+  if (f.searched) drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH);
 
   // Dyskretne podświetlenie aktywnego nieprzeszukany mebla w zasięgu interakcji (ciepła paleta #d4c39a)
   if (isHighlighted && !f.searched) {
@@ -2120,7 +2210,7 @@ function drawFurnitureItem(ctx, f, floor, isHighlighted) {
  */
 function drawActiveRoomLighting(ctx, floor, family) {
   const lead = family && family[0];
-  const activeRoomId = lead ? getActiveRoomId(floor, lead.x, lead.y) : 'hall';
+  const activeRoomId = lead ? getActiveRoomId(floor, lead.x, lead.y) : floor.rooms[0].id;
 
   if (!floor.roomLight) floor.roomLight = {};
   const wallTopY = floor.innerY - floor.backWallH;
@@ -2164,32 +2254,12 @@ function drawWallCapsAndEntry(ctx, floor) {
 
   // Niskie cokoły przekroju ścian działowych (4 px z ostrą ciemną linią cięcia #2a2520 na górze)
   ctx.fillStyle = PALETTE.wallCap;
-  // Lewa działowa (x = 116..120)
-  ctx.fillRect(116, 4,   4, 62);
-  ctx.fillRect(116, 86,  4, 46);
-  ctx.fillRect(116, 152, 4, 32);
-  // Prawa działowa (x = 176..180)
-  ctx.fillRect(176, 4,   4, 62);
-  ctx.fillRect(176, 86,  4, 46);
-  ctx.fillRect(176, 152, 4, 32);
-  // Poziome działowe
-  ctx.fillRect(4,   94, 112, 4);
-  ctx.fillRect(180, 94, 112, 4);
-  ctx.fillRect(120, 54, 18,  4);
-  ctx.fillRect(158, 54, 18,  4);
-
-  // Ostra ciemna linia cięcia przekroju (#2a2520) na górze murów działowych
+  for (const s of floor.wallSegments) ctx.fillRect(s.x, s.y, s.w, s.h);
   ctx.fillStyle = PALETTE.wallCutLine;
-  ctx.fillRect(117, 4,   2, 62);
-  ctx.fillRect(117, 86,  2, 46);
-  ctx.fillRect(117, 152, 2, 32);
-  ctx.fillRect(177, 4,   2, 62);
-  ctx.fillRect(177, 86,  2, 46);
-  ctx.fillRect(177, 152, 2, 32);
-  ctx.fillRect(4,   95, 112, 2);
-  ctx.fillRect(180, 95, 112, 2);
-  ctx.fillRect(120, 55, 18,  2);
-  ctx.fillRect(158, 55, 18,  2);
+  for (const s of floor.wallSegments) {
+    if (s.vertical) ctx.fillRect(s.x + 1, s.y, s.w - 2, s.h);
+    else ctx.fillRect(s.x, s.y + 1, s.w, s.h - 2);
+  }
 
   // Subtelny highlight na zewnętrznych krawędziach murów
   ctx.fillStyle = PALETTE.wallCapHi;
@@ -2197,19 +2267,17 @@ function drawWallCapsAndEntry(ctx, floor) {
   ctx.fillRect(1, northCapY + 1, 1, h - northCapY - 2);
   ctx.fillRect(w - t + 1, northCapY + 1, 1, h - northCapY - 2);
 
-  // Futryny drzwi wewnętrznych D1..D4 i D5
+  // Futryny drzwi wewnętrznych
   ctx.fillStyle = PALETTE.doorFrame;
-  const vDoors = [
-    [116, 66, 20], [116, 132, 20],
-    [176, 66, 20], [176, 132, 20]
-  ];
-  for (let i = 0; i < vDoors.length; i++) {
-    const [dx, dy, dh] = vDoors[i];
-    ctx.fillRect(dx, dy - 1, 4, 2);
-    ctx.fillRect(dx, dy + dh - 1, 4, 2);
+  for (const d of floor.doors) {
+    if (d.orientation === 'vertical') {
+      ctx.fillRect(d.x, d.y - 1, d.w, 2);
+      ctx.fillRect(d.x, d.y + d.h - 1, d.w, 2);
+    } else {
+      ctx.fillRect(d.x - 1, d.y, 2, d.h);
+      ctx.fillRect(d.x + d.w - 1, d.y, 2, d.h);
+    }
   }
-  ctx.fillRect(137, 54, 2, 4);
-  ctx.fillRect(157, 54, 2, 4);
 
   // Południowa ścianka frontowa zewnętrzna (6 px)
   const faceY = h;
@@ -2223,8 +2291,8 @@ function drawWallCapsAndEntry(ctx, floor) {
   ctx.fillRect(0, faceY + southWallFaceH - 1, door.x, 1);
   ctx.fillRect(southRightX, faceY + southWallFaceH - 1, southRightW, 1);
 
-  // Dwa okna na południowej elewacji
-  const southWinXs = [44, w - 66];
+  // Okna na południowej elewacji
+  const southWinXs = floor.southWindows;
   for (let i = 0; i < southWinXs.length; i++) {
     const wx = southWinXs[i];
     ctx.fillStyle = PALETTE.windowFrame;

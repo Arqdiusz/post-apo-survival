@@ -1,0 +1,305 @@
+#!/usr/bin/env node
+// tests/playthrough.mjs — pełne przejście gry w prawdziwym Chrome sterowanym przez Playwright.
+// Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
+//
+//   node tests/playthrough.mjs                    wszystkie scenariusze
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, home, searched, dream, phone)
+//   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
+//
+// Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
+import { createLocationState, enterInterior, getActiveFloor, getInteriorInteractionTrigger } from '../js/interiors.js';
+import { createRanchProps } from '../js/ranchProps.js';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SAVE = 'post_apo_road_trip_save_v1';
+const CHECKPOINT = 'post_apo_road_trip_checkpoint_v1';
+const RANCH_ORIGIN = [160, 90];
+const HOUSE = 'ranch_main_house';
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+
+const server = http.createServer((req, res) => {
+  const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const ORIGIN = `http://127.0.0.1:${server.address().port}`;
+
+async function openGame(browser, contextOptions) {
+  const context = await browser.newContext(contextOptions);
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.problems = [];
+  page.on('pageerror', (e) => page.problems.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/favicon/.test(m.location().url)) page.problems.push(m.text());
+  });
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url()) && !r.url().startsWith(ORIGIN)) page.problems.push(`Zewnętrzne żądanie: ${r.url()}`);
+  });
+  await page.goto(`${ORIGIN}/index.html`);
+  await page.waitForFunction((k) => localStorage.getItem(k), SAVE);
+  return page;
+}
+
+const stored = (page, key = SAVE) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+
+/** Zapisuje grę przyciskiem z menu i zwraca stan. */
+async function saved(page) {
+  await page.evaluate(() => document.querySelector('#menu-save-btn').click());
+  return stored(page);
+}
+const father = (state) => state.family.find((m) => m.role === 'father');
+
+/** Podstawia zmieniony zapis i ładuje grę od nowa (gra nie nadpisze go przy zamykaniu strony). */
+async function loadModified(page, change, checkpoint = null) {
+  const state = await saved(page);
+  change(state);
+  await page.evaluate(([save, cp, a, b]) => {
+    Storage.prototype.setItem = () => {};
+    localStorage[a] = save;
+    if (cp) localStorage[b] = cp;
+  }, [JSON.stringify(state), checkpoint && JSON.stringify(checkpoint), SAVE, CHECKPOINT]);
+  await page.reload();
+  await page.waitForTimeout(900);
+}
+function placeFamily(state, x, y) {
+  state.family.forEach((m, i) => Object.assign(m, { x: x + (i ? i * 2 : 0), y }));
+}
+
+async function shot(page, name) {
+  if (!process.env.SHOTS) return;
+  fs.mkdirSync(process.env.SHOTS, { recursive: true });
+  await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) });
+}
+
+/** Wykonuje ruch i sprawdza, że Ojciec przesunął się w oczekiwaną stronę. */
+async function expectMove(page, label, act, dirX, dirY) {
+  const a = father(await saved(page));
+  await act();
+  const b = father(await saved(page));
+  const along = (b.x - a.x) * dirX + (b.y - a.y) * dirY;
+  assert.ok(along > 8, `${label}: ruch ${(b.x - a.x).toFixed(1)}, ${(b.y - a.y).toFixed(1)}`);
+}
+async function holdKey(page, key, ms = 700) {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(key);
+}
+async function canvasPoint(page, dx, dy) {
+  const box = await page.locator('canvas').first().boundingBox();
+  return [box.x + box.width / 2 + dx, box.y + box.height / 2 + dy];
+}
+const promptText = (page) => page.locator('#entry-prompt').textContent();
+
+/** Miejsce na zewnątrz, z którego działa wejście do domu na ranczu. */
+function houseEntrance() {
+  const buildings = createRanchBuildings(...RANCH_ORIGIN, Math.atan2(-0.27, 1));
+  const house = buildings.find((b) => b.id === HOUSE);
+  const spots = [];
+  for (let y = house.y - 40; y < house.y + 60; y++) {
+    for (let x = house.x - 40; x < house.x + 40; x++) {
+      if (getActiveEntryTrigger([house], x, y)) spots.push([x, y]);
+    }
+  }
+  return [0, 1].map((i) => spots.reduce((sum, s) => sum + s[i], 0) / spots.length);
+}
+
+/** Miejsce w domu, z którego można przeszukać mebel. */
+function furnitureSpot(worldSeed) {
+  const loc = createLocationState(worldSeed);
+  const house = createRanchBuildings(...RANCH_ORIGIN, Math.atan2(-0.27, 1)).find((b) => b.id === HOUSE);
+  enterInterior(loc, HOUSE, 0, 0, 0, house);
+  const floor = getActiveFloor(loc.activeInterior);
+  for (const f of floor.furniture.filter((item) => item.searchable)) {
+    const x = f.x + f.w / 2;
+    const y = f.y + f.h + 9;
+    if (getInteriorInteractionTrigger(loc.activeInterior, x, y)?.furniture === f) return [x, y];
+  }
+  throw new Error('Brak mebla do przeszukania');
+}
+
+const scenarios = {
+  async desktop(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    // Otwarta szosa na południe od rancza: brak przeszkód w każdą stronę
+    await loadModified(page, (s) => placeFamily(s, 340 + 0.4 * 270, 270));
+    await expectMove(page, 'S', () => holdKey(page, 's'), 0, 1);
+    await expectMove(page, 'W', () => holdKey(page, 'w'), 0, -1);
+    await expectMove(page, 'D', () => holdKey(page, 'd', 500), 1, 0);
+    await expectMove(page, 'A', () => holdKey(page, 'a', 500), -1, 0);
+    await expectMove(page, 'Klik w teren', async () => {
+      await page.mouse.click(...(await canvasPoint(page, 40, 90)));
+      await page.waitForTimeout(1500);
+    }, 0, 1);
+    await shot(page, 'desktop');
+    return page;
+  },
+
+  async home(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    await loadModified(page, (s) => {
+      placeFamily(s, ...houseEntrance());
+      Object.assign(s.inventory, { food: 5, water: 5, wood: 5 });
+    });
+    assert.match(await promptText(page), /Wejdź do domu/);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(1200);
+    assert.equal((await saved(page)).mode, 'interior', 'Klawisz E powinien wprowadzić do domu');
+
+    await loadModified(page, (s) => placeFamily(s, ...furnitureSpot(s.worldSeed)));
+    await shot(page, 'mebel-przed');
+    assert.match(await promptText(page), /Przeszukaj/);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(400);
+    const searched = (s) => s.location.visited[`interior:${HOUSE}`].searched;
+    assert.equal(searched(await saved(page)).length, 1);
+    await shot(page, 'mebel-po');
+
+    const before = await saved(page);
+    await page.click('#camp-panel-btn');
+    await page.locator('.cp-tab', { hasText: 'Postój' }).click();
+    await page.locator('button', { hasText: 'Nocleg i zapis' }).click();
+    await page.waitForTimeout(3000);
+    const after = await saved(page);
+    assert.ok(after.weather.gameHours - before.weather.gameHours >= 6, 'Nocleg trwa 6 h');
+    assert.equal(after.inventory.wood, before.inventory.wood - 1);
+    assert.ok((await stored(page, CHECKPOINT)).weather.gameHours > before.weather.gameHours, 'Nocleg tworzy punkt powrotu');
+
+    await page.reload();
+    await page.waitForTimeout(900);
+    const reloaded = await saved(page);
+    assert.equal(reloaded.mode, 'interior');
+    assert.deepEqual(searched(reloaded), searched(after), 'Przeszukany mebel przetrwał F5');
+    return page;
+  },
+
+  async searched(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    // Stos najdalej na południe stoi z dala od innych obiektów
+    const pile = createRanchProps(...RANCH_ORIGIN).filter((p) => p.searchableWood).sort((a, b) => b.y - a.y)[0];
+    await loadModified(page, (s) => placeFamily(s, pile.x - 17, pile.y));
+    await shot(page, 'drewno-przed');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(400);
+    assert.ok((await saved(page)).exteriorSearch.searchedIds.includes(pile.id), 'Drewno zebrane klawiszem E');
+    await page.reload();
+    await page.waitForTimeout(900);
+    assert.ok((await saved(page)).exteriorSearch.searchedIds.includes(pile.id), 'Zebrane drewno przetrwało F5');
+    await shot(page, 'drewno-po');
+    await holdKey(page, 'd', 900);
+    const end = father(await saved(page));
+    // Prosto przez środek: obejście stosu przesunęłoby Ojca w pionie
+    assert.ok(end.x > pile.x + 6 && Math.abs(end.y - pile.y) < 4, `Ślad po drewnie blokuje: dx ${(end.x - pile.x).toFixed(1)}, dy ${(end.y - pile.y).toFixed(1)}`);
+    return page;
+  },
+
+  async dream(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    const first = await saved(page);
+    const checkpoint = structuredClone(first);
+    checkpoint.mode = 'interior';
+    checkpoint.location.activeBuildingId = HOUSE;
+    checkpoint.location.returnPos = { x: 560, y: 240 };
+    checkpoint.weather.gameHours = 30;
+    await loadModified(page, (s) => {
+      s.weather.gameHours = 50;
+      Object.assign(s.survivalState.members.child, { health: 0.0001, water: 0 });
+    }, checkpoint);
+    await page.waitForTimeout(7000);
+    const woke = await saved(page);
+    assert.equal(woke.mode, 'interior', 'Zły sen cofa do ostatniego noclegu');
+    assert.ok(woke.weather.gameHours < 40);
+    assert.ok(woke.survivalState.members.child.health > 0);
+    assert.equal(woke.worldSeed, first.worldSeed);
+
+    await page.click('#menu-btn');
+    await page.click('#reset-save-btn');
+    await page.click('#reset-save-btn');
+    await page.waitForTimeout(1500);
+    assert.notEqual((await saved(page)).worldSeed, first.worldSeed, 'Nowa gra losuje nową mapę');
+    return page;
+  },
+
+  async phone(browser) {
+    const page = await openGame(browser, devices['Pixel 7']);
+    await loadModified(page, (s) => placeFamily(s, 340 + 0.4 * 270, 270));
+    await expectMove(page, 'Dotknięcie terenu', async () => {
+      await page.touchscreen.tap(...(await canvasPoint(page, 10, 60)));
+      await page.waitForTimeout(1500);
+    }, 0, 1);
+    await shot(page, 'telefon-dotyk');
+
+    // Cały dom mieści się w szerokości telefonu
+    await loadModified(page, (state) => {
+      state.mode = 'interior';
+      state.location.activeBuildingId = HOUSE;
+      state.location.returnPos = { x: houseEntrance()[0], y: houseEntrance()[1] };
+      placeFamily(state, 148, 165);
+    });
+    assert.equal((await saved(page)).mode, 'interior');
+    await shot(page, 'telefon-dom');
+    await loadModified(page, (state) => {
+      state.mode = 'exterior';
+      placeFamily(state, 340 + 0.4 * 270, 270);
+    });
+
+    await page.tap('#mobile-camp-btn');
+    await page.locator('.cp-tab', { hasText: 'Postój' }).tap();
+    await shot(page, 'telefon-postoj');
+    await page.keyboard.press('Escape');
+
+    await page.tap('#menu-btn');
+    if (!(await page.locator('#joystick-base').isVisible())) await page.tap('#mobile-mode-btn');
+    await page.tap('#menu-resume-btn');
+    const box = await page.locator('#joystick-base').boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    await expectMove(page, 'Joystick w górę', async () => {
+      await touch('touchStart', [{ x, y }]);
+      await touch('touchMove', [{ x, y: y - 35 }]);
+      await page.waitForTimeout(900);
+      await touch('touchEnd', []);
+    }, 0, -1);
+    await shot(page, 'telefon-pad');
+    return page;
+  }
+};
+
+const wanted = process.argv.slice(2);
+const unknown = wanted.filter((n) => !scenarios[n]);
+if (unknown.length) throw new Error(`Nieznany scenariusz: ${unknown.join(', ')}. Dostępne: ${Object.keys(scenarios).join(', ')}`);
+
+const browser = await chromium.launch();
+let failed = 0;
+for (const name of wanted.length ? wanted : Object.keys(scenarios)) {
+  const t0 = Date.now();
+  try {
+    const page = await scenarios[name](browser);
+    assert.deepEqual(page.problems, [], 'Błędy w konsoli lub żądania na zewnątrz');
+    await page.context().close();
+    console.log(`  OK    ${name} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  } catch (e) {
+    failed++;
+    console.log(`  FAIL  ${name}: ${e.message}`);
+  }
+}
+await browser.close();
+server.close();
+process.exit(failed ? 1 : 0);

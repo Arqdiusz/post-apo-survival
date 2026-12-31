@@ -333,7 +333,7 @@ export function createInteractionController(ctx) {
       entryState.baseCamCenterY = baseCam.camY + H / 2;
       entryState.targetBuilding = house;
       entryState.transition = 'entering';
-      const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, INTERIOR_TARGET_ANGLE);
+      const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, INTERIOR_TARGET_ANGLE, house);
       placeFamilyAt(interior.spawn.x, interior.spawn.y, 'up', resolveActivePos, [[-7, 5], [7, 5]]);
     } else if (trigger.action === 'exit') {
       if (locationState.returnPos) {

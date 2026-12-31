@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.6` (gałąź `main`).
+- **Aktualna wersja gry:** `v0.5.9`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -44,7 +44,10 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/ui.js` | 1483 | **Gameplay** | Ikony SVG zasobów na HUD, responsywny panel `Plecak [Tab]` (4 zakładki: Rodzina / Postój / Zasoby / Kronika), wybór odbiorcy jedzenia/leków, sekcja `Światło (Ojciec)` | `renderResourceHudHTML`, `createCampPanelUI` |
 | `js/dialogue.js` | 545 | **Gameplay** | Dymki dialogowe *Robin Hood* (stos LIFO `4/4..1/4`, ręczne `[×]`, `visibleRect` bez ucinania na mobile) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle`, `renderDialogue` |
 | `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |
-| `js/save.js` | 388 | **Gameplay** | Serializacja, walidacja i autozapis w `localStorage` (`post_apo_road_trip_save_v1`) z zachowaniem kompatybilności wstecznej | `serializeGameState`, `saveGame`, `loadGame`, `clearSave` |
+| `js/searchedLook.js` | ~150 | **World** | Wygląd obiektów i budynków po przeszukaniu oraz oznaczanie koliderów drewna (`clearedBy`), które znikają po zebraniu | `drawSearchedProp`, `drawSearchedBuilding`, `getPropCollider` |
+| `js/interiorPlan.js` | ~560 | **World** | Generator układu pomieszczeń: podział na pokoje, role, drzwi, okna, meble. Czyste dane bez Canvas | `generateInteriorPlan`, `getInteriorShape`, `cutWallsByDoors` |
+| `js/badDream.js` | ~80 | **Gameplay** | „Zły sen”: przebieg sekwencji (odbarwienie → błysk → pobudka) i jej obraz. Skutki w `familyNeeds.js`, cofnięcie świata w `game.js` | `startBadDream`, `updateBadDream`, `renderBadDream` |
+| `js/save.js` | ~440 | **Gameplay** | Serializacja, walidacja i autozapis w `localStorage` (`post_apo_road_trip_save_v1`), ostatni bezpieczny odpoczynek (`post_apo_road_trip_checkpoint_v1`) i seed nowej gry z zachowaniem kompatybilności wstecznej | `serializeGameState`, `saveGame`, `loadGame`, `clearSave` |
 
 ---
 
@@ -64,8 +67,12 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 4. **`locationState`** (`js/interiors.js`):
    - `{ mode: 'exterior'|'interior', worldSeed, locationId, activeInterior, returnPos, visited }`.
    - Każdy budynek (ranczo lub przydrożny POI) ma unikalne `building.id` → `locationId = "interior:" + building.id`.
+   - Układ domu zapisuje się tylko jako `visited[id].variantId`: `0–5` to dawne stałe układy (stare zapisy), `6` (`GENERATED_VARIANT_ID`) to generator. Plan odtwarza się z seeda lokacji i bryły budynku, więc **zmiana reguł w `interiorPlan.js` lub `createHouseShape` zmienia odwiedzone już domy w istniejących zapisach**. Przy takiej zmianie dodaj nowy numer układu.
 5. **`wildlifeState`** (`js/wildlife.js`):
    - Jelenie są przechowywane pod kluczem **`wildlifeState.deers`** (nie `deer`).
+6. **Seed świata** — `WORLD_CONFIG.seed` ustawia tylko `setActiveWorldSeed()` / `activateNewWorld()` raz, na starcie `js/game.js`, przed budową świata. Seed `post-apo-road-trip` musi dawać dokładnie dawną mapę (stare zapisy).
+7. **Wczytywanie terenu** — `ChunkManager.prefetchAround()` liczy teren za kadrem porcjami wierszy (`fillTerrainPixels(..., rowStart, rowEnd)`). W pętlach pikselowych nie używaj `Math.hypot` (jest wielokrotnie wolniejszy od `Math.sqrt`).
+8. **CSS** — `css/tailwind.css` jest generowany; komenda w `README.md`. Bez skryptów z CDN.
 
 ---
 
@@ -73,7 +80,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 
 - **Rozdzielczość logiczna `960×540`**, ostre skalowanie `nearest-neighbor` (1:1), kąt kamery na zewnątrz `~80°`, mikro-skala postaci.
 - **Zunifikowany świat bez szwów:** chunk `(0,0)` i wszystkie pozostałe chunki muszą korzystać z tego samego generatora w `js/world.js`.
-- **Determinizm:** wyłącznie `mulberry32` / funkcje haszujące — **zero `Math.random()`** w logice świata, pogody, lootu i potrzeb.
+- **Determinizm:** wyłącznie `mulberry32` / funkcje haszujące — **zero `Math.random()`** w logice świata, pogody, lootu i potrzeb. Jedyny wyjątek od determinizmu to wylosowanie seeda nowej gry (`createNewWorldSeed`).
 - **Wnętrza w Stylu B:** kąt `-3.5°`, wysoka ściana północna `22 px` nad podłogą, niskie cokoły działowe `4 px`, aktywny pokój z półmrokiem sąsiednich.
 - **Kanon świata:** brak zombie, mutantów, frakcji, stałej bazy, grindu, respawnu zasobów i 18 pasków HP; rozregulowany klimat bez klasycznych pór roku.
 - **Sterowanie wieloplatformowe:** nigdy nie psuj równoczesnego działania WASD + click-to-move (PC) oraz trybu `Dotyk / Pad` w układzie `65%/35%` (Mobile Portrait).
@@ -93,7 +100,7 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 4. **Obowiązkowa checklista przed każdym `commit + push`:**
    - [ ] Sprawdzenie składni `node --check js/*.js` (oraz modułu w `index.html`).
    - [ ] Odpalenie `node tests/smoke.mjs` (od Etapu 2).
-   - [ ] Przy zmianach UI — weryfikacja w przeglądarce dla **Desktop (`1280×720`)** i **Mobile Portrait (`390×844`)**.
+   - [ ] Przy zmianach wyglądu lub sterowania — jeden pasujący scenariusz `node tests/playthrough.mjs <nazwa>` (zasady w `AGENTS.md`).
    - [ ] Aktualizacja `GAME_VERSION` (jeśli zmienia się build gry), `TASKS.md` i `PROJECT_BRIEF.md`.
    - [ ] Krótki, zrozumiały raport końcowy (co zmieniono, jak sprawdzić, co dalej).
 
@@ -124,4 +131,4 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 | **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | **Ukończony** |
 | **Etap 4** | Rozbicie `index.html` (cz. 2): wydzielenie `js/game.js` (75 linii w `index.html`) + podgląd Desktop/Mobile | **Ukończony** |
 
-**Aktualny kolejny priorytet:** przebudowa świata wg `docs/WORLD_V2_ROADMAP.md` (etapy `W2.0 → W2.5`), a następnie Milestone 5 (`v0.6.0`: spotkania turowe wg `docs/ENCOUNTERS_TURN_SPEC.md` + mechanika „Złego snu”).
+**Aktualny kolejny priorytet:** przebudowa świata wg `docs/WORLD_V2_ROADMAP.md` (etapy `W2.0 → W2.5`), a następnie Milestone 5 (`v0.6.0`: spotkania turowe wg `docs/ENCOUNTERS_TURN_SPEC.md`).

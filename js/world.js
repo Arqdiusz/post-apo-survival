@@ -4,6 +4,7 @@
 // organiczne pola i miedze dopasowane do osi szosy, klastry leśne (js/trees.js + js/engine.js)
 // oraz LRU cache rekordów chunków z pełną kompatybilnością wsteczną.
 
+import { getPropCollider } from './searchedLook.js';
 import {
   TREE_MIN_RADIUS,
   TREE_MAX_RADIUS,
@@ -48,14 +49,44 @@ const WATER_BANK_PALETTE = Object.freeze([
   [64, 72, 46],
 ]);
 
-export const WORLD_CONFIG = Object.freeze({
+export const DEFAULT_WORLD_SEED = 'post-apo-road-trip';
+
+// Aktywna konfiguracja świata. Seed zmienia wyłącznie setActiveWorldSeed() (żywe wiązanie ES6).
+export let WORLD_CONFIG = Object.freeze({
   viewW: 960,
   viewH: 540,
   chunkW: 960,
   chunkH: 540,
-  seed: 'post-apo-road-trip',
-  cacheLimit: 10,
+  seed: DEFAULT_WORLD_SEED,
+  cacheLimit: 16,
+  // Wyprzedzające przygotowanie terenu: zasięg (px) poza kadrem i budżet czasu na klatkę (ms)
+  prefetchMargin: 300,
+  prefetchBudgetMs: 4,
+  prefetchRows: 6,
 });
+
+// Ile chunków szosy (~95 s marszu) od rancza sprawdzamy przy wyborze nowej mapy
+const START_SHELTER_CHUNKS = 5;
+
+const ZERO_ROAD_PHASES = Object.freeze({ s1: 0, s2: 0, n1: 0, n2: 0, n3: 0, e1: 0, e2: 0, w1: 0, w2: 0 });
+let roadPhases = ZERO_ROAD_PHASES;
+
+/**
+ * Ustawia seed bieżącej rozgrywki. Wywołaj raz, przed zbudowaniem świata.
+ * Domyślny seed zachowuje dawny przebieg dróg, dzięki czemu stare zapisy trafiają na tę samą mapę.
+ */
+export function setActiveWorldSeed(seed) {
+  WORLD_CONFIG = Object.freeze({ ...WORLD_CONFIG, seed });
+  if (seed === DEFAULT_WORLD_SEED) {
+    roadPhases = ZERO_ROAD_PHASES;
+    return;
+  }
+  const phases = {};
+  Object.keys(ZERO_ROAD_PHASES).forEach((key, i) => {
+    phases[key] = rand2D(seed, i, 0, 0x70ad) * Math.PI * 2;
+  });
+  roadPhases = Object.freeze(phases);
+}
 
 // Parametry głównej szosy, drogi gruntowej rancza i infrastruktury
 export const ROAD_CONFIG = Object.freeze({
@@ -369,7 +400,7 @@ export function getGlobalMainRoadX(worldY) {
     const s = worldY - ranchEndY;
     const base = ranchRoadX0 + ranchSlope * ranchEndY + ranchSlope * s;
     const w = smoothstep01(s / blendLen);
-    const meander = 88 * Math.sin(s / 960) + 34 * Math.sin(s / 380);
+    const meander = 88 * Math.sin(s / 960 + roadPhases.s1) + 34 * Math.sin(s / 380 + roadPhases.s2);
     return base + w * meander;
   }
 
@@ -377,7 +408,7 @@ export function getGlobalMainRoadX(worldY) {
   const s = ranchStartY - worldY;
   const base = ranchRoadX0 - ranchSlope * s;
   const w = smoothstep01(s / blendLen);
-  const meander = -84 * Math.sin(s / 910) - 32 * Math.sin(s / 365) + 22 * Math.sin(s / 620);
+  const meander = -84 * Math.sin(s / 910 + roadPhases.n1) - 32 * Math.sin(s / 365 + roadPhases.n2) + 22 * Math.sin(s / 620 + roadPhases.n3);
   return base + w * meander;
 }
 
@@ -393,8 +424,8 @@ export function getGlobalMainRoadSlope(worldY) {
     const t = s / blendLen;
     const w = smoothstep01(t);
     const dw = smoothstep01Deriv(t) / blendLen;
-    const m = 88 * Math.sin(s / 960) + 34 * Math.sin(s / 380);
-    const dm = (88 / 960) * Math.cos(s / 960) + (34 / 380) * Math.cos(s / 380);
+    const m = 88 * Math.sin(s / 960 + roadPhases.s1) + 34 * Math.sin(s / 380 + roadPhases.s2);
+    const dm = (88 / 960) * Math.cos(s / 960 + roadPhases.s1) + (34 / 380) * Math.cos(s / 380 + roadPhases.s2);
     return ranchSlope + dw * m + w * dm;
   }
 
@@ -402,8 +433,8 @@ export function getGlobalMainRoadSlope(worldY) {
   const t = s / blendLen;
   const w = smoothstep01(t);
   const dw = smoothstep01Deriv(t) / blendLen;
-  const m = -84 * Math.sin(s / 910) - 32 * Math.sin(s / 365) + 22 * Math.sin(s / 620);
-  const dm = (-84 / 910) * Math.cos(s / 910) - (32 / 365) * Math.cos(s / 365) + (22 / 620) * Math.cos(s / 620);
+  const m = -84 * Math.sin(s / 910 + roadPhases.n1) - 32 * Math.sin(s / 365 + roadPhases.n2) + 22 * Math.sin(s / 620 + roadPhases.n3);
+  const dm = (-84 / 910) * Math.cos(s / 910 + roadPhases.n1) - (32 / 365) * Math.cos(s / 365 + roadPhases.n2) + (22 / 620) * Math.cos(s / 620 + roadPhases.n3);
   return ranchSlope - (dw * m + w * dm);
 }
 
@@ -430,14 +461,14 @@ export function getRanchDirtRoadY(worldX) {
     const s = worldX - ranchDirtEndX;
     const base = ranchDirtY0 + (ranchDirtEndX - ranchDirtX0) * ranchDirtSlope + s * ranchDirtSlope;
     const w = smoothstep01(s / ranchDirtBlendLen);
-    const meander = 58 * Math.sin(s / 780) + 22 * Math.sin(s / 310);
+    const meander = 58 * Math.sin(s / 780 + roadPhases.e1) + 22 * Math.sin(s / 310 + roadPhases.e2);
     return base + w * meander;
   }
 
   const s = ranchDirtStartX - worldX;
   const base = ranchDirtY0 + (ranchDirtStartX - ranchDirtX0) * ranchDirtSlope - s * ranchDirtSlope;
   const w = smoothstep01(s / ranchDirtBlendLen);
-  const meander = -54 * Math.sin(s / 740) + 24 * Math.sin(s / 330);
+  const meander = -54 * Math.sin(s / 740 + roadPhases.w1) + 24 * Math.sin(s / 330 + roadPhases.w2);
   return base + w * meander;
 }
 
@@ -453,8 +484,8 @@ export function getRanchDirtRoadSlope(worldX) {
     const t = s / ranchDirtBlendLen;
     const w = smoothstep01(t);
     const dw = smoothstep01Deriv(t) / ranchDirtBlendLen;
-    const m = 58 * Math.sin(s / 780) + 22 * Math.sin(s / 310);
-    const dm = (58 / 780) * Math.cos(s / 780) + (22 / 310) * Math.cos(s / 310);
+    const m = 58 * Math.sin(s / 780 + roadPhases.e1) + 22 * Math.sin(s / 310 + roadPhases.e2);
+    const dm = (58 / 780) * Math.cos(s / 780 + roadPhases.e1) + (22 / 310) * Math.cos(s / 310 + roadPhases.e2);
     return ranchDirtSlope + dw * m + w * dm;
   }
 
@@ -462,8 +493,8 @@ export function getRanchDirtRoadSlope(worldX) {
   const t = s / ranchDirtBlendLen;
   const w = smoothstep01(t);
   const dw = smoothstep01Deriv(t) / ranchDirtBlendLen;
-  const m = -54 * Math.sin(s / 740) + 24 * Math.sin(s / 330);
-  const dm = (-54 / 740) * Math.cos(s / 740) + (24 / 330) * Math.cos(s / 330);
+  const m = -54 * Math.sin(s / 740 + roadPhases.w1) + 24 * Math.sin(s / 330 + roadPhases.w2);
+  const dm = (-54 / 740) * Math.cos(s / 740 + roadPhases.w1) + (24 / 330) * Math.cos(s / 330 + roadPhases.w2);
   return ranchDirtSlope - (dw * m + w * dm);
 }
 
@@ -1329,6 +1360,52 @@ function generateChunkPoiProps(cx, cy, x0, y0, x1, y1, sideRoads, buildings, see
   return { props, pads };
 }
 
+function buildCausalPois(cx, cy, config, sideRoads) {
+  const { chunkW, chunkH, seed } = config;
+  return generateChunkCausalPois({
+    cx,
+    cy,
+    x0: cx * chunkW,
+    y0: cy * chunkH,
+    x1: (cx + 1) * chunkW,
+    y1: (cy + 1) * chunkH,
+    seedU32: seedToUint32(seed),
+    sideRoads,
+    getGlobalMainRoadX,
+    getGlobalMainRoadSlope,
+    getRanchDirtRoadY,
+    distToSideRoads
+  });
+}
+
+/** Czy idąc szosą w stronę `dir` (-1 północ, 1 południe) rodzina trafi na dom w zasięgu `START_SHELTER_CHUNKS`. */
+function hasRoadShelter(dir) {
+  const { chunkW, chunkH, seed } = WORLD_CONFIG;
+  for (let i = 1; i <= START_SHELTER_CHUNKS; i++) {
+    const cy = dir * i;
+    const y0 = cy * chunkH;
+    const cxTop = Math.floor(getGlobalMainRoadX(y0) / chunkW);
+    const cxBottom = Math.floor(getGlobalMainRoadX(y0 + chunkH) / chunkW);
+    for (let cx = Math.min(cxTop, cxBottom); cx <= Math.max(cxTop, cxBottom); cx++) {
+      const sideRoads = getSideRoadsInBounds(seed, cx * chunkW, y0, (cx + 1) * chunkW, y0 + chunkH, 32);
+      if (buildCausalPois(cx, cy, WORLD_CONFIG, sideRoads).buildings.some((b) => b.entryZone)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Ustawia świat nowej gry: losuje seedy, aż schronienie będzie w rozsądnym zasięgu w obie strony szosy.
+ * Bez tego część map zaczyna się kilkoma minutami drogi bez żadnego dachu.
+ */
+export function activateNewWorld(createSeed, maxAttempts = 24) {
+  for (let i = 0; i < maxAttempts; i++) {
+    setActiveWorldSeed(createSeed());
+    if (hasRoadShelter(-1) && hasRoadShelter(1)) break;
+  }
+  return WORLD_CONFIG.seed;
+}
+
 /**
  * Buduje deterministyczne dane logiczne chunka (drzewa, cienie brzegowe, słupy, drogi boczne,
  * przydrożne domy POI, obiekty do przeszukania/opał i kolidery).
@@ -1359,20 +1436,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
 
   // Generowanie deterministycznych, przyczynowych POI wyłącznie dla chunków poza (0,0) (W2.3a)
   if (cx !== 0 || cy !== 0) {
-    const causal = generateChunkCausalPois({
-      cx,
-      cy,
-      x0,
-      y0,
-      x1,
-      y1,
-      seedU32,
-      sideRoads,
-      getGlobalMainRoadX,
-      getGlobalMainRoadSlope,
-      getRanchDirtRoadY,
-      distToSideRoads
-    });
+    const causal = buildCausalPois(cx, cy, config, sideRoads);
 
     for (let i = 0; i < causal.buildings.length; i++) {
       buildings.push(causal.buildings[i]);
@@ -1386,7 +1450,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
     for (let i = 0; i < causal.props.length; i++) {
       const p = causal.props[i];
       props.push(p);
-      if (p.collider) colliders.push(p.collider);
+      if (p.collider) colliders.push(getPropCollider(p));
     }
 
     if (buildings.length > 0) {
@@ -1741,9 +1805,10 @@ function drawPowerLinesOnChunk(ctx, poles, x0, y0) {
 
 /**
  * Wypełnia bufor RGBA (chunkW * chunkH * 4) bazowym terenem pixel art (fBm + Bayer 4x4).
+ * `rowStart`/`rowEnd` pozwalają liczyć teren porcjami wierszy (wynik identyczny jak w jednym przebiegu).
  * Czysta funkcja bez zależności od DOM — używana przez renderChunkCanvas oraz testy ciągłości w Node.js.
  */
-export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
+export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG, rowStart = 0, rowEnd = config.chunkH) {
   const { chunkW, chunkH, seed } = config;
   const { x0, y0 } = chunkData.bounds;
   const { sideRoads } = chunkData;
@@ -1786,7 +1851,7 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
   let colFurrowAxis = 0;
   let colFurrowPeriod = 7;
 
-  for (let ly = 0; ly < chunkH; ly++) {
+  for (let ly = rowStart; ly < rowEnd; ly++) {
     const wy = y0 + ly;
     const roadX = roadXRow[ly];
     const bayerRow = BAYER4[wy & 3];
@@ -2016,7 +2081,7 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
   }
 
   // Wtopienie wydeptanego podłoża POI (klepisko/żwir) dla domów i wraków/kontenerów poza (0,0)
-  if (chunkData.poiPads && chunkData.poiPads.length > 0) {
+  if (rowEnd >= chunkH && chunkData.poiPads && chunkData.poiPads.length > 0) {
     blendPoiGround(data, { x0, y0, width: chunkW, height: chunkH }, chunkData.poiPads, config);
   }
 }
@@ -2150,12 +2215,44 @@ export function drawPoiGroundPad(ctx, pads, bounds = null, config = WORLD_CONFIG
   }
 }
 
+/** Tworzy zadanie renderowania chunka, które można dokończyć od razu albo w porcjach na klatkę. */
+function createChunkRenderJob(chunkData, config = WORLD_CONFIG, overlay = null) {
+  const canvas = document.createElement('canvas');
+  canvas.width = config.chunkW;
+  canvas.height = config.chunkH;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) throw new Error('Nie udało się utworzyć kontekstu 2D dla chunku.');
+  ctx.imageSmoothingEnabled = false;
+  return { chunkData, config, overlay, canvas, ctx, img: ctx.createImageData(config.chunkW, config.chunkH), nextRow: 0 };
+}
+
+/** Liczy kolejne wiersze terenu. Zwraca `true`, gdy wszystkie są gotowe. */
+function stepChunkRenderJob(job, rows) {
+  const end = Math.min(job.config.chunkH, job.nextRow + rows);
+  if (job.nextRow < end) {
+    fillTerrainPixels(job.img.data, job.chunkData, job.config, job.nextRow, end);
+    job.nextRow = end;
+  }
+  return job.nextRow >= job.config.chunkH;
+}
+
+/** Dokańcza zadanie: brakujące wiersze terenu, detale, cienie i nakładka lokacji. */
+function finishChunkRenderJob(job) {
+  stepChunkRenderJob(job, job.config.chunkH);
+  drawChunkDetails(job);
+  return job.canvas;
+}
+
 /**
  * Renderuje kompletny canvas chunka na podstawie jego danych logicznych.
  * Opcjonalny parametr `overlay` pozwala domalować specyficzne elementy lokacji (np. podwórze rancza (0,0))
  * bezpośrednio na wspólnym bazowym terenie bez naruszania ciągłości krawędzi chunku.
  */
 export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = null) {
+  return finishChunkRenderJob(createChunkRenderJob(chunkData, config, overlay));
+}
+
+function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   const { chunkW, chunkH, seed } = config;
   const { x0, y0, x1, y1 } = chunkData.bounds;
   const {
@@ -2168,16 +2265,6 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = nu
     shadowTrees,
     forestBushes,
   } = chunkData;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = chunkW;
-  canvas.height = chunkH;
-  const ctx = canvas.getContext('2d', { alpha: false });
-  if (!ctx) throw new Error('Nie udało się utworzyć kontekstu 2D dla chunku.');
-  ctx.imageSmoothingEnabled = false;
-
-  const img = ctx.createImageData(chunkW, chunkH);
-  fillTerrainPixels(img.data, chunkData, config);
 
   if (overlay && typeof overlay.onImageData === 'function') {
     overlay.onImageData(img, chunkData);
@@ -2273,57 +2360,35 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = nu
 
   // Słupy energetyczne i zwisające przewody (na samej górze, ciągłe przez granice chunków)
   drawPowerLinesOnChunk(ctx, poles, x0, y0);
-
-  return canvas;
 }
 
 export class ChunkManager {
-  constructor(config = WORLD_CONFIG, chunkFactory = null) {
+  /**
+   * @param {object} config
+   * @param {(cx: number, cy: number) => object|null} [getOverlay] nakładka lokacji dla chunka (np. ranczo (0,0))
+   */
+  constructor(config = WORLD_CONFIG, getOverlay = null) {
     this.config = config;
-    this.chunkFactory = chunkFactory;
+    this.getOverlay = getOverlay;
     this.cache = new Map(); // key: "cx,cy" -> { canvas, cx, cy, trees, colliders, ... }
+    this.pending = new Map(); // key -> zadanie renderowania przygotowywane przed wejściem w kadr
   }
 
   getChunkKey(cx, cy) {
     return `${cx},${cy}`;
   }
 
-  createChunkRecord(cx, cy) {
-    if (this.chunkFactory) {
-      const custom = this.chunkFactory(cx, cy);
-      if (custom) {
-        if (custom && typeof custom === 'object' && 'canvas' in custom) {
-          return {
-            canvas: custom.canvas,
-            cx,
-            cy,
-            bounds: custom.bounds,
-            trees: Array.isArray(custom.trees) ? custom.trees : [],
-            buildings: Array.isArray(custom.buildings) ? custom.buildings : [],
-            props: Array.isArray(custom.props) ? custom.props : [],
-            colliders: Array.isArray(custom.colliders) ? custom.colliders : [],
-            poles: Array.isArray(custom.poles) ? custom.poles : [],
-            sideRoads: Array.isArray(custom.sideRoads) ? custom.sideRoads : [],
-          };
-        }
-        return {
-          canvas: custom,
-          cx,
-          cy,
-          trees: [],
-          buildings: [],
-          props: [],
-          colliders: [],
-        };
-      }
-    }
-
+  startJob(cx, cy) {
     const data = buildChunkData(cx, cy, this.config);
-    const canvas = renderChunkCanvas(data, this.config);
-    return {
-      canvas,
-      cx,
-      cy,
+    return createChunkRenderJob(data, this.config, this.getOverlay ? this.getOverlay(cx, cy) : null);
+  }
+
+  storeJob(key, job) {
+    const { chunkData: data } = job;
+    const record = {
+      canvas: finishChunkRenderJob(job),
+      cx: data.cx,
+      cy: data.cy,
       bounds: data.bounds,
       trees: data.trees,
       buildings: data.buildings,
@@ -2332,6 +2397,13 @@ export class ChunkManager {
       poles: data.poles,
       sideRoads: data.sideRoads,
     };
+    this.pending.delete(key);
+    this.cache.set(key, record);
+    while (this.cache.size > this.config.cacheLimit) {
+      const oldestKey = this.cache.keys().next().value;
+      this.cache.delete(oldestKey);
+    }
+    return record;
   }
 
   getChunkRecord(cx, cy) {
@@ -2342,15 +2414,58 @@ export class ChunkManager {
       this.cache.set(key, existing);
       return existing;
     }
+    return this.storeJob(key, this.pending.get(key) || this.startJob(cx, cy));
+  }
 
-    const record = this.createChunkRecord(cx, cy);
-    this.cache.set(key, record);
+  /**
+   * Przygotowuje teren tuż za krawędzią kadru w małych porcjach, żeby wejście na niego nie zacinało gry.
+   * Wywołuj raz na klatkę; praca kończy się po `prefetchBudgetMs`.
+   */
+  prefetchAround(camX, camY, now = () => performance.now()) {
+    const { viewW, viewH, chunkW, chunkH, prefetchMargin, prefetchBudgetMs, prefetchRows } = this.config;
+    const minCx = Math.floor((camX - prefetchMargin) / chunkW);
+    const maxCx = Math.floor((camX + viewW + prefetchMargin) / chunkW);
+    const minCy = Math.floor((camY - prefetchMargin) / chunkH);
+    const maxCy = Math.floor((camY + viewH + prefetchMargin) / chunkH);
 
-    while (this.cache.size > this.config.cacheLimit) {
-      const oldestKey = this.cache.keys().next().value;
-      this.cache.delete(oldestKey);
+    // Najpierw chunk najbliżej krawędzi kadru
+    let bestKey = null;
+    let bestCx = 0;
+    let bestCy = 0;
+    let bestGap = Infinity;
+    const wanted = new Set();
+    for (let cy = minCy; cy <= maxCy; cy++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        const key = this.getChunkKey(cx, cy);
+        wanted.add(key);
+        if (this.cache.has(key)) continue;
+        const gapX = Math.max(0, cx * chunkW - (camX + viewW), camX - (cx + 1) * chunkW);
+        const gapY = Math.max(0, cy * chunkH - (camY + viewH), camY - (cy + 1) * chunkH);
+        const gap = Math.max(gapX, gapY);
+        if (gap < bestGap) {
+          bestGap = gap;
+          bestKey = key;
+          bestCx = cx;
+          bestCy = cy;
+        }
+      }
     }
-    return record;
+    for (const key of this.pending.keys()) {
+      if (!wanted.has(key)) this.pending.delete(key);
+    }
+    if (bestKey === null) return;
+
+    const job = this.pending.get(bestKey);
+    if (!job) {
+      this.pending.set(bestKey, this.startJob(bestCx, bestCy));
+      return;
+    }
+    if (job.nextRow >= chunkH) {
+      this.storeJob(bestKey, job);
+      return;
+    }
+    const deadline = now() + prefetchBudgetMs;
+    while (!stepChunkRenderJob(job, prefetchRows) && now() < deadline);
   }
 
   getChunk(cx, cy) {
@@ -2502,6 +2617,7 @@ export class ChunkManager {
 
   clear() {
     this.cache.clear();
+    this.pending.clear();
   }
 }
 

@@ -24,54 +24,60 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.4` (system chunków, przewijana kamera i świat zewnętrzny)
-- **Rozdzielczość logiczna:** `960×540`
-- **Skalowanie:** CSS `image-rendering: pixelated`, bez wygładzania
-- **Plik startowy:** `index.html`
-- **Generowanie świata:** `js/world.js`
+- **Wersja:** `v0.5.9`
+- **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
+- **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
+
+### Co działa
+
+- Nieskończony, deterministyczny świat: szosa, drogi boczne, lasy, rzeki, stawy, farmy i rzadkie wioski.
+- Każda nowa gra dostaje własną mapę. Zapis zawsze wraca na swoją.
+- Domy układane przez generator: różne bryły, dachy, przybudówki oraz liczba, wielkość i układ pokoi.
+- Wnętrza domów z przeszukiwaniem mebli, 6 ogólnych zasobów i udźwig.
+- Potrzeby rodziny, choroby, gotowanie, odpoczynek, latarka, pochodnia i siekiera.
+- Pogoda, noc, mgła, ulewy, ptaki i jelenie.
+- **„Zły sen”:** gdy czyjeś zdrowie spadnie do zera, rodzina budzi się w miejscu ostatniego noclegu (na początku gry: na ranczu). Świat, czas i zapasy cofają się do tamtej chwili, a rodzina traci trochę morale.
+- Przeszukane wraki, kontenery, skrzynie, szopy i meble zostają otwarte i puste, a zebrane drewno znika.
+- Autozapis w przeglądarce.
+
+### Czego jeszcze nie ma
+
+- Zastosowania dla Paliwa (czeka na pojazdy), dźwięku i spotkań turowych.
+
+## Uruchomienie
+
+```bash
+python3 -m http.server 8000   # potem otwórz http://localhost:8000
+node tests/smoke.mjs          # testy, kilka sekund
+node tests/playthrough.mjs    # przejście gry w Chrome, około minuty (wymaga Playwright)
+```
+
+Playwright nie jest zależnością gry. Jednorazowa instalacja: `npm i --no-save playwright && npx playwright install chromium`. Kiedy uruchamiać który test, mówi [`AGENTS.md`](AGENTS.md).
+
+Po dodaniu nowych klas Tailwind w `index.html` lub `js/` przebuduj lokalny arkusz:
+
+```bash
+npx tailwindcss@3 -i css/tailwind.src.css -o css/tailwind.css --minify --content "index.html,js/*.js"
+```
 
 ## Sterowanie
 
-- **Komputer:** `WASD` lub `Strzałki`
-- **Telefon / mysz:** wirtualny joystick 360° w lewym dolnym rogu
+- **Komputer:** `WASD` / strzałki albo kliknięcie w teren, `E` interakcja, `Tab` plecak i postój, `F` latarka, `P` pauza
+- **Telefon:** dotyk albo wirtualny joystick (przełącznik w menu)
 
 ## Struktura projektu
 
-- `index.html` — aktualna, działająca wersja gry.
-- `js/world.js` — chunki, generator terenu, cache i kamera.
-- `WORLD_GENERATION.md` — kanon świata, rodziny, pogody i pętli rozgrywki.
-- `PROJECT_BRIEF.md` — skrót projektu i instrukcja dla nowych czatów.
-- `STYLE_GUIDE.md` — zasady stylu graficznego i tworzenia mapy.
-- `AGENTS.md` — techniczne zasady pracy z kodem i AI.
-- `archive/` — starsze wersje prototypowe.
+- `index.html` i `css/` — szkielet strony i lokalny arkusz stylów.
+- `js/` — moduły gry; mapa modułów jest w [`ARCHITECTURE.md`](ARCHITECTURE.md).
+- `tests/smoke.mjs` — testy bez zależności; `tests/playthrough.mjs` — scenariusze w przeglądarce i na emulowanym telefonie.
+- `docs/` — specyfikacje mechanik i [`WORLD_V2_ROADMAP.md`](docs/WORLD_V2_ROADMAP.md).
+- `TASKS.md` — historia i kolejka zadań.
 
-## Roadmapa
+## Co dalej
 
-### Ukończone
-
-1. [x] Ustalenie stylu graficznego i skali świata (`960×540`, ~80° z lotu ptaka).
-2. [x] Dopasowanie zabudowy rancza do kąta dróg.
-3. [x] Smukłe, czytelne sylwetki trzyosobowej rodziny z animacją chodu.
-4. [x] Deterministyczny system chunków i proceduralne otoczenie.
-5. [x] Kamera podążająca za rodziną i przewijany świat.
-
-### Najbliższy krok: dom i wnętrza
-
-6. [ ] Wejście do głównego domu: wyzwalacz przy drzwiach, przyciemnienie świata i płynne przejście.
-7. [ ] Stan lokacji: `locationId`, `seed`, pozycja powrotu i zapamiętanie odwiedzonych miejsc.
-8. [ ] Wnętrze domu złożone z 5 pokoi w klimacie lat 90.
-9. [ ] Proceduralny układ wnętrz z zapamiętywaniem stanu po ID/seedzie.
-10. [ ] Przeszukiwanie mebli i prosty ekwipunek: konserwy, woda, bandaże.
-
-### Dalsze etapy
-
-11. [ ] System potrzeb rodziny: zdrowie, woda, jedzenie, ciepło, zmęczenie i morale.
-12. [ ] Choroby, urazy i przymusowe postoje trwające 1–5 dni.
-13. [ ] Pogoda jako system: fronty, okna pogodowe i niepewne sygnały.
-14. [ ] Lokalna eksploracja wokół kryjówki podczas postoju.
-15. [ ] Pojazdy jako tymczasowe narzędzie podróży.
-16. [ ] Pojedynczy ludzie i zwierzęta jako wydarzenia, nie frakcje.
-17. [ ] Opcjonalna legenda o krainie odradzającej się cywilizacji.
+1. World V2: `W2.5`, `W2.6`.
+2. `v0.6.0`: spotkania turowe według [`ENCOUNTERS_TURN_SPEC.md`](docs/ENCOUNTERS_TURN_SPEC.md).
+3. Dźwięk i pojazdy.
 
 ## Zasady pracy nad kodem
 
