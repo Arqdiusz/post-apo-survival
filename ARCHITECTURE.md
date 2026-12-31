@@ -136,4 +136,4 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 | **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | **Ukończony** |
 | **Etap 4** | Rozbicie `index.html` (cz. 2): wydzielenie `js/game.js` (75 linii w `index.html`) + podgląd Desktop/Mobile | **Ukończony** |
 
-**Aktualny kolejny priorytet:** przebudowa świata wg `docs/WORLD_V2_ROADMAP.md` (etapy `W2.0 → W2.5`), a następnie Milestone 5 (`v0.6.0`: spotkania turowe wg `docs/ENCOUNTERS_TURN_SPEC.md`).
+**Aktualny kolejny priorytet:** przebudowa świata wg `docs/WORLD_V2_ROADMAP.md` (`W2.0`–`W2.5` ukończone; bieżąca kolejka w §4.3), a następnie Milestone 5 (`v0.6.0`: spotkania turowe wg `docs/ENCOUNTERS_TURN_SPEC.md`).
