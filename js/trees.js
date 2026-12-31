@@ -191,7 +191,7 @@ function buildBroadleafCrownLayers(r, lobes, dried, noiseSeed, palette) {
         const l = lobes[i];
         const nx = (px - l.dx) / l.rx;
         const ny = (py - l.dy) / l.ry;
-        const d = Math.hypot(nx, ny);
+        const d = Math.sqrt(nx * nx + ny * ny);
         if (d <= 1.0) {
           coverCount++;
           if (d < bestDist) {
@@ -308,7 +308,7 @@ function buildConiferCrownLayers(r, arms, noiseSeed, palette) {
     for (let gx = 1; gx < width - 1; gx++) {
       const px = gx - halfW;
       const ey = py / CROWN_RY_SCALE;
-      const rad = Math.hypot(px, ey);
+      const rad = Math.sqrt(px * px + ey * ey);
       const ang = Math.atan2(ey, px);
 
       // Ząbkowany obrys z promienistych gałęzi + zwarty rdzeń
@@ -334,7 +334,9 @@ function buildConiferCrownLayers(r, arms, noiseSeed, palette) {
       if (rad > boundR) continue;
 
       const n = pixelNoise(px, py, noiseSeed);
-      const apexDist = Math.hypot(px - apexX, (py - apexY) / CROWN_RY_SCALE) / Math.max(4, r);
+      const apexDx = px - apexX;
+      const apexDy = (py - apexY) / CROWN_RY_SCALE;
+      const apexDist = Math.sqrt(apexDx * apexDx + apexDy * apexDy) / Math.max(4, r);
       const sunDir = (px * 0.65 - py * 0.9) / Math.max(4, r);
       // Ciemniejszy spód + rozjaśniony czubek i górno-prawe końcówki gałęzi
       const score = (1 - apexDist) * 0.58 + sunDir * 0.52 + armTipFactor * 0.16 + (n - 0.5) * 0.32;

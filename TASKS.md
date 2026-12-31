@@ -441,6 +441,18 @@ Zakres:
 - **Bardzo rzadkie Wioski Outbackowe (`outback_village`)**: 3–5 budynków po obu stronach szosy (w tym 2–3 domy z wejściem `[E]` + warsztaty/szopy, żwirowe place i kontener/skrzynie). Usunięto stary tymczasowy fallback `generateChunkPoiHouse` z `js/world.js`.
 - Rozszerzony `tests/smoke.mjs` (`14 OK, 0 FAIL`) + weryfikacja live w przeglądarce (`v0.5.6`, 0 błędów JS).
 
+### S2 — Domknięcie pętli przetrwania i naprawy (`v0.5.7`)
+
+**Status:** ukończone (`v0.5.7`)  
+**Pliki:** `js/badDream.js`, `js/familyNeeds.js`, `js/save.js`, `js/game.js`, `js/hud.js`, `js/world.js`, `js/worldGeo.js`, `js/trees.js`, `css/`, `index.html`, `tests/smoke.mjs`
+
+Zakres:
+- **„Zły sen”:** zdrowie `0` cofa świat do ostatniego noclegu (`-4` morale śniącego, `-2` pozostałych, bezpieczne minimum potrzeb). Przed załamaniem (`< 25` zdrowia) rodzina ostrzega.
+- **Nowa mapa w każdej nowej grze:** seed zmienia lasy, wodę, POI oraz przebieg szosy i rzek; mapa jest losowana tak, by schronienie było w zasięgu 5 chunków szosy w obie strony. Stare zapisy zachowują swoją mapę.
+- **Płynne wczytywanie terenu:** chunki powstają w tle przed wejściem w kadr.
+- **Lokalny CSS** zamiast skryptu z `cdn.tailwindcss.com`; poprawione tła menu i komunikatów (niepoprawne klasy `/88` i `/92`).
+- Zostaje: zastosowanie dla Paliwa (razem z pojazdami).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

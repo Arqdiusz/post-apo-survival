@@ -46,4 +46,4 @@ Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.6`** (gałąź `main`, `tests/smoke.mjs`: `14 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`**. **Następne zadanie w kolejce:** **`W2.4`** z `docs/WORLD_V2_ROADMAP.md` (*Dwa stany wizualne obiektów: Przed / Po przeszukaniu*), a następnie `W2.5`, `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`, mechanika „Złego snu”).
+Aktualna wersja gry to **`v0.5.7`** (`tests/smoke.mjs`: `18 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`** i domknięcie pętli przetrwania (**`S2`**: „Zły sen”, nowa mapa w każdej grze, wczytywanie terenu w tle, lokalny CSS). **Następne zadanie w kolejce:** **`W2.4`** z `docs/WORLD_V2_ROADMAP.md` (*Dwa stany wizualne obiektów: Przed / Po przeszukaniu*), a następnie `W2.5`, `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`).

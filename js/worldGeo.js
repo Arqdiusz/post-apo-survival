@@ -86,7 +86,8 @@ export function getOutsideRanchFactor(wx, wy) {
     ? GEO_CONFIG.ranchMinY - wy
     : (wy > GEO_CONFIG.ranchMaxY ? wy - GEO_CONFIG.ranchMaxY : 0);
   if (dx === 0 && dy === 0) return 0;
-  const dist = Math.hypot(dx, dy);
+  if (dx >= GEO_CONFIG.ranchFadeDist || dy >= GEO_CONFIG.ranchFadeDist) return 1;
+  const dist = Math.sqrt(dx * dx + dy * dy);
   return smoothstep(0, GEO_CONFIG.ranchFadeDist, dist);
 }
 
@@ -126,6 +127,35 @@ export function getBiomeAt(seed, wx, wy) {
   return { forest, meadow, field, forestRaw: fRaw, dominant };
 }
 
+// Kształt rzek zależny od seeda. Domyślny seed zachowuje dawny układ (zgodność ze starymi zapisami).
+const DEFAULT_GEO_SEED_U32 = geoSeedToUint32('post-apo-road-trip');
+const RIVER_ANCHOR_X = 480; // środek rancza: tu przesunięcie rzeki jest ograniczone do ±RIVER_SHIFT_MAX
+const RIVER_SHIFT_MAX = 160;
+let riverShapeSeed = NaN;
+let riverPhase1 = 0;
+let riverPhase2 = 0;
+let riverShift = 0;
+
+function riverWave(wx, phase1, phase2) {
+  return Math.sin(wx * 0.00135 + 0.7 + phase1) * 190 + Math.sin(wx * 0.0034 + 2.1 + phase2) * 65;
+}
+
+function syncRiverShape(seedU32) {
+  riverShapeSeed = seedU32;
+  if (seedU32 === DEFAULT_GEO_SEED_U32) {
+    riverPhase1 = 0;
+    riverPhase2 = 0;
+    riverShift = 0;
+    return;
+  }
+  riverPhase1 = gridHash01(seedU32, 1, 0, 0xc1e1) * Math.PI * 2;
+  riverPhase2 = gridHash01(seedU32, 2, 0, 0xc1e1) * Math.PI * 2;
+  riverShift =
+    riverWave(RIVER_ANCHOR_X, 0, 0) -
+    riverWave(RIVER_ANCHOR_X, riverPhase1, riverPhase2) +
+    (gridHash01(seedU32, 3, 0, 0xc1e1) * 2 - 1) * RIVER_SHIFT_MAX;
+}
+
 /**
  * Szybkie próbkowanie wody (rzeki + stawy/jeziorka) bez alokacji dla pętli pikselowej.
  * Zwraca wartość `signedDepth`:
@@ -138,9 +168,9 @@ export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0, di
   if (outside <= 0.001) return -2;
 
   // 1. Ciągła, meandrująca rodzina rzek
+  if (seedU32 !== riverShapeSeed) syncRiverShape(seedU32);
   const meander =
-    Math.sin(wx * 0.00135 + 0.7) * 190 +
-    Math.sin(wx * 0.0034 + 2.1) * 65 +
+    riverWave(wx, riverPhase1, riverPhase2) + riverShift +
     (valueNoise2D(seedU32, wx * 0.0009, wy * 0.0009, 0x91a7) - 0.5) * 130;
 
   const coord = wy + wx * GEO_CONFIG.riverSlope + meander + GEO_CONFIG.riverPhaseOffset;

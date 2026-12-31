@@ -19,6 +19,11 @@ import {
 
 import {
   WORLD_CONFIG,
+  DEFAULT_WORLD_SEED,
+  setActiveWorldSeed,
+  activateNewWorld,
+  ChunkManager,
+  getGlobalMainRoadSlope,
   ROAD_CONFIG,
   seedToUint32,
   buildChunkData,
@@ -58,7 +63,9 @@ import {
   toggleFlashlight,
   rechargeFlashlight,
   igniteTorch,
-  tickSurvivalNeeds
+  tickSurvivalNeeds,
+  getCollapsedRole,
+  applyBadDreamWake
 } from '../js/familyNeeds.js';
 
 import {
@@ -72,8 +79,13 @@ import {
 
 import {
   serializeGameState,
-  validateSaveData
+  validateSaveData,
+  createNewWorldSeed,
+  saveCheckpoint,
+  loadCheckpoint,
+  clearSave
 } from '../js/save.js';
+import { createBadDreamState, startBadDream, updateBadDream } from '../js/badDream.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -135,7 +147,10 @@ runTest('Brak Math.random() w deterministycznych modułach symulacji', () => {
     'wildlife.js',
     'trees.js',
     'buildings.js',
-    'ranchProps.js'
+    'ranchProps.js',
+    'worldGeo.js',
+    'poiPrefabs.js',
+    'badDream.js'
   ];
   for (const file of deterministicFiles) {
     const raw = fs.readFileSync(path.join(ROOT_DIR, 'js', file), 'utf8');
@@ -579,6 +594,118 @@ runTest('POI Prefabs (W2.3b): kompozycyjne Farmy, rzadkie Wioski Outbackowe, suc
     maxConsecutiveWetRoad <= 160,
     `Zbyt długi odcinek wody pod główną szosą (${maxConsecutiveWetRoad} px) — prawdopodobnie staw zamiast rzeki!`
   );
+});
+
+// 13. Domknięta pętla przetrwania (v0.5.7)
+runTest('Zły sen: zaniedbana rodzina załamuje się, budzi w ostatnim odpoczynku i nie traci zapasów', () => {
+  const inv = createInventory();
+  const rested = createSurvivalState();
+  const weather = createWeatherState(1337);
+  const payload = (survivalState, inventory, worldSeed = 'sen') => ({
+    worldSeed,
+    family: [{ role: 'father', x: 10, y: 20, facing: 'down' }],
+    locationState: createLocationState(worldSeed),
+    inventory,
+    weatherState: weather,
+    survivalState
+  });
+  clearSave();
+  assert.equal(loadCheckpoint('sen'), null);
+  saveCheckpoint(payload(rested, inv));
+
+  const s = createSurvivalState();
+  let warned = false;
+  let hours = 0;
+  while (!getCollapsedRole(s) && hours < 24 * 6) {
+    const sig = tickSurvivalNeeds(s, 0.25, { isInterior: false, inventory: inv }, () => 0.99);
+    if (sig && /ledwo trzyma|słabnie z każdym|leci mi przez ręce/.test(sig.text)) warned = true;
+    hours += 0.25;
+  }
+  assert.ok(hours > 24 && hours < 24 * 6, `Załamanie po ${hours} h`);
+  assert.ok(warned, 'Przed załamaniem gracz musi dostać ostrzeżenie');
+
+  assert.equal(loadCheckpoint('inny-swiat'), null, 'Odpoczynek z innej mapy nie może się wczytać');
+  const back = loadCheckpoint('sen');
+  assert.deepEqual(back.inventory, { ...inv });
+  const moraleBefore = back.survivalState.members.mother.morale;
+  applyBadDreamWake(back.survivalState, 'father');
+  assert.equal(back.survivalState.members.father.morale, moraleBefore - 4);
+  assert.equal(back.survivalState.members.mother.morale, moraleBefore - 2);
+  assert.equal(getCollapsedRole(back.survivalState), null);
+  applyBadDreamWake(s);
+  assert.equal(getCollapsedRole(s), null, 'Po przebudzeniu nikt nie może być od razu załamany');
+
+  const dream = createBadDreamState();
+  startBadDream(dream, 'child');
+  assert.equal(dream.dreamerRole, 'mother');
+  let wakes = 0;
+  for (let i = 0; i < 200; i++) if (updateBadDream(dream, 0.05)) wakes++;
+  assert.equal(wakes, 1);
+  assert.equal(dream.active, false);
+  clearSave();
+});
+
+runTest('Nowa gra: inny seed daje inną, grywalną mapę bez szwu przy ranczu', () => {
+  try {
+    const oldRoad = getGlobalMainRoadX(3000);
+    let n = 0;
+    activateNewWorld(() => `test-${n++}`);
+    assert.notEqual(getGlobalMainRoadX(3000), oldRoad, 'Szosa powinna biec inaczej');
+    assert.equal(getGlobalMainRoadX(270), 340 + 0.4 * 270, 'Szosa przy ranczu musi zostać na miejscu');
+    for (const y of [-900, -300, 0, 540, 900, 2400]) {
+      assert.ok(Math.abs(getGlobalMainRoadX(y + 0.01) - getGlobalMainRoadX(y - 0.01)) < 0.05);
+      const numeric = (getGlobalMainRoadX(y + 0.01) - getGlobalMainRoadX(y - 0.01)) / 0.02;
+      assert.ok(Math.abs(numeric - getGlobalMainRoadSlope(y)) < 0.01, `Pochodna szosy w y=${y}`);
+    }
+    for (let y = -4000; y <= 4000; y += 20) {
+      const w = getWaterAt(WORLD_CONFIG.seed, getGlobalMainRoadX(y), y, { distMainRoad: 0, mainRoadHalfW: ROAD_CONFIG.halfWidth });
+      assert.equal(w.isImpassable, false, `Szosa zablokowana wodą w y=${y}`);
+    }
+    assert.notEqual(createNewWorldSeed(), createNewWorldSeed());
+  } finally {
+    setActiveWorldSeed(DEFAULT_WORLD_SEED);
+  }
+});
+
+runTest('Teren liczony porcjami jest identyczny, a chunk za kadrem powstaje przed wejściem', () => {
+  const { chunkW, chunkH } = WORLD_CONFIG;
+  const chunk = buildChunkData(0, -1, WORLD_CONFIG);
+  const whole = new Uint8ClampedArray(chunkW * chunkH * 4);
+  const parts = new Uint8ClampedArray(chunkW * chunkH * 4);
+  fillTerrainPixels(whole, chunk, WORLD_CONFIG);
+  for (let r = 0; r < chunkH; r += 50) fillTerrainPixels(parts, chunk, WORLD_CONFIG, r, Math.min(chunkH, r + 50));
+  assert.equal(Buffer.compare(Buffer.from(whole.buffer), Buffer.from(parts.buffer)), 0);
+
+  // Atrapa Canvas: sprawdzamy kolejkę, nie rysunek
+  const noop = () => {};
+  const ctx = new Proxy({}, {
+    get: (_, key) => (key === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : noop),
+    set: () => true
+  });
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  try {
+    const cm = new ChunkManager(WORLD_CONFIG);
+    cm.getChunkRecord(0, 0);
+    let clock = 0;
+    for (let i = 0; i < 400 && !cm.cache.has('0,1'); i++) cm.prefetchAround(0, 200, () => (clock += 3));
+    assert.ok(cm.cache.has('0,1'), 'Najbliższy chunk na południe powinien być gotowy');
+    cm.prefetchAround(9000, 9000);
+    assert.ok([...cm.pending.keys()].every((k) => k !== '-1,0'), 'Porzucone zadania muszą znikać');
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+runTest('Interfejs: brak zewnętrznych skryptów, a lokalny CSS zna klasy z index.html', () => {
+  const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  assert.equal(/<(script|link)[^>]+https?:/.test(html), false);
+  const css = fs.readFileSync(path.join(ROOT_DIR, 'css/tailwind.css'), 'utf8').replace(/\\2c /g, ',').replace(/\\/g, '');
+  const own = new Set(['joystick-base', 'joystick-knob', 'camp-alert-dot']);
+  const missing = new Set();
+  for (const m of html.matchAll(/class="([^"]+)"/g)) {
+    for (const c of m[1].split(/\s+/)) if (c && !own.has(c) && !css.includes(`.${c}`)) missing.add(c);
+  }
+  assert.deepEqual([...missing], [], 'Przebuduj css/tailwind.css (komenda w README.md)');
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

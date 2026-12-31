@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Post-Apo Road Trip — 960×540</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background-color: #0b0b09; }
@@ -13,6 +12,7 @@
     .joystick-base { background: rgba(16, 15, 11, 0.54); border: 1.5px solid rgba(196, 178, 132, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(0, 0, 0, 0.45); touch-action: none; }
     .joystick-knob { background: rgba(114, 86, 48, 0.85); border: 1.5px solid rgba(236, 203, 133, 0.88); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65); touch-action: none; will-change: transform; }
   </style>
+  <link rel="stylesheet" href="./css/tailwind.css" />
 </head>
 <body class="relative w-full h-full flex flex-col items-center justify-center bg-[#0b0b09] overflow-hidden">
   <div id="canvas-container" class="relative w-full h-full flex items-center justify-center overflow-hidden shrink-0">
@@ -31,7 +31,7 @@
     </div>
   </div>
   <button id="entry-prompt" type="button" data-ui-hit class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>
-  <div id="search-toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-[70] px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/88 border border-[#c4b284]/45 rounded-sm pointer-events-none max-w-[90vw] truncate"></div>
+  <div id="search-toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-[70] px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/90 border border-[#c4b284]/45 rounded-sm pointer-events-none max-w-[90vw] truncate"></div>
   <div id="micro-event-backdrop" data-ui-hit class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 bg-[#0b0b09]/45">
     <div id="micro-event-card" role="dialog" aria-modal="true" class="w-[min(92vw,340px)] bg-[#14120e]/95 border border-[#c4b284]/55 rounded-sm p-3 font-mono text-[#e2d5b5] shadow-xl">
       <div id="micro-event-title" class="text-xs font-bold tracking-wide text-[#e2d5b5] mb-1"></div>
@@ -40,7 +40,7 @@
     </div>
   </div>
   <div id="game-menu-backdrop" data-ui-hit class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 bg-[#0b0b09]/65">
-    <div id="game-menu-card" role="dialog" aria-modal="true" aria-label="Menu pauzy" class="w-[min(88vw,280px)] bg-[#14120e]/92 border border-[#c4b284]/55 rounded-sm p-4 font-mono text-[#e2d5b5] shadow-xl flex flex-col gap-2.5">
+    <div id="game-menu-card" role="dialog" aria-modal="true" aria-label="Menu pauzy" class="w-[min(88vw,280px)] bg-[#14120e]/95 border border-[#c4b284]/55 rounded-sm p-4 font-mono text-[#e2d5b5] shadow-xl flex flex-col gap-2.5">
       <div class="flex items-baseline justify-between border-b border-[#c4b284]/25 pb-2">
         <span class="text-xs font-bold tracking-[0.14em] uppercase text-[#e2d5b5]">PAUZA</span>
         <span id="game-menu-clock" class="text-[11px] text-[#c4b284]">Dzień 1 · 09:00</span>

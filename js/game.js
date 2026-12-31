@@ -1,6 +1,6 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, buildChunkData, renderChunkCanvas, ChunkManager, updateCamera } from './world.js';
+import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera } from './world.js';
 import { sampleWaterSignedDepth, getWaterAt } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
@@ -13,17 +13,22 @@ import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, u
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
-import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, LIGHT_CONFIG } from './familyNeeds.js';
-import { saveGame, loadGame } from './save.js';
+import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, applyBadDreamWake, BAD_DREAM_CONFIG, LIGHT_CONFIG } from './familyNeeds.js';
+import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, createNewWorldSeed } from './save.js';
+import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { createHudController } from './hud.js';
 import { createInteractionController } from './interactions.js';
 
 (function () {
   'use strict';
+  // Zapis gry wraca na swoją mapę; nowa gra dostaje nowy seed. Musi być przed budową świata.
+  const initialSave = loadGame();
+  if (initialSave && initialSave.worldSeed) setActiveWorldSeed(initialSave.worldSeed);
+  else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.6';
+  const GAME_VERSION = 'v0.5.7';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -179,6 +184,7 @@ import { createInteractionController } from './interactions.js';
   let lastDrizzleFrontIndex = -1;
   let lastFogRiseFrontIndex = -1;
   let lastDownpourFrontIndex = -1;
+  const badDream = createBadDreamState();
   const navPath = { waypoints: [], space: 'exterior', stuckTimer: 0, lastX: family[0].x, lastY: family[0].y };
   function clearNavPath() {
     navPath.waypoints = [];
@@ -218,9 +224,8 @@ import { createInteractionController } from './interactions.js';
   let autosaveTimer = 0;
   let saveDisabledForReset = false;
   const VALID_FACINGS = new Set(['up', 'down', 'left', 'right']);
-  function persistGameState() {
-    if (saveDisabledForReset) return;
-    saveGame({
+  function getSavePayload() {
+    return {
       worldSeed: WORLD_CONFIG.seed,
       family,
       locationState,
@@ -235,7 +240,14 @@ import { createInteractionController } from './interactions.js';
         introPlayed: prologFlags.intro,
         enteredHouseOnce: prologFlags.firstHouse
       }
-    });
+    };
+  }
+  function persistGameState() {
+    if (saveDisabledForReset) return;
+    saveGame(getSavePayload());
+  }
+  function persistCheckpoint() {
+    saveCheckpoint(getSavePayload());
   }
   function applySavedFamilyPositions(savedFamily, resolvePos) {
     if (!Array.isArray(savedFamily) || savedFamily.length === 0) return;
@@ -260,8 +272,7 @@ import { createInteractionController } from './interactions.js';
       }
     }
   }
-  function restoreSavedGame() {
-    const saved = loadGame();
+  function restoreSavedGame(saved) {
     if (!saved) return false;
     if (saved.inventory) {
       Object.assign(inventory, createInventory(saved.inventory));
@@ -373,6 +384,38 @@ import { createInteractionController } from './interactions.js';
     syncInventoryHud();
     syncClockAndStatusHud();
     return true;
+  }
+  /** Cofa świat do ostatniego bezpiecznego odpoczynku. Wywoływane na szczycie błysku „Złego snu”. */
+  function wakeFromBadDream() {
+    const checkpoint = loadCheckpoint(WORLD_CONFIG.seed);
+    const seenProlog = { ...prologFlags };
+    interactions.closeMicroEventCard();
+    dialogueState.active = null;
+    dialogueState.queue = [];
+    dialogueState.recentLines = [];
+    dialogueState.stackPeak = 0;
+    clearNavPath();
+    input.clearMoveTarget();
+    if (checkpoint) {
+      exitInterior(locationState);
+      // Zegar pogody umie iść tylko do przodu, więc startujemy od zera i przewijamy do chwili odpoczynku
+      Object.assign(weatherState, createWeatherState(WORLD_SEED_U32));
+      lastDrizzleFrontIndex = -1;
+      lastFogRiseFrontIndex = -1;
+      lastDownpourFrontIndex = -1;
+      restoreSavedGame(checkpoint);
+      for (const key of Object.keys(prologFlags)) prologFlags[key] = prologFlags[key] || seenProlog[key];
+    }
+    applyBadDreamWake(survivalState, badDream.dreamerRole);
+    queueDialogue(dialogueState, {
+      speakerRole: badDream.dreamerRole,
+      text: BAD_DREAM_LINES[badDream.dreamerRole],
+      duration: 5.5
+    });
+    syncCampAlertDot();
+    syncClockAndStatusHud();
+    persistGameState();
+    autosaveTimer = 0;
   }
   function getSpeakerScreenPos(role) {
     const ch = familyByRole[role];
@@ -642,6 +685,7 @@ import { createInteractionController } from './interactions.js';
     getCurrentLayout: () => currentLayout,
     clearNavPath,
     persistGameState,
+    persistCheckpoint,
     resetAutosaveTimer: () => { autosaveTimer = 0; },
     setSaveDisabledForReset: (val) => { saveDisabledForReset = val; },
     onResizeRequested: () => resizeCanvas(),
@@ -702,6 +746,10 @@ import { createInteractionController } from './interactions.js';
   const { chooseMicroEventOption, startEntryTransition, updateEntryState } = interactions;
   function update(dt){
     const snap = input.consume();
+    if (badDream.active) {
+      if (updateBadDream(badDream, dt)) wakeFromBadDream();
+      return;
+    }
     if (hud.isMenuOpen()) {
       updateSearchToast(dt);
       return;
@@ -783,6 +831,11 @@ import { createInteractionController } from './interactions.js';
       },
       survivalRng
     );
+    const collapsedRole = entryState.transition === 'idle' ? getCollapsedRole(survivalState) : null;
+    if (collapsedRole) {
+      startBadDream(badDream, collapsedRole);
+      return;
+    }
     if (needSignal) {
       queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text, duration: 4.8 });
     }
@@ -1093,7 +1146,10 @@ import { createInteractionController } from './interactions.js';
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
   }
-  let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
+  let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render();
+    if (badDream.active) renderBadDream(ctx, badDream, W, H);
+    if (chunkManager && locationState.mode === 'exterior') chunkManager.prefetchAround(lastCamX, lastCamY);
+    requestAnimationFrame(loop); }
   function resizeCanvas(){
     const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
@@ -1247,20 +1303,15 @@ import { createInteractionController } from './interactions.js';
   function startGame() {
     resizeCanvas();
     initRanchFlora();
-    chunkManager = new ChunkManager(WORLD_CONFIG, (cx, cy) => {
-      if (cx !== 0 || cy !== 0) return null;
-      const data = buildChunkData(cx, cy, WORLD_CONFIG);
-      const canvas = renderChunkCanvas(data, WORLD_CONFIG, ranchOverlay);
-      return {
-        canvas,
-        bounds: data.bounds,
-        trees: data.trees,
-        colliders: data.colliders,
-        poles: data.poles,
-        sideRoads: data.sideRoads,
-      };
-    });
-    restoreSavedGame();
+    chunkManager = new ChunkManager(WORLD_CONFIG, (cx, cy) => (cx === 0 && cy === 0 ? ranchOverlay : null));
+    const needsCheckpoint = !loadCheckpoint(WORLD_CONFIG.seed);
+    if (needsCheckpoint) persistCheckpoint(); // początek gry na ranczu jest pierwszym bezpiecznym miejscem
+    const restored = restoreSavedGame(initialSave);
+    // Starszy zapis bez odpoczynku: jeśli rodzina jest w dobrym stanie, wracamy tutaj, a nie do Dnia 1
+    if (restored && needsCheckpoint && Object.values(survivalState.members).every((m) => m.health >= BAD_DREAM_CONFIG.minHealth)) {
+      persistCheckpoint();
+    }
+    persistGameState();
     render();
     requestAnimationFrame(loop);
   }
