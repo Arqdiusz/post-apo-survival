@@ -345,6 +345,16 @@ Zakres:
 - Zakładka `Zasoby` w `js/ui.js`: ikony SVG 12×12, licznik wagi (`Obciążenie: X / Y kg`), wagi jednostkowe i przycisk `Wyrzuć -1` (`onDropResource`).
 - `js/weather.js`: dwustopniowa mgła (lekka zapowiedź → mleko `0.95` z ciasnym prześwitem `0..28 px`), gęstsze odcięcie widoczności w MEGA ulewie i nocy (`21:00–05:00`) oraz znaczniki zmysłowe na krawędzi mroku (`renderDarknessSensoryCues`: *skrzypi*, *stuka*, *blacha*, *błysk*, *szelest*).
 
+### W3 — Zegar na górze, 2× dłuższy dzień, płynna rampa mgły i otwarty świat pełen POI
+
+**Status:** ukończone (v0.4.4 → v0.5.0)  
+**Zależności:** W1.6, U3  
+**Pliki:** `js/weather.js`, `js/world.js`, `index.html`
+
+Zakres:
+- Etap 1 (`v0.4.4`): zegar `#clock-hud` z powrotem na górze po lewej (z bezpiecznym odstępem pod dymek na mobile), 2× wolniejszy czas gry (`GAME_TIME_SCALE = 0.75`) oraz płynna rampa `fogDensity` (`0.08 → 0.45` zapowiedź przez 1.6 h → `1.0` mleko + ostrzeżenie Matki).
+- Etap 2 (`v0.5.0`): generator proceduralnych lokacji POI poza chunkiem `(0,0)` w `js/world.js` — przydrożne domy-schronienia z podłożem `blendPoiGround` i pełnym wejściem `[E]` do 6 wariantów wnętrz (z zapisem po F5!), wraki aut, kontenery blaszane, sterty skrzyń i sterty opału (`getVisibleBuildings`, `getVisibleProps`) oraz znaczniki zmysłowe w mgle/nocy prowadzące do najbliższych POI.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

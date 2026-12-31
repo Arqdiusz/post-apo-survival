@@ -12,7 +12,13 @@ import {
   drawBush,
   drawTreeShadow,
 } from './trees.js';
-import { makeCircle } from './engine.js';
+import { makeCircle, makeObb } from './engine.js';
+import {
+  WALL_H_TOP_DOWN,
+  drawBuildingShadow,
+  getBuildingColliders,
+  isBuildingVisible,
+} from './buildings.js';
 
 export const WORLD_CONFIG = Object.freeze({
   viewW: 960,
@@ -144,6 +150,64 @@ const POI_GROUND_PALETTES = Object.freeze({
 });
 
 const STONE_COLORS = ['#6d695e', '#555248', '#837d6f'];
+
+// Parametry generatora przydrożnych POI (domy-schronienia + obiekty do przeszukania i opał)
+const POI_CONFIG = Object.freeze({
+  houseChance: 0.45,
+  houseEdgeMargin: 88,
+  houseRoadDistMin: 68,
+  houseRoadDistMax: 105,
+  propEdgeMargin: 44,
+  minPropsPerChunk: 2,
+  maxPropsPerChunk: 4,
+});
+
+// Wyblakłe palety domów POI zgodne z STYLE_GUIDE.md
+const POI_HOUSE_PALETTES = Object.freeze([
+  {
+    wall: '#8c8778',
+    wallShade: '#6e6a5e',
+    roofTop: '#5b666e',
+    roofBot: '#40494f',
+    ridge: '#869199',
+  },
+  {
+    wall: '#7d6e5e',
+    wallShade: '#615447',
+    roofTop: '#6e4535',
+    roofBot: '#503125',
+    ridge: '#8f5d49',
+  },
+  {
+    wall: '#858273',
+    wallShade: '#666357',
+    roofTop: '#5e6357',
+    roofBot: '#44483f',
+    ridge: '#7f8577',
+  },
+  {
+    wall: '#75685b',
+    wallShade: '#594f45',
+    roofTop: '#575450',
+    roofBot: '#3d3b38',
+    ridge: '#78746e',
+  },
+]);
+
+const POI_WRECK_COLORS = Object.freeze([
+  '#6e3d2b',
+  '#5a615d',
+  '#7a4430',
+  '#59544e',
+  '#61594d',
+  '#4d575c',
+]);
+
+const POI_CONTAINER_PALETTES = Object.freeze([
+  { top: '#6b4233', wall: '#4d2e23', trim: '#825442' },
+  { top: '#4f5d63', wall: '#384347', trim: '#697980' },
+  { top: '#595e49', wall: '#3f4233', trim: '#70755d' },
+]);
 
 /** Konwertuje seed (string lub liczba) do 32-bitowego uint (FNV-1a). */
 export function seedToUint32(seed) {
@@ -616,8 +680,602 @@ function isInsideRanchYard(wx, wy) {
   return dx * dx + dy * dy < 36 * 36;
 }
 
+/** Normalizuje kąt orientacji budynku/propa do zakresu [-0.42, 0.42] rad (spójny rzut ~80°). */
+function normalizePoiAngle(angle) {
+  let a = angle;
+  while (a > Math.PI * 0.5) a -= Math.PI;
+  while (a < -Math.PI * 0.5) a += Math.PI;
+  return Math.max(-0.42, Math.min(0.42, a));
+}
+
+/** Sprawdza, czy punkt (wx, wy) leży wewnątrz którejś strefy elipsy POI (np. podwórza domu). */
+function isInsidePoiZones(wx, wy, poiZones) {
+  if (!poiZones || poiZones.length === 0) return false;
+  for (let i = 0; i < poiZones.length; i++) {
+    const z = poiZones[i];
+    const dx = wx - z.cx;
+    const dy = wy - z.cy;
+    const ca = Math.cos(-z.angle);
+    const sa = Math.sin(-z.angle);
+    const lx = (dx * ca - dy * sa) / z.rx;
+    const ly = (dx * sa + dy * ca) / z.ry;
+    if (lx * lx + ly * ly < 1) return true;
+  }
+  return false;
+}
+
+/** Sprawdza, czy punkt (wx, wy) znajduje się w promieniu `radius` od któregokolwiek propa POI. */
+function isNearPoiProps(wx, wy, props, radius) {
+  if (!props || props.length === 0) return false;
+  const rSq = radius * radius;
+  for (let i = 0; i < props.length; i++) {
+    const dx = wx - props[i].x;
+    const dy = wy - props[i].y;
+    if (dx * dx + dy * dy < rSq) return true;
+  }
+  return false;
+}
+
+/** Sprawdza, czy punkt (wx, wy) koliduje z bryłą lub strefą wejścia któregoś budynku POI. */
+function isBlockedByPoiBuildings(wx, wy, buildings) {
+  if (!buildings || buildings.length === 0) return false;
+  for (let i = 0; i < buildings.length; i++) {
+    const b = buildings[i];
+    const dx = wx - b.x;
+    const dy = wy - b.y;
+    const ca = Math.cos(b.angle);
+    const sa = Math.sin(b.angle);
+    const lx = dx * ca + dy * sa;
+    const ly = -dx * sa + dy * ca;
+    const hw = b.w * 0.5 + 18;
+    const hdTop = b.d * 0.5 + 16;
+    const hdBot = b.d * 0.5 + 24;
+    if (lx >= -hw && lx <= hw && ly >= -hdTop && ly <= hdBot) return true;
+  }
+  return false;
+}
+
+/** Tworzy prop POI: wrak auta (pixel art 1:1 + cień + OBB). */
+function createPoiWreckProp(id, x, y, angle, color) {
+  return {
+    id,
+    kind: 'wreck',
+    searchKind: 'wreck',
+    label: 'Wrak auta',
+    cueKind: 'glint',
+    cueLabel: 'błysk',
+    x,
+    y,
+    angle,
+    sortY: y + 4,
+    collider: makeObb(x, y, angle, -9, -5, 9, 5),
+    drawShadow(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.fillStyle = 'rgba(0,0,0,0.48)';
+      c.fillRect(-9, -3, 19, 10);
+      c.restore();
+    },
+    draw(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.fillStyle = '#29201b';
+      c.fillRect(-9, -5, 18, 9);
+      c.fillStyle = color;
+      c.fillRect(-8, -4, 16, 7);
+      // Łata rdzy na masce / dachu
+      c.fillStyle = '#754632';
+      c.fillRect(-7, -3, 3, 3);
+      c.fillRect(5, 0, 2, 2);
+      // Szyby + subtelny błysk
+      c.fillStyle = '#1f2529';
+      c.fillRect(-3, -3, 4, 5);
+      c.fillRect(3, -3, 2, 5);
+      c.fillStyle = '#4d585c';
+      c.fillRect(-2, -2, 1, 2);
+      c.restore();
+    },
+  };
+}
+
+/** Tworzy prop POI: kontener blaszany 26×11 px (pixel art 1:1 + cień + OBB). */
+function createPoiContainerProp(id, x, y, angle, pal) {
+  return {
+    id,
+    kind: 'container',
+    searchKind: 'shed',
+    label: 'Kontener',
+    cueKind: 'sound',
+    cueLabel: 'blacha',
+    x,
+    y,
+    angle,
+    sortY: y + 4,
+    collider: makeObb(x, y, angle, -13, -6, 13, 6),
+    drawShadow(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.fillStyle = 'rgba(0,0,0,0.44)';
+      c.fillRect(-14, -4, 28, 12);
+      c.restore();
+    },
+    draw(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      // Ciemny obrys kontenera 26×11 px
+      c.fillStyle = '#26211d';
+      c.fillRect(-13, -6, 26, 11);
+      // Górna płaszczyzna (dach) + wąska ścianka południowa
+      c.fillStyle = pal.top;
+      c.fillRect(-12, -5, 24, 7);
+      c.fillStyle = pal.wall;
+      c.fillRect(-12, 2, 24, 2);
+      // Górna krawędź i żebrowanie blachy
+      c.fillStyle = pal.trim;
+      c.fillRect(-12, -5, 24, 1);
+      c.fillStyle = 'rgba(0,0,0,0.22)';
+      for (let rx = -10; rx <= 8; rx += 3) {
+        c.fillRect(rx, -4, 1, 8);
+      }
+      // Łata rdzy
+      c.fillStyle = '#754632';
+      c.fillRect(-6, -3, 5, 3);
+      c.fillRect(2, 0, 4, 2);
+      // Drzwi kontenera na prawym końcu
+      c.fillStyle = '#2b2622';
+      c.fillRect(10, -5, 2, 9);
+      c.fillStyle = '#5c554c';
+      c.fillRect(11, -4, 1, 3);
+      c.fillRect(11, 0, 1, 3);
+      c.restore();
+    },
+  };
+}
+
+/** Tworzy prop POI: sterta skrzyń / śmieci (3–4 niepoukładane skrzynie i beczka, pixel art 1:1 + cień + OBB). */
+function createPoiJunkProp(id, x, y, angle, variant) {
+  return {
+    id,
+    kind: 'junk',
+    searchKind: 'shed',
+    label: 'Sterta skrzyń',
+    cueKind: 'sound',
+    cueLabel: 'szelest',
+    x,
+    y,
+    angle,
+    sortY: y + 4,
+    collider: makeObb(x, y, angle, -8, -5, 8, 6),
+    drawShadow(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.fillStyle = 'rgba(0,0,0,0.42)';
+      c.fillRect(-9, -3, 18, 10);
+      c.restore();
+    },
+    draw(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      // Skrzynia 1 (większa, lewa)
+      c.fillStyle = '#33271e';
+      c.fillRect(-8, -4, 8, 7);
+      c.fillStyle = '#5c4632';
+      c.fillRect(-7, -3, 6, 5);
+      c.fillStyle = 'rgba(255,240,200,0.16)';
+      c.fillRect(-7, -3, 6, 1);
+      // Skrzynia 2 (mniejsza, prawa góra)
+      c.fillStyle = '#30251d';
+      c.fillRect(1, -5, 7, 5);
+      c.fillStyle = '#75593f';
+      c.fillRect(2, -4, 5, 3);
+      c.fillStyle = 'rgba(255,240,200,0.16)';
+      c.fillRect(2, -4, 5, 1);
+      // Skrzynia 3 (dolny środek)
+      c.fillStyle = '#2e241c';
+      c.fillRect(-3, 0, 7, 5);
+      c.fillStyle = '#4f4032';
+      c.fillRect(-2, 1, 5, 3);
+      c.fillStyle = 'rgba(255,240,200,0.14)';
+      c.fillRect(-2, 1, 5, 1);
+      // Beczka / rdzawy pojemnik (wariantowo przesunięty)
+      const bx = variant === 0 ? 4 : -6;
+      const by = variant === 0 ? 1 : -5;
+      c.fillStyle = '#2b2019';
+      c.fillRect(bx, by, 4, 4);
+      c.fillStyle = '#703f2c';
+      c.fillRect(bx + 1, by + 1, 2, 2);
+      c.restore();
+    },
+  };
+}
+
+/** Tworzy prop POI: sterta drewna opałowego (pixel art 1:1 + cień + OBB). */
+function createPoiWoodpileProp(id, x, y, angle) {
+  return {
+    id,
+    kind: 'woodpile',
+    searchableWood: true,
+    label: 'Sterta drewna',
+    cueKind: 'sound',
+    cueLabel: 'trzask',
+    x,
+    y,
+    angle,
+    sortY: y + 4,
+    collider: makeObb(x, y, angle, -7, -4, 7, 4),
+    drawShadow(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.fillStyle = 'rgba(0,0,0,0.42)';
+      c.fillRect(-8, -2, 16, 7);
+      c.restore();
+    },
+    draw(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.fillStyle = '#33261b';
+      c.fillRect(-7, -4, 14, 7);
+      c.fillStyle = '#4d3927';
+      c.fillRect(-6, -3, 12, 2);
+      c.fillRect(-6, 0, 12, 2);
+      c.fillStyle = '#664c35';
+      c.fillRect(-5, -3, 10, 1);
+      c.fillRect(-6, -1, 12, 2);
+      c.fillStyle = '#7a5d42';
+      c.fillRect(-4, -2, 8, 1);
+      c.fillRect(-3, 0, 7, 1);
+      // Ścięte czoła kłód
+      c.fillStyle = '#b09164';
+      c.fillRect(-7, -3, 1, 2);
+      c.fillRect(-7, 0, 1, 2);
+      c.fillRect(6, -3, 1, 2);
+      c.fillRect(6, 0, 1, 2);
+      c.fillStyle = '#8c7049';
+      c.fillRect(-7, -1, 1, 1);
+      c.fillRect(6, -1, 1, 1);
+      // Paliki oporowe
+      c.fillStyle = '#3d2e20';
+      c.fillRect(-7, -4, 1, 1);
+      c.fillRect(6, -4, 1, 1);
+      c.fillRect(-7, 2, 1, 1);
+      c.fillRect(6, 2, 1, 1);
+      c.restore();
+    },
+  };
+}
+
 /**
- * Buduje deterministyczne dane logiczne chunka (drzewa, cienie brzegowe, słupy, drogi boczne, kolidery).
+ * Generuje deterministyczny przydrożny dom-schronienie (klasa A) dla chunku poza (0,0).
+ * Zwraca `{ building, pad, zone }` lub `null`, jeśli chunk nie losuje domu albo nie ma bezpiecznego miejsca.
+ */
+function generateChunkPoiHouse(cx, cy, x0, y0, x1, y1, sideRoads, seed) {
+  if (rand2D(seed, cx, cy, 801) >= POI_CONFIG.houseChance) return null;
+
+  const margin = POI_CONFIG.houseEdgeMargin;
+  const minX = x0 + margin;
+  const maxX = x1 - margin;
+  const minY = y0 + margin;
+  const maxY = y1 - margin;
+  if (minX > maxX || minY > maxY) return null;
+
+  let chosen = null;
+
+  // 1. Preferencja: przy głównej szosie asfaltowej (68..105 px od osi)
+  for (let attempt = 0; attempt < 6 && !chosen; attempt++) {
+    const hy = Math.round(minY + rand2D(seed, cx, cy, 802 + attempt * 7) * (maxY - minY));
+    const roadX = getGlobalMainRoadX(hy);
+    const prefSide = rand2D(seed, cx, cy, 803 + attempt * 7) < 0.5 ? 1 : -1;
+    const dist =
+      POI_CONFIG.houseRoadDistMin +
+      rand2D(seed, cx, cy, 804 + attempt * 7) * (POI_CONFIG.houseRoadDistMax - POI_CONFIG.houseRoadDistMin);
+
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? prefSide : -prefSide;
+      const hx = Math.round(roadX + side * dist);
+      if (hx < minX || hx > maxX) continue;
+      if (Math.abs(hy - getRanchDirtRoadY(hx)) < 48) continue;
+      if (sideRoads.length > 0 && distToSideRoads(hx, hy, sideRoads) < 48) continue;
+      const slope = getGlobalMainRoadSlope(hy);
+      const angle = normalizePoiAngle(Math.atan2(-slope * 0.68, 1));
+      chosen = { hx, hy, angle };
+      break;
+    }
+  }
+
+  // 2. Fallback: przy ciągłej drodze gruntowej rancza (np. chunki na zachód/wschód od (0,0))
+  for (let attempt = 0; attempt < 5 && !chosen; attempt++) {
+    const hx = Math.round(minX + rand2D(seed, cx, cy, 851 + attempt * 7) * (maxX - minX));
+    const dirtY = getRanchDirtRoadY(hx);
+    if (dirtY < y0 - 80 || dirtY > y1 + 80) continue;
+    const prefSide = rand2D(seed, cx, cy, 852 + attempt * 7) < 0.5 ? -1 : 1;
+    const dist = 56 + rand2D(seed, cx, cy, 853 + attempt * 7) * 24;
+
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? prefSide : -prefSide;
+      const hy = Math.round(dirtY + side * dist);
+      if (hy < minY || hy > maxY) continue;
+      if (Math.abs(hx - getGlobalMainRoadX(hy)) < 68) continue;
+      if (sideRoads.length > 0 && distToSideRoads(hx, hy, sideRoads) < 48) continue;
+      const slope = getRanchDirtRoadSlope(hx);
+      const angle = normalizePoiAngle(Math.atan2(slope, 1));
+      chosen = { hx, hy, angle };
+      break;
+    }
+  }
+
+  // 3. Fallback: przy drodze bocznej przecinającej chunk
+  if (!chosen && sideRoads.length > 0) {
+    for (let rIdx = 0; rIdx < sideRoads.length && !chosen; rIdx++) {
+      const sr = sideRoads[rIdx];
+      const segs = sr.segments;
+      for (let i = 1; i < segs.length - 1 && !chosen; i++) {
+        const seg = segs[i];
+        const mx = (seg.x1 + seg.x2) * 0.5;
+        const my = (seg.y1 + seg.y2) * 0.5;
+        if (mx < x0 || mx > x1 || my < y0 || my > y1) continue;
+        const len = Math.sqrt(seg.lenSq) || 1;
+        const nx = -seg.dy / len;
+        const ny = seg.dx / len;
+        const prefSide = rand2D(seed, cx, cy, 881 + i) < 0.5 ? 1 : -1;
+        const dist = 58 + rand2D(seed, cx, cy, 882 + i) * 22;
+
+        for (let s = 0; s < 2; s++) {
+          const side = s === 0 ? prefSide : -prefSide;
+          const hx = Math.round(mx + nx * side * dist);
+          const hy = Math.round(my + ny * side * dist);
+          if (hx < minX || hx > maxX || hy < minY || hy > maxY) continue;
+          if (Math.abs(hx - getGlobalMainRoadX(hy)) < 68) continue;
+          if (Math.abs(hy - getRanchDirtRoadY(hx)) < 48) continue;
+          if (distToSideRoads(hx, hy, sideRoads) < 44) continue;
+          const angle = normalizePoiAngle(Math.atan2(seg.dy, seg.dx));
+          chosen = { hx, hy, angle };
+          break;
+        }
+      }
+    }
+  }
+
+  if (!chosen) return null;
+
+  const { hx, hy, angle } = chosen;
+  const palIdx = Math.floor(rand2D(seed, cx, cy, 811) * POI_HOUSE_PALETTES.length);
+  const pal = POI_HOUSE_PALETTES[palIdx];
+  const w = 54 + Math.floor(rand2D(seed, cx, cy, 812) * 3) * 2; // 54, 56 lub 58
+  const d = rand2D(seed, cx, cy, 813) < 0.5 ? 26 : 28;
+  const holeX = 10 + Math.floor(rand2D(seed, cx, cy, 814) * (w - 26));
+  const holeY = 5 + Math.floor(rand2D(seed, cx, cy, 815) * (d - 14));
+
+  const building = {
+    id: `poi_house_${cx}_${cy}`,
+    kind: 'rect',
+    name: 'Opuszczony dom',
+    x: hx,
+    y: hy,
+    w,
+    d,
+    angle,
+    wallH: WALL_H_TOP_DOWN,
+    wall: pal.wall,
+    wallShade: pal.wallShade,
+    roofTop: pal.roofTop,
+    roofBot: pal.roofBot,
+    ridge: pal.ridge,
+    roofStyle: 'gable',
+    overhang: 2,
+    hasChimney: true,
+    porch: { w: 30, d: 6, offsetX: 0 },
+    door: { offsetX: 0, w: 6, h: 4, style: 'house' },
+    entryZone: { offsetX: 0, w: 14, d: 8, label: '[E] Wejdź do domu' },
+    windows: [
+      { offsetX: -16, yOff: 1, w: 6, h: 3 },
+      { offsetX: 16, yOff: 1, w: 6, h: 3 },
+    ],
+    holes: [[holeX, holeY, 6, 4]],
+  };
+
+  const pad = {
+    cx: hx,
+    cy: hy + 4,
+    rx: 56,
+    ry: 42,
+    angle,
+    style: rand2D(seed, cx, cy, 816) < 0.65 ? 'dirt' : 'gravel',
+    feather: 0.45,
+    respectRoads: true,
+  };
+
+  const zone = {
+    cx: hx,
+    cy: hy + 4,
+    rx: 60,
+    ry: 46,
+    angle,
+  };
+
+  return { building, pad, zone };
+}
+
+/** Sprawdza, czy pozycja (px, py) nadaje się na prop POI (z dala od krawędzi, dróg, budynków i innych propsów). */
+function isValidPoiPropPosition(px, py, x0, y0, x1, y1, sideRoads, buildings, props) {
+  const m = POI_CONFIG.propEdgeMargin;
+  if (px < x0 + m || px > x1 - m || py < y0 + m || py > y1 - m) return false;
+
+  const u = px - getGlobalMainRoadX(py);
+  if (Math.abs(u) < 34) return false;
+  if (Math.abs(u - ROAD_CONFIG.ditchOffset) < 10) return false;
+  if (Math.abs(u - ROAD_CONFIG.poleOffset) < 10) return false;
+
+  if (Math.abs(py - getRanchDirtRoadY(px)) < 20) return false;
+  if (sideRoads.length > 0 && distToSideRoads(px, py, sideRoads) < 20) return false;
+  if (isBlockedByPoiBuildings(px, py, buildings)) return false;
+  if (isNearPoiProps(px, py, props, 38)) return false;
+
+  return true;
+}
+
+/**
+ * Generuje deterministyczne obiekty do przeszukania i opał (klasa B: 2–4 na chunk poza (0,0)).
+ * Rozmieszcza wraki aut, kontenery blaszane, sterty skrzyń i sterty drewna wzdłuż dróg, podwórzy i miedz.
+ */
+function generateChunkPoiProps(cx, cy, x0, y0, x1, y1, sideRoads, buildings, seed) {
+  const targetCount =
+    POI_CONFIG.minPropsPerChunk +
+    Math.floor(rand2D(seed, cx, cy, 901) * (POI_CONFIG.maxPropsPerChunk - POI_CONFIG.minPropsPerChunk + 1));
+
+  const props = [];
+  const pads = [];
+  const m = POI_CONFIG.propEdgeMargin;
+  const minX = x0 + m;
+  const maxX = x1 - m;
+  const minY = y0 + m;
+  const maxY = y1 - m;
+  const kindOrder = ['wreck', 'container', 'junk', 'woodpile'];
+
+  for (let idx = 0; idx < targetCount; idx++) {
+    const baseSalt = 910 + idx * 37;
+    // Zróżnicowany, deterministyczny wybór typu propa
+    const startKind = Math.floor(rand2D(seed, cx, cy, baseSalt) * kindOrder.length);
+    let kind = kindOrder[(startKind + idx) % kindOrder.length];
+
+    let placed = null;
+
+    // 1. Jeśli chunk ma dom POI i to pierwszy prop, spróbuj postawić opał lub skrzynie na skraju podwórza
+    if (idx === 0 && buildings.length > 0) {
+      const b = buildings[0];
+      kind = rand2D(seed, cx, cy, baseSalt + 1) < 0.55 ? 'woodpile' : 'junk';
+      for (let a = 0; a < 6 && !placed; a++) {
+        const side = (a & 1) === 0 ? 1 : -1;
+        const lx = side * (b.w * 0.5 + 22 + rand2D(seed, cx, cy, baseSalt + 2 + a) * 10);
+        const ly = (rand2D(seed, cx, cy, baseSalt + 10 + a) - 0.5) * 16;
+        const ca = Math.cos(b.angle);
+        const sa = Math.sin(b.angle);
+        const px = Math.round(b.x + lx * ca - ly * sa);
+        const py = Math.round(b.y + lx * sa + ly * ca);
+        if (isValidPoiPropPosition(px, py, x0, y0, x1, y1, sideRoads, buildings, props)) {
+          placed = { x: px, y: py, angle: b.angle };
+        }
+      }
+    }
+
+    // 2. Pobocze głównej szosy (szczególnie naturalne dla wraków i kontenerów)
+    for (let a = 0; a < 6 && !placed; a++) {
+      const py = Math.round(minY + rand2D(seed, cx, cy, baseSalt + 20 + a * 3) * (maxY - minY));
+      const roadX = getGlobalMainRoadX(py);
+      if (roadX < x0 - 40 || roadX > x1 + 40) break;
+      const side = rand2D(seed, cx, cy, baseSalt + 21 + a * 3) < 0.5 ? 1 : -1;
+      const dist = side > 0
+        ? 46 + rand2D(seed, cx, cy, baseSalt + 22 + a * 3) * 26
+        : 40 + rand2D(seed, cx, cy, baseSalt + 22 + a * 3) * 26;
+      const px = Math.round(roadX + side * dist);
+      if (isValidPoiPropPosition(px, py, x0, y0, x1, y1, sideRoads, buildings, props)) {
+        const slope = getGlobalMainRoadSlope(py);
+        const jitter = (rand2D(seed, cx, cy, baseSalt + 23 + a) - 0.5) * 0.36;
+        const angle = normalizePoiAngle(Math.atan2(-slope * 0.68, 1) + jitter);
+        placed = { x: px, y: py, angle };
+      }
+    }
+
+    // 3. Pobocze drogi gruntowej rancza lub drogi bocznej
+    if (!placed) {
+      for (let a = 0; a < 4 && !placed; a++) {
+        const px = Math.round(minX + rand2D(seed, cx, cy, baseSalt + 40 + a * 3) * (maxX - minX));
+        const dirtY = getRanchDirtRoadY(px);
+        if (dirtY < y0 - 20 || dirtY > y1 + 20) continue;
+        const side = rand2D(seed, cx, cy, baseSalt + 41 + a * 3) < 0.5 ? -1 : 1;
+        const py = Math.round(dirtY + side * (24 + rand2D(seed, cx, cy, baseSalt + 42 + a * 3) * 18));
+        if (isValidPoiPropPosition(px, py, x0, y0, x1, y1, sideRoads, buildings, props)) {
+          const angle = normalizePoiAngle(Math.atan2(getRanchDirtRoadSlope(px), 1));
+          placed = { x: px, y: py, angle };
+        }
+      }
+    }
+
+    if (!placed && sideRoads.length > 0) {
+      const sr = sideRoads[idx % sideRoads.length];
+      for (let a = 0; a < sr.segments.length && !placed; a++) {
+        const seg = sr.segments[(a + idx * 3) % sr.segments.length];
+        const mx = (seg.x1 + seg.x2) * 0.5;
+        const my = (seg.y1 + seg.y2) * 0.5;
+        if (mx < x0 || mx > x1 || my < y0 || my > y1) continue;
+        const len = Math.sqrt(seg.lenSq) || 1;
+        const side = (a & 1) === 0 ? 1 : -1;
+        const dist = 24 + rand2D(seed, cx, cy, baseSalt + 55 + a) * 16;
+        const px = Math.round(mx + (-seg.dy / len) * side * dist);
+        const py = Math.round(my + (seg.dx / len) * side * dist);
+        if (isValidPoiPropPosition(px, py, x0, y0, x1, y1, sideRoads, buildings, props)) {
+          const angle = normalizePoiAngle(Math.atan2(seg.dy, seg.dx));
+          placed = { x: px, y: py, angle };
+        }
+      }
+    }
+
+    // 4. Fallback: na polu / wzdłuż miedz wewnątrz chunku
+    for (let a = 0; a < 14 && !placed; a++) {
+      const px = Math.round(minX + rand2D(seed, cx, cy, baseSalt + 70 + a * 2) * (maxX - minX));
+      const py = Math.round(minY + rand2D(seed, cx, cy, baseSalt + 71 + a * 2) * (maxY - minY));
+      if (isValidPoiPropPosition(px, py, x0, y0, x1, y1, sideRoads, buildings, props)) {
+        const angle = normalizePoiAngle(
+          DEFAULT_POI_ANGLE + (rand2D(seed, cx, cy, baseSalt + 100 + a) - 0.5) * 0.34
+        );
+        placed = { x: px, y: py, angle };
+      }
+    }
+
+    if (!placed) continue;
+
+    const id = `poi_prop_${cx}_${cy}_${props.length}`;
+    let prop;
+    if (kind === 'wreck') {
+      const color = POI_WRECK_COLORS[Math.floor(rand2D(seed, cx, cy, baseSalt + 120) * POI_WRECK_COLORS.length)];
+      prop = createPoiWreckProp(id, placed.x, placed.y, placed.angle, color);
+      pads.push({
+        cx: placed.x,
+        cy: placed.y + 1,
+        rx: 18,
+        ry: 12,
+        angle: placed.angle,
+        style: 'gravel',
+        feather: 0.5,
+        respectRoads: true,
+      });
+    } else if (kind === 'container') {
+      const pal =
+        POI_CONTAINER_PALETTES[Math.floor(rand2D(seed, cx, cy, baseSalt + 121) * POI_CONTAINER_PALETTES.length)];
+      prop = createPoiContainerProp(id, placed.x, placed.y, placed.angle, pal);
+      pads.push({
+        cx: placed.x,
+        cy: placed.y + 1,
+        rx: 22,
+        ry: 14,
+        angle: placed.angle,
+        style: 'gravel',
+        feather: 0.5,
+        respectRoads: true,
+      });
+    } else if (kind === 'junk') {
+      const variant = rand2D(seed, cx, cy, baseSalt + 122) < 0.5 ? 0 : 1;
+      prop = createPoiJunkProp(id, placed.x, placed.y, placed.angle, variant);
+    } else {
+      prop = createPoiWoodpileProp(id, placed.x, placed.y, placed.angle);
+    }
+
+    props.push(prop);
+  }
+
+  return { props, pads };
+}
+
+/**
+ * Buduje deterministyczne dane logiczne chunka (drzewa, cienie brzegowe, słupy, drogi boczne,
+ * przydrożne domy POI, obiekty do przeszukania/opał i kolidery).
  * Funkcja nie wymaga DOM i może być testowana bezpośrednio w Node.js.
  */
 export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
@@ -631,10 +1289,38 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   const poles = getPowerPolesInRange(y0, y1, ROAD_CONFIG.poleSpacing + 16);
   const clusters = getForestClustersInBounds(seed, x0, y0, x1, y1);
 
+  const buildings = [];
+  const props = [];
+  const poiPads = [];
+  const poiZones = [];
   const trees = [];
   const shadowTrees = []; // drzewa w chunku + sąsiednie z marginesu, których cień pada na ten chunk
   const forestBushes = [];
   const colliders = [];
+
+  // Generowanie deterministycznych POI wyłącznie dla chunków poza (0,0) (zero zmian w (0,0))
+  if (cx !== 0 || cy !== 0) {
+    const housePoi = generateChunkPoiHouse(cx, cy, x0, y0, x1, y1, sideRoads, seed);
+    if (housePoi) {
+      buildings.push(housePoi.building);
+      poiPads.push(housePoi.pad);
+      poiZones.push(housePoi.zone);
+      const bColliders = getBuildingColliders(buildings);
+      for (let i = 0; i < bColliders.length; i++) {
+        colliders.push(bColliders[i]);
+      }
+    }
+
+    const propPoi = generateChunkPoiProps(cx, cy, x0, y0, x1, y1, sideRoads, buildings, seed);
+    for (let i = 0; i < propPoi.props.length; i++) {
+      const p = propPoi.props[i];
+      props.push(p);
+      if (p.collider) colliders.push(p.collider);
+    }
+    for (let i = 0; i < propPoi.pads.length; i++) {
+      poiPads.push(propPoi.pads[i]);
+    }
+  }
 
   // Kolidery słupów energetycznych wewnątrz chunka (jednolity system w całym świecie, łącznie z (0,0))
   for (let i = 0; i < poles.length; i++) {
@@ -668,6 +1354,8 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
           continue;
         }
         if (isInsideRanchYard(wx, wy)) continue;
+        if (poiZones.length > 0 && isInsidePoiZones(wx, wy, poiZones)) continue;
+        if (props.length > 0 && isNearPoiProps(wx, wy, props, 22)) continue;
 
         const density = sampleForestDensity(wx, wy, clusters);
         if (density <= 0) continue;
@@ -720,6 +1408,10 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
     bounds: { x0, y0, x1, y1 },
     sideRoads,
     poles,
+    buildings,
+    props,
+    poiPads,
+    poiZones,
     trees,
     shadowTrees,
     forestBushes,
@@ -749,7 +1441,7 @@ function drawRoadPatches(ctx, seed, x0, y0, chunkW, chunkH) {
 }
 
 /** Rysuje krzaki (drawBush) i kamienie wzdłuż organicznych, ukośnych miedz między polami. */
-function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
+function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads, poiZones = null, poiProps = null) {
   const seedU32 = seedToUint32(seed);
   const { widthU, depthV, vSlope, vOffset, miedzaBushStep, roadClearanceWest, roadClearanceEast } = FIELD_CONFIG;
   const pad = 20;
@@ -786,6 +1478,8 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
       const jy = Math.round(baseWy - wv + (rand2D(seed, s, row, 602) - 0.5) * 4);
       if (wx < x0 - pad || wx > x1 + pad || jy < y0 - pad || jy > y1 + pad) continue;
       if (isInsideRanchYard(wx, jy)) continue;
+      if (poiZones && isInsidePoiZones(wx, jy, poiZones)) continue;
+      if (poiProps && isNearPoiProps(wx, jy, poiProps, 18)) continue;
       if (Math.abs(jy - getRanchDirtRoadY(wx)) < 14) continue;
       if (sideRoads.length > 0 && distToSideRoads(wx, jy, sideRoads) < 14) continue;
 
@@ -829,6 +1523,8 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
         const wx = Math.round(rawWx - wu + (rand2D(seed, col, row * 31 + k, 612) - 0.5) * 4);
         if (wx < x0 - pad || wx > x1 + pad) continue;
         if (isInsideRanchYard(wx, wy)) continue;
+        if (poiZones && isInsidePoiZones(wx, wy, poiZones)) continue;
+        if (poiProps && isNearPoiProps(wx, wy, poiProps, 18)) continue;
         if (Math.abs(wy - getRanchDirtRoadY(wx)) < 14) continue;
         if (sideRoads.length > 0 && distToSideRoads(wx, wy, sideRoads) < 14) continue;
 
@@ -1104,6 +1800,11 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
       data[idx + 3] = 255;
     }
   }
+
+  // Wtopienie wydeptanego podłoża POI (klepisko/żwir) dla domów i wraków/kontenerów poza (0,0)
+  if (chunkData.poiPads && chunkData.poiPads.length > 0) {
+    blendPoiGround(data, { x0, y0, width: chunkW, height: chunkH }, chunkData.poiPads, config);
+  }
 }
 
 const DEFAULT_POI_ANGLE = Math.atan2(ROAD_CONFIG.ranchDirtSlope, 1);
@@ -1243,7 +1944,15 @@ export function drawPoiGroundPad(ctx, pads, bounds = null, config = WORLD_CONFIG
 export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = null) {
   const { chunkW, chunkH, seed } = config;
   const { x0, y0, x1, y1 } = chunkData.bounds;
-  const { sideRoads, poles, shadowTrees, forestBushes } = chunkData;
+  const {
+    sideRoads,
+    poles,
+    buildings = [],
+    props = [],
+    poiZones = null,
+    shadowTrees,
+    forestBushes,
+  } = chunkData;
 
   const canvas = document.createElement('canvas');
   canvas.width = chunkW;
@@ -1264,8 +1973,8 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = nu
   // Detale na asfalcie (łaty smoły i drobne spękania)
   drawRoadPatches(ctx, seed, x0, y0, chunkW, chunkH);
 
-  // Krzaki i kamienie na organicznych miedzach między polami
-  drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads);
+  // Krzaki i kamienie na organicznych miedzach między polami (z wykluczeniem podwórzy POI)
+  drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads, poiZones, props);
 
   // Specyficzna nakładka lokacji (np. podjazd, płot, cienie wraków i budynków rancza)
   if (typeof overlay === 'function') {
@@ -1274,9 +1983,15 @@ export function renderChunkCanvas(chunkData, config = WORLD_CONFIG, overlay = nu
     overlay.onCanvas(ctx, chunkData);
   }
 
-  // Krzaki na obrzeżach zagajników + cienie drzew (w globalnych współrzędnych dla idealnej bezszwowości)
+  // Cienie budynków POI, propsów POI, krzaki na obrzeżach zagajników + cienie drzew (globalne współrzędne)
   ctx.save();
   ctx.translate(-x0, -y0);
+  for (let i = 0; i < buildings.length; i++) {
+    drawBuildingShadow(ctx, buildings[i]);
+  }
+  for (let i = 0; i < props.length; i++) {
+    props[i].drawShadow(ctx);
+  }
   for (let i = 0; i < forestBushes.length; i++) {
     const fb = forestBushes[i];
     drawBush(ctx, fb.x, fb.y, fb.r);
@@ -1314,6 +2029,8 @@ export class ChunkManager {
             cy,
             bounds: custom.bounds,
             trees: Array.isArray(custom.trees) ? custom.trees : [],
+            buildings: Array.isArray(custom.buildings) ? custom.buildings : [],
+            props: Array.isArray(custom.props) ? custom.props : [],
             colliders: Array.isArray(custom.colliders) ? custom.colliders : [],
             poles: Array.isArray(custom.poles) ? custom.poles : [],
             sideRoads: Array.isArray(custom.sideRoads) ? custom.sideRoads : [],
@@ -1324,6 +2041,8 @@ export class ChunkManager {
           cx,
           cy,
           trees: [],
+          buildings: [],
+          props: [],
           colliders: [],
         };
       }
@@ -1337,6 +2056,8 @@ export class ChunkManager {
       cy,
       bounds: data.bounds,
       trees: data.trees,
+      buildings: data.buildings,
+      props: data.props,
       colliders: data.colliders,
       poles: data.poles,
       sideRoads: data.sideRoads,
@@ -1413,7 +2134,62 @@ export class ChunkManager {
     return out;
   }
 
-  /** Zbiera kolidery (pnie drzew, słupy) z chunków w promieniu `radius` od punktu (x, y). */
+  /** Zbiera widoczne budynki POI z aktywnych chunków (poza (0,0)). */
+  getVisibleBuildings(camX, camY, margin = 64) {
+    const { viewW, viewH, chunkW, chunkH } = this.config;
+    const minCx = Math.floor((camX - margin) / chunkW);
+    const maxCx = Math.floor((camX + viewW + margin) / chunkW);
+    const minCy = Math.floor((camY - margin) / chunkH);
+    const maxCy = Math.floor((camY + viewH + margin) / chunkH);
+
+    const out = [];
+    for (let cy = minCy; cy <= maxCy; cy++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        if (cx === 0 && cy === 0) continue;
+        const rec = this.getChunkRecord(cx, cy);
+        const list = rec.buildings;
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          if (isBuildingVisible(b, camX, camY, viewW, viewH)) {
+            out.push(b);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Zbiera widoczne propsy POI z aktywnych chunków (poza (0,0)). */
+  getVisibleProps(camX, camY, margin = 48) {
+    const { viewW, viewH, chunkW, chunkH } = this.config;
+    const minCx = Math.floor((camX - margin) / chunkW);
+    const maxCx = Math.floor((camX + viewW + margin) / chunkW);
+    const minCy = Math.floor((camY - margin) / chunkH);
+    const maxCy = Math.floor((camY + viewH + margin) / chunkH);
+
+    const out = [];
+    for (let cy = minCy; cy <= maxCy; cy++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        if (cx === 0 && cy === 0) continue;
+        const rec = this.getChunkRecord(cx, cy);
+        const list = rec.props;
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i];
+          if (
+            p.x >= camX - margin &&
+            p.x <= camX + viewW + margin &&
+            p.y >= camY - margin &&
+            p.y <= camY + viewH + margin
+          ) {
+            out.push(p);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Zbiera kolidery (pnie drzew, słupy, budynki POI, propsy POI) z chunków w promieniu `radius` od punktu (x, y). */
   getCollidersNear(x, y, radius = 48) {
     const { chunkW, chunkH } = this.config;
     const minX = x - radius;

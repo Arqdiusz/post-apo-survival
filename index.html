@@ -91,7 +91,7 @@
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.4.4';
+      const GAME_VERSION = 'v0.5.0';
       const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
@@ -392,9 +392,16 @@
         }
         syncCampAlertDot();
         const activeBuildingId = saved.location && saved.location.activeBuildingId;
-        const house = activeBuildingId
+        let house = activeBuildingId
           ? RANCH_BUILDINGS.find((b) => b.id === activeBuildingId) || null
           : null;
+        if (!house && activeBuildingId && saved.mode === 'interior' && chunkManager && locationState.returnPos) {
+          const poiBuildings = chunkManager.getVisibleBuildings(
+            locationState.returnPos.x - W / 2,
+            locationState.returnPos.y - H / 2
+          );
+          house = poiBuildings.find((b) => b.id === activeBuildingId) || null;
+        }
         if (saved.mode === 'interior' && house) {
           const retX = locationState.returnPos ? locationState.returnPos.x : house.x;
           const retY = locationState.returnPos ? locationState.returnPos.y : house.y + 24;
@@ -514,6 +521,14 @@
         const extra = chunkManager ? chunkManager.getCollidersNear(nx, ny, 48) : [];
         const colliders = extra.length ? COLLIDERS.concat(extra) : COLLIDERS;
         return resolveCollision(nx, ny, r, colliders);
+      }
+      function getActiveWorldBuildings(camX, camY) {
+        const extra = chunkManager ? chunkManager.getVisibleBuildings(camX, camY) : [];
+        return extra.length ? RANCH_BUILDINGS.concat(extra) : RANCH_BUILDINGS;
+      }
+      function getActiveWorldProps(camX, camY) {
+        const extra = chunkManager ? chunkManager.getVisibleProps(camX, camY) : [];
+        return extra.length ? RANCH_PROPS.concat(extra) : RANCH_PROPS;
       }
       function resolveActivePos(nx, ny, r) {
         if (locationState.mode === 'interior' && locationState.activeInterior) {
@@ -963,6 +978,23 @@
             bestProp = prop;
           }
         }
+        const poiProps = chunkManager ? chunkManager.getVisibleProps(px - W / 2, py - H / 2) : [];
+        for (let i = 0; i < poiProps.length; i++) {
+          const p = poiProps[i];
+          if (!p || exteriorSearchState.searchedIds.has(p.id)) continue;
+          const d = Math.hypot(px - p.x, py - p.y);
+          if (p.searchableWood === true) {
+            if (d <= 24 && d < bestDist) {
+              bestDist = d;
+              bestProp = p;
+            }
+          } else if (p.searchKind) {
+            if (d <= 26 && d < bestDist) {
+              bestDist = d;
+              bestProp = { id: p.id, kind: p.searchKind, label: p.label || 'Obiekt', x: p.x, y: p.y };
+            }
+          }
+        }
         return bestProp;
       }
       function getNearestChoppableTree(px, py) {
@@ -1214,7 +1246,11 @@
         if (locationState.mode === 'interior') {
           entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
         } else {
-          const extTrigger = getActiveEntryTrigger(RANCH_BUILDINGS, family[0].x, family[0].y);
+          const extTrigger = getActiveEntryTrigger(
+            getActiveWorldBuildings(family[0].x - W / 2, family[0].y - H / 2),
+            family[0].x,
+            family[0].y
+          );
           if (extTrigger) {
             entryState.activeTrigger = { ...extTrigger, action: 'enter' };
           } else if (exteriorSearchState.activeEvent === null) {
@@ -1222,7 +1258,7 @@
             if (prop) {
               entryState.activeTrigger = prop.searchableWood
                 ? { action: 'collect_wood', prop, label: '[E] Zbierz opał: ' + (prop.label || 'Sterta drewna') }
-                : { action: 'ext_search', prop, label: '[E] Przeszukaj: ' + prop.label };
+                : { action: 'ext_search', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Obiekt') };
             } else {
               const nearTree = getNearestChoppableTree(family[0].x, family[0].y);
               entryState.activeTrigger = nearTree
@@ -1457,6 +1493,10 @@
         const camX = cx - W / 2;
         const camY = cy - H / 2;
         const roofAlpha = ease <= 0.15 ? 1 : (ease >= 0.45 ? 0 : 1 - (ease - 0.15) / 0.30);
+        const extraBgTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
+        worldScene.buildings = getActiveWorldBuildings(camX, camY);
+        worldScene.props = getActiveWorldProps(camX, camY);
+        worldScene.trees = extraBgTrees.length ? TREES.concat(extraBgTrees) : TREES;
         const bgScene = {
           ...worldScene,
           family: [],
@@ -1555,6 +1595,8 @@
         lastCamX = camX;
         lastCamY = camY;
         const extraTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
+        worldScene.buildings = getActiveWorldBuildings(camX, camY);
+        worldScene.props = getActiveWorldProps(camX, camY);
         worldScene.trees = extraTrees.length ? TREES.concat(extraTrees) : TREES;
         if (chunkManager) chunkManager.renderVisible(bctx, camX, camY);
         else { bctx.fillStyle = '#111'; bctx.fillRect(0, 0, W, H); }
@@ -1592,6 +1634,22 @@
             const p = RANCH_PROPS[i];
             if (p && p.kind === 'wreck' && !exteriorSearchState.searchedIds.has(p.id)) {
               cues.push({ screenX: p.x - camX, screenY: p.y - camY, kind: 'glint', label: 'błysk' });
+            }
+          }
+          if (chunkManager) {
+            const poiBuildings = chunkManager.getVisibleBuildings(camX, camY);
+            for (let i = 0; i < poiBuildings.length; i++) {
+              const b = poiBuildings[i];
+              if (b) {
+                cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'skrzypi' });
+              }
+            }
+            const poiProps = chunkManager.getVisibleProps(camX, camY);
+            for (let i = 0; i < poiProps.length; i++) {
+              const p = poiProps[i];
+              if (p && !exteriorSearchState.searchedIds.has(p.id)) {
+                cues.push({ screenX: p.x - camX, screenY: p.y - camY, kind: p.cueKind || 'sound', label: p.cueLabel || 'szelest' });
+              }
             }
           }
           const deerList = Array.isArray(wildlifeState?.deers)
