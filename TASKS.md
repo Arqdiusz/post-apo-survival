@@ -479,6 +479,17 @@ Zakres:
 - Średni łup z domu jest trochę niższy niż dawniej, bo część domów jest mała. Do oceny w grze.
 - Zostaje: stodoły i warsztaty mają nadal proste, stałe bryły bez wnętrz.
 
+### W2.4c — Odmiany mebli, piętra, poddasza i piwnice (`v0.5.10`)
+
+**Status:** ukończone (`v0.5.10`)
+
+Zakres:
+- Meble: 3 kształty lub zestawy detali, 5 wykończeń drewna i emalii, różne szerokości. Rysunek przeniesiony do `js/furniture.js`.
+- Chodnik w korytarzu: krótszy, przetarty, 3 wzory, w części korytarzy.
+- Piętro (sypialnie na górze), poddasze i piwnica w części domów; z zewnątrz widać drugi rząd okien, lukarnę albo właz. Dom na ranczu ma poddasze i piwnicę.
+- Część wejść jest zablokowana i na razie nie da się ich otworzyć (W2.4d).
+- Zostaje: poza osią schodów układ piętra nie powtarza ścian parteru; piwnica nie reaguje jeszcze na latarkę.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

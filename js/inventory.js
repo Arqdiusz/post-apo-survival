@@ -567,6 +567,16 @@ const FURNITURE_LOOT_TABLE = {
   child_shelf:      { findChance: 0.24, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.65 }, { type: 'meds', weight: 0.35 }] },
   child_bed:        { findChance: 0.18, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.60 }, { type: 'parts', weight: 0.40 }] },
 
+  // Poddasze i piwnica
+  attic_trunk:      { findChance: 0.46, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.65 }, { type: 'meds', weight: 0.35 }] },
+  attic_boxes:      { findChance: 0.36, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
+  attic_wardrobe:   { findChance: 0.22, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.70 }, { type: 'meds', weight: 0.30 }] },
+  attic_covered:    { findChance: 0.26, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.75 }, { type: 'meds', weight: 0.25 }] },
+  cellar_jars:      { findChance: 0.60, doubleChance: 0.24, weights: [{ type: 'food', weight: 0.85 }, { type: 'water', weight: 0.15 }] },
+  cellar_bench:     { findChance: 0.50, doubleChance: 0.12, weights: [{ type: 'parts', weight: 1.00 }] },
+  cellar_crates:    { findChance: 0.42, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.45 }, { type: 'parts', weight: 0.55 }] },
+  cellar_barrel:    { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'water', weight: 1.00 }] },
+
   // Pokoje spotykane tylko w części domów (generator układów)
   pantry_shelf:     { findChance: 0.55, doubleChance: 0.16, weights: [{ type: 'food', weight: 0.70 }, { type: 'water', weight: 0.30 }] },
   pantry_cupboard:  { findChance: 0.46, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.55 }, { type: 'water', weight: 0.45 }] },

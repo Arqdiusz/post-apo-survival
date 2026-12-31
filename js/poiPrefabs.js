@@ -441,7 +441,6 @@ function createCompositionalHouse(id, x, y, angle, seedU32, salt, poiType, label
     y,
     ...shape,
     angle: normalizeBuildingAngle(angle),
-    wallH: WALL_H_TOP_DOWN,
     wall: pal.wall,
     wallShade: pal.wallShade,
     roofTop: pal.roofTop,

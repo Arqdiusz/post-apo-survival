@@ -270,6 +270,7 @@ export function serializeGameState({
     family: serializedFamily,
     location: {
       activeBuildingId,
+      floor: mode === 'interior' ? locationState?.activeInterior?.currentFloor || 0 : 0,
       returnPos,
       visited: visitedCopy
     },

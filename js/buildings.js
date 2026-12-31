@@ -74,11 +74,22 @@ export function createHouseShape(roll, annexSide = null) {
     return [p];
   });
 
+  // Kondygnacje: 'open' = da się wejść, 'blocked' = widać je z zewnątrz, ale wejście jest zniszczone
+  const access = (i, chance) => (roll(i) < chance ? 'blocked' : 'open');
+  const upper = w >= 46 && (roofForm === 'gable' || roofForm === 'hip') && roll(24) < 0.4 ? access(27, 0.2) : null;
+  const attic = !upper && (roofForm === 'cross' || (roofForm === 'gable' && roll(25) < 0.55)) ? access(28, 0.3) : null;
+  const cellar = roll(26) < 0.4 ? access(29, 0.3) : null;
+  const hatchSide = annexSide || (roll(5) < 0.5 ? 'left' : 'right');
+
   return {
     w,
     d,
     roofForm,
     annex,
+    levels: { upper, attic, cellar },
+    wallH: upper ? 10 : WALL_H_TOP_DOWN,
+    dormerX: attic && roofForm === 'gable' ? Math.round((roll(30) - 0.5) * (w - 24)) : null,
+    cellarHatch: cellar && !annex ? { side: hatchSide, offsetY: 2, w: 9, d: 10 } : null,
     door: { offsetX: doorX, w: 6, h: 4, style: 'house' },
     entryZone: { offsetX: doorX, w: 14, d: 8, label: '[E] Wejdź do domu' },
     porch,
@@ -123,6 +134,8 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       entryZone: { offsetX: 0, w: 14, d: 8, label: '[E] Wejdź do domu' },
       windows: [{ offsetX: -16, yOff: 1, w: 6, h: 3 }, { offsetX: 16, yOff: 1, w: 6, h: 3 }],
       cellarHatch: { side: 'right', offsetY: 2, w: 9, d: 10 },
+      levels: { upper: null, attic: 'open', cellar: 'open' },
+      dormerX: 0,
       holes: [[12, 6, 6, 4]]
     },
     {
@@ -367,6 +380,32 @@ function drawCellarHatch(c, b, hw) {
   c.fillRect(hx + h.w - 3, hy + Math.floor(h.d / 2) - 1, 1, 3);
 }
 
+function drawWindow(c, wx, wy, win) {
+  c.fillStyle = WINDOW_FRAME;
+  c.fillRect(wx, wy, win.w, win.h);
+  c.fillStyle = WINDOW_GLASS;
+  c.fillRect(wx + 1, wy + 1, Math.max(1, win.w - 2), Math.max(1, win.h - 2));
+  c.fillStyle = WINDOW_GLINT;
+  c.fillRect(wx + 1, wy + 1, 1, 1);
+}
+
+/** Rysuje lukarnę: znak, że dom ma poddasze. */
+function drawDormer(c, b, x, hd, wallH) {
+  const top = -wallH + Math.floor(hd * 0.25);
+  c.fillStyle = 'rgba(0,0,0,0.28)';
+  c.fillRect(x - 5, top + 1, 11, 8);
+  c.fillStyle = b.roofTop;
+  c.fillRect(x - 5, top, 10, 5);
+  c.fillStyle = b.ridge;
+  c.fillRect(x - 1, top, 2, 5);
+  c.fillStyle = b.wall;
+  c.fillRect(x - 4, top + 5, 8, 3);
+  c.fillStyle = WINDOW_FRAME;
+  c.fillRect(x - 3, top + 5, 6, 3);
+  c.fillStyle = WINDOW_GLASS;
+  c.fillRect(x - 2, top + 6, 4, 1);
+}
+
 /** Rysuje niską przybudówkę z dachem jednospadowym przy ścianie szczytowej. */
 function drawAnnex(c, b) {
   const a = getAnnexRect(b);
@@ -495,12 +534,8 @@ function drawRectBuilding(c, b) {
     for (const win of b.windows) {
       const wx = Math.round(win.offsetX - win.w / 2);
       const wy = hd - win.yOff - win.h;
-      c.fillStyle = WINDOW_FRAME;
-      c.fillRect(wx, wy, win.w, win.h);
-      c.fillStyle = WINDOW_GLASS;
-      c.fillRect(wx + 1, wy + 1, Math.max(1, win.w - 2), Math.max(1, win.h - 2));
-      c.fillStyle = WINDOW_GLINT;
-      c.fillRect(wx + 1, wy + 1, 1, 1);
+      drawWindow(c, wx, wy, win);
+      if (b.levels && b.levels.upper) drawWindow(c, wx, wy - 5, win);
     }
   }
 
@@ -539,6 +574,8 @@ function drawRectBuilding(c, b) {
       c.fillRect(-hw + hx, roofTopY + hy, hwH, hhH);
     }
   }
+
+  if (Number.isFinite(b.dormerX)) drawDormer(c, b, b.dormerX, hd, wallH);
 
   // Komin ceglany
   if (b.hasChimney) {

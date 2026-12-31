@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.9`.
+- **Aktualna wersja gry:** `v0.5.10`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -46,6 +46,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |
 | `js/searchedLook.js` | ~150 | **World** | Wygląd obiektów i budynków po przeszukaniu oraz oznaczanie koliderów drewna (`clearedBy`), które znikają po zebraniu | `drawSearchedProp`, `drawSearchedBuilding`, `getPropCollider` |
 | `js/interiorPlan.js` | ~560 | **World** | Generator układu pomieszczeń: podział na pokoje, role, drzwi, okna, meble. Czyste dane bez Canvas | `generateInteriorPlan`, `getInteriorShape`, `cutWallsByDoors` |
+| `js/furniture.js` | ~1370 | **World** | Rysunek mebli (`style` = kształt, `finish` = wykończenie), stan po przeszukaniu, chodniki, schody, drabiny i włazy | `drawFurnitureItem`, `drawFloorLink`, `drawHallRunner` |
 | `js/badDream.js` | ~80 | **Gameplay** | „Zły sen”: przebieg sekwencji (odbarwienie → błysk → pobudka) i jej obraz. Skutki w `familyNeeds.js`, cofnięcie świata w `game.js` | `startBadDream`, `updateBadDream`, `renderBadDream` |
 | `js/save.js` | ~440 | **Gameplay** | Serializacja, walidacja i autozapis w `localStorage` (`post_apo_road_trip_save_v1`), ostatni bezpieczny odpoczynek (`post_apo_road_trip_checkpoint_v1`) i seed nowej gry z zachowaniem kompatybilności wstecznej | `serializeGameState`, `saveGame`, `loadGame`, `clearSave` |
 
@@ -68,6 +69,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
    - `{ mode: 'exterior'|'interior', worldSeed, locationId, activeInterior, returnPos, visited }`.
    - Każdy budynek (ranczo lub przydrożny POI) ma unikalne `building.id` → `locationId = "interior:" + building.id`.
    - Układ domu zapisuje się tylko jako `visited[id].variantId`: `0–5` to dawne stałe układy (stare zapisy), `6` (`GENERATED_VARIANT_ID`) to generator. Plan odtwarza się z seeda lokacji i bryły budynku, więc **zmiana reguł w `interiorPlan.js` lub `createHouseShape` zmienia odwiedzone już domy w istniejących zapisach**. Przy takiej zmianie dodaj nowy numer układu.
+   - Kondygnacje: `building.levels = { upper, attic, cellar }` (`null` / `'open'` / `'blocked'`) → `activeInterior.floors[1 | 2 | -1]`. Zmienia je tylko `switchInteriorFloor`. Zapis trzyma `location.floor`. Przejścia są w `floor.links`.
 5. **`wildlifeState`** (`js/wildlife.js`):
    - Jelenie są przechowywane pod kluczem **`wildlifeState.deers`** (nie `deer`).
 6. **Seed świata** — `WORLD_CONFIG.seed` ustawia tylko `setActiveWorldSeed()` / `activateNewWorld()` raz, na starcie `js/game.js`, przed budową świata. Seed `post-apo-road-trip` musi dawać dokładnie dawną mapę (stare zapisy).

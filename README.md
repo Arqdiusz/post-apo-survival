@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.9`
+- **Wersja:** `v0.5.10`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -32,7 +32,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 - Nieskończony, deterministyczny świat: szosa, drogi boczne, lasy, rzeki, stawy, farmy i rzadkie wioski.
 - Każda nowa gra dostaje własną mapę. Zapis zawsze wraca na swoją.
-- Domy układane przez generator: różne bryły, dachy, przybudówki oraz liczba, wielkość i układ pokoi.
+- Domy układane przez generator: różne bryły, dachy, przybudówki oraz liczba, wielkość i układ pokoi. Część ma piętro, poddasze lub piwnicę, czasem z zablokowanym wejściem.
 - Wnętrza domów z przeszukiwaniem mebli, 6 ogólnych zasobów i udźwig.
 - Potrzeby rodziny, choroby, gotowanie, odpoczynek, latarka, pochodnia i siekiera.
 - Pogoda, noc, mgła, ulewy, ptaki i jelenie.
