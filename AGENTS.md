@@ -4,24 +4,23 @@
 
 Przed rozpoczęciem pracy przeczytaj:
 
-1. `PROJECT_BRIEF.md` — skrót projektu i aktualny milestone.
-2. `WORLD_GENERATION.md` — kanon świata, rodziny, pogody i pętli rozgrywki.
-3. `STYLE_GUIDE.md` — styl graficzny i zasady budowy mapy.
-4. `CODING_STANDARDS.md` — standardy programistyczne, architektura modułów ES6, wersjonowanie i workflow Git.
-5. `TASKS.md` — lista zadań, zależności i kolejka wdrożeń.
+1. `ARCHITECTURE.md` — **punkt startowy**: mapa wszystkich modułów `js/`, kontrakty danych, niezmienniki i zasady oszczędnego „Biura AI”.
+2. `PROJECT_BRIEF.md` — skrót projektu, kanon i aktualny milestone.
+3. `WORLD_GENERATION.md` — kanon świata, rodziny, pogody i pętli rozgrywki.
+4. `STYLE_GUIDE.md` — styl graficzny i zasady budowy mapy.
+5. `CODING_STANDARDS.md` — standardy programistyczne, architektura modułów ES6, wersjonowanie i workflow Git.
+6. `TASKS.md` — lista zadań, zależności i kolejka wdrożeń.
 
-## Organizacja pracy: Zespół Wielu Agentów
+## Organizacja pracy: Oszczędne „Biuro AI”
 
-Projekt jest rozwijany w trybie wieloagentowym. Każdy wątek AI przyjmuje jedną z poniższych ról i nie wychodzi poza swoje kompetencje:
+Projekt jest rozwijany w trybie modułowym z wyraźnym podziałem odpowiedzialności (szczegóły w `ARCHITECTURE.md` §4):
 
 - **Główny Koordynator / Lead Architect (Czat Główny):**
-  Zarządza architekturą, rozpisuje zadania w `TASKS.md`, weryfikuje raporty i podejmuje decyzje projektowe.
-- **Agent 1: Inżynier Silnika i Fizyki (Engine & Physics):**
-  Odpowiada za `js/engine.js`, matematykę kolizji (OBB, odcinki, koła), jednolity Y-sorting bytów, płynne ślizganie się postaci po przeszkodach oraz bufor stóp przy ścianach.
-- **Agent 2: Architekt Świata i Urbanistyki (World Builder):**
-  Odpowiada za `js/world.js`, `js/buildings.js`, `js/trees.js`, ciągłość dróg między chunkami, logiczny układ działek, bramy, furtki oraz kategoryzację roślinności.
-- **Agent 3: Projektant Rozgrywki i Wnętrz (Gameplay & Interiors):**
-  Odpowiada za `js/interiors.js`, `js/inventory.js`, obsługę akcji `[E] Wejdź`, stany lokacji, przeszukiwanie mebli i pętlę przetrwania rodziny.
+  Zarządza architekturą, rozpisuje zadania w `TASKS.md`, weryfikuje testy i podejmuje decyzje projektowe. **Małe i średnie zmiany (1–3 pliki) wykonuje bezpośrednio**, bez powoływania osobnych subagentów.
+- **Stała 3-osobowa ekipa (wyłącznie do dużych, niezależnych prac — reużywana, bez spawnowania jednorazowych wątków):**
+  - **Agent 1: Inżynier Silnika i Fizyki (Engine & Physics):** `js/engine.js`, `js/weather.js`, `js/input.js`, matematyka kolizji, A*, Y-sorting i oświetlenie.
+  - **Agent 2: Architekt Świata i Urbanistyki (World Builder):** `js/world.js`, `js/buildings.js`, `js/trees.js`, `js/ranchProps.js`, `js/wildlife.js`, ciągłość dróg i proceduralne POI.
+  - **Agent 3: Projektant Rozgrywki i Wnętrz (Gameplay & Interiors):** `js/interiors.js`, `js/inventory.js`, `js/familyNeeds.js`, `js/ui.js`, `js/dialogue.js`, `js/save.js`.
 
 ## Zasady techniczne
 
@@ -29,9 +28,9 @@ Projekt jest rozwijany w trybie wieloagentowym. Każdy wątek AI przyjmuje jedn�
 - Nie zmieniaj kąta kamery (~80° z lotu ptaka) ani palety barw opisanej w `STYLE_GUIDE.md`.
 - Budynki, drogi i elementy podwórza muszą być dopasowane kątowo do sieci dróg (zachowujemy ukośny charakter świata).
 - Nie powiększaj sztucznie postaci — trzymaj mikro-skalę A1 (~8 px) pasującą do oddalonej mapy i drzwi wejściowych.
-- Wprowadzaj zmiany małymi krokami i nie usuwaj działającego sterowania (WASD/Strzałki + joystick 360°).
+- Wprowadzaj zmiany małymi krokami i nie usuwaj działającego sterowania (WASD/Strzałki + click-to-move + tryb `Dotyk / Pad`).
 - Przestrzegaj separacji modułów w katalogu `js/`. Nie twórz monolitu w `index.html`.
-- Nowe elementy świata muszą być deterministyczne: ten sam seed i współrzędne zawsze dają ten sam chunk.
+- Nowe elementy świata muszą być deterministyczne: ten sam seed i współrzędne zawsze dają ten sam chunk (zero `Math.random()`).
 - Generowanie świata nie może tworzyć widocznych szwów na granicach chunków.
 - Nie dodawaj frakcji, zombie ani mutantów.
 - Nie zmieniaj kanonu pogody, rodziny ani celu podróży bez wyraźnej decyzji użytkownika.
@@ -40,11 +39,11 @@ Projekt jest rozwijany w trybie wieloagentowym. Każdy wątek AI przyjmuje jedn�
 ## Obowiązek finalizacji zadania (Workflow Git)
 
 Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
-1. Zaktualizować stałą `GAME_VERSION` w kodzie (wyświetlaną w lewym dolnym rogu ekranu).
-2. Zacommitować zmiany z czytelnym komunikatem.
-3. Scalić zmiany do gałęzi `main` i wypchnąć na zdalne repozytorium (`git push origin main`).
-4. Pozostawić krótki raport końcowy według szablonu z `TASKS.md`.
+1. Zaktualizować stałą `GAME_VERSION` w kodzie (przy zmianach w grze; wyświetlaną w lewym dolnym rogu ekranu).
+2. Zweryfikować kod (`node --check js/*.js` oraz `node tests/smoke.mjs` po jego dodaniu).
+3. Zacommitować zmiany z czytelnym komunikatem i wypchnąć na `origin main`.
+4. Pozostawić krótki, zrozumiały raport końcowy według szablonu z `TASKS.md`.
 
 ## Aktualny milestone
 
-Najbliższy etap to wejście do głównego domu i system wnętrz: wyzwalacz przy drzwiach, płynne przejście, stan lokacji (`locationId`, `seed`, pozycja powrotu), wnętrze z 5 pokojami i późniejsze przeszukiwanie mebli.
+Aktualna wersja gry to **`v0.5.1`**. Bieżący priorytet to **porządkowanie fundamentów** (Etapy 1–4 w `ARCHITECTURE.md`: `ARCHITECTURE.md`, automatyczne testy `tests/smoke.mjs`, rozbicie monolitu `index.html` na `js/hud.js`, `js/interactions.js`, `js/game.js`), a następnie **Milestone 5 (`v0.6.0`)**: klikanie podświetlonych obiektów, Panel Testowy (Dev), spotkania turowe (`docs/ENCOUNTERS_TURN_SPEC.md`) oraz mechanika „Złego snu”.

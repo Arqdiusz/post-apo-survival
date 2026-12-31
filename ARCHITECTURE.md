@@ -1,0 +1,122 @@
+# ARCHITECTURE.md — Mapa projektu, zasady „Biura AI” i start dla nowych wątków
+
+> **Dla każdego AI (Claude, Antigravity, Perplexity) oraz nowej osoby w projekcie:**
+> Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
+
+- **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
+- **Aktualna wersja gry:** `v0.5.1` (gałąź `main`).
+- **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
+  ```bash
+  python3 -m http.server 8000
+  ```
+  Następnie otwórz `http://localhost:8000/index.html`.
+- **Szybka weryfikacja składni (przed każdym commitem):**
+  ```bash
+  node --check js/*.js
+  ```
+  *(W Etapie 2 dojdzie dedykowany skrypt `node tests/smoke.mjs` testujący także logikę gry.)*
+
+---
+
+## 1. Mapa plików i modułów (`js/`)
+
+Cały projekt to ~18 360 linii czystego JS/HTML podzielonego na wyspecjalizowane moduły:
+
+| Plik | Linie | Dział | Za co odpowiada | Kluczowe eksporty / wejście |
+|---|---:|---|---|---|
+| `index.html` | ~1968 | **Do rozbicia (Etap 3–4)** | Obecnie punkt wejścia, pętla gry, HUD/Menu/Pauza i obsługa interakcji `[E]` | `GAME_VERSION`, pętla `update`/`render` |
+| `js/engine.js` | 705 | **Engine** | Kolizje (OBB, koła, odcinki), sortowanie głębi DAG, lokalny A* `findPath` i `snapTargetToWalkable` | `WORLD_CONFIG`, `resolveCollisions`, `findPath`, `snapTargetToWalkable`, `renderWorldEntities` |
+| `js/weather.js` | 2076 | **Engine** | Rozregulowany klimat (9 typów, brak pór roku), płynna rampa mgły → mleko, MEGA ulewa, noc, stożek latarki (`backscatter`), krąg pochodni, znaczniki zmysłowe | `createWeatherState`, `advanceWeather`, `getWeatherSeverityInfo`, `computeVisibilityLightParams`, `renderWeatherAtmosphere`, `renderDarknessSensoryCues` |
+| `js/input.js` | 827 | **Engine** | Jednolite sterowanie PC (WASD + click-to-move) i Mobile (`65%/35%` w pionie, `Dotyk / Pad`), konwersja współrzędnych bufora | `createInputController`, `computeViewportLayout`, `clientToBufferCoords`, `drawMoveTargetMarker` |
+| `js/world.js` | 2234 | **World** | Zunifikowany generator terenu (`Bayer 4×4` + fBm, zero szwów z `(0,0)`), ciągła szosa i droga gruntowa C2, ukośne pola (`0.27`), `blendPoiGround`, proceduralne POI (domy-schronienia, wraki, kontenery, skrzynie, opał) | `ChunkManager` (`renderVisible`, `getVisibleTrees`, `getVisibleBuildings`, `getVisibleProps`, `getCollidersNear`), `blendPoiGround` |
+| `js/buildings.js` | 471 | **World** | Zabudowa rancza i przydrożnych domów-schronień (~80°), cienie, kolizje, wyzwalacz wejścia | `createRanchBuildings`, `getBuildingColliders`, `getActiveEntryTrigger`, `drawBuilding` |
+| `js/ranchProps.js` | 417 | **World** | Rekwizyty rancza (wraki, traktor, wiata, sterty opału, ogrodzenie z bramami) | `createRanchProps`, `getRanchPropColliders` |
+| `js/trees.js` | 717 | **World** | Organiczne 3-typowe pikselowe korony drzew i krzaków bez nakładających się pikseli | `drawTreeTrunk`, `drawTreeCrown`, `isUnderTreeCrown` |
+| `js/wildlife.js` | 854 | **World** | Deterministyczne stada ptaków (reagują na fronty) i płochliwe jelenie (`wildlifeState.deers`) | `createWildlifeState`, `updateWildlife`, `renderWildlifeGround`, `renderWildlifeSky` |
+| `js/family.js` | 795 | **Engine / Gameplay** | 3-osobowa rodzina (Ojciec, Matka, Dziecko), podążanie po śladzie lidera (*breadcrumb trail*), omijanie narożników, rysowanie sylwetek | `createFamily`, `updateFamily`, `drawCharacter` |
+| `js/interiors.js` | 2363 | **Gameplay** | Wnętrza w **Stylu B** (`-3.5°`, wysoka ściana północna 22 px, cokoły 4 px, Aktywny Pokój, 6 wariantów + walidator BFS, wielokondygnacyjność `floors`) | `createLocationState`, `enterInterior`, `exitInterior`, `getInteriorInteractionTrigger`, `searchInteriorFurniture`, `renderInterior` |
+| `js/inventory.js` | 984 | **Gameplay** | 6 ogólnych pul zasobów (`food`, `water`, `wood`, `meds`, `fuel`, `parts`), realistyczny loot per pokój, mikro-eventy `[E] Przeszukaj`, przepisy gotowania | `createInventory`, `addResource`, `spendResource`, `COOK_RECIPES`, `rollExteriorSearch` |
+| `js/familyNeeds.js` | 1382 | **Gameplay** | Ukryte potrzeby `0–100`, 4-etapowa choroba, 3 progi udźwigu (`57 kg`), siekiera Ojca, latarka Ojca (`[F]`), pochodnia (`1 Opał`), gotowanie Matki, odpoczynek | `createSurvivalState`, `tickSurvivalNeeds`, `getCarryStatus`, `toggleFlashlight`, `rechargeFlashlight`, `igniteTorch`, `cookMealByMother`, `restInShelter` |
+| `js/ui.js` | 1483 | **Gameplay** | Ikony SVG zasobów na HUD, responsywny panel `Plecak [Tab]` (4 zakładki: Rodzina / Postój / Zasoby / Kronika), wybór odbiorcy jedzenia/leków, sekcja `Światło (Ojciec)` | `renderResourceHudHTML`, `createCampPanelUI` |
+| `js/dialogue.js` | 545 | **Gameplay** | Dymki dialogowe *Robin Hood* (stos LIFO `4/4..1/4`, ręczne `[×]`, `visibleRect` bez ucinania na mobile) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle`, `renderDialogue` |
+| `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |
+| `js/save.js` | 388 | **Gameplay** | Serializacja, walidacja i autozapis w `localStorage` (`post_apo_road_trip_save_v1`) z zachowaniem kompatybilności wstecznej | `serializeGameState`, `saveGame`, `loadGame`, `clearSave` |
+
+---
+
+## 2. Główne kontrakty danych (czego pilnować przy zmianach)
+
+1. **`inventory`** — zawsze dokładnie 6 ogólnych pul (zero pojedynczych przedmiotów typu „puszka grochu”):
+   `{ food, water, wood, meds, fuel, parts }`.
+2. **`survivalState`** (`js/familyNeeds.js`):
+   - `members`: `{ father, mother, child }` — każdy ma ukryte `water`, `food`, `warmth`, `fatigue`, `morale`, `health` (0–100), `illness: { stage, t, severity }`, `buff`.
+   - `axe`: `{ state: 'sharp'|'dull'|'broken', usesLeft }` — wbudowane narzędzie Ojca.
+   - `flashlight`: `{ active, charge }` (start `65`, pobór `12.5/h`, `1 Część = +30%`).
+   - `torch`: `{ active, burnHoursLeft, wetTimer }` (`1 Opał = 1.5 h`, gaśnie po `8 s` w MEGA ulewie).
+3. **`getCarryStatus(survivalState, inventory)`**:
+   - Zwraca `{ weight, capacity, ratio, tier, overencumbered, speedMultiplier, fatigueMultiplier }`.
+   - Baza nośności: `Ojciec 32 kg + Matka 18 kg + Dziecko 7 kg = 57 kg` (skalowane zdrowiem i zmęczeniem).
+   - 3 progi: `comfort` (`≤0.70`, `1.00×`), `heavy` (`≤1.00`, `0.82×` / zmęczenie `1.35×`), `overloaded` (`>1.00`, `0.58×` / zmęczenie `1.90×`).
+4. **`locationState`** (`js/interiors.js`):
+   - `{ mode: 'exterior'|'interior', worldSeed, locationId, activeInterior, returnPos, visited }`.
+   - Każdy budynek (ranczo lub przydrożny POI) ma unikalne `building.id` → `locationId = "interior:" + building.id`.
+5. **`wildlifeState`** (`js/wildlife.js`):
+   - Jelenie są przechowywane pod kluczem **`wildlifeState.deers`** (nie `deer`).
+
+---
+
+## 3. Niezmienniki projektu (NIE ZMIENIAJ bez wyraźnej decyzji użytkownika)
+
+- **Rozdzielczość logiczna `960×540`**, ostre skalowanie `nearest-neighbor` (1:1), kąt kamery na zewnątrz `~80°`, mikro-skala postaci.
+- **Zunifikowany świat bez szwów:** chunk `(0,0)` i wszystkie pozostałe chunki muszą korzystać z tego samego generatora w `js/world.js`.
+- **Determinizm:** wyłącznie `mulberry32` / funkcje haszujące — **zero `Math.random()`** w logice świata, pogody, lootu i potrzeb.
+- **Wnętrza w Stylu B:** kąt `-3.5°`, wysoka ściana północna `22 px` nad podłogą, niskie cokoły działowe `4 px`, aktywny pokój z półmrokiem sąsiednich.
+- **Kanon świata:** brak zombie, mutantów, frakcji, stałej bazy, grindu, respawnu zasobów i 18 pasków HP; rozregulowany klimat bez klasycznych pór roku.
+- **Sterowanie wieloplatformowe:** nigdy nie psuj równoczesnego działania WASD + click-to-move (PC) oraz trybu `Dotyk / Pad` w układzie `65%/35%` (Mobile Portrait).
+
+---
+
+## 4. Organizacja „Biura AI” i oszczędny cykl pracy
+
+Aby nie przepalać limitów tokenów i unikać regresji:
+
+1. **Małe i średnie zmiany (1–3 pliki):** wykonuje bezpośrednio **Główny Koordynator / Lead Architect** w jednym wątku — bez powoływania subagentów.
+2. **Stałe „Biuro 3 specjalistów” (tylko dla dużych, niezależnych prac):**
+   - Jeśli praca wymaga równoległych zmian w odrębnych działach, utrzymujemy maksymalnie **3 stałych, reużywanych specjalistów**: **Engine**, **World**, **Gameplay**.
+   - **ZAKAZ** tworzenia nowego jednorazowego subagenta do każdej drobnej poprawki (nowy wątek czyta pliki od zera i wielokrotnie zwiększa koszt). Kolejne zlecenia idą do tego samego stałego wątku; świeży wątek otwieramy dopiero przy nowym dużym kamieniu milowym.
+3. **Praca w małych, przetestowanych paczkach:**
+   - Zamiast 10 osobnych mikro-commitów zbieramy 3–6 uwag z sesji testowej i wdrażamy je razem (chyba że jedna szybka zmiana odblokowuje wygodne testowanie).
+4. **Obowiązkowa checklista przed każdym `commit + push`:**
+   - [ ] Sprawdzenie składni `node --check js/*.js` (oraz modułu w `index.html`).
+   - [ ] Odpalenie `node tests/smoke.mjs` (od Etapu 2).
+   - [ ] Przy zmianach UI — weryfikacja w przeglądarce dla **Desktop (`1280×720`)** i **Mobile Portrait (`390×844`)**.
+   - [ ] Aktualizacja `GAME_VERSION` (jeśli zmienia się build gry), `TASKS.md` i `PROJECT_BRIEF.md`.
+   - [ ] Krótki, zrozumiały raport końcowy (co zmieniono, jak sprawdzić, co dalej).
+
+---
+
+## 5. Indeks dokumentacji i specyfikacji (`docs/`)
+
+- `PROJECT_BRIEF.md` — wizja, kanon, aktualny stan i otwarte decyzje.
+- `AGENTS.md` — role i twarde reguły techniczne.
+- `STYLE_GUIDE.md` — paleta barw, pixel art 1:1 i Styl B wnętrz.
+- `WORLD_GENERATION.md` — kanon świata, pogody, rodziny i podróży.
+- `CODING_STANDARDS.md` — standardy ES6, wersjonowanie i workflow Git.
+- `TASKS.md` — pełna historia ukończonych zadań i szablon raportu.
+- `INTERIORS_SPEC.md` — specyfikacja wnętrz.
+- `docs/RESEARCH_BRIEF.md` — instrukcja kontekstowa dla researchu (np. Perplexity). **Uwaga dla Perplexity:** zawsze krótki, unikalny tytuł w 1. linii promptu, a odwołanie do `docs/RESEARCH_BRIEF.md` w 2. linii.
+- Gotowe specyfikacje w `docs/`:
+  - `WEATHER_SPEC.md`, `EVENTS_SPEC.md`, `FAMILY_MODEL_SPEC.md`, `WORLD_GEN_SPEC.md`, `RESOURCE_ECONOMY_SPEC.md`, `UI_CONTROLS_SPEC.md`, `ENCOUNTERS_TURN_SPEC.md`, `VISIBILITY_CARRY_SPEC.md`.
+
+---
+
+## 6. Plan porządkowania fundamentów (aktywny)
+
+| Etap | Zakres | Status |
+|---|---|---|
+| **Etap 1** | Sprzątnięcie starych subagentów, utworzenie `ARCHITECTURE.md` i aktualizacja `AGENTS.md` | **Ukończony** |
+| **Etap 2** | Automatyczny skrypt testowy `tests/smoke.mjs` (świat, A*, wnętrza BFS, udźwig, światło, zapis) | Następny |
+| **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | Oczekuje |
+| **Etap 4** | Rozbicie `index.html` (cz. 2): wydzielenie `js/game.js` (~150 linii w `index.html`) + podgląd Desktop/Mobile | Oczekuje |
+
+Po zakończeniu Etapu 4 na czystym fundamencie wchodzą: **klikanie podświetlonych obiektów**, **Panel Testowy (Dev)**, a następnie Milestone 5 (`v0.6.0`: spotkania turowe + „Zły sen”).
