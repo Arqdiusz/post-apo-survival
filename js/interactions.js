@@ -153,7 +153,7 @@ export function createInteractionController(ctx) {
     const options = [
       { label: 'Krótki odpoczynek i zapis 2 h (-1 Woda)', disabled: !enough({ water: 1 }), onChoose: () => hud.rest('short') },
       { label: 'Nocleg i zapis 6 h (-1 Jedz, -1 Woda, -1 Opał)', disabled: !enough({ food: 1, water: 1, wood: 1 }), onChoose: () => hud.rest('night') },
-      { label: 'Gotowanie i plecak', onChoose: () => hud.toggleCampPanel('camp') },
+      { label: 'Rodzina i gotowanie', onChoose: () => hud.toggleCampPanel() },
       { label: 'Wychodzimy', onChoose: () => startEntryTransition({ action: 'exit' }) }
     ];
     if (!exteriorSearchState.searchedIds.has(shed.id)) {
@@ -536,7 +536,7 @@ export function createInteractionController(ctx) {
           prologFlags.firstHouse = true;
           queueDialogue(dialogueState, {
             speakerRole: 'child',
-            text: 'Wszystko pootwierane… Może ktoś coś pominął. Zamknięte szafki sprawdzisz [E], a przenocować można w [Tab] / Plecak.',
+            text: 'Wszystko pootwierane… Może ktoś coś pominął. Zamknięte szafki sprawdzisz [E], a przenocować można w panelu rodziny: dotknij paska zapasów albo naciśnij [Tab].',
             duration: 5.5
           });
         }

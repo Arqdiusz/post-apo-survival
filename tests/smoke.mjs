@@ -82,6 +82,7 @@ import {
   getCollapsedRole,
   restOnRoad,
   takeShoreWater,
+  getFamilyStatus,
   applyBadDreamWake
 } from '../js/familyNeeds.js';
 
@@ -995,6 +996,19 @@ runTest('S4: woda z brzegu przegotowana jest pewna, surowa syci od razu i może 
   const { father, mother, child } = survival.members;
   assert.ok(father.water === 90 && mother.water === 90 && child.water === 90);
   assert.deepEqual([father, mother, child].map((m) => m.illness.stage), ['healthy', 'healthy', 'incubation'], 'Dziecko choruje najłatwiej');
+});
+
+runTest('UI2: stan rodziny wynika z najsłabszej potrzeby i podaje przyczynę', () => {
+  const survival = createSurvivalState();
+  assert.deepEqual(getFamilyStatus(survival), { level: 0, word: 'Spokój', cause: '' });
+  survival.members.child.warmth = 34;
+  survival.members.father.food = 40;
+  assert.deepEqual(getFamilyStatus(survival), { level: 2, word: 'Napięcie', cause: 'Dziecko marznie' });
+  survival.members.mother.water = 7;
+  assert.deepEqual(getFamilyStatus(survival), { level: 4, word: 'Załamanie', cause: 'Matka spragniona' });
+  const sick = createSurvivalState();
+  sick.members.father.illness = { stage: 'acute', t: 5, severity: 2 };
+  assert.deepEqual(getFamilyStatus(sick), { level: 3, word: 'Kryzys', cause: 'Ojciec chory' });
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {

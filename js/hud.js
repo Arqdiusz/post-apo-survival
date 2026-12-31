@@ -1,5 +1,5 @@
 // hud.js — warstwa DOM HUD, Menu/Pauza, Pełny ekran, toasty, skróty [P]/[F]/[Esc]
-// oraz integracja panelu Plecak [Tab] (js/ui.js).
+// oraz integracja panelu Rodzina [Tab] (js/ui.js).
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
 import { RESOURCE_LABELS, spendResource } from './inventory.js';
@@ -10,7 +10,7 @@ import {
   getWeatherSeverityInfo
 } from './weather.js';
 import {
-  getFamilyAlertLevel,
+  getFamilyStatus,
   getCarryStatus,
   getGroupActiveStatuses,
   quickFeedFamily,
@@ -24,20 +24,17 @@ import {
   rechargeFlashlight,
   igniteTorch
 } from './familyNeeds.js';
-import { createCampPanelUI, renderResourceHudHTML } from './ui.js';
+import { FAMILY_ICON_SVG, createCampPanelUI, renderResourceHudHTML } from './ui.js';
 import { clearSave } from './save.js';
 import { MobileControlMode, LayoutMode } from './input.js';
 
-const ALERT_DOT_COLORS = Object.freeze({
-  calm: '#7a9a5a',
-  tense: '#c99846',
-  alert: '#b84a39'
-});
+/** Ściany domku na pasku zapasów: kolor dla kolejnych poziomów `getFamilyStatus`. */
+const ALERT_COLORS = Object.freeze(['#7a9a5a', '#c9b046', '#c98a3c', '#b84a39', '#b84a39']);
 
 const SEARCH_TOAST_SEC = 3.2;
 
 /**
- * Tworzy kontroler HUD, Menu/Pauzy, panelu Plecak [Tab], toastów i trybu pełnego ekranu.
+ * Tworzy kontroler HUD, Menu/Pauzy, panelu Rodzina [Tab], toastów i trybu pełnego ekranu.
  *
  * @param {object} ctx — referencje stanu i callbacki przekazane z głównej pętli gry
  */
@@ -68,11 +65,7 @@ export function createHudController(ctx) {
     joystickBaseEl: document.getElementById('joystick-base'),
     joystickKnobEl: document.getElementById('joystick-knob'),
     mobileActionBtn: document.getElementById('mobile-action-btn'),
-    mobileCampBtn: document.getElementById('mobile-camp-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
-    campPanelBtn: document.getElementById('camp-panel-btn'),
-    campPanelBtnLabel: document.getElementById('camp-panel-btn-label'),
-    campAlertDots: Array.from(document.querySelectorAll('.camp-alert-dot')),
     entryPromptBtn: document.getElementById('entry-prompt'),
     searchToastEl: document.getElementById('search-toast'),
     bottomRightHudEl: document.getElementById('bottom-right-hud'),
@@ -163,17 +156,13 @@ export function createHudController(ctx) {
   }
 
   function syncCampAlertDot() {
-    const level = getFamilyAlertLevel(survivalState);
-    const color = ALERT_DOT_COLORS[level] || ALERT_DOT_COLORS.calm;
-    for (let i = 0; i < els.campAlertDots.length; i++) {
-      els.campAlertDots[i].style.backgroundColor = color;
-    }
+    if (els.inventoryHudEl) els.inventoryHudEl.style.setProperty('--family-alert', ALERT_COLORS[getFamilyStatus(survivalState).level]);
   }
 
   function syncInventoryHud() {
     if (!els.inventoryHudEl) return;
     const carry = getCarryStatus(survivalState, inventory);
-    els.inventoryHudEl.innerHTML = renderResourceHudHTML(inventory, carry);
+    els.inventoryHudEl.innerHTML = FAMILY_ICON_SVG + renderResourceHudHTML(inventory, carry) + '<span class="family-key">[Tab]</span>';
     lastCarryOverKey = carry.overencumbered ? '1' : '0';
   }
 
@@ -237,12 +226,6 @@ export function createHudController(ctx) {
     const currentLayout = getCurrentLayout();
     const mode = input ? input.state.mobileMode : MobileControlMode.TOUCH;
     const isDesktop = currentLayout.mode === LayoutMode.DESKTOP;
-    if (els.campPanelBtn) {
-      els.campPanelBtn.classList.toggle('hidden', !isDesktop);
-    }
-    if (els.campPanelBtnLabel) {
-      els.campPanelBtnLabel.textContent = 'Plecak [Tab]';
-    }
     if (els.mobileModeBtn) {
       els.mobileModeBtn.classList.toggle('hidden', isDesktop);
       els.mobileModeBtn.textContent = mode === MobileControlMode.PAD
@@ -393,7 +376,7 @@ export function createHudController(ctx) {
     }
   });
 
-  /** Karta wyboru zatrzymuje grę; menu szopy nie, więc przy nim działa plecak i menu gry. */
+  /** Karta wyboru zatrzymuje grę; menu szopy nie, więc przy nim działa panel rodziny i menu gry. */
   const isCardBlocking = () => Boolean(exteriorSearchState.activeEvent && !exteriorSearchState.activeEvent.shelter);
 
   function toggleCampPanel(tab) {
@@ -493,7 +476,7 @@ export function createHudController(ctx) {
     }
   }, true);
 
-  // Listenery przycisków Menu, Plecak i Pełny ekran
+  // Listenery przycisków Menu, panelu Rodzina i Pełny ekran
   if (els.menuBtn) {
     els.menuBtn.addEventListener('click', () => {
       els.menuBtn.blur();
@@ -538,15 +521,9 @@ export function createHudController(ctx) {
       window.location.reload();
     });
   }
-  if (els.campPanelBtn) {
-    els.campPanelBtn.addEventListener('click', () => {
-      els.campPanelBtn.blur();
-      toggleCampPanel();
-    });
-  }
-  if (els.mobileCampBtn) {
-    els.mobileCampBtn.addEventListener('click', () => {
-      els.mobileCampBtn.blur();
+  if (els.inventoryHudEl) {
+    els.inventoryHudEl.addEventListener('click', () => {
+      els.inventoryHudEl.blur();
       toggleCampPanel();
     });
   }
