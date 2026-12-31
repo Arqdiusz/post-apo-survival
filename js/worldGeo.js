@@ -95,25 +95,166 @@ export function getOutsideRanchFactor(wx, wy) {
   return smoothstep(0, GEO_CONFIG.ranchFadeDist, dist);
 }
 
+// Lasy (`docs/FORESTS_SPEC.md`): osobne kompleksy, zagajniki i pasy śródpolne. Każda forma mieści się w swojej komórce.
+export const FOREST_LAYOUT = Object.freeze({
+  massif: { cellW: 5760, cellH: 3240, chance: 0.7, wobble: 150 },
+  grove: { cellW: 1920, cellH: 1080, chance: 0.55 },
+  belts: 2,
+  edgeDepth: 24,    // tyle px od brzegu to krzewy i młode drzewa
+  coreDepth: 72,    // głębiej korony są zwarte
+  trailHalf: 7
+});
+const NO_FOREST = -400;
+let roadAxis = null;
+
+/** Oś szosy z `world.js`: las ma przy niej brzeg, a co kilkaset metrów odsuwa się i otwiera widok. */
+export function setForestRoadAxis(getRoadX) {
+  roadAxis = getRoadX;
+}
+
+const massifCache = new Map();
+const groveCache = new Map();
+let forestCacheSeed = NaN;
+
+function makeForestShape(x, y, rx, ry, angle, salt) {
+  return { x, y, rx, ry, cos: Math.cos(angle), sin: Math.sin(angle), salt };
+}
+
+function getMassifCell(seedU32, wx, wy) {
+  const { cellW, cellH, chance } = FOREST_LAYOUT.massif;
+  const col = Math.floor(wx / cellW);
+  const row = Math.floor(wy / cellH);
+  if (seedU32 !== forestCacheSeed) {
+    massifCache.clear();
+    groveCache.clear();
+    forestCacheSeed = seedU32;
+  }
+  const key = (col + 32768) * 65536 + row + 32768;
+  let cell = massifCache.get(key);
+  if (cell) return cell;
+  const roll = (salt) => gridHash01(seedU32, col, row, salt);
+  const belts = [];
+  for (let i = 0; i < FOREST_LAYOUT.belts; i++) {
+    const at = (salt) => gridHash01(seedU32, col * 4 + i, row, salt);
+    // Wzdłuż miedz albo w poprzek pól, jak prawdziwe pasy wiatrochronne
+    const angle = at(0xf101) < 0.6 ? -0.27 : 1.19;
+    belts.push(makeForestShape((col + 0.3 + at(0xf201) * 0.4) * cellW, (row + 0.42 + at(0xf301) * 0.16) * cellH, 700 + at(0xf401) * 480, 60 + at(0xf501) * 45, angle, i));
+  }
+  const massif = roll(0xf601) < chance
+    ? makeForestShape((col + 0.49 + roll(0xf701) * 0.02) * cellW, (row + 0.48 + roll(0xf801) * 0.04) * cellH, 1600 + roll(0xf901) * 750, 900 + roll(0xfa01) * 370, (roll(0xfb01) - 0.5) * 0.24, roll(0xfc01) * 6)
+    : null;
+  cell = { massif, belts };
+  massifCache.set(key, cell);
+  return cell;
+}
+
+function getGrove(seedU32, wx, wy) {
+  const { cellW, cellH, chance } = FOREST_LAYOUT.grove;
+  const col = Math.floor(wx / cellW);
+  const row = Math.floor(wy / cellH);
+  const key = (col + 32768) * 65536 + row + 32768;
+  if (groveCache.has(key)) return groveCache.get(key);
+  const roll = (salt) => gridHash01(seedU32, col, row, salt);
+  const grove = roll(0xfd01) < chance
+    ? makeForestShape((col + 0.3 + roll(0xfe01) * 0.4) * cellW, (row + 0.35 + roll(0xff01) * 0.3) * cellH, 150 + roll(0x10101) * 210, 100 + roll(0x10201) * 130, roll(0x10301) * 0.8 - 0.4, 0)
+    : null;
+  groveCache.set(key, grove);
+  return grove;
+}
+
+/** Przybliżona odległość w px od brzegu elipsy: dodatnia w środku. */
+function depthInShape(shape, wx, wy) {
+  const dx = wx - shape.x;
+  const dy = wy - shape.y;
+  const u = (dx * shape.cos + dy * shape.sin) / shape.rx;
+  const v = (dy * shape.cos - dx * shape.sin) / shape.ry;
+  const k = Math.sqrt(u * u + v * v);
+  if (k < 0.05) return shape.ry;
+  // Podział przez gradient daje równy pas brzegu także na końcach długich form
+  const slope = Math.sqrt((u / shape.rx) ** 2 + (v / shape.ry) ** 2) / k;
+  return Math.min(shape.ry, (1 - k) / slope);
+}
+
+/** Jak głęboko w lesie leży punkt (px od brzegu); ujemne poza lasem. Polany mają brzeg jak skraj lasu. */
+export function getForestDepth(seedU32, wx, wy) {
+  const { massif, belts } = getMassifCell(seedU32, wx, wy);
+  let depth = NO_FOREST;
+  if (massif) {
+    let d = depthInShape(massif, wx, wy);
+    const { wobble } = FOREST_LAYOUT.massif;
+    if (d > -wobble - 60) {
+      d += (valueNoise2D(seedU32, wx * 0.0036, wy * 0.0036, 0x51f1) - 0.5) * 2 * wobble;
+      if (d > -90) d += (valueNoise2D(seedU32, wx * 0.019, wy * 0.019, 0x62e3) - 0.5) * 56;
+      if (d > 0) d = Math.min(d, (0.8 - valueNoise2D(seedU32, wx * 0.0034, wy * 0.0034, 0x73d7)) * 900);
+      depth = d;
+    }
+  }
+  const grove = getGrove(seedU32, wx, wy);
+  const small = grove ? depthInShape(grove, wx, wy) : NO_FOREST;
+  let best = small;
+  for (const belt of belts) {
+    const d = depthInShape(belt, wx, wy);
+    if (d <= best) continue;
+    // Pas ma przerwy co ekran lub dwa
+    const along = (wx - belt.x) * belt.cos + (wy - belt.y) * belt.sin;
+    best = Math.max(best, Math.min(d, 420 - Math.abs((((along + belt.rx) % 960) + 960) % 960 - 440)));
+  }
+  if (best > -80) best += (valueNoise2D(seedU32, wx * 0.021, wy * 0.021, 0x84a1) - 0.5) * 60;
+  depth = Math.max(depth, best);
+  if (depth <= NO_FOREST) return NO_FOREST;
+  if (roadAxis && depth > 0) {
+    const open = smoothstep(0.4, 0.6, valueNoise2D(seedU32, 0.5, wy * 0.0013, 0xa6c5)) * 260;
+    depth = Math.min(depth, Math.abs(wx - roadAxis(wy)) - 20 - open);
+  }
+  const outside = getOutsideRanchFactor(wx, wy);
+  return outside < 1 ? depth - (1 - outside) * 500 : depth;
+}
+
+/** Czy to polana w środku dużego kompleksu: trawa zamiast pola uprawnego. */
+export function isForestGlade(seedU32, wx, wy) {
+  const { massif } = getMassifCell(seedU32, wx, wy);
+  return Boolean(massif) && depthInShape(massif, wx, wy) > FOREST_LAYOUT.massif.wobble * 0.6 && getForestDepth(seedU32, wx, wy) < FOREST_LAYOUT.coreDepth;
+}
+
+/** Odległość od najbliższej zwierzęcej ścieżki; ścieżki przecinają duże kompleksy wzdłuż i w poprzek. */
+export function getForestTrailDistance(seedU32, wx, wy) {
+  const { massif } = getMassifCell(seedU32, wx, wy);
+  if (!massif) return Infinity;
+  const dx = wx - massif.x;
+  const dy = wy - massif.y;
+  const u = dx * massif.cos + dy * massif.sin;
+  const v = dy * massif.cos - dx * massif.sin;
+  if (Math.abs(u) > massif.rx * 1.2 || Math.abs(v) > massif.ry * 1.3) return Infinity;
+  let best = Infinity;
+  for (const k of [-0.4, 0.38]) {
+    const slope = 0.23 * Math.cos(u * 0.0031 + massif.salt + k * 9) + 0.17 * Math.cos(u * 0.0098 + massif.salt * 2);
+    const line = k * massif.ry + 74 * Math.sin(u * 0.0031 + massif.salt + k * 9) + 17 * Math.sin(u * 0.0098 + massif.salt * 2);
+    best = Math.min(best, Math.abs(v - line) / Math.sqrt(1 + slope * slope));
+  }
+  for (const k of [-0.55, 0.02, 0.57]) {
+    const slope = 0.25 * Math.cos(v * 0.0042 + massif.salt + k * 7) + 0.17 * Math.cos(v * 0.0113 + massif.salt);
+    const line = k * massif.rx + 60 * Math.sin(v * 0.0042 + massif.salt + k * 7) + 15 * Math.sin(v * 0.0113 + massif.salt);
+    best = Math.min(best, Math.abs(u - line) / Math.sqrt(1 + slope * slope));
+  }
+  return best;
+}
+
+/** Typ lasu: `pine`, `leaf`, `young`, `dry` albo `wet`. `jitter` (-0.5..0.5) rozmywa granice typów. */
+export function getForestType(seedU32, wx, wy, jitter = 0) {
+  if (sampleFloodDepth(seedU32, wx, wy, 3) > 0.7) return 'wet';
+  const t = valueNoise2D(seedU32, wx * 0.00055, wy * 0.00055, 0x95b3) + jitter * 0.05;
+  return t < 0.27 ? 'dry' : t < 0.5 ? 'pine' : t < 0.74 ? 'leaf' : 'young';
+}
+
 /**
- * Szybkie próbkowanie siły biomu leśnego w punkcie `(wx, wy)` w zakresie `[0, 1]`.
- * Wersja z `seedU32` (bez konwersji stringa) do użycia w pętli pikselowej.
+ * Szybkie próbkowanie siły biomu leśnego w punkcie `(wx, wy)` w zakresie `[0, 1]`:
+ * `forestEdgeStart` na brzegu lasu, `forestCoreStart` tam, gdzie korony się zwierają.
  */
 export function sampleForestStrength(seedU32, wx, wy) {
-  const outside = getOutsideRanchFactor(wx, wy);
-  if (outside <= 0.001) return 0;
-
-  // Duże kompleksy leśne (skala ~1500 px) + średnie zatoki i polany (~580 px)
-  const macro = valueNoise2D(seedU32, wx * 0.00066, wy * 0.00066, 0x51f1);
-  const mid = valueNoise2D(seedU32, wx * 0.00175, wy * 0.00175, 0x62e3);
-  const clearing = valueNoise2D(seedU32, wx * 0.0042, wy * 0.0042, 0x73d7);
-
-  let raw = macro * 0.68 + mid * 0.32;
-  // Naturalne małe polany wewnątrz dużych lasów
-  if (clearing > 0.76) {
-    raw -= (clearing - 0.76) * 0.85;
-  }
-  return clamp(raw * outside, 0, 1);
+  const depth = getForestDepth(seedU32, wx, wy);
+  const { forestEdgeStart, forestCoreStart } = GEO_CONFIG;
+  const perPx = (forestCoreStart - forestEdgeStart) / FOREST_LAYOUT.coreDepth;
+  return clamp(forestEdgeStart + (depth <= FOREST_LAYOUT.coreDepth ? depth * perPx : forestCoreStart - forestEdgeStart + (depth - FOREST_LAYOUT.coreDepth) * 0.0008), 0, 1);
 }
 
 /**

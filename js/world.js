@@ -7,9 +7,11 @@
 import { getPropCollider } from './searchedLook.js';
 import {
   TREE_MIN_RADIUS,
-  TREE_MAX_RADIUS,
   TREE_TRUNK_RADIUS,
-  createTree,
+  TREE_VARIANT,
+  createForestTree,
+  drawForestCrown,
+  drawTreeTrunk,
   drawBush,
   drawTreeShadow,
 } from './trees.js';
@@ -24,6 +26,12 @@ import {
   isOnSlope,
   isSnowDrift,
   sampleFloodDepth,
+  FOREST_LAYOUT,
+  getForestDepth,
+  isForestGlade,
+  getForestTrailDistance,
+  getForestType,
+  setForestRoadAxis,
   sampleForestStrength,
   sampleWaterSignedDepth,
 } from './worldGeo.js';
@@ -34,13 +42,6 @@ import {
   getBuildingColliders,
   isBuildingVisible,
 } from './buildings.js';
-
-const FOREST_FLOOR_PALETTE = Object.freeze([
-  [52, 60, 40],
-  [64, 72, 46],
-  [74, 80, 50],
-  [84, 86, 54],
-]);
 
 const WATER_PALETTE = Object.freeze([
   [32, 46, 50],
@@ -249,19 +250,25 @@ export const FIELD_CONFIG = Object.freeze({
 
 // Parametry globalnych klastrów leśnych
 export const FOREST_CONFIG = Object.freeze({
-  cellW: 1920,
-  cellH: 1080,
-  clusterChance: 0.68,
-  minClusters: 1,
-  maxClusters: 3,
-  minRadius: 110,
-  maxRadius: 310,
-  treeSpacing: 22,
-  shadowMargin: 28,
+  treeSpacing: 18,
+  treeJitter: 0.52,       // pień stoi losowo w środkowych 52% oczka, więc między pniami zawsze da się przejść
+  shadowMargin: 34,
   roadExclusionWest: 44,
   roadExclusionEast: 48,
   sideRoadExclusion: 22,
+  loneTreeChance: 0.004,  // samotne drzewa na łąkach i ugorach
 });
+
+// Skład lasów (`docs/FORESTS_SPEC.md` §2): szansa na drzewo w oczku siatki, promień korony, udział iglastych i podsuszonych
+const FOREST_TYPES = Object.freeze({
+  pine: { chance: 0.92, r: [10, 14], conifer: 0.86, dried: 0.04, floor: [56, 54, 38] },
+  leaf: { chance: 0.74, r: [12, 17], conifer: 0.03, dried: 0.17, floor: [62, 58, 38] },
+  young: { chance: 0.9, r: [7, 10], conifer: 0.24, dried: 0.12, floor: [62, 68, 42] },
+  dry: { chance: 0.42, r: [6, 10], conifer: 0.2, dried: 0.72, floor: [88, 80, 60] },
+  wet: { chance: 0.76, r: [10, 14], conifer: 0.2, dried: 0.12, floor: [44, 50, 38] }
+});
+const FOREST_TRAIL_COLOR = Object.freeze([92, 82, 57]);
+const GLADE_COLOR = Object.freeze([88, 92, 54]);
 
 export const BAYER4 = [
   [0, 8, 2, 10],
@@ -529,6 +536,8 @@ export function getGlobalMainRoadX(worldY) {
   const meander = -84 * Math.sin(s / 910 + roadPhases.n1) - 32 * Math.sin(s / 365 + roadPhases.n2) + 22 * Math.sin(s / 620 + roadPhases.n3);
   return base + w * meander;
 }
+
+setForestRoadAxis(getGlobalMainRoadX);
 
 /** Analityczna pochodna dx/dy głównej szosy w punkcie worldY (ciągła wszędzie, w [0, 540] równa 0.4). */
 export function getGlobalMainRoadSlope(worldY) {
@@ -805,57 +814,6 @@ export function getFieldInfo(seed, u, v, wx = null, wy = null) {
   const furrowPeriod = 6 + Math.floor(rand2D(seedU32, col, row, 233) * 3);
 
   return { row, col, localU, localV, isMiedza, type, furrowAxis, furrowPeriod };
-}
-
-/** Zwraca globalne klastry leśne mogące przecinać podany prostokąt świata. */
-export function getForestClustersInBounds(seed, x0, y0, x1, y1) {
-  const { cellW, cellH, clusterChance, minClusters, maxClusters, minRadius, maxRadius } = FOREST_CONFIG;
-  const pad = maxRadius + 32;
-  const minFx = Math.floor((x0 - pad) / cellW);
-  const maxFx = Math.floor((x1 + pad) / cellW);
-  const minFy = Math.floor((y0 - pad) / cellH);
-  const maxFy = Math.floor((y1 + pad) / cellH);
-  const clusters = [];
-
-  for (let fy = minFy; fy <= maxFy; fy++) {
-    for (let fx = minFx; fx <= maxFx; fx++) {
-      if (rand2D(seed, fx, fy, 401) > clusterChance) continue;
-      const count = minClusters + Math.floor(rand2D(seed, fx, fy, 403) * (maxClusters - minClusters + 1));
-
-      for (let i = 0; i < count; i++) {
-        const salt = 410 + i * 17;
-        const cx = (fx + 0.12 + rand2D(seed, fx, fy, salt + 1) * 0.76) * cellW;
-        const cy = (fy + 0.12 + rand2D(seed, fx, fy, salt + 2) * 0.76) * cellH;
-        const r = minRadius + rand2D(seed, fx, fy, salt + 3) * (maxRadius - minRadius);
-        const aspect = 0.75 + rand2D(seed, fx, fy, salt + 4) * 0.5;
-        const rx = r * aspect;
-        const ry = r / Math.sqrt(aspect);
-
-        if (cx + rx < x0 - 32 || cx - rx > x1 + 32 || cy + ry < y0 - 32 || cy - ry > y1 + 32) {
-          continue;
-        }
-        clusters.push({ cx, cy, rx, ry, r });
-      }
-    }
-  }
-
-  return clusters;
-}
-
-/** Zwraca maksymalną intensywność (0..1) lasu w punkcie (wx, wy). */
-function sampleForestDensity(wx, wy, clusters) {
-  let best = 0;
-  for (let i = 0; i < clusters.length; i++) {
-    const cl = clusters[i];
-    const nx = (wx - cl.cx) / cl.rx;
-    const ny = (wy - cl.cy) / cl.ry;
-    const dSq = nx * nx + ny * ny;
-    if (dSq < 1) {
-      const strength = 1 - Math.sqrt(dSq);
-      if (strength > best) best = strength;
-    }
-  }
-  return best;
 }
 
 /** Zwraca słupy energetyczne na odcinku [y0 - margin, y1 + margin]. */
@@ -1605,7 +1563,6 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   const poles = getPowerPolesInRange(y0, y1, ROAD_CONFIG.poleSpacing + 16).filter(
     (p) => sampleWaterSignedDepth(seedU32, p.x, p.y, 0, Math.abs(p.x - getGlobalMainRoadX(p.y))) <= -0.05
   );
-  const clusters = getForestClustersInBounds(seed, x0, y0, x1, y1);
 
   const buildings = [];
   const props = [];
@@ -1670,9 +1627,11 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   }
 
   // Generowanie drzew w prawdziwych makro-lasach oraz lokalnych klastrach leśnych (zero drzew w wodzie)
-  if (clusters.length > 0 || cx !== 0 || cy !== 0) {
+  if (cx !== 0 || cy !== 0) {
     const {
       treeSpacing,
+      treeJitter,
+      loneTreeChance,
       shadowMargin,
       roadExclusionWest,
       roadExclusionEast,
@@ -1686,8 +1645,8 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
 
     for (let gy = minGy; gy <= maxGy; gy++) {
       for (let gx = minGx; gx <= maxGx; gx++) {
-        const wx = Math.round((gx + 0.16 + rand2D(seed, gx, gy, 301) * 0.68) * treeSpacing);
-        const wy = Math.round((gy + 0.16 + rand2D(seed, gx, gy, 302) * 0.68) * treeSpacing);
+        const wx = Math.round((gx + 0.5 + (rand2D(seed, gx, gy, 301) - 0.5) * treeJitter) * treeSpacing);
+        const wy = Math.round((gy + 0.5 + (rand2D(seed, gx, gy, 302) - 0.5) * treeJitter) * treeSpacing);
 
         if (wx < x0 - shadowMargin || wx >= x1 + shadowMargin || wy < y0 - shadowMargin || wy >= y1 + shadowMargin) {
           continue;
@@ -1700,17 +1659,20 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
         // Nigdy nie sadź drzew w wodzie ani na mokrym wewnętrznym brzegu
         if (sampleWaterSignedDepth(seedU32, wx, wy) > -0.25) continue;
 
-        const clusterDensity = clusters.length > 0 ? sampleForestDensity(wx, wy, clusters) : 0;
-        const geoForest = sampleForestStrength(seedU32, wx, wy);
-        const macroDensity = geoForest >= GEO_CONFIG.forestEdgeStart
-          ? Math.min(1, (geoForest - GEO_CONFIG.forestEdgeStart) / (0.76 - GEO_CONFIG.forestEdgeStart))
-          : 0;
-        const density = clusterDensity > macroDensity ? clusterDensity : macroDensity;
-        if (density <= 0) continue;
-
+        const depth = getForestDepth(seedU32, wx, wy);
         const spawnRoll = rand2D(seed, gx, gy, 303);
-        const spawnProb = macroDensity > 0.15 ? (0.18 + density * 0.54) : (0.12 + density * 0.44);
-        if (spawnRoll > spawnProb) continue;
+        const isLone = depth <= 0;
+        if (isLone && spawnRoll > loneTreeChance) continue;
+        const type = FOREST_TYPES[isLone ? 'leaf' : getForestType(seedU32, wx, wy, rand2D(seed, gx, gy, 307) - 0.5)];
+        const { edgeDepth, coreDepth, trailHalf } = FOREST_LAYOUT;
+        const inEdge = depth < edgeDepth;
+        const inCore = depth >= coreDepth;
+        // Brzeg to krzewy i młode drzewa, dalej podszyt, w środku pełna gęstość
+        if (!isLone && spawnRoll > (inEdge ? 0.62 : inCore ? type.chance : type.chance * 0.82)) continue;
+        const sizeRoll = rand2D(seed, gx, gy, 306);
+        const growth = isLone ? 0.7 : inEdge ? 0 : inCore ? 1 : (depth - edgeDepth) / (coreDepth - edgeDepth);
+        const r = Math.round(TREE_MIN_RADIUS + sizeRoll * 1.4 + (type.r[0] + sizeRoll * (type.r[1] - type.r[0]) - TREE_MIN_RADIUS - sizeRoll * 1.4) * growth);
+        if (!isLone && depth > edgeDepth && getForestTrailDistance(seedU32, wx, wy) < trailHalf + r * 0.8) continue;
 
         // Wykluczenie pasa głównej szosy, rowu i linii słupów
         const roadX = getGlobalMainRoadX(wy);
@@ -1725,22 +1687,26 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
           continue;
         }
 
-        // Poza makro-lasem wykluczamy wnętrze zaoranych pól (plowed)
-        if (macroDensity <= 0.15) {
+        // Samotne drzewa nie rosną na zaoranych polach
+        if (isLone) {
           const v = wy + u * FIELD_CONFIG.vSlope;
           const field = getFieldInfo(seed, u, v, wx, wy);
           if (field.type === 'plowed' && !field.isMiedza) continue;
         }
 
-        if (density < 0.20 && rand2D(seed, gx, gy, 304) < 0.40) {
-          const br = 3 + Math.floor(rand2D(seed, gx, gy, 305) * 3);
-          forestBushes.push({ x: wx, y: wy, r: br });
+        if (inEdge && !isLone && rand2D(seed, gx, gy, 304) < 0.55) {
+          forestBushes.push({ x: wx, y: wy, r: 3 + Math.floor(rand2D(seed, gx, gy, 305) * 3) });
           continue;
         }
 
-        const r = TREE_MIN_RADIUS + Math.floor(rand2D(seed, gx, gy, 306) * (TREE_MAX_RADIUS - TREE_MIN_RADIUS + 1));
-        const tree = createTree(wx, wy, r);
-        shadowTrees.push(tree);
+        const kindRoll = rand2D(seed, gx, gy, 308);
+        const variant = kindRoll < type.conifer ? TREE_VARIANT.conifer : kindRoll < type.conifer + type.dried ? TREE_VARIANT.dried : TREE_VARIANT.broadleaf;
+        // Odcień zmienia się plamami po kilkanaście drzew, a wnętrze lasu jest ciemniejsze niż brzeg
+        const patch = fbmTerrain(seedU32, wx * 0.8, wy * 0.8);
+        const shade = isLone ? 0 : Math.max(0, Math.min(2, Math.round((inCore ? 1 : 0.35) + (patch - 0.5) * 2.4 + (rand2D(seed, gx, gy, 309) - 0.5) * 0.7)));
+        const tree = createForestTree(wx, wy, r, variant, rand2D(seed, gx, gy, 310), shade);
+        tree.inCore = inCore && type.chance > 0.5;
+        if (!tree.inCore) shadowTrees.push(tree); // pod zwartymi koronami dno i tak jest ciemne
 
         if (wx >= x0 && wx < x1 && wy >= y0 && wy < y1) {
           trees.push(tree);
@@ -1748,6 +1714,33 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
         }
       }
     }
+  }
+
+  // Drugie piętro koron bez pni i kolizji: domyka rdzeń lasu, żeby z góry był zwartą masą, a nie rzędami drzew
+  const canopyFill = [];
+  if (cx !== 0 || cy !== 0) {
+    const { treeSpacing, sideRoadExclusion } = FOREST_CONFIG;
+    for (let gy = Math.floor(y0 / treeSpacing); gy * treeSpacing < y1; gy++) {
+      for (let gx = Math.floor(x0 / treeSpacing); gx * treeSpacing < x1; gx++) {
+        const wx = Math.round((gx + rand2D(seed, gx, gy, 321)) * treeSpacing);
+        const wy = Math.round((gy + rand2D(seed, gx, gy, 322)) * treeSpacing);
+        if (wx < x0 || wx >= x1 || wy < y0 || wy >= y1) continue;
+        const depth = getForestDepth(seedU32, wx, wy);
+        if (depth < FOREST_LAYOUT.coreDepth * 0.7) continue;
+        const type = FOREST_TYPES[getForestType(seedU32, wx, wy, rand2D(seed, gx, gy, 323) - 0.5)];
+        if (type.chance < 0.5) continue;
+        const r = Math.round(type.r[0] + rand2D(seed, gx, gy, 324) * (type.r[1] - type.r[0]));
+        if (getForestTrailDistance(seedU32, wx, wy) < FOREST_LAYOUT.trailHalf + r) continue;
+        if (sampleWaterSignedDepth(seedU32, wx, wy) > -0.4) continue;
+        if (sideRoads.length > 0 && distToSideRoads(wx, wy, sideRoads) < sideRoadExclusion + r * 0.6) continue;
+        if (Math.abs(wy - getRanchDirtRoadY(wx)) < sideRoadExclusion + r) continue;
+        if (isInsidePoiZones(wx, wy, poiZones) || isNearPoiProps(wx, wy, props, 20 + r)) continue;
+        if (scarps.length > 0 && isNearScarp(wx, wy, SCARP_CLEARANCE.tree + r * 0.5, scarps)) continue;
+        const variant = rand2D(seed, gx, gy, 325) < type.conifer ? TREE_VARIANT.conifer : TREE_VARIANT.broadleaf;
+        canopyFill.push(createForestTree(wx, wy, r, variant, rand2D(seed, gx, gy, 326), 2));
+      }
+    }
+    canopyFill.sort((a, b) => a.y - b.y);
   }
 
   trees.sort((a, b) => a.y - b.y);
@@ -1792,7 +1785,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
         if (Math.abs(u1) < 40 || Math.abs(u2) < 40) continue;
         if (Math.abs(my - getRanchDirtRoadY(mx)) < 22) continue;
         if (sideRoads.length > 0 && distToSideRoads(mx, my, sideRoads) < 22) continue;
-        if (sampleForestStrength(seedU32, mx, my) >= GEO_CONFIG.forestEdgeStart) continue;
+        if (sampleForestStrength(seedU32, mx, my) >= GEO_CONFIG.forestEdgeStart || isForestGlade(seedU32, mx, my)) continue;
         if (sampleWaterSignedDepth(seedU32, mx, my) > -0.35) continue;
         if (poiZones.length > 0 && isInsidePoiZones(mx, my, poiZones)) continue;
         if (props.length > 0 && isNearPoiProps(mx, my, props, 24)) continue;
@@ -1829,6 +1822,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
     poiZones,
     fieldFences,
     trees,
+    canopyFill,
     shadowTrees,
     forestBushes,
     scarps,
@@ -2185,13 +2179,20 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG, rowSta
           } else {
             r = 68; g = 70; b = 44;
           }
+        } else if (!inMacroForest && forestStrength > 0.2 && isForestGlade(seedU32, wx, wy)) {
+          const tone = 0.82 + Math.floor((n * 0.9 + gridHash01(seedU32, wx, wy, 0x55a9) * 0.25) * 3 + bayer) * 0.09;
+          r = GLADE_COLOR[0] * tone; g = GLADE_COLOR[1] * tone; b = GLADE_COLOR[2] * tone;
         } else if (inMacroForest) {
-          // Prawdziwy las: ciemna, bogata ściółka leśna (mech, igliwie, ziemia) w Bayer 4x4
+          // Ściółka w kolorze typu lasu, ciemniejsza pod zwartymi koronami; ścieżki to wydeptana ziemia
+          const depth = getForestDepth(seedU32, wx, wy);
           const grain = gridHash01(seedU32, wx, wy, 0x55a9) - 0.5;
-          const ft = Math.max(0, Math.min(1, n * 0.72 + grain * 0.24 + 0.06));
-          const fIdx = Math.min(3, Math.floor(ft * 3 + bayer));
-          const fc = FOREST_FLOOR_PALETTE[fIdx];
-          r = fc[0]; g = fc[1]; b = fc[2];
+          const { floor } = FOREST_TYPES[getForestType(seedU32, wx, wy, bayer - 0.5)];
+          const { coreDepth, edgeDepth, trailHalf } = FOREST_LAYOUT;
+          const isTrail = depth > edgeDepth * bayer && getForestTrailDistance(seedU32, wx, wy) < trailHalf - 4.5 + (n - 0.5) * 7 + bayer * 2;
+          const dark = Math.max(0, Math.min(1, (depth - edgeDepth) / (coreDepth - edgeDepth)));
+          const tone = (isTrail ? 0.94 : 1.12 - dark * 0.5) + (Math.floor((n * 0.8 + grain * 0.3) * 3 + bayer) - 1) * 0.09;
+          const base = isTrail ? FOREST_TRAIL_COLOR : floor;
+          r = base[0] * tone; g = base[1] * tone; b = base[2] * tone;
         } else {
           // Organicznie zniekształcone, ukośne współrzędne parcelacji pól (zgodne z CROSS_ANGLE)
           const v = wy + u * vSlope;
@@ -2436,6 +2437,21 @@ function stepChunkRenderJob(job, rows) {
     job.nextRow = end;
   }
   return job.nextRow >= job.config.chunkH;
+}
+
+const CANOPY_MARGIN = 40;
+
+/** Korony wszystkich drzew chunka w jednym obrazku z zapasem na wystające liście; `null`, gdy drzew nie ma. */
+function renderCanopy({ trees, canopyFill, bounds }, { chunkW, chunkH }) {
+  if (!trees.length) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = chunkW + CANOPY_MARGIN * 2;
+  canvas.height = chunkH + CANOPY_MARGIN * 2;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(CANOPY_MARGIN - bounds.x0, CANOPY_MARGIN - bounds.y0);
+  for (const t of canopyFill) drawForestCrown(ctx, t);
+  for (const t of trees) drawForestCrown(ctx, t);
+  return canvas;
 }
 
 /** Dokańcza zadanie: brakujące wiersze terenu, detale, cienie i nakładka lokacji. */
@@ -2768,6 +2784,12 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   }
   drawScarps(ctx, x0, y0, seed, chunkData.scarps ?? [], snowLevel > 0 ? SCARP_SNOW_COLORS : SCARP_COLORS);
 
+  // Pnie na terenie; przy rodzinie gra rysuje je jeszcze raz, żeby zasłaniały postacie
+  ctx.save();
+  ctx.translate(-x0, -y0);
+  for (const t of chunkData.trees) drawTreeTrunk(ctx, t);
+  ctx.restore();
+
   // Słupy energetyczne i zwisające przewody (na samej górze, ciągłe przez granice chunków)
   drawPowerLinesOnChunk(ctx, poles, x0, y0);
 }
@@ -2803,6 +2825,7 @@ export class ChunkManager {
     const { chunkData: data } = job;
     const record = {
       canvas: finishChunkRenderJob(job),
+      canopy: renderCanopy(data, this.config),
       cx: data.cx,
       cy: data.cy,
       bounds: data.bounds,
@@ -2902,6 +2925,17 @@ export class ChunkManager {
         const drawX = Math.round(cx * chunkW - camX);
         const drawY = Math.round(cy * chunkH - camY);
         ctx.drawImage(chunk, drawX, drawY);
+      }
+    }
+  }
+
+  /** Rysuje korony drzew nad światem (kontekst we współrzędnych świata). */
+  drawCanopy(ctx, camX, camY) {
+    const { viewW, viewH, chunkW, chunkH } = this.config;
+    for (let cy = Math.floor((camY - CANOPY_MARGIN) / chunkH); cy <= Math.floor((camY + viewH + CANOPY_MARGIN) / chunkH); cy++) {
+      for (let cx = Math.floor((camX - CANOPY_MARGIN) / chunkW); cx <= Math.floor((camX + viewW + CANOPY_MARGIN) / chunkW); cx++) {
+        const { canopy } = this.getChunkRecord(cx, cy);
+        if (canopy) ctx.drawImage(canopy, cx * chunkW - CANOPY_MARGIN, cy * chunkH - CANOPY_MARGIN);
       }
     }
   }

@@ -392,10 +392,10 @@ function buildConiferCrownLayers(r, arms, noiseSeed, palette) {
 }
 
 /** Tworzy obiekt drzewa z deterministycznym typem korony (0..2), kępami liści i wysokością pnia (5..7 px). */
-export function createTree(x, y, r) {
+export function createTree(x, y, r, forcedVariant = null) {
   const span = Math.max(1, TREE_MAX_RADIUS - TREE_MIN_RADIUS);
   const tNorm = Math.max(0, Math.min(1, (r - TREE_MIN_RADIUS) / span));
-  const trunkH = TREE_TRUNK_H_MIN + Math.round(tNorm * (TREE_TRUNK_H_MAX - TREE_TRUNK_H_MIN));
+  const trunkH = TREE_TRUNK_H_MIN + Math.round(tNorm * (TREE_TRUNK_H_MAX - TREE_TRUNK_H_MIN) + Math.max(0, r - TREE_MAX_RADIUS) * 0.5);
 
   const rng = createSeededRng(x, y, r);
   const noiseSeed = Math.floor(rng() * 0x7fffffff);
@@ -410,6 +410,8 @@ export function createTree(x, y, r) {
   } else {
     variant = TREE_TYPE_CONIFER;
   }
+
+  if (forcedVariant !== null) variant = forcedVariant;
 
   const palette = CROWN_PALETTES[variant];
   let lobes;
@@ -429,6 +431,52 @@ export function createTree(x, y, r) {
   const rootSide = rng() < 0.5 ? -1 : 1;
 
   return { x, y, r, trunkH, variant, lobes, crownLayers, rootSide };
+}
+
+// Drzewa leśne: korony z małego zestawu gotowych sprite'ów, więc gęsty las liczy i rysuje się szybko
+const FOREST_CROWN_SHAPES = 7;
+export const TREE_VARIANT = Object.freeze({ broadleaf: TREE_TYPE_BROADLEAF, dried: TREE_TYPE_DRIED, conifer: TREE_TYPE_CONIFER });
+const crownTemplates = new Map();
+const crownSprites = new Map();
+
+function getCrownTemplate(variant, r, shape) {
+  const key = variant * 10000 + r * 100 + shape;
+  if (!crownTemplates.has(key)) crownTemplates.set(key, createTree(shape * 37 + 5, variant * 91 + 11, r, variant));
+  return crownTemplates.get(key);
+}
+
+/** Drzewo leśne: `shade` od 0 (na skraju) do 2 (w ciemnym wnętrzu lasu). */
+export function createForestTree(x, y, r, variant, shapeRoll, shade) {
+  const shape = Math.floor(shapeRoll * FOREST_CROWN_SHAPES);
+  const { trunkH, lobes, crownLayers, rootSide } = getCrownTemplate(variant, r, shape);
+  return { x, y, r, trunkH, variant, lobes, crownLayers, rootSide, shape, shade, baked: true };
+}
+
+const SHADE_FACTOR = [1, 0.86, 0.72];
+function shadeColor(hex, shade) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = SHADE_FACTOR[shade];
+  return `rgb(${Math.round((n >> 16) * f)},${Math.round(((n >> 8) & 255) * f)},${Math.round((n & 255) * f)})`;
+}
+
+/** Rysuje koronę drzewa leśnego gotowym obrazkiem (do bufora koron chunka). */
+export function drawForestCrown(c, t) {
+  const key = `${t.variant}|${t.r}|${t.shape}|${t.shade}|${isSnowOnTrees}`;
+  let sprite = crownSprites.get(key);
+  if (!sprite) {
+    const half = Math.ceil(t.r * 1.25) + 4;
+    const canvas = document.createElement('canvas');
+    canvas.width = half * 2 + 1;
+    canvas.height = half * 2 + 1;
+    const g = canvas.getContext('2d');
+    for (const { color, runs } of t.crownLayers) {
+      g.fillStyle = shadeColor((isSnowOnTrees && SNOWY_CROWN.get(color)) || color, t.shade);
+      for (let j = 0; j < runs.length; j += 3) g.fillRect(half + runs[j], half + runs[j + 1], runs[j + 2], 1);
+    }
+    sprite = { canvas, half };
+    crownSprites.set(key, sprite);
+  }
+  c.drawImage(sprite.canvas, Math.round(t.x) - sprite.half, Math.round(t.y - t.trunkH) - sprite.half);
 }
 
 /** Krzak (r < 6) — 3–4 deterministyczne pikselowe kępki z cieniem i drobnym rozjaśnieniem, bez elips. */

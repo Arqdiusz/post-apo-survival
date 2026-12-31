@@ -2,7 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
-import { RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
+import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
 import { meltSnow } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
@@ -1168,6 +1168,70 @@ runTest('Podtopienia: tylko po ulewie przeczekanej pod dachem, opadają same, ra
   assert.ok(wet / count > 0.12 && wet / count < 0.5, `Woda na ${(100 * wet / count).toFixed(0)}% świata`);
 });
 
+runTest('Lasy: osobne kompleksy na około ćwierci mapy, rzadko przy szosie, zwarte i ze ścieżkami', () => {
+  const usualSeed = WORLD_CONFIG.seed;
+  const N = 150;
+  const STEP = 160;
+  let total = 0;
+  let nearRoad = 0;
+  let roadSamples = 0;
+  let largest = 0;
+  const seeds = ['q2', 'a', 'b', 'c', 'd', 'e'];
+  for (const seed of seeds) {
+    setActiveWorldSeed(seed);
+    const seedU32 = seedToUint32(seed);
+    const cells = new Uint8Array(N * N);
+    for (let i = 0; i < N * N; i++) cells[i] = getForestDepth(seedU32, ((i % N) - N / 2) * STEP, (Math.floor(i / N) - N / 2) * STEP) > 0 ? 1 : 0;
+    total += cells.reduce((sum, v) => sum + v, 0) / (N * N * seeds.length);
+    for (let start = 0; start < N * N; start++) {
+      if (!cells[start]) continue;
+      cells[start] = 0;
+      const queue = [start];
+      let size = 0;
+      while (queue.length) {
+        const at = queue.pop();
+        size++;
+        for (const next of [at % N ? at - 1 : -1, at % N < N - 1 ? at + 1 : -1, at - N, at + N]) {
+          if (!cells[next]) continue;
+          cells[next] = 0;
+          queue.push(next);
+        }
+      }
+      largest = Math.max(largest, (size * STEP * STEP) / (960 * 540));
+    }
+    for (let y = -12000; y < 12000; y += 80) {
+      roadSamples++;
+      if (getForestDepth(seedU32, getGlobalMainRoadX(y) + 90, y) > 0) nearRoad++;
+    }
+  }
+  assert.ok(total > 0.19 && total < 0.3, `Las na ${Math.round(total * 100)}% mapy`);
+  assert.ok(largest <= 40, `Największy kompleks: ${largest.toFixed(1)} ekranu`);
+  assert.ok(nearRoad / roadSamples < 0.22, `Las przy ${Math.round((100 * nearRoad) / roadSamples)}% szosy`);
+
+  // Zwarty rdzeń: korony (z drugim piętrem) kryją go niemal w całości, a na ścieżkach nie ma pni
+  setActiveWorldSeed('q2');
+  const seedU32 = seedToUint32('q2');
+  let covered = 0;
+  let core = 0;
+  for (let cy = -14; cy < -8; cy++) {
+    for (let cx = -5; cx < -1; cx++) {
+      const { trees, canopyFill, bounds } = buildChunkData(cx, cy);
+      for (const t of trees) assert.ok(getForestDepth(seedU32, t.x, t.y) < FOREST_LAYOUT.edgeDepth || getForestTrailDistance(seedU32, t.x, t.y) > FOREST_LAYOUT.trailHalf, 'Ścieżka bez pni');
+      const crowns = [...trees, ...canopyFill];
+      for (let y = bounds.y0 + 45; y < bounds.y1 - 40; y += 45) {
+        for (let x = bounds.x0 + 40; x < bounds.x1 - 40; x += 80) {
+          if (getForestDepth(seedU32, x, y) < 110 || getForestTrailDistance(seedU32, x, y) < 24) continue;
+          core++;
+          if (crowns.some((t) => ((x - t.x) / t.r) ** 2 + ((y - t.y + t.trunkH) / (t.r * 0.7)) ** 2 < 1)) covered++;
+        }
+      }
+    }
+  }
+  setActiveWorldSeed(usualSeed);
+  assert.ok(core > 200 && covered / core > 0.75, `Korony kryją ${Math.round((100 * covered) / core)}% rdzenia (${core} prób)`);
+  console.log(`   las ${Math.round(total * 100)}%, największy ${largest.toFixed(1)} ekranu, przy szosie ${Math.round((100 * nearRoad) / roadSamples)}%, korony ${Math.round((100 * covered) / core)}%`);
+});
+
 runTest('Wzniesienia: z dala od wody i rancza, bez uskoków na granicach, stok zwalnia, szosa nie', () => {
   const seed = seedToUint32('wzgorza');
   let hills = 0;
@@ -1307,7 +1371,10 @@ runTest('Tempo marszu: szosa, droga boczna, podwórko, pole, las', () => {
   assert.equal(getTerrainSpeed(road + 300, y, 5), TERRAIN_SPEED.dirt);
   assert.equal(getTerrainSpeed(480, 480), 1, 'Podwórko rancza');
   const offRoad = new Set();
-  for (let x = 200; x < 6000; x += 100) offRoad.add(getTerrainSpeed(road + x, y));
+  for (let row = 0; row < 8; row++) {
+    const at = y - row * 900;
+    for (let x = 200; x < 6000; x += 100) offRoad.add(getTerrainSpeed(getGlobalMainRoadX(at) + x, at));
+  }
   for (const speed of [TERRAIN_SPEED.forest, TERRAIN_SPEED.field]) assert.ok(offRoad.has(speed), 'Poza drogą pole i las');
   assert.ok(Math.max(...offRoad) <= TERRAIN_SPEED.field, 'Nigdzie poza drogą nie idzie się szybciej niż polem');
 });
