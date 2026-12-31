@@ -26,9 +26,10 @@ Zanim zaczniesz pisać raport, sprawdź aktualny stan repozytorium, żeby nie po
 - **Zero grindu i respawnu:** Zasoby są ograniczone i nie odradzają się. Pojazdy i kryjówki są tymczasowe. Napięcie wynika z decyzji, pogody i postojów (1–5 dni), nie z farmienia.
 - **Proste, ogólne zasoby (ZERO 100 rodzajów przedmiotów):** Zbieramy czytelne pule zasobów (`Jedzenie`, `Woda`, `Opał`, `Leki`, `Paliwo`, `Części`) — klimat budują krótkie, losowe opisy przy znajdowaniu i szybkim jedzeniu (np. „baton”, „puszka fasoli”), a nie rozdrobniony ekwipunek. Na postoju Matka potrafi ugotować z ogólnego `Jedzenia` + `Wody` + `Opału` pełnoprawny posiłek (np. rosół: koszt 2 Jedzenia → sytość 4 porcji + ocieplenie / mniejsze zmęczenie / morale).
 - **Opał i wbudowane narzędzia (zero zbędnych slotów):** `Opał` zbiera się ze stert desek/skrzyń przy budynkach oraz powalonych konarów na mapie; w ostateczności **Ojciec** może porąbać drzewo swoją wbudowaną **siekierą** (skill/narzędzie o prostym stanie: *ostra / stępiona / zniszczona*, bez zajmowania slotu). Rąbanie męczy Ojca i zużywa siekierę — a **`Części`** służą m.in. do naprawy siekiery, pojazdu i wyposażenia.
-- **3 klasy obiektów eksploracji:** (1) Pełne wnętrza `[E] Wejdź` (~30–40% zabudowy: domy, duże stodoły, stacje), (2) Szybkie przeszukiwanie / mikro-event `[E] Przeszukaj` (wiaty, szopy, silosy, wraki aut, traktory — jednorazowy loot lub decyzja z rolą Ojca/Matki/Dziecka, np. ciasne przejście dla Syna), (3) Tło bez interakcji.
+- **3 klasy obiektów eksploracji:** (1) Pełne wnętrza `[E] Wejdź` (~30–40% zabudowy: domy, stacje), (2) Szybkie przeszukiwanie / mikro-event `[E] Przeszukaj` (wiaty, szopy, silosy, wraki aut, traktory — jednorazowy loot lub decyzja z rolą Ojca/Matki/Dziecka, np. ciasne przejście dla Syna), (3) Tło bez interakcji.
 - **Rodzina jako jeden zespół:** Ojciec (siła/siekiera/naprawy/zimno), Matka (badaczka pogody/medycyna/zbieractwo/gotowanie), Dziecko (pomocnik i obciążenie jednocześnie — NIGDY irytująca *escort mission*).
 - **Minimalistyczne UI (zero ścian i pasków HP):** Na ekranie gry wyłącznie dyskretny pasek ogólnych zasobów, kontekstowe `[E]` i 1-linijkowe komunikaty; rozbudowane akcje (gotowanie Matki, naprawa siekiery/auta, stan rodziny) chowamy w lekkim wysuwanym panelu postoju/plecaka (`[Tab]` / dyskretna ikona), a stan przekazujemy diegetycznie (animacja, zachowanie, dźwięk, barometr) — bez 18 pasków HP i bez procentów w prognozach.
+- **Decyzje Arka z 2026-12-31:** domy są dawno splądrowane i służą głównie jako schronienie; szopy i stodoły nie mają wnętrz, tylko zbliżenie i menu; bez porzuconych obozowisk i ognisk, bo sugerują ludzi; w nocy światło idzie tylko ze źródeł; `Paliwo` jest deficytowe; zapis tylko przy odpoczynku pod dachem; ma być trudno, ale do przeżycia.
 - **Nie rozstrzygaj otwartych decyzji z `PROJECT_BRIEF.md`:** (permanentna śmierć, rozdzielanie rodziny, stały cel podróży, legenda o cywilizacji). Jeśli mechanika o nie zahacza — zaznacz to w sekcji „Otwarte pytania do użytkownika”.
 
 ## 4. Twarde ograniczenia techniczne
@@ -65,6 +66,13 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/GAME_RULES_SPEC.md` — zbiór zasad, balans, stan przy zamknięciu karty, zdarzenia na postoju.
 - `docs/WORLD_V2_ROADMAP.md` §4.2 — co z tych raportów już działa, a co zostało.
 
-## 7. Najbliższe wartościowe tematy do researchu
+## 7. Zamówione raporty (stan na `v0.5.26`)
 
-- **Audio i soundscape bez ciężkich plików (`AUDIO_SPEC.md`):** Web Audio API — proceduralny wiatr, deszcz, cisza przed frontem, kroki i skrzypienie podłogi we wnętrzach.
+| Raport | Do którego kroku | Temat |
+|---|---|---|
+| `WORLD_CONDITION_SPEC.md` | `W2.6` | Śnieg, podtopienia i spalona ziemia po przeczekanej pogodzie |
+| `ANIMAL_ENCOUNTER_SPEC.md` | `v0.6.0` | Pierwsze spotkanie ze zwierzęciem, uzupełnia `ENCOUNTERS_TURN_SPEC.md` |
+| `AUDIO_SPEC.md` | po `v0.6.0` | Oszczędny dźwięk w przeglądarce |
+| `VEHICLES_SPEC.md` | po `v0.6.0` | Rzadki pojazd na jeden etap drogi |
+
+Szkic mapy podróży i reżyser zdarzeń nie wymagają nowego raportu (`WORLD_V2_ROADMAP.md` §4.1, `EVENTS_SPEC.md`).
