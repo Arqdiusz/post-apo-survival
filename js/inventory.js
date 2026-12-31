@@ -182,14 +182,14 @@ export const FLAVOR = Object.freeze({
   })
 });
 
-/** Przepisy gotowania Matki podczas postoju (każdy wymaga 1 Opału + schronienia). */
+/** Przepisy gotowania Matki (każdy wymaga 1 Opału i dachu). Przez `hours` rodzina odpoczywa przy ogniu, a na końcu je. */
 export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'broth',
     name: 'Ciepły rosół',
-    desc: 'Sytość jak 4 porcje dla rodziny, mocno rozgrzewa i daje buff na 8 h.',
+    desc: 'Syci jak 4 porcje i mocno grzeje. Bonus na 8 h: sen daje dużo więcej sił, choroba mija szybciej.',
     cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
-    timeMin: 45,
+    hours: 2.5,
     effects: Object.freeze({
       food: 40,
       warmth: 14,
@@ -207,9 +207,9 @@ export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'stew',
     name: 'Zacierka z suszonym mięsem',
-    desc: 'Najsolidniejszy posiłek — mocno syci i zdejmuje zmęczenie z drogi.',
+    desc: 'Syci najmocniej, jak prawie 6 porcji, i zdejmuje zmęczenie. Bez bonusu na później.',
     cost: Object.freeze({ food: 3, water: 1, wood: 1 }),
-    timeMin: 60,
+    hours: 1.5,
     effects: Object.freeze({
       food: 55,
       warmth: 10,
@@ -220,9 +220,9 @@ export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'groats',
     name: 'Kasza z warzywami',
-    desc: 'Pożywna kolacja z buffem „Syty odpoczynek” na 8 h.',
+    desc: 'Dobra kolacja przed noclegiem. Bonus na 8 h: sen daje więcej sił.',
     cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
-    timeMin: 40,
+    hours: 1,
     effects: Object.freeze({
       food: 35,
       warmth: 7,
@@ -239,9 +239,9 @@ export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'herbal',
     name: 'Rozgrzewający wywar z ziołami',
-    desc: 'Szybko rozgrzewa i skraca rekonwalescencję o 2 h.',
+    desc: 'Najmocniej grzeje i skraca powrót do sił po chorobie o 2 h.',
     cost: Object.freeze({ food: 1, water: 1, wood: 1 }),
-    timeMin: 20,
+    hours: 0.5,
     effects: Object.freeze({
       food: 15,
       warmth: 20,

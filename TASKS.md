@@ -572,7 +572,6 @@ Zakres:
 - Dwie zakładki. Rodzina: ogólny stan z przyczyną (`getFamilyStatus`), trzy osoby, postój, gotowanie Matki, siekiera, latarka, pochodnia. Zasoby: sześć kafelków, opis po dotknięciu, zwinięta Kronika.
 - Jeden wiersz na rzecz i najwyżej jeden przycisk. Szczegóły po dotknięciu wiersza. „Pij”, „Jedz” albo „Leki” pojawia się przy osobie, której to pomoże.
 - W panelu strzałki w górę i w dół chodzą po przyciskach, w lewo i w prawo zmieniają zakładkę.
-- Do poprawy: gotowanie pokazuje czas w minutach, ale zegar gry przy nim nie rusza.
 
 ### S5 — Powrót do przerwanego marszu (`v0.5.20`)
 
@@ -589,6 +588,15 @@ Zakres:
 
 - Po dwóch kolejnych domach bez jedzenia (dostępnego bez łomu) w trzecim zawsze jest 1 pominięta porcja na parterze. Dom pamięta to na stałe, łup się nie odnawia.
 - Bilans (12 światów, marsz szosą, wszystko przeszukane): Jedzenie średnio 5,4 → 6,0 na dobę, najgorszy świat 2,8 → 3,8 przy potrzebie 3,3 z gotowaniem. Bez gotowania potrzeba 4,7, więc w najgorszym świecie trzeba gotować.
+
+### S7 — Gotowanie zabiera czas i daje odpoczynek (`v0.5.22`)
+
+**Status:** ukończone  
+**Pliki:** `js/inventory.js`, `js/familyNeeds.js`, `js/hud.js`, `js/ui.js`
+
+- Czas: rosół 2,5 h, zacierka 1,5 h, kasza 1 h, wywar 0,5 h. W tym czasie idzie pogoda, a rodzina odpoczywa przy ogniu jak podczas odpoczynku pod dachem. Na końcu je i gra się zapisuje.
+- Bonusy z `RESOURCE_ECONOMY_SPEC.md` działały już wcześniej: rosół 8 h lepszego snu (+25%) i zdrowienia (+10%), kasza 8 h lepszego snu (+15%), wywar skraca rekonwalescencję o 2 h, zacierka syci najmocniej. Teraz widać je po dotknięciu dania. Bonus przysługuje raz na nocleg.
+- Potrzeba na dobę z rosołem: 3,4 Jedzenia i 5,3 Wody.
 
 ## Kolejność pracy
 

@@ -311,6 +311,13 @@ export function createHudController(ctx) {
     return res;
   }
 
+  /** Potrzeby policzył już odpoczynek; tu rusza zegar z pogodą i Kronika. */
+  function passRest(hours, message, kind) {
+    advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
+    syncClockAndStatusHud();
+    recordChronicle(dialogueState, { kind, speakerRole: 'mother', text: message });
+  }
+
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
     const res = sheltered
@@ -318,10 +325,8 @@ export function createHudController(ctx) {
       : restOnRoad(survivalState, inventory, getWeatherSeverityInfo(weatherState));
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;
-      advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
-      syncClockAndStatusHud();
-      recordChronicle(dialogueState, { kind: 'rest', speakerRole: 'mother', text: res.message });
-      if (sheltered) saveRest(); // jedyny zapis gry: odpoczynek pod dachem
+      passRest(hours, res.message, 'rest');
+      if (sheltered) saveRest(); // zapis gry daje tylko odpoczynek pod dachem, także przy gotowaniu
     }
     return applyCampActionFeedback(res, null, 'rest');
   }
@@ -341,7 +346,11 @@ export function createHudController(ctx) {
     },
     onCook(recipeId) {
       const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior');
-      return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'cook');
+      if (res.ok) {
+        passRest(res.hours, res.message, 'cook');
+        saveRest();
+      }
+      return applyCampActionFeedback(res, null, 'cook');
     },
     onRepairAxe() {
       const res = repairFatherAxe(survivalState, inventory);

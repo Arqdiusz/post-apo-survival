@@ -414,7 +414,7 @@ export function createCampPanelUI(callbacks = {}) {
     addRow({
       key: 'cook',
       name: 'Gotowanie Matki',
-      details: [obstacle || `${COOK_RECIPES.length} przepisy`],
+      details: [obstacle || 'posiłek, odpoczynek i zapis gry'],
       action: button('cp-btn', expanded === 'cook' ? 'Zwiń' : 'Przepisy', 'cook-toggle', () => {
         expanded = expanded === 'cook' ? '' : 'cook';
         renderBody();
@@ -426,7 +426,7 @@ export function createCampPanelUI(callbacks = {}) {
             parent: list,
             key: recipe.id,
             name: recipe.name,
-            details: [`${recipe.timeMin} min`, costNode(recipe.cost)],
+            details: [`${String(recipe.hours).replace('.', ',')} h`, costNode(recipe.cost)],
             action: actionButton('Ugotuj', `cook-${recipe.id}`, obstacle || !canAffordRecipe(inv, recipe), cb.onCook, recipe.id),
             more: () => moreBox(recipe.desc),
             isOpen: openRecipe === recipe.id,
