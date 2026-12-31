@@ -20,6 +20,7 @@ import {
 import {
   WORLD_CONFIG,
   ROAD_CONFIG,
+  seedToUint32,
   buildChunkData,
   fillTerrainPixels,
   getGlobalMainRoadX,
@@ -27,8 +28,11 @@ import {
 } from '../js/world.js';
 
 import {
+  GEO_CONFIG,
   getBiomeAt,
-  getWaterAt
+  getWaterAt,
+  sampleForestStrength,
+  sampleWaterSignedDepth
 } from '../js/worldGeo.js';
 
 import {
@@ -460,6 +464,53 @@ runTest('World (W2.2): drogi boczne z rozwidleniami i ogrodzenia pól z przechod
   assert.ok(branchCount >= 1, `Oczekiwano min. 1 rozwidlenia drogi bocznej, jest ${branchCount}`);
   assert.ok(intactFences >= 10, `Oczekiwano stojących przęseł ogrodzeń pól, jest ${intactFences}`);
   assert.ok(brokenGaps >= 5, `Oczekiwano przechodnich wyrw w ogrodzeniach pól, jest ${brokenGaps}`);
+});
+
+// 11. W2.3a: Audyt ciągu przyczynowego POI (80 chunków) + Wielka Pustka
+runTest('POI Prefabs (W2.3a): ciąg przyczynowy (0 kontenerów/aut w polu, 0 kłód poza lasem) + Wielka Pustka', () => {
+  const seedU32 = seedToUint32(WORLD_CONFIG.seed);
+  let chunksScanned = 0;
+  let emptyManMadeChunks = 0;
+  let roadsideCount = 0;
+  let shedCount = 0;
+  let logCount = 0;
+
+  for (let cy = -4; cy <= 4; cy++) {
+    for (let cx = -4; cx <= 4; cx++) {
+      if (cx === 0 && cy === 0) continue;
+      chunksScanned++;
+      const ch = buildChunkData(cx, cy, WORLD_CONFIG);
+      let hasManMade = false;
+
+      for (const p of ch.props) {
+        // 1. Żaden prop nie może stać w wodzie
+        const wd = sampleWaterSignedDepth(seedU32, p.x, p.y);
+        assert.ok(wd <= -0.25, `Prop ${p.id} (${p.poiType}) stoi w wodzie (depth=${wd.toFixed(2)})`);
+
+        if (p.poiType === 'fallen_log') {
+          logCount++;
+          const fStr = sampleForestStrength(seedU32, p.x, p.y);
+          assert.ok(fStr >= GEO_CONFIG.forestEdgeStart, `Powalone drzewo ${p.id} poza lasem (forest=${fStr.toFixed(2)})`);
+        } else {
+          hasManMade = true;
+          if (p.poiType === 'roadside_truck' || p.poiType === 'car_trailer' || p.poiType === 'roadside_yard') {
+            roadsideCount++;
+            const distRoad = Math.abs(p.x - getGlobalMainRoadX(p.y));
+            assert.ok(distRoad <= 88, `Przydrożny obiekt ${p.id} (${p.poiType}) za daleko od szosy (${distRoad.toFixed(0)} px)`);
+          } else if (p.poiType === 'lone_shed') {
+            shedCount++;
+          }
+        }
+      }
+      if (!hasManMade) emptyManMadeChunks++;
+    }
+  }
+
+  const emptyRatio = emptyManMadeChunks / chunksScanned;
+  assert.ok(emptyRatio >= 0.70, `Za mało pustki w świecie: ${(emptyRatio * 100).toFixed(1)}% pustych chunków (wymagane >= 70%)`);
+  assert.ok(roadsideCount >= 2, `Oczekiwano przydrożnych trucków/przyczep/zatoczek, jest ${roadsideCount}`);
+  assert.ok(logCount >= 3, `Oczekiwano powalonych drzew w lasach, jest ${logCount}`);
+  assert.ok(shedCount >= 1, `Oczekiwano co najmniej 1 samotnej szopy na skraju lasu, jest ${shedCount}`);
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

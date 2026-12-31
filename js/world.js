@@ -19,6 +19,7 @@ import {
   sampleForestStrength,
   sampleWaterSignedDepth,
 } from './worldGeo.js';
+import { generateChunkCausalPois } from './poiPrefabs.js';
 import {
   WALL_H_TOP_DOWN,
   drawBuildingShadow,
@@ -1355,30 +1356,57 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
 
   const seedU32 = seedToUint32(seed);
 
-  // Generowanie deterministycznych POI wyłącznie dla chunków poza (0,0) (zero zmian w (0,0))
+  // Generowanie deterministycznych, przyczynowych POI wyłącznie dla chunków poza (0,0) (W2.3a)
   if (cx !== 0 || cy !== 0) {
-    const housePoi = generateChunkPoiHouse(cx, cy, x0, y0, x1, y1, sideRoads, seed);
-    if (housePoi && sampleWaterSignedDepth(seedU32, housePoi.building.x, housePoi.building.y) <= -0.35) {
-      buildings.push(housePoi.building);
-      poiPads.push(housePoi.pad);
-      poiZones.push(housePoi.zone);
+    const causal = generateChunkCausalPois({
+      cx,
+      cy,
+      x0,
+      y0,
+      x1,
+      y1,
+      seedU32,
+      sideRoads,
+      getGlobalMainRoadX,
+      getGlobalMainRoadSlope,
+      getRanchDirtRoadY,
+      distToSideRoads
+    });
+
+    for (let i = 0; i < causal.buildings.length; i++) {
+      buildings.push(causal.buildings[i]);
+    }
+    for (let i = 0; i < causal.pads.length; i++) {
+      poiPads.push(causal.pads[i]);
+    }
+    for (let i = 0; i < causal.zones.length; i++) {
+      poiZones.push(causal.zones[i]);
+    }
+    for (let i = 0; i < causal.props.length; i++) {
+      const p = causal.props[i];
+      props.push(p);
+      if (p.collider) colliders.push(p.collider);
+    }
+
+    // Tymczasowo zachowane przydrożne domy-schronienia (w W2.3b zostaną zastąpione kompozycyjnymi Farmami i Wioskami)
+    if (buildings.length === 0) {
+      const housePoi = generateChunkPoiHouse(cx, cy, x0, y0, x1, y1, sideRoads, seed);
+      if (
+        housePoi &&
+        sampleWaterSignedDepth(seedU32, housePoi.building.x, housePoi.building.y) <= -0.45 &&
+        !isInsidePoiZones(housePoi.building.x, housePoi.building.y, poiZones)
+      ) {
+        buildings.push(housePoi.building);
+        poiPads.push(housePoi.pad);
+        poiZones.push(housePoi.zone);
+      }
+    }
+
+    if (buildings.length > 0) {
       const bColliders = getBuildingColliders(buildings);
       for (let i = 0; i < bColliders.length; i++) {
         colliders.push(bColliders[i]);
       }
-    }
-
-    const propPoi = generateChunkPoiProps(cx, cy, x0, y0, x1, y1, sideRoads, buildings, seed);
-    for (let i = 0; i < propPoi.props.length; i++) {
-      const p = propPoi.props[i];
-      if (sampleWaterSignedDepth(seedU32, p.x, p.y) > -0.25) continue;
-      props.push(p);
-      if (p.collider) colliders.push(p.collider);
-    }
-    for (let i = 0; i < propPoi.pads.length; i++) {
-      const pad = propPoi.pads[i];
-      if (sampleWaterSignedDepth(seedU32, pad.x, pad.y) > -0.25) continue;
-      poiPads.push(pad);
     }
   }
 

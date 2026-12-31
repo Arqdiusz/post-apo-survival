@@ -411,6 +411,21 @@ Zakres:
 - `docs/WORLD_V2_ROADMAP.md`: dopisano nowe pomysły użytkownika (odręczna mapa/szkic podróży, głębszy mrok bez latarki, gwiazdki zmysłowe zamiast „trzasku” + „szum” dla rzeki, opisy statusów i morale w zakładce Rodzina).
 - Rozszerzony `tests/smoke.mjs` (`12 OK, 0 FAIL`) + podgląd w przeglądarce Desktop (0 błędów JS).
 
+### W2.3a — Wielka Pustka + przyczynowe POI (`js/poiPrefabs.js`) i usunięcie starego spamu z pól
+
+**Status:** ukończone (`v0.5.5`)  
+**Zależności:** W2.2  
+**Pliki:** `js/poiPrefabs.js`, `js/world.js`, `js/game.js`, `tests/smoke.mjs`, `ARCHITECTURE.md`, `TASKS.md`
+
+Zakres:
+- Usunięto stary losowy generator rekwizytów z pól (`generateChunkPoiProps`) w `js/world.js`.
+- Nowy moduł `js/poiPrefabs.js` (`generateChunkCausalPois`):
+  - **Wielka Pustka** (`>= 70–85%` pustych chunków bez ludzkich POI),
+  - **Przydrożne zdarzenia na szosie** (1 na ~3 chunki): porzucona ciężarówka z naczepą (`roadside_truck`), auto z przyczepą (`car_trailer`), utwardzona żwirowa zatoczka z kontenerem (`roadside_yard`),
+  - **Samotne szopy** (`lone_shed`) na skraju lasu/dróg bocznych ze stertą szczap pod ścianą,
+  - **Powalone drzewa** (`fallen_log`) dające opał **wyłącznie w lesie / na skraju lasu**.
+- Nowy audyt ciągu przyczynowego w `tests/smoke.mjs` na 80 chunkach (`13 OK, 0 FAIL`: 0 kontenerów/aut w polu, 0 kłód poza lasem, 0 obiektów w wodzie) + weryfikacja wizualna w przeglądarce (0 błędów JS).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
