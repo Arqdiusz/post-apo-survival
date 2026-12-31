@@ -55,8 +55,14 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/WEATHER_SPEC.md` — łańcuch frontów/okien, niepewna prognoza Matki (poziomy 0–3), sygnały diegetyczne na Canvasie.
 - `docs/EVENTS_SPEC.md` — anty-grindowy `EventDirector`, 5 kategorii, 10 kart eventów, schemat JSON.
 - `docs/FAMILY_MODEL_SPEC.md` — ukryte potrzeby 0–100, asymetria Ojciec/Matka/Dziecko, 4-etapowa choroba, wartość mechaniczna Dziecka.
+- `docs/RESOURCE_ECONOMY_SPEC.md` — pule zasobów, gotowanie Matki, wyniki przeszukiwania i mikro-eventy.
+- `docs/UI_CONTROLS_SPEC.md` — HUD, plecak, sterowanie PC i telefon.
+- `docs/VISIBILITY_CARRY_SPEC.md` — wagi i udźwig, latarka, pochodnia, widoczność.
+- `docs/WORLD_GEN_SPEC.md` — drogi, pola, lasy, rozmieszczanie POI.
+- `docs/ENCOUNTERS_TURN_SPEC.md` — turowe spotkania i „Zły sen”.
+- `docs/WORLD_V2_ROADMAP.md` §4.2 — co z tych raportów już działa, a co zostało.
 
 ## 7. Najbliższe wartościowe tematy do researchu
 
-- **Proceduralny generator świata wiejskiego/post-apo 2D (`WORLD_GEN_SPEC.md`):** ciągłe drogi między chunkami bez szwów (splajny/funkcje ciągłe), parcelacja pól uprawnych z miedzami dopasowana kątowo do drogi, klastrowanie lasów i strumieni, rozmieszczanie POI (farmy, stacje, stodoły) oraz spójne kolidery per chunk.
+- **Kondygnacje i trudne wejścia (`VERTICAL_ACCESS_SPEC.md`):** piętra, poddasza, piwnice, łom, ciasne przejścia dla Dziecka.
 - **Audio i soundscape bez ciężkich plików (`AUDIO_SPEC.md`):** Web Audio API — proceduralny wiatr, deszcz, cisza przed frontem, kroki i skrzypienie podłogi we wnętrzach.
