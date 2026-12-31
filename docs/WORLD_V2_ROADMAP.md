@@ -140,6 +140,8 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `WORLD_CONDITION_SPEC.md` | Podtopienia (`v0.5.27`) i śnieg (`v0.5.29`). Świadome różnice: wylew zależy od pogody bez dodatkowego losowania (inaczej zdarzałby się raz na kilkadziesiąt dni), a rozlana woda nie blokuje drogi | Skrytka po wodzie, głębokie rozlewiska, tropy na śniegu, spalona ziemia |
 | `ANIMAL_ENCOUNTER_SPEC.md` | Tylko lis przy plecaku na postoju (`v0.5.26`) | Wilk (`v0.6.0`), potem wątek lisa. Do poprawienia przy wdrożeniu: Dziecko ma w grze zdrowie, wbrew raportowi; żółta smuga obejścia kłóci się z minimalistycznym ekranem |
 | `VEHICLES_SPEC.md` | Nic, wraki tylko się przeszukuje | Całość, po `v0.6.0`. Do przeliczenia: rodzina idzie 28 px/s, nie 45; start za 3 Paliwa to przy obecnym łupie około 3 dni zbierania |
+| `FORESTS_SPEC.md` | Rozkład, typy, brzeg, polany, ścieżki, zwarte korony (`v0.5.33`) | Osłona od wiatru i deszczu, tempo na ścieżce i w podmokłym, wiatrołomy |
+| `FOREST_HAZARDS_SPEC.md` | — | Zagrożenia w lesie (zgoda Arka, następne w kolejce) |
 | `TERRAIN_BARRIERS_SPEC.md` | Szybszy marsz drogami (`v0.5.28`), łagodne wzniesienia (`v0.5.30`), skarpy (`v0.5.32`) | Etapy `T3`–`T4` (§4.3) |
 | `AUDIO_SPEC.md` | Nic, gra nie ma dźwięku | Całość; pierwszy krok to wiatr z kodu i wyciszenie w menu |
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |

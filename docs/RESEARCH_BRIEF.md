@@ -68,6 +68,8 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/AUDIO_SPEC.md` — oszczędny dźwięk w przeglądarce.
 - `docs/ANIMAL_ENCOUNTER_SPEC.md` — pierwsze spotkanie z wilkiem, ostrzeżenia, wątek lisa.
 - `docs/VEHICLES_SPEC.md` — pojazd na jeden etap drogi.
+- `docs/FORESTS_SPEC.md` — rozkład, typy i wygląd lasów.
+- `docs/FOREST_HAZARDS_SPEC.md` — zagrożenia w lesie i urazy.
 - `docs/TERRAIN_BARRIERS_SPEC.md` — wzniesienia, skarpy, przepaście i wyrwy.
 - `docs/WORLD_V2_ROADMAP.md` §4.2 — co z tych raportów już działa, a co zostało.
 

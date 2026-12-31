@@ -665,7 +665,8 @@ export function renderWorldEntities(ctx, scene, camX, camY, viewW, viewH) {
     drawTreeCrown,
     isUnderTreeCrown,
     drawCharacter,
-    drawProp = (c, p) => p.draw(c)
+    drawProp = (c, p) => p.draw(c),
+    drawCanopy = null
   } = scene;
 
   const entities = [];
@@ -693,7 +694,7 @@ export function renderWorldEntities(ctx, scene, camX, camY, viewW, viewH) {
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i];
     if (isTreeVisible(t, camX, camY, viewW, viewH)) {
-      visibleTrees.push(t);
+      if (!t.baked) visibleTrees.push(t); // korony drzew leśnych są w gotowym buforze chunka
       entities.push({ type: 'trunk', t, x: t.x, y: t.y, sortY: t.y });
     }
   }
@@ -731,4 +732,5 @@ export function renderWorldEntities(ctx, scene, camX, camY, viewW, viewH) {
     }
     drawTreeCrown(ctx, t, underCrown ? CANOPY_OCCLUDE_ALPHA : 1);
   }
+  if (drawCanopy) drawCanopy(ctx);
 }

@@ -685,6 +685,18 @@ Zakres:
 - Smoke sprawdza obejście każdej z 18 skarp w dwóch światach; najdłuższe ma 533 px. Panel Testowy: „Skarpa”. Scenariusz `scarps`.
 - Zostaje: wyrwy w drogach (T3), wąwozy i przepaście, widok z góry, osłona od wiatru (T4).
 
+### L1 — Prawdziwe lasy (`v0.5.33`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/worldGeo.js`, `js/world.js`, `js/trees.js`, `js/engine.js`, `js/game.js`
+
+- Było: las na 60% mapy jako jeden ciągły, rzadki sad (korony kryły najwyżej ok. 20% ziemi). Jest: około 25% mapy w osobnych kompleksach do 17 ekranów, do tego zagajniki, pasy śródpolne i samotne drzewa. Przy szosie las jest na ok. 14% długości.
+- Pięć typów: sosnowy, liściasty, młodnik, suchy, podmokły. Brzeg z krzewami, podszyt, zwarty i ciemny rdzeń (korony kryją ok. 80% ziemi), polany.
+- Zwierzęce ścieżki przecinają każdy duży kompleks; na ścieżce nie ma pni ani koron. Tempo w lesie bez zmian (76%).
+- Korony całego chunka to jeden gotowy obrazek zamiast setek drzew rysowanych co klatkę. Nad rodziną prześwit w elipsie.
+- Odstępstwa od raportu `FORESTS_SPEC.md`: światło z północnego wschodu (jak w całej grze), krycie koron nad rodziną ok. 35% zamiast 55–65%, bo przy większym rodzina ginęła. Scenariusz `forest`.
+- Zostaje: osłona od wiatru i deszczu, inne tempo na ścieżce, w młodniku i w podmokłym, wiatrołomy.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

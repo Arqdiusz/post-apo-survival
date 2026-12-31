@@ -51,7 +51,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.32';
+  const GAME_VERSION = 'v0.5.33';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -1322,6 +1322,13 @@ import { createInteractionController } from './interactions.js';
       drawGenerator(c, p, running ? 'running' : isGeneratorBroken(survivalState, p) ? 'broken' : null, gameElapsedSec);
     } else p.draw(c);
   }
+  const TRUNK_REACH = 40;
+  const CANOPY_HOLE = [[40, 30, 0.3], [29, 22, 0.5]]; // promienie i siła prześwitu, przy samej rodzinie zostaje ok. 35% krycia
+  const canopyCanvas = document.createElement('canvas');
+  canopyCanvas.width = W;
+  canopyCanvas.height = H;
+  const canopyCtx = canopyCanvas.getContext('2d');
+  let canopyFade = 0;
   const worldScene = {
     buildings: RANCH_BUILDINGS,
     props: RANCH_PROPS,
@@ -1337,6 +1344,36 @@ import { createInteractionController } from './interactions.js';
     isUnderTreeCrown,
     drawCharacter
   };
+  /** Drzewa leśne przy rodzinie: ich pnie rysują się w kolejności głębi, reszta jest w obrazku terenu. */
+  function getTreesNearFamily(list) {
+    return list.filter((t) => family.some((ch) => Math.abs(t.x - ch.x) < TRUNK_REACH && Math.abs(t.y - ch.y) < TRUNK_REACH));
+  }
+  /** Korony nad światem. Gdy rodzina wejdzie pod liście, w elipsie wokół niej korony stają się półprzezroczyste. */
+  function drawCanopy(c, camX, camY, nearTrees) {
+    const isUnder = nearTrees.some((t) => family.some((ch) => isUnderTreeCrown(t, ch.x, ch.y)));
+    canopyFade += ((isUnder ? 1 : 0) - canopyFade) * 0.12;
+    if (canopyFade < 0.03) {
+      chunkManager.drawCanopy(c, camX, camY);
+      return;
+    }
+    const g = canopyCtx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.translate(-camX, -camY);
+    chunkManager.drawCanopy(g, camX, camY);
+    const x = family.reduce((sum, ch) => sum + ch.x, 0) / family.length;
+    const y = family.reduce((sum, ch) => sum + ch.y, 0) / family.length - 4;
+    g.globalCompositeOperation = 'destination-out';
+    for (const [rx, ry, alpha] of CANOPY_HOLE) {
+      g.globalAlpha = alpha * canopyFade;
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+    c.drawImage(canopyCanvas, camX, camY);
+  }
   function renderExteriorZoomedBackground(c, house, ease) {
     const cx = lerp(entryState.baseCamCenterX, house.x, ease);
     const cy = lerp(entryState.baseCamCenterY, house.y, ease);
@@ -1344,10 +1381,10 @@ import { createInteractionController } from './interactions.js';
     const camX = cx - W / 2;
     const camY = cy - H / 2;
     const roofAlpha = house.shelterOnly ? 1 : ease <= 0.15 ? 1 : (ease >= 0.45 ? 0 : 1 - (ease - 0.15) / 0.30);
-    const extraBgTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
     worldScene.buildings = getActiveWorldBuildings(camX, camY);
     worldScene.props = getActiveWorldProps(camX, camY);
-    worldScene.trees = extraBgTrees.length ? TREES.concat(extraBgTrees) : TREES;
+    worldScene.trees = TREES;
+    worldScene.drawCanopy = chunkManager ? (g) => chunkManager.drawCanopy(g, camX, camY) : null;
     const bgScene = {
       ...worldScene,
       family: [],
@@ -1526,10 +1563,11 @@ import { createInteractionController } from './interactions.js';
     lastCamX = camX;
     lastCamY = camY;
     if (!badDream.active) rememberVisibleChunks(camX, camY);
-    const extraTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
+    const nearTrees = chunkManager ? getTreesNearFamily(chunkManager.getVisibleTrees(camX, camY)) : [];
     worldScene.buildings = getActiveWorldBuildings(camX, camY);
     worldScene.props = getActiveWorldProps(camX, camY);
-    worldScene.trees = extraTrees.length ? TREES.concat(extraTrees) : TREES;
+    worldScene.trees = nearTrees.length ? TREES.concat(nearTrees) : TREES;
+    worldScene.drawCanopy = chunkManager ? (g) => drawCanopy(g, camX, camY, nearTrees) : null;
     if (chunkManager) chunkManager.renderVisible(bctx, camX, camY);
     else { bctx.fillStyle = '#111'; bctx.fillRect(0, 0, W, H); }
     renderWeatherGroundEffects(bctx, weatherState, camX, camY, W, H);

@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, hills, scarps, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, hills, scarps, forest, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
 import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
 import { WORLD_CONFIG, buildChunkData, getScarpsInBounds, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
-import { getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
+import { getForestDepth, getForestTrailDistance, getForestType, getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -684,6 +684,47 @@ const scenarios = {
     await page.setViewportSize({ width: 412, height: 839 });
     await loadModified(page, (s) => { s.survivalState.worldCondition = null; });
     await shot(page, 'skarpa-telefon');
+    return page;
+  },
+
+  async forest(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    setActiveWorldSeed('q2');
+    const seedU32 = seedToUint32('q2');
+    // Po jednym głębokim miejscu w każdym typie lasu, jedno na ścieżce i jedno na brzegu
+    const spots = {};
+    for (let y = -9000; y < 9000; y += 30) {
+      for (let x = -6000; x < 6000; x += 60) {
+        const depth = getForestDepth(seedU32, x, y);
+        if (depth > 170) spots[getForestType(seedU32, x, y)] ??= [x, y];
+        if (depth > 170 && getForestTrailDistance(seedU32, x, y) < 2) spots.trail ??= [x, y];
+        if (depth > 0 && depth < 8 && x > 1000 && getForestDepth(seedU32, x, y - 250) > 180) spots.edge ??= [x, y];
+      }
+    }
+    for (const [name, spot] of Object.entries(spots)) {
+      await loadModified(page, (s) => { s.worldSeed = 'q2'; placeFamily(s, ...spot); });
+      await shot(page, `las-${name}`);
+    }
+    // Z brzegu 200 px w głąb lasu: dochodzą po stuknięciu
+    await loadModified(page, (s) => placeFamily(s, ...spots.edge));
+    const box = await page.locator('canvas').first().boundingBox();
+    const scale = box.width / 960;
+    const from = father(await saved(page));
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 200 * scale);
+    await page.waitForTimeout(14000);
+    const to = father(await saved(page));
+    assert.ok(from.y - to.y > 150, `W głąb lasu: ${Math.round(from.y - to.y)} px`);
+    const frame = await page.evaluate(() => new Promise((done) => {
+      const times = [];
+      const tick = (t) => (times.push(t) < 40 ? requestAnimationFrame(tick) : done((times.at(-1) - times[0]) / 39));
+      requestAnimationFrame(tick);
+    }));
+    console.log(`        klatka w lesie: ${frame.toFixed(1)} ms`);
+    await loadModified(page, (s) => { s.survivalState.worldCondition = { type: 'snow', endsAt: s.weather.gameHours + 48 }; });
+    await shot(page, 'las-snieg');
+    await page.setViewportSize({ width: 412, height: 839 });
+    await loadModified(page, (s) => { s.survivalState.worldCondition = null; placeFamily(s, ...spots.trail); });
+    await shot(page, 'las-telefon');
     return page;
   },
 

@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.32`.
+- **Aktualna wersja gry:** `v0.5.33`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -30,7 +30,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/engine.js` | 705 | **Engine** | Kolizje (OBB, koła, odcinki), sortowanie głębi DAG, lokalny A* `findPath` i `snapTargetToWalkable` | `WORLD_CONFIG`, `resolveCollisions`, `findPath`, `snapTargetToWalkable`, `renderWorldEntities` |
 | `js/weather.js` | 2076 | **Engine** | Rozregulowany klimat (9 typów, brak pór roku), płynna rampa mgły → mleko, MEGA ulewa, noc, stożek latarki (`backscatter`), krąg pochodni, znaczniki zmysłowe | `createWeatherState`, `advanceWeather`, `getWeatherSeverityInfo`, `computeVisibilityLightParams`, `renderWeatherAtmosphere`, `renderDarknessSensoryCues` |
 | `js/input.js` | 827 | **Engine** | Jednolite sterowanie PC (WASD + click-to-move) i Mobile (`65%/35%` w pionie, `Dotyk / Pad`), konwersja współrzędnych bufora | `createInputController`, `computeViewportLayout`, `clientToBufferCoords`, `drawMoveTargetMarker` |
-| `js/worldGeo.js` | ~230 | **World** | Deterministyczna makro-geografia (W2.1/W2.3b): prawdziwe lasy, meandrujące rzeki, stawy (z wykluczeniem szosy), mosty, płytkie brody i ochrona rancza `(0,0)` | `GEO_CONFIG`, `RELIEF`, `getReliefHeight`, `isOnSlope`, `traceScarp`, `getBiomeAt`, `getWaterAt`, `sampleForestStrength`, `sampleWaterSignedDepth` |
+| `js/worldGeo.js` | ~230 | **World** | Deterministyczna makro-geografia (W2.1/W2.3b): prawdziwe lasy, meandrujące rzeki, stawy (z wykluczeniem szosy), mosty, płytkie brody i ochrona rancza `(0,0)` | `GEO_CONFIG`, `FOREST_LAYOUT`, `getForestDepth`, `getForestType`, `RELIEF`, `getReliefHeight`, `isOnSlope`, `traceScarp`, `getBiomeAt`, `getWaterAt`, `sampleForestStrength`, `sampleWaterSignedDepth` |
 | `js/poiPrefabs.js` | ~890 | **World** | Kompozycyjny, przyczynowy generator rzadkich POI (W2.3a+b): Wielka Pustka, Duże Farmy (`[E]`), rzadkie Wioski Outbackowe (3–5 budynków), trucki/przyczepy/zatoczki z kontenerem, samotne szopy i powalone drzewa w lesie | `generateChunkCausalPois` |
 | `js/world.js` | ~2520 | **World** | Zunifikowany generator terenu (`Bayer 4×4` + fBm, zero szwów z `(0,0)`), lasy ze ściółką, rzeki/stawy/mosty/brody, drogi boczne z rozwidleniami, ogrodzenia pól z wyrwami, `blendPoiGround` | `ChunkManager`, `blendPoiGround` |
 | `js/buildings.js` | 471 | **World** | Zabudowa rancza i przydrożnych domów-schronień (~80°), cienie, kolizje, wyzwalacz wejścia | `createRanchBuildings`, `getBuildingColliders`, `getActiveEntryTrigger`, `drawBuilding` |
