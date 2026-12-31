@@ -383,10 +383,28 @@ const scenarios = {
     await page.locator('[data-key="rest-short"]').click();
     const stored = await page.evaluate((k) => JSON.parse(localStorage[k]).weather.gameHours, SAVE);
     assert.ok(stored < before.weather.gameHours + 0.5, 'Postój w drodze nie zapisuje gry');
-    await page.keyboard.press('Tab');
+    // Czasem po postoju wyskakuje zdarzenie i zamyka panel
+    const eventCard = page.locator('#micro-event-card');
+    if (await eventCard.isVisible()) {
+      await page.keyboard.press('Escape');
+      while (await eventCard.isVisible()) await page.locator('#micro-event-options button:not(:disabled)').last().click();
+    } else await page.keyboard.press('Tab');
     const after = await saved(page);
     assert.ok(after.weather.gameHours - before.weather.gameHours >= 1);
     assert.equal(after.inventory.water, before.inventory.water - 1);
+
+    // Zdarzenie na postoju: po kilku próbach musi się trafić, pokazuje wybór i skutek
+    await loadModified(page, (s) => Object.assign(s.inventory, { food: 5, water: 12, wood: 3, parts: 2 }));
+    for (let i = 0; i < 12 && !(await eventCard.isVisible()); i++) {
+      if (!(await page.locator('[data-key="rest-short"]').isVisible())) await page.click('#inventory-hud');
+      await page.locator('[data-key="rest-short"]').click();
+    }
+    assert.ok(await eventCard.isVisible(), 'Na postoju trafia się zdarzenie');
+    await shot(page, 'zdarzenie-wybor');
+    await page.locator('#micro-event-options button:not(:disabled)').first().click();
+    await shot(page, 'zdarzenie-skutek');
+    await eventCard.getByText('Idziemy dalej').click();
+    assert.ok(!(await eventCard.isVisible()));
 
     // Brzeg rzeki albo stawu: przegotowana woda, a w ulewie tylko surowa
     const seed = after.worldSeed;

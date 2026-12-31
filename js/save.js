@@ -99,7 +99,8 @@ function sanitizeSurvivalState(raw) {
     signalCooldownHours: Number.isFinite(raw.signalCooldownHours)
       ? Math.max(0, raw.signalCooldownHours)
       : 0,
-    lastSignalKey: typeof raw.lastSignalKey === 'string' ? raw.lastSignalKey : null
+    lastSignalKey: typeof raw.lastSignalKey === 'string' ? raw.lastSignalKey : null,
+    roadEventsSeen: Array.isArray(raw.roadEventsSeen) ? raw.roadEventsSeen.filter((id) => typeof id === 'string') : []
   };
 
   for (let i = 0; i < FAMILY_ROLES.length; i++) {

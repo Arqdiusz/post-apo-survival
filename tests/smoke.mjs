@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
 import { GENERATOR, fixGenerator, fuelGenerator, getPowerHours } from '../js/generator.js';
 import assert from 'node:assert/strict';
@@ -1106,6 +1107,30 @@ runTest('Błysk w oddali: szopy i kontenery migają z daleka, a z bliska i poza 
     }
   }
   assert.ok(lures >= 20, `błyskających obiektów: ${lures}`);
+});
+
+runTest('Zdarzenia na postoju: nie powtarzają się, a żaden wybór nie zabija i nie robi długów', () => {
+  const rngOf = (...values) => () => (values.length > 1 ? values.shift() : values[0]);
+  const make = () => ({ survivalState: createSurvivalState(), inventory: createInventory({ food: 1, water: 2, wood: 3, meds: 0, fuel: 0, parts: 1 }), hoursToRain: 3 });
+  const seen = make();
+  const ids = ROAD_EVENTS.map(() => rollRoadEvent(seen, rngOf(0, 0.5)).id);
+  assert.equal(new Set(ids).size, ROAD_EVENTS.length, 'Najpierw każde zdarzenie raz');
+  assert.ok(rollRoadEvent(seen, rngOf(0, 0.5)), 'Potem mogą wrócić');
+  assert.equal(rollRoadEvent(make(), rngOf(0.99)), null);
+  for (const event of ROAD_EVENTS) {
+    const count = event.options(make()).length;
+    for (let i = 0; i < count; i++) {
+      for (const roll of [0, 0.2, 0.5, 0.65, 0.99]) {
+        const c = make();
+        c.survivalState.members.child.health = 2;
+        const { message, minutes } = event.options(c)[i].run(c, rngOf(roll));
+        assert.ok(message.length > 5 && minutes >= 0);
+        assert.ok(Object.values(c.inventory).every((n) => n >= 0), event.id);
+        assert.ok(c.survivalState.members.child.health >= 1, event.id);
+      }
+    }
+    assert.ok(event.options({ ...make(), inventory: createInventory({ food: 1, water: 0, wood: 2, meds: 0, fuel: 0, parts: 0 }) }).some((o) => !o.disabled));
+  }
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {
