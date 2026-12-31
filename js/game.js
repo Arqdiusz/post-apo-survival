@@ -35,7 +35,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.23';
+  const GAME_VERSION = 'v0.5.24';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });

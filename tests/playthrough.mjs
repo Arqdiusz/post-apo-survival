@@ -550,7 +550,7 @@ const scenarios = {
     await page.tap('#inventory-hud');
     await shot(page, 'telefon-rodzina');
     const names = await page.locator('.cp-row-main').allInnerTexts();
-    assert.deepEqual(names.map((t) => t.split('\n')[0]), ['Ojciec', 'Matka', 'Dziecko', 'Postój w drodze', 'Gotowanie Matki', 'Siekiera', 'Latarka', 'Pochodnia']);
+    assert.deepEqual(names.map((t) => t.split('\n')[0]), ['Ojciec', 'Matka', 'Dziecko', 'Postój w drodze', 'Gotowanie Matki', 'Siekiera', 'Latarka', 'Pochodnia Matki']);
     await page.locator('.cp-tab', { hasText: 'Zasoby' }).tap();
     assert.equal(await page.locator('.cp-more').count(), 0, 'Opis zasobu jest ukryty');
     await page.locator('[data-key="res-water"]').tap();

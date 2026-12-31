@@ -353,7 +353,7 @@ export function igniteTorch(survivalState, inventory, isDownpour = false, isInte
     ok: true,
     active: true,
     burnHoursLeft: torch.burnHoursLeft,
-    message: 'Ojciec rozpalił pochodnię (-1 Opał).'
+    message: 'Matka rozpaliła pochodnię (-1 Opał).'
   };
 }
 

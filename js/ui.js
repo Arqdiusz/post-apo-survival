@@ -480,10 +480,10 @@ export function createCampPanelUI(callbacks = {}) {
 
     addRow({
       key: 'torch',
-      name: 'Pochodnia',
+      name: 'Pochodnia Matki',
       details: torch.active ? ['płonie'] : ['zgaszona', costNode({ wood: 1 })],
       action: torch.active ? null : actionButton('Rozpal', 'torch-light', (inv.wood ?? 0) < 1, cb.onIgniteTorch),
-      more: () => moreBox('Świeci i grzeje, ale gaśnie w ulewie.')
+      more: () => moreBox('Świeci dookoła i grzeje przez 1,5 h, ale gaśnie w ulewie.')
     });
   }
 
