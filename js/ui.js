@@ -13,6 +13,7 @@ import {
   ROLE_LABELS,
   AXE_STATE,
   AXE_STATE_LABELS,
+  RESOURCE_WEIGHTS,
   getMemberQualitativeStatus,
   getCarryStatus,
   getNeedingMembers,
@@ -510,6 +511,88 @@ const PANEL_CSS = `
   font-size: 14px;
   font-weight: 700;
   color: #e8dec4;
+}
+
+#${BACKDROP_ID} .cp-carry-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  background: rgba(30, 27, 21, 0.82);
+  border: 1px solid rgba(196, 178, 132, 0.28);
+  border-radius: 3px;
+}
+
+#${BACKDROP_ID} .cp-carry-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e8dec4;
+}
+
+#${BACKDROP_ID} .cp-carry-over {
+  font-size: 11px;
+  font-weight: 700;
+  color: #c99c57;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(201, 156, 87, 0.55);
+  background: rgba(201, 156, 87, 0.14);
+}
+
+#${BACKDROP_ID} .cp-res-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+#${BACKDROP_ID} .cp-res-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#${BACKDROP_ID} .cp-res-stats {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e8dec4;
+  white-space: nowrap;
+}
+
+#${BACKDROP_ID} .cp-res-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+#${BACKDROP_ID} .cp-drop-btn {
+  min-height: 30px;
+  padding: 4px 8px;
+  background: rgba(196, 178, 132, 0.10);
+  border: 1px solid rgba(196, 178, 132, 0.40);
+  color: #e8dec4;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+#${BACKDROP_ID} .cp-drop-btn:hover:not(:disabled),
+#${BACKDROP_ID} .cp-drop-btn:focus-visible:not(:disabled) {
+  background: rgba(196, 178, 132, 0.24);
+  outline: none;
+}
+
+#${BACKDROP_ID} .cp-drop-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
 }
 
 #${BACKDROP_ID} .cp-chronicle-item {
@@ -1066,22 +1149,63 @@ export function createCampPanelUI(callbacks = {}) {
 
   function renderResourcesTab(snapshot) {
     const inv = snapshot.inventory || {};
+    const carry = snapshot.carryStatus || getCarryStatus(snapshot.survivalState, inv);
+    const weight = Number.isFinite(carry?.weight) ? carry.weight : 0;
+    const capacity = Number.isFinite(carry?.capacity) ? carry.capacity : 26;
+
+    const carryBox = el('div', 'cp-carry-summary');
+    carryBox.appendChild(
+      el('div', 'cp-carry-text', `Obciążenie: ${weight.toFixed(1)} / ${capacity} kg`)
+    );
+    if (carry && carry.overencumbered) {
+      carryBox.appendChild(el('span', 'cp-carry-over', 'Przeciążeni — wolniejszy marsz'));
+    }
+    bodyEl.appendChild(carryBox);
+
     bodyEl.appendChild(el('div', 'cp-section-title', 'Zasoby rodziny'));
 
     for (let i = 0; i < RESOURCE_TYPES.length; i++) {
       const key = RESOURCE_TYPES[i];
       const meta = RESOURCE_META[key];
       if (!meta) continue;
-      const count = Number.isFinite(inv[key]) ? inv[key] : 0;
+      const count = Number.isFinite(inv[key]) ? Math.max(0, Math.floor(inv[key])) : 0;
+      const unitWeight = Number.isFinite(RESOURCE_WEIGHTS[key]) ? RESOURCE_WEIGHTS[key] : 0;
+      const totalWeight = count * unitWeight;
 
       const card = el('div', 'cp-card');
       const row = el('div', 'cp-row');
-      row.appendChild(el('div', 'cp-member-name', meta.label));
-      row.appendChild(el('div', 'cp-res-count', String(count)));
+
+      const nameWrap = el('div', 'cp-res-name-wrap');
+      if (RESOURCE_SVG_ICONS[key]) {
+        const iconWrap = el('span', 'cp-res-icon');
+        iconWrap.innerHTML = RESOURCE_SVG_ICONS[key];
+        nameWrap.appendChild(iconWrap);
+      }
+      nameWrap.appendChild(el('span', 'cp-member-name', meta.label));
+      row.appendChild(nameWrap);
+
+      row.appendChild(
+        el('div', 'cp-res-stats', `${count} szt. · ${totalWeight.toFixed(1)} kg`)
+      );
       card.appendChild(row);
+
       if (meta.desc) {
         card.appendChild(el('div', 'cp-muted', meta.desc));
       }
+
+      const footer = el('div', 'cp-res-footer');
+      footer.appendChild(
+        el('span', 'cp-muted', `Waga jedn.: ${unitWeight.toFixed(1)} kg/szt.`)
+      );
+
+      const dropBtn = el('button', 'cp-drop-btn', 'Wyrzuć -1');
+      dropBtn.type = 'button';
+      dropBtn.setAttribute('data-ui-hit', 'true');
+      dropBtn.disabled = count <= 0;
+      dropBtn.addEventListener('click', () => invokeAction(cb.onDropResource, key));
+      footer.appendChild(dropBtn);
+
+      card.appendChild(footer);
       bodyEl.appendChild(card);
     }
   }

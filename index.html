@@ -26,7 +26,7 @@
       </div>
     </div>
     <div class="ml-auto flex items-center gap-2 pointer-events-auto">
-      <button id="mobile-camp-btn" type="button" data-ui-hit aria-label="Plecak i Postój" class="min-w-[54px] min-h-[54px] px-3 py-2 rounded-sm inline-flex items-center justify-center gap-1.5 text-center text-[11px] leading-tight font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 cursor-pointer active:scale-95"><span class="camp-alert-dot inline-block w-2 h-2 rounded-full bg-[#7a9a5a] shrink-0"></span><span>Plecak</span></button>
+      <button id="mobile-camp-btn" type="button" data-ui-hit aria-label="Plecak i Postój" class="w-[60px] h-[60px] p-1 rounded-sm inline-flex flex-col items-center justify-center gap-1 text-center text-[10px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 cursor-pointer active:scale-95"><span class="camp-alert-dot inline-block w-2 h-2 rounded-full bg-[#7a9a5a] shrink-0"></span><span>Plecak</span></button>
       <button id="mobile-action-btn" type="button" data-ui-hit aria-label="Akcja kontekstowa" class="min-w-[60px] min-h-[60px] max-w-[168px] px-4 py-2 rounded-sm flex items-center justify-center text-center text-[11px] leading-tight font-mono tracking-wide text-[#9c9278] bg-[#14120e]/80 border border-[#c4b284]/30 opacity-45 cursor-pointer active:scale-95">Akcja</button>
     </div>
   </div>
@@ -48,21 +48,27 @@
       <div class="flex flex-col gap-2">
         <button id="menu-resume-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono font-bold tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/45 rounded-sm cursor-pointer">Wznów</button>
         <button id="menu-save-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">Zapisz teraz</button>
+        <button id="fullscreen-btn" type="button" data-ui-hit aria-label="Pełny ekran" class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">[⛶] Pełny ekran</button>
+        <button id="mobile-mode-btn" type="button" data-ui-hit aria-label="Przełącz tryb sterowania Dotyk lub Pad" class="hidden w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">Sterowanie: przełącz na Pad</button>
         <button id="reset-save-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#d4cab0] hover:text-[#e2d5b5] bg-[#1d1a14]/70 hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/25 rounded-sm cursor-pointer">Nowa gra</button>
       </div>
     </div>
   </div>
-  <div id="clock-hud" class="fixed top-2.5 left-2.5 z-20 pointer-events-none flex flex-col gap-1" style="top: max(10px, env(safe-area-inset-top, 10px)); left: max(10px, env(safe-area-inset-left, 10px));">
+  <div id="clock-hud" class="fixed bottom-7 left-2.5 z-20 pointer-events-none flex flex-col-reverse items-start gap-1">
     <div id="clock-hud-time" class="self-start px-2 py-1 text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm whitespace-nowrap">Dzień 1 · 09:00</div>
     <div id="clock-hud-statuses" class="hidden flex flex-wrap items-center gap-1 max-w-[44vw] sm:max-w-[320px]"></div>
   </div>
-  <div id="inventory-hud" data-ui-hit class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap"></div>
-  <div id="top-right-hud" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 flex flex-wrap items-center justify-end gap-1.5 max-w-[66vw] sm:max-w-none" style="top: max(10px, env(safe-area-inset-top, 10px)); right: max(10px, env(safe-area-inset-right, 10px));">
-    <button id="camp-panel-btn" type="button" data-ui-hit aria-label="Plecak i Postój" class="px-2.5 py-1.5 min-h-[32px] inline-flex items-center gap-1.5 text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95"><span class="camp-alert-dot inline-block w-2 h-2 rounded-full bg-[#7a9a5a] shrink-0"></span><span id="camp-panel-btn-label">Plecak [Tab]</span></button>
-    <button id="mobile-mode-btn" type="button" data-ui-hit aria-label="Przełącz tryb sterowania Dotyk lub Pad" class="hidden px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">Pad</button>
-    <button id="fullscreen-btn" type="button" data-ui-hit aria-label="Pełny ekran" class="px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">[⛶] Pełny ekran</button>
-    <button id="menu-btn" type="button" data-ui-hit aria-label="Menu i pauza" class="px-2.5 py-1.5 min-h-[32px] text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95">Menu</button>
+  <div id="bottom-right-hud" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-1.5">
+    <div id="inventory-hud" data-ui-hit class="px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap"></div>
+    <button id="camp-panel-btn" type="button" data-ui-hit aria-label="Plecak i Postój" class="px-2.5 py-1 min-h-[26px] inline-flex items-center gap-1.5 text-[11px] leading-none font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95 whitespace-nowrap"><span class="camp-alert-dot inline-block w-2 h-2 rounded-full bg-[#7a9a5a] shrink-0"></span><span id="camp-panel-btn-label">Plecak [Tab]</span></button>
   </div>
+  <button id="menu-btn" type="button" data-ui-hit aria-label="Menu" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 w-8 h-8 flex items-center justify-center text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95" style="top: max(10px, env(safe-area-inset-top, 10px)); right: max(10px, env(safe-area-inset-right, 10px));">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="2" y="3" width="12" height="2" fill="currentColor" />
+      <rect x="2" y="7" width="12" height="2" fill="currentColor" />
+      <rect x="2" y="11" width="12" height="2" fill="currentColor" />
+    </svg>
+  </button>
   <script type="module">
     import { WORLD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, buildChunkData, renderChunkCanvas, ChunkManager, updateCamera } from './js/world.js';
     import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './js/trees.js';
@@ -70,11 +76,11 @@
     import { createRanchBuildings, getBuildingColliders, getActiveEntryTrigger, isBuildingVisible, drawBuildingShadow, drawBuilding } from './js/buildings.js';
     import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './js/engine.js';
     import { createRanchProps, createRanchFence } from './js/ranchProps.js';
-    import { RESOURCE_LABELS, createInventory, addResource, formatInventorySummary, rollExteriorSearch, applySearchOption } from './js/inventory.js';
+    import { RESOURCE_LABELS, createInventory, addResource, spendResource, formatInventorySummary, rollExteriorSearch, applySearchOption } from './js/inventory.js';
     import { createLocationState, hashLocationSeed, enterInterior, exitInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, searchInteriorFurniture, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE, INTERIOR_TRANSITION_SEC } from './js/interiors.js';
     import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, recordChronicle, updateDialogue, renderDialogue } from './js/dialogue.js';
     import { createFloatingTextState, spawnFloatingText, updateFloatingTexts, renderFloatingTexts, getResourceFloatColor } from './js/floatingText.js';
-    import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getFormattedGameClock, renderWeatherGroundEffects, renderWeatherAtmosphere } from './js/weather.js';
+    import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getFormattedGameClock, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues } from './js/weather.js';
     import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './js/wildlife.js';
     import { createSurvivalState, tickSurvivalNeeds, getFamilyAlertLevel, getCarryStatus, getGroupActiveStatuses, getFamilyMoveSpeedMultiplier, quickFeedFamily, quickDrinkFamily, useMedsOnFamily, cookMealByMother, repairFatherAxe, chopWoodByFather, restInShelter } from './js/familyNeeds.js';
     import { createCampPanelUI, renderResourceHudHTML } from './js/ui.js';
@@ -85,7 +91,7 @@
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.4.1';
+      const GAME_VERSION = 'v0.4.2';
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
       const VERSION_X = 8;
@@ -462,8 +468,20 @@
         const y1 = ((visBottom - cRect.top) / cRect.height) * H;
         const x = Math.max(0, Math.min(W, x0));
         const y = Math.max(0, Math.min(H, y0));
-        const right = Math.max(x, Math.min(W, x1));
+        let right = Math.max(x, Math.min(W, x1));
         const bottom = Math.max(y, Math.min(H, y1));
+        if (menuBtn && typeof menuBtn.getBoundingClientRect === 'function') {
+          const mRect = menuBtn.getBoundingClientRect();
+          if (mRect && mRect.width > 0) {
+            const menuBufLeft = ((mRect.left - cRect.left) / cRect.width) * W;
+            const curW = right - x;
+            const estMaxBoxW = Math.min(540, Math.max(180, curW - 24));
+            const estBoxRight = x + (curW + estMaxBoxW) * 0.5;
+            if (menuBufLeft > x + 180 && estBoxRight > menuBufLeft - 6) {
+              right = Math.max(x, Math.min(right, menuBufLeft - 4));
+            }
+          }
+        }
         const w = right - x;
         const h = bottom - y;
         if (w <= 0 || h <= 0) {
@@ -535,7 +553,9 @@
       const campAlertDots = Array.from(document.querySelectorAll('.camp-alert-dot'));
       const entryPromptBtn = document.getElementById('entry-prompt');
       const searchToastEl = document.getElementById('search-toast');
+      const bottomRightHudEl = document.getElementById('bottom-right-hud');
       const inventoryHudEl = document.getElementById('inventory-hud');
+      const clockHudEl = document.getElementById('clock-hud');
       const clockHudTimeEl = document.getElementById('clock-hud-time');
       const clockHudStatusesEl = document.getElementById('clock-hud-statuses');
       const menuBtn = document.getElementById('menu-btn');
@@ -574,6 +594,8 @@
         if (gameMenuClockEl) {
           gameMenuClockEl.textContent = getFormattedGameClock(weatherState).label;
         }
+        syncFullscreenBtn();
+        syncMobileControlsUi();
         if (gameMenuBackdropEl) {
           gameMenuBackdropEl.classList.remove('hidden');
         }
@@ -801,6 +823,18 @@
             }
           }
           return applyCampActionFeedback(res, res.ok && !res.savedCheckpoint ? 'mother' : null, 'rest');
+        },
+        onDropResource(key) {
+          if (!spendResource(inventory, key, 1)) return { ok: false };
+          const msg = `Zostawiono 1 szt.: ${RESOURCE_LABELS[key] || key}.`;
+          syncInventoryHud();
+          syncClockAndStatusHud();
+          if (campPanelUI) campPanelUI.setFeedback(msg);
+          refreshCampPanel();
+          showSearchToast(msg);
+          persistGameState();
+          autosaveTimer = 0;
+          return { ok: true, message: msg };
         },
         onClose() {
           syncCampAlertDot();
@@ -1484,23 +1518,110 @@
           ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
           return;
         }
-        const {camX,camY}=updateCamera(family[0],WORLD_CONFIG); lastCamX=camX; lastCamY=camY; const extraTrees=chunkManager?chunkManager.getVisibleTrees(camX,camY):[]; worldScene.trees=extraTrees.length?TREES.concat(extraTrees):TREES; if(chunkManager) chunkManager.renderVisible(bctx,camX,camY); else { bctx.fillStyle='#111'; bctx.fillRect(0,0,W,H); } renderWeatherGroundEffects(bctx,weatherState,camX,camY,W,H); bctx.save(); bctx.translate(-camX,-camY); renderWildlifeGround(bctx,wildlifeState,camX,camY,W,H); drawMoveTargetMarker(bctx,input.state.moveTarget,gameElapsedSec,'exterior'); renderWorldEntities(bctx,worldScene,camX,camY,W,H); renderWildlifeSky(bctx,wildlifeState,camX,camY,W,H); renderFloatingTexts(bctx,floatingTextState,'exterior'); bctx.restore(); for(const m of dustMotes){ bctx.fillStyle=`rgba(232,220,185,${m.alpha.toFixed(2)})`; bctx.fillRect(Math.floor(m.x),Math.floor(m.y),m.size,m.size); } const focusPos={x:family[0].x-camX,y:family[0].y-camY}; renderWeatherAtmosphere(bctx,weatherState,W,H,false,focusPos); renderDialogue(bctx,dialogueState,W,getSpeakerScreenPos,getVisibleBufferRect()); drawVersion(bctx); ctx.imageSmoothingEnabled=false; ctx.drawImage(buffer,0,0,canvas.width,canvas.height);
+        const { camX, camY } = updateCamera(family[0], WORLD_CONFIG);
+        lastCamX = camX;
+        lastCamY = camY;
+        const extraTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
+        worldScene.trees = extraTrees.length ? TREES.concat(extraTrees) : TREES;
+        if (chunkManager) chunkManager.renderVisible(bctx, camX, camY);
+        else { bctx.fillStyle = '#111'; bctx.fillRect(0, 0, W, H); }
+        renderWeatherGroundEffects(bctx, weatherState, camX, camY, W, H);
+        bctx.save();
+        bctx.translate(-camX, -camY);
+        renderWildlifeGround(bctx, wildlifeState, camX, camY, W, H);
+        drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'exterior');
+        renderWorldEntities(bctx, worldScene, camX, camY, W, H);
+        renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
+        renderFloatingTexts(bctx, floatingTextState, 'exterior');
+        bctx.restore();
+        for (const m of dustMotes) {
+          bctx.fillStyle = `rgba(232,220,185,${m.alpha.toFixed(2)})`;
+          bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
+        }
+        const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
+        renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos);
+        const isInterior = locationState.mode === 'interior';
+        const severity = getWeatherSeverityInfo(weatherState);
+        if (!isInterior && severity.isLowVisibility) {
+          const cues = [];
+          for (let i = 0; i < RANCH_BUILDINGS.length; i++) {
+            const b = RANCH_BUILDINGS[i];
+            if (!b) continue;
+            if (b.id === 'ranch_main_house') {
+              cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'skrzypi' });
+            } else if (b.id === 'ranch_barn') {
+              cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'stuka' });
+            } else if (b.id === 'ranch_tool_shed' || b.id === 'ranch_silo') {
+              cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'blacha' });
+            }
+          }
+          for (let i = 0; i < RANCH_PROPS.length; i++) {
+            const p = RANCH_PROPS[i];
+            if (p && p.kind === 'wreck' && !exteriorSearchState.searchedIds.has(p.id)) {
+              cues.push({ screenX: p.x - camX, screenY: p.y - camY, kind: 'glint', label: 'błysk' });
+            }
+          }
+          const deerList = Array.isArray(wildlifeState?.deers)
+            ? wildlifeState.deers
+            : (Array.isArray(wildlifeState?.deer) ? wildlifeState.deer : null);
+          if (deerList) {
+            for (let i = 0; i < deerList.length; i++) {
+              const d = deerList[i];
+              if (d) {
+                cues.push({ screenX: d.x - camX, screenY: d.y - camY, kind: 'sound', label: 'szelest' });
+              }
+            }
+          }
+          renderDarknessSensoryCues(bctx, focusPos, cues, gameElapsedSec, W, H);
+        }
+        renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
+        drawVersion(bctx);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
       }
       let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
+      function syncClockHudPosition() {
+        if (!clockHudEl) return;
+        const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+        const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+        const mode = input ? input.state.mobileMode : MobileControlMode.TOUCH;
+        clockHudEl.style.top = 'auto';
+        clockHudEl.style.right = 'auto';
+        if (currentLayout.mode === LayoutMode.DESKTOP) {
+          const padLeft = Math.max(10, Math.floor((vw - currentLayout.canvasW) / 2) + 8);
+          const padBottom = Math.max(24, Math.floor((vh - currentLayout.canvasH) / 2) + 22);
+          clockHudEl.style.left = padLeft + 'px';
+          clockHudEl.style.bottom = padBottom + 'px';
+        } else if (currentLayout.mode === LayoutMode.MOBILE_PORTRAIT) {
+          clockHudEl.style.left = 'max(10px, env(safe-area-inset-left, 10px))';
+          clockHudEl.style.bottom = (currentLayout.controlsH + 8) + 'px';
+        } else {
+          clockHudEl.style.left = 'max(16px, env(safe-area-inset-left, 16px))';
+          clockHudEl.style.bottom = mode === MobileControlMode.PAD
+            ? 'max(122px, calc(env(safe-area-inset-bottom, 14px) + 112px))'
+            : 'max(24px, calc(env(safe-area-inset-bottom, 14px) + 12px))';
+        }
+      }
       function syncMobileControlsUi() {
         const mode = input ? input.state.mobileMode : MobileControlMode.TOUCH;
         const isDesktop = currentLayout.mode === LayoutMode.DESKTOP;
+        if (campPanelBtn) {
+          campPanelBtn.classList.toggle('hidden', !isDesktop);
+        }
         if (campPanelBtnLabel) {
-          campPanelBtnLabel.textContent = isDesktop ? 'Plecak [Tab]' : 'Plecak';
+          campPanelBtnLabel.textContent = 'Plecak [Tab]';
         }
         if (mobileModeBtn) {
           mobileModeBtn.classList.toggle('hidden', isDesktop);
-          mobileModeBtn.textContent = mode === MobileControlMode.PAD ? 'Dotyk' : 'Pad';
+          mobileModeBtn.textContent = mode === MobileControlMode.PAD
+            ? 'Sterowanie: przełącz na Dotyk'
+            : 'Sterowanie: przełącz na Pad';
           mobileModeBtn.setAttribute('aria-pressed', mode === MobileControlMode.PAD ? 'true' : 'false');
         }
         if (joystickWrapEl) {
           joystickWrapEl.classList.toggle('hidden', isDesktop || mode !== MobileControlMode.PAD);
         }
+        syncClockHudPosition();
       }
       function resizeCanvas(){
         const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
@@ -1537,16 +1658,24 @@
             mobileControlsDeckEl.style.paddingRight = 'max(16px, env(safe-area-inset-right, 16px))';
           }
         }
+        if (bottomRightHudEl) {
+          bottomRightHudEl.className = layout.mode === LayoutMode.DESKTOP
+            ? 'fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-1.5'
+            : 'contents';
+        }
         if (inventoryHudEl) {
           if (layout.mode === LayoutMode.DESKTOP) {
+            inventoryHudEl.className = 'px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
             inventoryHudEl.style.cssText = '';
           } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
+            inventoryHudEl.className = 'fixed z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
             inventoryHudEl.style.top = (layout.stageH + 10) + 'px';
             inventoryHudEl.style.bottom = 'auto';
             inventoryHudEl.style.left = '50%';
             inventoryHudEl.style.right = 'auto';
             inventoryHudEl.style.transform = 'translateX(-50%)';
           } else {
+            inventoryHudEl.className = 'fixed z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
             inventoryHudEl.style.top = 'auto';
             inventoryHudEl.style.bottom = 'max(14px, env(safe-area-inset-bottom, 14px))';
             inventoryHudEl.style.left = '50%';

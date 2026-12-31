@@ -4,7 +4,7 @@
 // Separacja warstw:
 // - Model / State:  WEATHER, createWeatherState()
 // - Systems / Logic: advanceWeather(), getMotherWeatherLine(), getWeatherWindVector(), getWeatherSeverityInfo(), getFormattedGameClock()
-// - Renderer / View: renderWeatherGroundEffects(), renderWeatherAtmosphere() (wyłącznie odczyt stanu)
+// - Renderer / View: renderWeatherGroundEffects(), renderWeatherAtmosphere(), renderDarknessSensoryCues() (wyłącznie odczyt stanu)
 
 export const WEATHER = {
   WINDOW: ['clear', 'heat', 'fog', 'silence'],
@@ -88,13 +88,40 @@ const MAX_BIRDS = 9;
 const DRIZZLE_APPROACH_THRESHOLD = 0.55;
 const DOWNPOUR_RAIN_THRESHOLD = 0.55;
 
-const FOG_INNER_RADIUS = 34;
-const FOG_OUTER_RADIUS = 92;
-const FOG_MIN_ALPHA = 0.78;
-const FOG_MAX_ALPHA = 0.86;
+const FOG_MIST_INNER_RADIUS = 56;
+const FOG_MIST_OUTER_RADIUS = 185;
+const FOG_MIST_MIN_ALPHA = 0.22;
+const FOG_MIST_MAX_ALPHA = 0.44;
+
+const FOG_MILK_CLEAR_RADIUS = 28;
+const FOG_MILK_MID_RADIUS = 64;
+const FOG_MILK_OUTER_RADIUS = 68;
+const FOG_MILK_MID_ALPHA = 0.78;
+const FOG_MILK_MIN_ALPHA = 0.94;
+const FOG_MILK_MAX_ALPHA = 0.96;
+
 const FOG_INTERIOR_INNER_RADIUS = 185;
 const FOG_INTERIOR_OUTER_RADIUS = 380;
 const FOG_INTERIOR_ALPHA_SCALE = 0.36;
+
+const DOWNPOUR_CLEAR_RADIUS = 34;
+const DOWNPOUR_OUTER_RADIUS = 78;
+const DOWNPOUR_MIN_ALPHA = 0.88;
+const DOWNPOUR_MAX_ALPHA = 0.92;
+
+const NIGHT_DUSK_START = 19.5;  // 19:30
+const NIGHT_FULL_START = 21.0;  // 21:00
+const NIGHT_FULL_END = 5.0;     // 05:00
+const NIGHT_DAWN_END = 6.5;     // 06:30
+const NIGHT_CLEAR_RADIUS = 36;
+const NIGHT_OUTER_RADIUS = 82;
+const NIGHT_MAX_ALPHA = 0.90;
+
+const SENSORY_MIN_DIST = 58;
+const SENSORY_MAX_DIST = 360;
+const SENSORY_EDGE_MIN_R = 56;
+const SENSORY_EDGE_MAX_R = 74;
+const SENSORY_VIEW_MARGIN = 24;
 
 // ---------------------------------------------------------------------------
 // Deterministyczne PRNG (zero Math.random)
@@ -556,9 +583,33 @@ export function getFormattedGameClock(state) {
   };
 }
 
+function computeNightInfo(gameHours) {
+  const rawHours = (typeof gameHours === 'number' && Number.isFinite(gameHours))
+    ? gameHours
+    : DEFAULT_START_HOUR;
+  const h = ((rawHours % 24) + 24) % 24;
+
+  let nightFactor = 0;
+  if (h >= NIGHT_FULL_START || h < NIGHT_FULL_END) {
+    nightFactor = 1.0;
+  } else if (h >= NIGHT_DUSK_START && h < NIGHT_FULL_START) {
+    const t = clamp((h - NIGHT_DUSK_START) / (NIGHT_FULL_START - NIGHT_DUSK_START), 0, 1);
+    nightFactor = t * t * (3 - 2 * t);
+  } else if (h >= NIGHT_FULL_END && h < NIGHT_DAWN_END) {
+    const t = clamp(1 - (h - NIGHT_FULL_END) / (NIGHT_DAWN_END - NIGHT_FULL_END), 0, 1);
+    nightFactor = t * t * (3 - 2 * t);
+  }
+
+  const isNight = h >= NIGHT_FULL_START || h < NIGHT_FULL_END;
+  return {
+    isNight,
+    nightFactor: Math.round(nightFactor * 1000) / 1000,
+  };
+}
+
 /**
  * Zwraca ustrukturyzowaną ocenę dotkliwości bieżącej pogody (lekki deszczyk,
- * ulewa/burza, gęsta mgła, przemoczenie, ograniczona widoczność, mnożnik prędkości ruchu,
+ * ulewa/burza, gęsta mgła, noc, przemoczenie, ograniczona widoczność, mnożnik prędkości ruchu,
  * mnożnik wychłodzenia i etykieta PL).
  * Gotowe dla js/familyNeeds.js, js/dialogue.js, prologu i renderera atmosfery.
  */
@@ -568,6 +619,8 @@ export function getWeatherSeverityInfo(state) {
       isDrizzle: false,
       isDownpour: false,
       isHeavyFog: false,
+      isNight: false,
+      nightFactor: 0,
       isWet: false,
       isLowVisibility: false,
       downpourFactor: 0,
@@ -584,6 +637,7 @@ export function getWeatherSeverityInfo(state) {
   const snow = clamp(typeof state.snow === 'number' ? state.snow : 0, 0, 1);
   const approachProgress = clamp(typeof state.approachProgress === 'number' ? state.approachProgress : 0, 0, 1);
   const nextType = state.nextFront ? state.nextFront.type : null;
+  const { isNight, nightFactor } = computeNightInfo(state.gameHours);
 
   const isStormActive = phase === 'FRONT_ACTIVE' && type === 'storm';
   const isHeavyRainActive =
@@ -592,9 +646,9 @@ export function getWeatherSeverityInfo(state) {
     (intensity >= DOWNPOUR_RAIN_THRESHOLD || rain >= DOWNPOUR_RAIN_THRESHOLD);
 
   const isDownpour = isStormActive || isHeavyRainActive;
-  const isHeavyFog = type === 'fog';
+  const isHeavyFog = type === 'fog' && (phase === 'WINDOW' || phase === 'FRONT_ACTIVE');
   const isWet = isDownpour || type === 'rain' || type === 'storm';
-  const isLowVisibility = isDownpour || isHeavyFog;
+  const isLowVisibility = isDownpour || isHeavyFog || isNight;
 
   let downpourFactor = 0;
   if (isStormActive) {
@@ -683,6 +737,8 @@ export function getWeatherSeverityInfo(state) {
     isDrizzle,
     isDownpour,
     isHeavyFog,
+    isNight,
+    nightFactor,
     isWet,
     isLowVisibility,
     downpourFactor,
@@ -1331,38 +1387,66 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     ctx.restore();
   }
 
-  // 7. Gęsta mleczno-szara mgła z radialnym prześwitem wokół rodziny (we wnętrzu tylko lekko na zewnątrz)
-  const isFogActive = state.type === 'fog';
-  const isFogApproaching =
-    state.phase === 'FRONT_APPROACH' &&
-    state.nextFront &&
-    state.nextFront.type === 'fog';
+  // 7. Dwustopniowa mgła: lekka mgiełka zapowiadająca (FRONT_APPROACH / FRONT_DECAY)
+  //    oraz pełne nieprzeniknione mleko (state.type === 'fog' w WINDOW / FRONT_ACTIVE)
+  const phase = state.phase || 'WINDOW';
+  const isFullFog = state.type === 'fog' && (phase === 'WINDOW' || phase === 'FRONT_ACTIVE');
+  const isApproachingFog =
+    phase === 'FRONT_APPROACH' &&
+    (state.type === 'fog' || (state.nextFront && state.nextFront.type === 'fog'));
+  const isDecayingFog = phase === 'FRONT_DECAY' && state.type === 'fog';
 
-  if (isFogActive || isFogApproaching) {
+  if (isFullFog || isApproachingFog || isDecayingFog) {
     const intensityNorm = clamp(typeof state.intensity === 'number' ? state.intensity : 0.35, 0, 1);
-    const fogAlpha = isFogActive
-      ? lerp(FOG_MIN_ALPHA, FOG_MAX_ALPHA, intensityNorm)
-      : lerp(0.18, FOG_MIN_ALPHA, clamp(state.approachProgress || 0, 0, 1));
-
     const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
     const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
 
     ctx.save();
     if (!isInterior) {
-      if (typeof ctx.createRadialGradient === 'function') {
-        const fogVeil = ctx.createRadialGradient(fx, fy, FOG_INNER_RADIUS, fx, fy, FOG_OUTER_RADIUS);
-        fogVeil.addColorStop(0.0, 'rgba(155, 162, 154, 0.000)');
-        fogVeil.addColorStop(0.38, `rgba(155, 162, 154, ${(fogAlpha * 0.44).toFixed(3)})`);
-        fogVeil.addColorStop(0.74, `rgba(155, 162, 154, ${(fogAlpha * 0.84).toFixed(3)})`);
-        fogVeil.addColorStop(1.0, `rgba(155, 162, 154, ${fogAlpha.toFixed(3)})`);
-        ctx.fillStyle = fogVeil;
-        ctx.fillRect(0, 0, w, h);
+      if (isFullFog) {
+        // Prawdziwe, nieprzeniknione mleko (alpha ~0.94–0.96) z 3-stopniowym gradientem:
+        // 0..28 px wyraźne, 28..64 px ledwo majaczące zarysy (~0.78), >68 px gęste mleko (~0.95)
+        const milkAlpha = lerp(FOG_MILK_MIN_ALPHA, FOG_MILK_MAX_ALPHA, intensityNorm);
+        if (typeof ctx.createRadialGradient === 'function') {
+          const fogVeil = ctx.createRadialGradient(fx, fy, 0, fx, fy, FOG_MILK_OUTER_RADIUS);
+          const clearStop = FOG_MILK_CLEAR_RADIUS / FOG_MILK_OUTER_RADIUS; // ~0.412 (28 px)
+          const midStop = FOG_MILK_MID_RADIUS / FOG_MILK_OUTER_RADIUS;     // ~0.941 (64 px)
+          fogVeil.addColorStop(0.0, 'rgba(164, 170, 164, 0.000)');
+          fogVeil.addColorStop(clearStop * 0.75, 'rgba(164, 170, 164, 0.000)');
+          fogVeil.addColorStop(clearStop, 'rgba(164, 170, 164, 0.080)');
+          fogVeil.addColorStop((clearStop + midStop) * 0.5, 'rgba(164, 170, 164, 0.480)');
+          fogVeil.addColorStop(midStop, `rgba(164, 170, 164, ${FOG_MILK_MID_ALPHA.toFixed(3)})`);
+          fogVeil.addColorStop(1.0, `rgba(164, 170, 164, ${milkAlpha.toFixed(3)})`);
+          ctx.fillStyle = fogVeil;
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          ctx.fillStyle = `rgba(164, 170, 164, ${milkAlpha.toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
       } else {
-        ctx.fillStyle = `rgba(155, 162, 154, ${fogAlpha.toFixed(3)})`;
-        ctx.fillRect(0, 0, w, h);
+        // Delikatna, nastrojowa mgiełka zapowiadająca / zanikająca — widać jeszcze sporo świata
+        const mistProg = clamp(state.approachProgress || 0.4, 0, 1);
+        const mistAlpha = lerp(FOG_MIST_MIN_ALPHA, FOG_MIST_MAX_ALPHA, mistProg);
+        if (typeof ctx.createRadialGradient === 'function') {
+          const mistVeil = ctx.createRadialGradient(
+            fx, fy, FOG_MIST_INNER_RADIUS,
+            fx, fy, FOG_MIST_OUTER_RADIUS
+          );
+          mistVeil.addColorStop(0.0, 'rgba(155, 162, 154, 0.000)');
+          mistVeil.addColorStop(0.45, `rgba(155, 162, 154, ${(mistAlpha * 0.45).toFixed(3)})`);
+          mistVeil.addColorStop(1.0, `rgba(155, 162, 154, ${mistAlpha.toFixed(3)})`);
+          ctx.fillStyle = mistVeil;
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          ctx.fillStyle = `rgba(155, 162, 154, ${mistAlpha.toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
       }
     } else if (typeof ctx.createRadialGradient === 'function') {
-      const outerAlpha = fogAlpha * FOG_INTERIOR_ALPHA_SCALE;
+      const baseAlpha = isFullFog
+        ? lerp(FOG_MILK_MIN_ALPHA, FOG_MILK_MAX_ALPHA, intensityNorm)
+        : lerp(FOG_MIST_MIN_ALPHA, FOG_MIST_MAX_ALPHA, clamp(state.approachProgress || 0.4, 0, 1));
+      const outerAlpha = baseAlpha * FOG_INTERIOR_ALPHA_SCALE;
       const interiorFog = ctx.createRadialGradient(
         fx, fy, FOG_INTERIOR_INNER_RADIUS,
         fx, fy, FOG_INTERIOR_OUTER_RADIUS
@@ -1376,31 +1460,31 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     ctx.restore();
   }
 
-  // 8. Zasłona MEGA ULEWY z delikatnym kręgiem widoczności / poświatą wokół rodziny (tylko na zewnątrz)
+  // 8. Zasłona MEGA ULEWY z ciasnym kręgiem widoczności wokół rodziny (tylko na zewnątrz)
+  //    0..34 px wyraźne, 34..78 px ledwo widoczne, >78 px gęsta ciemna zasłona deszczu (0.88–0.92)
   if (!isInterior && severity.downpourFactor > 0) {
     const df = severity.downpourFactor;
     const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
     const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
-    const clearRadius = lerp(82, 58, df);   // 58–82 px wyraźnego kręgu wokół rodziny
-    const outerRadius = lerp(200, 148, df); // poza tym gęsta ulewa i półmrok
-    const darkAlpha = lerp(0.72, 0.82, df);
+    const darkAlpha = lerp(DOWNPOUR_MIN_ALPHA, DOWNPOUR_MAX_ALPHA, df);
 
     ctx.save();
     if (typeof ctx.createRadialGradient === 'function') {
-      // Ciemna deszczowa zasłona z prześwitem wokół bohaterów
-      const veil = ctx.createRadialGradient(fx, fy, clearRadius * 0.45, fx, fy, outerRadius);
+      const clearStop = DOWNPOUR_CLEAR_RADIUS / DOWNPOUR_OUTER_RADIUS; // ~0.436 (34 px)
+      const veil = ctx.createRadialGradient(fx, fy, 0, fx, fy, DOWNPOUR_OUTER_RADIUS);
       veil.addColorStop(0.0, 'rgba(9, 14, 24, 0.000)');
-      veil.addColorStop(0.45, `rgba(9, 14, 24, ${(darkAlpha * 0.22).toFixed(3)})`);
-      veil.addColorStop(0.78, `rgba(9, 14, 24, ${(darkAlpha * 0.78).toFixed(3)})`);
+      veil.addColorStop(clearStop * 0.72, 'rgba(9, 14, 24, 0.000)');
+      veil.addColorStop(clearStop, `rgba(9, 14, 24, ${(darkAlpha * 0.12).toFixed(3)})`);
+      veil.addColorStop(0.78, `rgba(9, 14, 24, ${(darkAlpha * 0.74).toFixed(3)})`);
       veil.addColorStop(1.0, `rgba(9, 14, 24, ${darkAlpha.toFixed(3)})`);
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, w, h);
 
-      // Delikatna ciepła/blada poświata wokół rodziny na kilka kroków
-      const glowRadius = clearRadius * 1.15;
-      const glow = ctx.createRadialGradient(fx, fy, 4, fx, fy, glowRadius);
-      glow.addColorStop(0.0, `rgba(232, 224, 204, ${(0.14 * df).toFixed(3)})`);
-      glow.addColorStop(0.6, `rgba(208, 218, 228, ${(0.06 * df).toFixed(3)})`);
+      // Delikatna poświata na najbliższe kroki wokół rodziny
+      const glowRadius = DOWNPOUR_CLEAR_RADIUS * 1.25;
+      const glow = ctx.createRadialGradient(fx, fy, 3, fx, fy, glowRadius);
+      glow.addColorStop(0.0, `rgba(232, 224, 204, ${(0.13 * df).toFixed(3)})`);
+      glow.addColorStop(0.6, `rgba(208, 218, 228, ${(0.05 * df).toFixed(3)})`);
       glow.addColorStop(1.0, 'rgba(208, 218, 228, 0.000)');
       ctx.fillStyle = glow;
       ctx.fillRect(
@@ -1410,13 +1494,58 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
         Math.ceil(glowRadius * 2)
       );
     } else {
-      ctx.fillStyle = `rgba(9, 14, 24, ${(darkAlpha * 0.65).toFixed(3)})`;
+      ctx.fillStyle = `rgba(9, 14, 24, ${(darkAlpha * 0.85).toFixed(3)})`;
       ctx.fillRect(0, 0, w, h);
     }
     ctx.restore();
   }
 
-  // 8. Sporadyczny daleki błysk podczas burzy
+  // 9. Ciemność nocy i półmrok zmierzchu/świtu (cykl dobowy na bazie state.gameHours % 24)
+  if (severity.nightFactor > 0.005) {
+    const nf = severity.nightFactor;
+    const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
+    const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
+
+    ctx.save();
+    if (!isInterior) {
+      const nightAlpha = NIGHT_MAX_ALPHA * nf;
+      if (typeof ctx.createRadialGradient === 'function') {
+        const clearStop = NIGHT_CLEAR_RADIUS / NIGHT_OUTER_RADIUS; // ~0.439 (36 px)
+        const nightVeil = ctx.createRadialGradient(fx, fy, 0, fx, fy, NIGHT_OUTER_RADIUS);
+        nightVeil.addColorStop(0.0, 'rgba(8, 10, 14, 0.000)');
+        nightVeil.addColorStop(clearStop * 0.70, 'rgba(8, 10, 14, 0.000)');
+        nightVeil.addColorStop(clearStop, `rgba(8, 10, 14, ${(nightAlpha * 0.12).toFixed(3)})`);
+        nightVeil.addColorStop(0.76, `rgba(8, 10, 14, ${(nightAlpha * 0.72).toFixed(3)})`);
+        nightVeil.addColorStop(1.0, `rgba(8, 10, 14, ${nightAlpha.toFixed(3)})`);
+        ctx.fillStyle = nightVeil;
+        ctx.fillRect(0, 0, w, h);
+
+        // Delikatny ciepły krąg widoczności wokół rodziny w nocy
+        const warmRadius = NIGHT_CLEAR_RADIUS * 1.2;
+        const warmGlow = ctx.createRadialGradient(fx, fy, 2, fx, fy, warmRadius);
+        warmGlow.addColorStop(0.0, `rgba(238, 214, 168, ${(0.14 * nf).toFixed(3)})`);
+        warmGlow.addColorStop(0.58, `rgba(222, 196, 152, ${(0.05 * nf).toFixed(3)})`);
+        warmGlow.addColorStop(1.0, 'rgba(222, 196, 152, 0.000)');
+        ctx.fillStyle = warmGlow;
+        ctx.fillRect(
+          Math.floor(fx - warmRadius),
+          Math.floor(fy - warmRadius),
+          Math.ceil(warmRadius * 2),
+          Math.ceil(warmRadius * 2)
+        );
+      } else {
+        ctx.fillStyle = `rgba(8, 10, 14, ${nightAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+    } else {
+      // We wnętrzu noc daje jedynie subtelny, czytelny półmrok
+      ctx.fillStyle = `rgba(8, 10, 14, ${(0.22 * nf).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
+  }
+
+  // 10. Sporadyczny daleki błysk podczas burzy (nad warstwą nocy, aby rozświetlał mrok)
   if (state.lightningFlash > 0.01) {
     const flashAlpha = (isInterior ? 0.06 : 0.16) * clamp(state.lightningFlash, 0, 1);
     ctx.save();
@@ -1424,4 +1553,127 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
+}
+
+/**
+ * Rysuje subtelne, pulsujące pikselowe znaczniki zmysłowe (dźwięk / błysk) na krawędzi
+ * kręgu widoczności w gęstej mgle, ulewie lub nocy, pomagając orientować się w terenie.
+ * 100% deterministyczne (zero Math.random).
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x: number, y: number } | null} focusPos pozycja rodziny w px bufora 960×540
+ * @param {Array<{ screenX: number, screenY: number, kind: 'sound' | 'glint', label?: string }>} cues
+ * @param {number} timeSec czas animacji w sekundach
+ * @param {number} [viewW=960]
+ * @param {number} [viewH=540]
+ */
+export function renderDarknessSensoryCues(ctx, focusPos, cues, timeSec, viewW = 960, viewH = 540) {
+  if (!ctx || !Array.isArray(cues) || cues.length === 0) return;
+
+  const w = viewW || 960;
+  const h = viewH || 540;
+  const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
+  const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
+  const t = (typeof timeSec === 'number' && Number.isFinite(timeSec)) ? timeSec : 0;
+
+  ctx.save();
+
+  for (let i = 0; i < cues.length; i++) {
+    const cue = cues[i];
+    if (!cue || !Number.isFinite(cue.screenX) || !Number.isFinite(cue.screenY)) continue;
+
+    const dx = cue.screenX - fx;
+    const dy = cue.screenY - fy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < SENSORY_MIN_DIST || dist > SENSORY_MAX_DIST) continue;
+
+    const nx = dx / dist;
+    const ny = dy / dist;
+    const angle = Math.atan2(dy, dx);
+    const distNorm = clamp((dist - SENSORY_MIN_DIST) / (SENSORY_MAX_DIST - SENSORY_MIN_DIST), 0, 1);
+    const edgeR = lerp(SENSORY_EDGE_MIN_R, SENSORY_EDGE_MAX_R, distNorm);
+
+    const mx = Math.round(clamp(fx + nx * edgeR, SENSORY_VIEW_MARGIN, Math.max(SENSORY_VIEW_MARGIN, w - SENSORY_VIEW_MARGIN)));
+    const my = Math.round(clamp(fy + ny * edgeR, SENSORY_VIEW_MARGIN, Math.max(SENSORY_VIEW_MARGIN, h - SENSORY_VIEW_MARGIN)));
+
+    const seed = hash32((Math.round(cue.screenX) * 73) ^ (Math.round(cue.screenY) * 193) ^ (i * 31));
+    const phaseOffset = ((seed % 1000) / 1000) * Math.PI * 2;
+
+    if (cue.kind === 'glint') {
+      // Drobny 3×3 px błysk/gwiazdka #e6d8a8 z krótkim mignięciem
+      const blinkCycle = posMod(t * 0.58 + (seed % 997) / 997, 1);
+      const flash = blinkCycle < 0.24 ? Math.sin((blinkCycle / 0.24) * Math.PI) : 0;
+      const glintAlpha = 0.16 + flash * 0.78;
+
+      ctx.fillStyle = '#e6d8a8';
+      ctx.globalAlpha = glintAlpha;
+      // Krzyżyk 3×3 px (ramiona + środek)
+      ctx.fillRect(mx, my, 1, 1);
+      if (flash > 0.12) {
+        ctx.fillRect(mx - 1, my, 1, 1);
+        ctx.fillRect(mx + 1, my, 1, 1);
+        ctx.fillRect(mx, my - 1, 1, 1);
+        ctx.fillRect(mx, my + 1, 1, 1);
+      }
+      if (flash > 0.52) {
+        ctx.fillStyle = '#fff5d6';
+        ctx.globalAlpha = Math.min(1, glintAlpha + 0.12);
+        ctx.fillRect(mx, my, 1, 1);
+      }
+    } else {
+      // 'sound': 2 drobne rozchodzące się łuki/fale dźwiękowe #d4c39a + mikro-podpis 8px monospace (alpha 0.35..0.75)
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 + phaseOffset);
+      const alpha = lerp(0.35, 0.75, pulse);
+      const waveShift = posMod(t * 1.4 + (seed % 311) / 311, 1) * 2.5;
+
+      // Łuki skierowane w stronę rodziny (rozchodzą się od źródła dźwięku)
+      const towardFocus = angle + Math.PI;
+      const arcSpan = 0.65;
+
+      if (typeof ctx.beginPath === 'function' && typeof ctx.arc === 'function' && typeof ctx.stroke === 'function') {
+        ctx.strokeStyle = '#d4c39a';
+        ctx.lineWidth = 1;
+
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(mx, my, 3 + waveShift, towardFocus - arcSpan, towardFocus + arcSpan);
+        ctx.stroke();
+
+        ctx.globalAlpha = alpha * 0.65;
+        ctx.beginPath();
+        ctx.arc(mx, my, 6 + waveShift, towardFocus - arcSpan * 0.9, towardFocus + arcSpan * 0.9);
+        ctx.stroke();
+      } else {
+        // Fallback pikselowy dla prostych mocków Canvas
+        ctx.fillStyle = '#d4c39a';
+        ctx.globalAlpha = alpha;
+        ctx.fillRect(mx - 1, my - 1, 3, 1);
+        ctx.fillRect(mx - 2, my + 1, 5, 1);
+      }
+
+      if (cue.label && typeof ctx.fillText === 'function') {
+        ctx.font = '8px monospace';
+        ctx.fillStyle = '#d4c39a';
+        ctx.globalAlpha = alpha;
+        ctx.textBaseline = 'middle';
+
+        let tx = mx;
+        let ty = my;
+        if (nx >= 0.25) {
+          ctx.textAlign = 'left';
+          tx = mx + 7;
+        } else if (nx <= -0.25) {
+          ctx.textAlign = 'right';
+          tx = mx - 7;
+        } else {
+          ctx.textAlign = 'center';
+          ty = ny >= 0 ? my + 9 : my - 9;
+        }
+
+        ctx.fillText(String(cue.label), Math.round(tx), Math.round(ty));
+      }
+    }
+  }
+
+  ctx.restore();
 }

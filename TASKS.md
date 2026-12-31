@@ -334,6 +334,17 @@ Zakres:
 - Pikselowe ikony SVG + liczby na HUD i w pasku nad zakładkami `Plecaka`, zegar gry (`Dzień · Godzina`) oraz statusy grupowe (`Zmoknięci`, `Spowolnieni`, `Przeciążeni`, `Słaba widoczność`) realnie wpływające na prędkość marszu.
 - Gęsta mgła zasłaniająca świat (radialny prześwit wokół rodziny), miękki udźwig, siekiera widoczna w statusie dopiero gdy stępiona/zniszczona, wybór komu dać jedzenie/wodę/leki przy >1 potrzebującej osobie, osobny pod-ekran `Gotowanie Matki →` oraz realny koszt odpoczynku (2 h / nocleg 6 h + zapis).
 
+### U3 — Czysta góra ekranu (`☰`), waga + wyrzucanie zasobów, mleczna mgła, noc i znaczniki zmysłowe
+
+**Status:** ukończone (v0.4.2)  
+**Zależności:** U2  
+**Pliki:** `js/ui.js`, `js/weather.js`, `index.html`
+
+Zakres:
+- Ultra-minimalistyczny układ ekranu: w prawym górnym rogu wyłącznie mała ikonka `☰` (`32×32 px`), pod którą przeniesiono `Pełny ekran` i przełącznik `Dotyk / Pad`; `Plecak` wyłącznie w jednym miejscu (desktop: prawy dolny róg obok zasobów; mobile: dolna strefa sterowania); zegar i statusy przeniesione na dół po lewej — cała góra ekranu wolna wyłącznie dla dymków dialogowych.
+- Zakładka `Zasoby` w `js/ui.js`: ikony SVG 12×12, licznik wagi (`Obciążenie: X / Y kg`), wagi jednostkowe i przycisk `Wyrzuć -1` (`onDropResource`).
+- `js/weather.js`: dwustopniowa mgła (lekka zapowiedź → mleko `0.95` z ciasnym prześwitem `0..28 px`), gęstsze odcięcie widoczności w MEGA ulewie i nocy (`21:00–05:00`) oraz znaczniki zmysłowe na krawędzi mroku (`renderDarknessSensoryCues`: *skrzypi*, *stuka*, *blacha*, *błysk*, *szelest*).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
