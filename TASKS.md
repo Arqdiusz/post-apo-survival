@@ -268,6 +268,17 @@ Zakres:
 Zakres:
 - Deterministyczne stada pikselowych ptaków (z cieniami na ziemi) reagujące na `FRONT_APPROACH` (formowanie klucza i odlot) oraz płochliwe jelenie na skraju lasu (`graze → alert → flee`).
 
+### S1 — Autozapis stanu gry (`localStorage`) i reset zapisu
+
+**Status:** ukończone (v0.2.3)  
+**Zależności:** T2, T5, G1, P1  
+**Pliki:** `js/save.js`, `index.html`
+
+Zakres:
+- Nowy moduł `js/save.js`: wersjonowany zapis `post_apo_road_trip_save_v1` (pozycja rodziny na zewnątrz i we wnętrzu, 5 pul zasobów, `visited[locationId]` z przeszukanymi meblami, `exteriorSearchState`, czas/stan pogody i flagi jednorazowych dialogów) z bezpieczną walidacją `try/catch`.
+- Autozapis co `5 s`, po każdym wejściu/wyjściu z domu, przeszukaniu i mikro-evencie oraz na `beforeunload` / `visibilitychange`.
+- Dyskretny przycisk `Nowa gra` (`#reset-save-btn` z dwuklikowym potwierdzeniem `Na pewno?`) w lewym dolnym rogu obok wersji gry.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
