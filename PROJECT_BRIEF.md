@@ -33,27 +33,27 @@ To nie horror, strzelanka ani gra o budowaniu bazy. To spokojna, melancholijna p
 - Pixel art 1:1, rozdzielczość `960×540`, skalowanie nearest-neighbor.
 - Bez minimapy z ikonami. Jest mapa, kompas i pamięć.
 
-## Aktualna architektura (`v0.4.1`)
+## Aktualna architektura (`v0.5.1`)
 
-- `index.html` — punkt wejścia, pętla gry, HUD, Menu/Pauza, responsywny layout desktop/mobile (`65%/35%` w pionie) i prolog.
+- `index.html` — punkt wejścia, pętla gry, HUD (zegar + statusy w lewym górnym rogu, `☰` Menu w prawym górnym rogu), pauza, responsywny layout desktop/mobile (`65%/35%` w pionie) i prolog.
 - `js/engine.js` — kolizje (OBB, koła, odcinki), sortowanie głębi DAG oraz pathfinding A* + `snapTargetToWalkable`.
-- `js/world.js` — jeden zunifikowany, deterministyczny generator terenu (`Bayer 4×4`, ukośne pola pod skosem rancza `0.27`, ciągła szosa i droga gruntowa C2, lasy-klastry, helper `blendPoiGround`).
-- `js/buildings.js`, `js/ranchProps.js`, `js/trees.js` — zabudowa rancza (~80°), rekwizyty, ogrodzenie z bramami, sterty opału i organiczne korony drzew/krzaków.
+- `js/world.js` — jeden zunifikowany, deterministyczny generator terenu (`Bayer 4×4`, ukośne pola pod skosem rancza `0.27`, ciągła szosa i droga gruntowa C2, lasy-klastry, helper `blendPoiGround`) oraz generator proceduralnych POI w otwartym świecie (przydrożne domy-schronienia, wraki, kontenery, skrzynie, sterty opału).
+- `js/buildings.js`, `js/ranchProps.js`, `js/trees.js` — zabudowa rancza i domów-schronień (~80°), rekwizyty, ogrodzenie z bramami, sterty opału i organiczne korony drzew/krzaków.
 - `js/family.js` — 3-osobowa rodzina (Ojciec, Matka, Dziecko), podążanie po śladzie lidera (*breadcrumb trail*) i 3 warianty sylwetek.
-- `js/interiors.js` — wnętrza w Stylu B (`-3.5°`, wysoka północna ściana 3D bez zasłaniania, niskie cokoły działowe, Aktywny Pokój z półmrokiem, 6 deterministycznych wariantów + BFS, wielokondygnacyjność `floors`).
-- `js/inventory.js`, `js/familyNeeds.js` — 6 ogólnych pul zasobów (`food`, `water`, `wood`, `meds`, `fuel`, `parts`), realistyczny loot per pokój, mikro-eventy `[E] Przeszukaj`, miękki udźwig, ukryte potrzeby `0–100`, 4-etapowa choroba, wbudowana siekiera Ojca i gotowanie Matki.
-- `js/weather.js`, `js/wildlife.js` — rozregulowany klimat bez pór roku (9 typów, lekki deszczyk, MEGA ulewa i gęsta mgła z kręgiem widoczności, zegar gry) + ptaki i płochliwe jelenie.
-- `js/dialogue.js`, `js/floatingText.js`, `js/input.js`, `js/ui.js`, `js/save.js` — dymki *Robin Hood* (stos LIFO `4/4..1/4`, `visibleRect` na mobile, Kronika), unoszący się tekst lootu, wymienne WASD + click-to-move + `Dotyk / Pad`, panel `Plecak [Tab]` (4 zakładki) i autozapis `localStorage`.
-- `docs/` — pełne specyfikacje (`RESEARCH_BRIEF.md`, `WEATHER_SPEC.md`, `EVENTS_SPEC.md`, `FAMILY_MODEL_SPEC.md`, `WORLD_GEN_SPEC.md`, `RESOURCE_ECONOMY_SPEC.md`, `UI_CONTROLS_SPEC.md`) oraz `INTERIORS_SPEC.md`.
+- `js/interiors.js` — wnętrza w Stylu B (`-3.5°`, wysoka północna ściana 3D bez zasłaniania, niskie cokoły działowe, Aktywny Pokój z półmrokiem, 6 deterministycznych wariantów + BFS, wielokondygnacyjność `floors`, działa dla każdego domu na mapie).
+- `js/inventory.js`, `js/familyNeeds.js` — 6 ogólnych pul zasobów (`food`, `water`, `wood`, `meds`, `fuel`, `parts`), 3 progi miękkiego udźwigu (`57 kg`), realistyczny loot per pokój, mikro-eventy `[E] Przeszukaj`, ukryte potrzeby `0–100`, 4-etapowa choroba, wbudowana siekiera i latarka Ojca (`[F]`), pochodnia z opału i gotowanie Matki.
+- `js/weather.js`, `js/wildlife.js` — rozregulowany klimat bez pór roku (9 typów, 2× dłuższy dzień, płynna rampa mgły → mleko, MEGA ulewa, noc, stożek latarki z rozproszeniem `backscatter` we mgle, krąg pochodni i znaczniki zmysłowe do POI) + ptaki i płochliwe jelenie.
+- `js/dialogue.js`, `js/floatingText.js`, `js/input.js`, `js/ui.js`, `js/save.js` — dymki *Robin Hood* (stos LIFO `4/4..1/4`, `visibleRect` na mobile, Kronika), unoszący się tekst lootu, wymienne WASD + click-to-move + `Dotyk / Pad`, panel `Plecak [Tab]` (4 zakładki z ikonami SVG i wyrzucaniem zasobów) i autozapis `localStorage`.
+- `docs/` — pełne specyfikacje (`RESEARCH_BRIEF.md`, `WEATHER_SPEC.md`, `EVENTS_SPEC.md`, `FAMILY_MODEL_SPEC.md`, `WORLD_GEN_SPEC.md`, `RESOURCE_ECONOMY_SPEC.md`, `UI_CONTROLS_SPEC.md`, `ENCOUNTERS_TURN_SPEC.md`, `VISIBILITY_CARRY_SPEC.md`) oraz `INTERIORS_SPEC.md`.
 
 ## Aktualny etap
 
-Ukończono: **Milestone 1 (Dom i wnętrza T1–T5 + Styl B)**, **Milestone 2 (Zunifikowany świat, pogoda, natura, dymki, autozapis)** oraz **Milestone 3 (A* click-to-move, MEGA ulewa i mgła, Opał + siekiera Ojca, potrzeby i gotowanie Matki, panel `[Tab]` z Kroniką, pauza i Menu)**.
+Ukończono: **Milestone 1 (Dom i wnętrza T1–T5 + Styl B)**, **Milestone 2 (Zunifikowany świat, pogoda, natura, dymki, autozapis)**, **Milestone 3 (A*, MEGA ulewa/mgła, Opał + siekiera, potrzeby i gotowanie, `[Tab]` + pauza/Menu)** oraz **Milestone 4 (Otwarty świat pełen POI, 2× dłuższy dzień, płynna rampa mgły, 3 progi udźwigu, latarka Ojca `[F]` z fizyką mgły i pochodnia)**.
 
-Najbliższe kroki (Fala 4B / `v0.5.0`):
-1. Mechanika „Złego snu” Ojca/Matki (powrót do ostatniego bezpiecznego odpoczynku zamiast permanentnej śmierci).
-2. Turowy tryb groźnych spotkań (zwierzę / człowiek) wg przyszłego `docs/ENCOUNTERS_TURN_SPEC.md`.
-3. Proceduralne lokacje (POI klas A/B/C) wzdłuż dróg poza ranczem `(0,0)`.
+Najbliższe kroki (Milestone 5 / `v0.6.0`):
+1. Turowy tryb groźnych spotkań (zwierzę / człowiek) wg `docs/ENCOUNTERS_TURN_SPEC.md`.
+2. Mechanika „Złego snu” Ojca/Matki (powrót do ostatniego bezpiecznego odpoczynku zamiast permanentnej śmierci).
+3. Dalsze rozbudowywanie świata drogi (specjalne lokacje i zdarzenia fabularne).
 
 ## Otwarte decyzje
 

@@ -355,6 +355,17 @@ Zakres:
 - Etap 1 (`v0.4.4`): zegar `#clock-hud` z powrotem na górze po lewej (z bezpiecznym odstępem pod dymek na mobile), 2× wolniejszy czas gry (`GAME_TIME_SCALE = 0.75`) oraz płynna rampa `fogDensity` (`0.08 → 0.45` zapowiedź przez 1.6 h → `1.0` mleko + ostrzeżenie Matki).
 - Etap 2 (`v0.5.0`): generator proceduralnych lokacji POI poza chunkiem `(0,0)` w `js/world.js` — przydrożne domy-schronienia z podłożem `blendPoiGround` i pełnym wejściem `[E]` do 6 wariantów wnętrz (z zapisem po F5!), wraki aut, kontenery blaszane, sterty skrzyń i sterty opału (`getVisibleBuildings`, `getVisibleProps`) oraz znaczniki zmysłowe w mgle/nocy prowadzące do najbliższych POI.
 
+### L1 — Latarka Ojca (`[F]`), pochodnia z opału i 3 progi udźwigu (`57 kg`)
+
+**Status:** ukończone (v0.5.1)  
+**Zależności:** W3, U3  
+**Pliki:** `js/familyNeeds.js`, `js/weather.js`, `js/ui.js`, `js/save.js`, `index.html`, `PROJECT_BRIEF.md`
+
+Zakres:
+- Dokładne wagi 6 pul i 3 progi miękkiego udźwigu wg `docs/VISIBILITY_CARRY_SPEC.md` (`57 kg` bazowo: `Komfort` `1.00×`, `Ciężki plecak` `0.82×` / zmęczenie `1.35×`, `Przeciążeni` `0.58×` / zmęczenie `1.90×`).
+- Wbudowana latarka Ojca (`[F]` oraz sekcja `Światło (Ojciec)` w zakładce `Postój`): start `65%`, zużycie `12.5%/h`, doładowanie `1 Część = +30%`, migotanie `<15%`, stożek `48°` / `190 px` w czystą noc oraz realistyczne rozproszenie (`backscatter`) i skrócenie stożka do `82 px` w mlecznej mgle.
+- Pochodnia awaryjna (`1 Opał` = `1.5 h` palenia, ciepły krąg `360°`, `+0.35` ciepła/h, gaśnie po `8 s` w MEGA ulewie na zewnątrz) z pełnym zapisem stanu światła w `js/save.js`.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

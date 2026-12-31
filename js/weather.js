@@ -127,6 +127,23 @@ const SENSORY_EDGE_MIN_R = 56;
 const SENSORY_EDGE_MAX_R = 74;
 const SENSORY_VIEW_MARGIN = 24;
 
+// Parametry źródeł światła (docs/VISIBILITY_CARRY_SPEC.md — sekcje 5, 6, 7)
+const FLASHLIGHT_CLEAR_RANGE = 190;
+const FLASHLIGHT_FOG_RANGE = 82;
+const FLASHLIGHT_RAIN_RANGE_MUL = 0.74;
+const FLASHLIGHT_CLEAR_ANGLE_DEG = 48;
+const FLASHLIGHT_FOG_ANGLE_DEG = 74;
+const FLASHLIGHT_CLEAR_NEAR_RADIUS = 38;
+const FLASHLIGHT_FOG_NEAR_RADIUS = 56;
+const FLASHLIGHT_FLICKER_THRESHOLD = 15;
+const FLASHLIGHT_BACKSCATTER_FOG_MIN = 0.25;
+const FLASHLIGHT_BACKSCATTER_ALPHA_SCALE = 0.16;
+
+const TORCH_CLEAR_RANGE = 100;
+const TORCH_FOG_RANGE = 55;
+const TORCH_RAIN_RANGE_MUL = 0.70;
+const TORCH_WARM_GLOW_ALPHA = 0.13;
+
 // ---------------------------------------------------------------------------
 // Deterministyczne PRNG (zero Math.random)
 // ---------------------------------------------------------------------------
@@ -1100,6 +1117,197 @@ function getCloudSprite() {
   return _cloudSprite;
 }
 
+// Reużywalny offscreen bufor maski ciemności/mgły (960×540) z bezpiecznym fallbackiem bez DOM
+let _lightMaskCanvas = null;
+let _lightMaskCtx = null;
+
+function getLightMaskBuffer(w, h) {
+  if (!_lightMaskCanvas || !_lightMaskCtx) {
+    let canvas = null;
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+    } else if (typeof OffscreenCanvas !== 'undefined') {
+      canvas = new OffscreenCanvas(w, h);
+    }
+    if (canvas && typeof canvas.getContext === 'function') {
+      const mctx = canvas.getContext('2d');
+      if (mctx) {
+        _lightMaskCanvas = canvas;
+        _lightMaskCtx = mctx;
+      }
+    }
+  }
+  if (!_lightMaskCanvas || !_lightMaskCtx) return null;
+  if (_lightMaskCanvas.width !== w || _lightMaskCanvas.height !== h) {
+    _lightMaskCanvas.width = w;
+    _lightMaskCanvas.height = h;
+  }
+  return { canvas: _lightMaskCanvas, ctx: _lightMaskCtx };
+}
+
+/**
+ * Wylicza deterministyczne parametry stożka Latarki Ojca i kręgu Pochodni
+ * w zależności od gęstości mgły, opadów i stanu baterii (docs/VISIBILITY_CARRY_SPEC.md).
+ *
+ * @param {object} state
+ * @param {{ flashlightOn?: boolean, flashlightCharge?: number, aimAngle?: number, torchOn?: boolean, torchBurnRatio?: number } | null} [lightInfo=null]
+ */
+export function computeVisibilityLightParams(state, lightInfo = null) {
+  const severity = getWeatherSeverityInfo(state);
+  const fog = clamp(severity.fogDensity || 0, 0, 1);
+  const rawRain = state && typeof state.rain === 'number' && Number.isFinite(state.rain) ? state.rain : 0;
+  const rain = clamp(Math.max(rawRain, severity.isDownpour ? severity.downpourFactor : 0), 0, 1);
+  const t = state && typeof state.visualTime === 'number' && Number.isFinite(state.visualTime)
+    ? state.visualTime
+    : 0;
+
+  const info = lightInfo && typeof lightInfo === 'object' ? lightInfo : null;
+  const charge = info && typeof info.flashlightCharge === 'number' && Number.isFinite(info.flashlightCharge)
+    ? clamp(info.flashlightCharge, 0, 100)
+    : 0;
+  const flashlightActive = Boolean(info && info.flashlightOn && charge > 0);
+  const aimAngle = info && typeof info.aimAngle === 'number' && Number.isFinite(info.aimAngle)
+    ? info.aimAngle
+    : 0;
+
+  // Subtelne, deterministyczne migotanie poniżej 15% baterii (krótkie przygasania mocy)
+  let flicker = 1.0;
+  let isFlickering = false;
+  if (flashlightActive && charge < FLASHLIGHT_FLICKER_THRESHOLD) {
+    isFlickering = true;
+    const lowNorm = clamp(1 - charge / FLASHLIGHT_FLICKER_THRESHOLD, 0, 1);
+    const wave =
+      Math.sin(t * 17.3) * 0.45 +
+      Math.sin(t * 31.7 + 1.1) * 0.35 +
+      Math.sin(t * 53.1 + 2.4) * 0.20;
+    const dipThreshold = lerp(0.58, 0.22, lowNorm);
+    if (wave > dipThreshold) {
+      const dipStrength = clamp((wave - dipThreshold) / Math.max(0.001, 1 - dipThreshold), 0, 1);
+      flicker = clamp(1.0 - dipStrength * lerp(0.38, 0.72, lowNorm), 0.25, 1.0);
+    } else {
+      flicker = 1.0 - lowNorm * 0.08 * (0.5 + 0.5 * Math.sin(t * 11.3));
+    }
+  }
+
+  const baseRange =
+    lerp(FLASHLIGHT_CLEAR_RANGE, FLASHLIGHT_FOG_RANGE, fog) *
+    lerp(1, FLASHLIGHT_RAIN_RANGE_MUL, rain);
+  const coneAngleDeg = lerp(FLASHLIGHT_CLEAR_ANGLE_DEG, FLASHLIGHT_FOG_ANGLE_DEG, fog);
+  const coneAngleRad = (coneAngleDeg * Math.PI) / 180;
+  const nearRadius = lerp(FLASHLIGHT_CLEAR_NEAR_RADIUS, FLASHLIGHT_FOG_NEAR_RADIUS, fog);
+  const contrast = lerp(1, 0.55, fog) * lerp(1, 0.85, rain);
+  const backscatterAlpha = (flashlightActive && fog > FLASHLIGHT_BACKSCATTER_FOG_MIN)
+    ? clamp(fog * FLASHLIGHT_BACKSCATTER_ALPHA_SCALE * flicker, 0, 0.22)
+    : 0;
+
+  const torchActive = Boolean(info && info.torchOn);
+  const torchBurnRatio = info && typeof info.torchBurnRatio === 'number' && Number.isFinite(info.torchBurnRatio)
+    ? clamp(info.torchBurnRatio, 0, 1)
+    : 1;
+  const torchPulse = 1 + Math.sin(t * 9) * 0.045 + Math.sin(t * 15.7 + 0.8) * 0.02;
+  const torchLowMul = torchBurnRatio < 0.15 ? lerp(0.75, 1.0, torchBurnRatio / 0.15) : 1.0;
+  const torchRange =
+    lerp(TORCH_CLEAR_RANGE, TORCH_FOG_RANGE, fog) *
+    lerp(1, TORCH_RAIN_RANGE_MUL, rain) *
+    torchPulse *
+    torchLowMul;
+
+  return {
+    fog,
+    rain,
+    flashlight: {
+      active: flashlightActive,
+      charge,
+      aimAngle,
+      range: flashlightActive ? baseRange * lerp(0.72, 1.0, flicker) : 0,
+      baseRange,
+      coneAngleDeg,
+      coneAngleRad,
+      nearRadius,
+      contrast,
+      flicker,
+      isFlickering,
+      backscatterAlpha,
+    },
+    torch: {
+      active: torchActive,
+      burnRatio: torchBurnRatio,
+      pulse: torchPulse,
+      range: torchActive ? torchRange : 0,
+    },
+  };
+}
+
+function cutRadialHole(mctx, fx, fy, innerR, outerR, strength = 1.0) {
+  if (outerR <= 0 || strength <= 0.001) return;
+  if (typeof mctx.createRadialGradient === 'function') {
+    const clearStop = clamp(innerR / Math.max(1, outerR), 0.05, 0.85);
+    const midStop = lerp(clearStop, 1.0, 0.62);
+    const grad = mctx.createRadialGradient(fx, fy, 0, fx, fy, outerR);
+    grad.addColorStop(0.0, `rgba(0, 0, 0, ${strength.toFixed(3)})`);
+    grad.addColorStop(clearStop * 0.72, `rgba(0, 0, 0, ${strength.toFixed(3)})`);
+    grad.addColorStop(clearStop, `rgba(0, 0, 0, ${(strength * 0.88).toFixed(3)})`);
+    grad.addColorStop(midStop, `rgba(0, 0, 0, ${(strength * 0.28).toFixed(3)})`);
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.000)');
+    mctx.fillStyle = grad;
+    mctx.beginPath();
+    mctx.arc(fx, fy, outerR, 0, Math.PI * 2);
+    mctx.fill();
+  } else {
+    mctx.fillStyle = `rgba(0, 0, 0, ${strength.toFixed(3)})`;
+    mctx.fillRect(Math.floor(fx - outerR), Math.floor(fy - outerR), Math.ceil(outerR * 2), Math.ceil(outerR * 2));
+  }
+}
+
+function cutFlashlightCone(mctx, fx, fy, fl) {
+  if (!fl || !fl.active || fl.range <= 1) return;
+
+  const power = clamp(0.95 * fl.contrast * fl.flicker, 0.15, 0.98);
+
+  // 1. Bliska poświata wokół Ojca
+  if (fl.nearRadius > 1) {
+    cutRadialHole(mctx, fx, fy, fl.nearRadius * 0.42, fl.nearRadius, power * 0.94);
+  }
+
+  // 2. Płynny stożek światła (3 nakładające się warstwy: półcień + wiązka + rdzeń)
+  const halfAngle = fl.coneAngleRad * 0.5;
+  const layers = [
+    { angleMul: 1.18, rangeMul: 1.00, alphaMul: 0.34 },
+    { angleMul: 0.92, rangeMul: 0.97, alphaMul: 0.56 },
+    { angleMul: 0.62, rangeMul: 0.92, alphaMul: 0.84 },
+  ];
+
+  for (let i = 0; i < layers.length; i++) {
+    const layer = layers[i];
+    const lr = fl.range * layer.rangeMul;
+    const la = halfAngle * layer.angleMul;
+    const alpha = clamp(power * layer.alphaMul, 0.05, 0.95);
+
+    if (typeof mctx.createRadialGradient === 'function') {
+      const grad = mctx.createRadialGradient(fx, fy, 4, fx, fy, lr);
+      grad.addColorStop(0.0, `rgba(0, 0, 0, ${alpha.toFixed(3)})`);
+      grad.addColorStop(0.45, `rgba(0, 0, 0, ${(alpha * 0.86).toFixed(3)})`);
+      grad.addColorStop(0.78, `rgba(0, 0, 0, ${(alpha * 0.38).toFixed(3)})`);
+      grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.000)');
+      mctx.fillStyle = grad;
+    } else {
+      mctx.fillStyle = `rgba(0, 0, 0, ${alpha.toFixed(3)})`;
+    }
+
+    if (typeof mctx.beginPath === 'function' && typeof mctx.arc === 'function') {
+      mctx.beginPath();
+      mctx.moveTo(fx, fy);
+      mctx.arc(fx, fy, lr, fl.aimAngle - la, fl.aimAngle + la);
+      mctx.closePath();
+      mctx.fill();
+    } else {
+      mctx.fillRect(Math.floor(fx - lr * 0.5), Math.floor(fy - lr * 0.5), Math.ceil(lr), Math.ceil(lr));
+    }
+  }
+}
+
 // Deterministyczne tabele ziaren dla chmur i cząsteczek (zero alokacji w pętli)
 const CLOUD_BLOBS = (() => {
   const rng = mulberry32(hash32(0x10203040));
@@ -1307,8 +1515,9 @@ function renderDepartingBirds(ctx, state, viewW, viewH) {
  * @param {number} viewH
  * @param {boolean} [isInterior=false]
  * @param {{ x: number, y: number } | null} [focusPos=null] pozycja rodziny w px bufora 960×540
+ * @param {{ flashlightOn?: boolean, flashlightCharge?: number, aimAngle?: number, torchOn?: boolean, torchBurnRatio?: number } | null} [lightInfo=null]
  */
-export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = false, focusPos = null) {
+export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = false, focusPos = null, lightInfo = null) {
   if (!ctx || !state) return;
 
   const w = viewW || 960;
@@ -1316,6 +1525,9 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
   const t = state.visualTime || 0;
   const wind = getWeatherWindVector(state);
   const severity = getWeatherSeverityInfo(state);
+  const light = computeVisibilityLightParams(state, lightInfo);
+  const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
+  const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
 
   if (!isInterior) {
     // 1. Odlot ptaków jako diegetyczny sygnał przed frontem
@@ -1461,121 +1673,176 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     ctx.restore();
   }
 
-  // 7. Płynna mgła na podstawie state.fogDensity (0..1):
-  //    od lekkiej mgiełki (r0=95, r1=260, alpha=0.24) po nieprzeniknione mleko (r0=26, r1=68, alpha=0.95)
+  // 7–9. Warstwy widoczności: mgła, MEGA ulewa, ciemność nocy + wycinanie Latarki i Pochodni
   const fogDensity = severity.fogDensity;
-  if (fogDensity > 0.005) {
-    const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
-    const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
+  const hasFog = fogDensity > 0.005;
+  const hasDownpour = !isInterior && severity.downpourFactor > 0;
+  const hasNight = severity.nightFactor > 0.005;
 
-    // Normalizacja przejścia między lekką mgiełką (0.08) a pełnym mlekiem (1.0),
-    // z płynnym wejściem od 0 dla delikatnej zapowiedzi w FRONT_APPROACH
-    const dNorm = clamp((fogDensity - FOG_RISE_START_DENSITY) / (1 - FOG_RISE_START_DENSITY), 0, 1);
-    const outerAlpha = fogDensity < FOG_RISE_START_DENSITY
+  const dNorm = hasFog
+    ? clamp((fogDensity - FOG_RISE_START_DENSITY) / (1 - FOG_RISE_START_DENSITY), 0, 1)
+    : 0;
+  const fogOuterAlpha = !hasFog
+    ? 0
+    : fogDensity < FOG_RISE_START_DENSITY
       ? lerp(0, FOG_LIGHT_ALPHA, fogDensity / FOG_RISE_START_DENSITY)
       : lerp(FOG_LIGHT_ALPHA, FOG_MILK_ALPHA, dNorm);
+  const fogR0 = lerp(FOG_LIGHT_INNER_RADIUS, FOG_MILK_INNER_RADIUS, dNorm);
+  const fogR1 = lerp(FOG_LIGHT_OUTER_RADIUS, FOG_MILK_OUTER_RADIUS, dNorm);
+  const fogCr = Math.round(lerp(155, 164, dNorm));
+  const fogCg = Math.round(lerp(162, 170, dNorm));
+  const fogCb = Math.round(lerp(154, 164, dNorm));
 
-    const r0 = lerp(FOG_LIGHT_INNER_RADIUS, FOG_MILK_INNER_RADIUS, dNorm);
-    const r1 = lerp(FOG_LIGHT_OUTER_RADIUS, FOG_MILK_OUTER_RADIUS, dNorm);
-    const cr = Math.round(lerp(155, 164, dNorm));
-    const cg = Math.round(lerp(162, 170, dNorm));
-    const cb = Math.round(lerp(154, 164, dNorm));
+  if (!isInterior && (hasFog || hasDownpour || hasNight)) {
+    const maskBuffer = getLightMaskBuffer(w, h);
+    const canDrawMask = Boolean(maskBuffer && typeof ctx.drawImage === 'function');
 
-    ctx.save();
-    if (!isInterior) {
-      if (typeof ctx.createRadialGradient === 'function') {
-        const clearStop = clamp(r0 / r1, 0.05, 0.85);
-        const midStop = lerp(clearStop, 1.0, 0.72);
-        const fogVeil = ctx.createRadialGradient(fx, fy, 0, fx, fy, r1);
-        fogVeil.addColorStop(0.0, `rgba(${cr}, ${cg}, ${cb}, 0.000)`);
-        fogVeil.addColorStop(clearStop * 0.75, `rgba(${cr}, ${cg}, ${cb}, 0.000)`);
-        fogVeil.addColorStop(clearStop, `rgba(${cr}, ${cg}, ${cb}, ${(outerAlpha * 0.08).toFixed(3)})`);
-        fogVeil.addColorStop((clearStop + midStop) * 0.5, `rgba(${cr}, ${cg}, ${cb}, ${(outerAlpha * 0.50).toFixed(3)})`);
-        fogVeil.addColorStop(midStop, `rgba(${cr}, ${cg}, ${cb}, ${(outerAlpha * 0.82).toFixed(3)})`);
-        fogVeil.addColorStop(1.0, `rgba(${cr}, ${cg}, ${cb}, ${outerAlpha.toFixed(3)})`);
-        ctx.fillStyle = fogVeil;
-        ctx.fillRect(0, 0, w, h);
-      } else {
-        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${outerAlpha.toFixed(3)})`;
-        ctx.fillRect(0, 0, w, h);
+    if (canDrawMask) {
+      const mctx = maskBuffer.ctx;
+      mctx.save();
+      mctx.globalCompositeOperation = 'source-over';
+      mctx.clearRect(0, 0, w, h);
+
+      // Wypełnienie aktywnych warstw zasłony (mgła -> ulewa -> noc)
+      if (hasFog) {
+        mctx.fillStyle = `rgba(${fogCr}, ${fogCg}, ${fogCb}, ${fogOuterAlpha.toFixed(3)})`;
+        mctx.fillRect(0, 0, w, h);
       }
-    } else if (typeof ctx.createRadialGradient === 'function') {
-      const interiorOuterAlpha = outerAlpha * FOG_INTERIOR_ALPHA_SCALE;
-      const interiorFog = ctx.createRadialGradient(
-        fx, fy, FOG_INTERIOR_INNER_RADIUS,
-        fx, fy, FOG_INTERIOR_OUTER_RADIUS
-      );
-      interiorFog.addColorStop(0.0, `rgba(${cr}, ${cg}, ${cb}, 0.000)`);
-      interiorFog.addColorStop(0.45, `rgba(${cr}, ${cg}, ${cb}, ${(interiorOuterAlpha * 0.45).toFixed(3)})`);
-      interiorFog.addColorStop(1.0, `rgba(${cr}, ${cg}, ${cb}, ${interiorOuterAlpha.toFixed(3)})`);
-      ctx.fillStyle = interiorFog;
-      ctx.fillRect(0, 0, w, h);
-    }
-    ctx.restore();
-  }
+      if (hasDownpour) {
+        const darkAlpha = lerp(DOWNPOUR_MIN_ALPHA, DOWNPOUR_MAX_ALPHA, severity.downpourFactor);
+        mctx.fillStyle = `rgba(9, 14, 24, ${darkAlpha.toFixed(3)})`;
+        mctx.fillRect(0, 0, w, h);
+      }
+      if (hasNight) {
+        const nightAlpha = NIGHT_MAX_ALPHA * severity.nightFactor;
+        mctx.fillStyle = `rgba(8, 10, 14, ${nightAlpha.toFixed(3)})`;
+        mctx.fillRect(0, 0, w, h);
+      }
 
-  // 8. Zasłona MEGA ULEWY z ciasnym kręgiem widoczności wokół rodziny (tylko na zewnątrz)
-  //    0..34 px wyraźne, 34..78 px ledwo widoczne, >78 px gęsta ciemna zasłona deszczu (0.88–0.92)
-  if (!isInterior && severity.downpourFactor > 0) {
-    const df = severity.downpourFactor;
-    const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
-    const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
-    const darkAlpha = lerp(DOWNPOUR_MIN_ALPHA, DOWNPOUR_MAX_ALPHA, df);
+      // Wycinanie światła przez destination-out
+      mctx.globalCompositeOperation = 'destination-out';
 
-    ctx.save();
-    if (typeof ctx.createRadialGradient === 'function') {
-      const clearStop = DOWNPOUR_CLEAR_RADIUS / DOWNPOUR_OUTER_RADIUS; // ~0.436 (34 px)
-      const veil = ctx.createRadialGradient(fx, fy, 0, fx, fy, DOWNPOUR_OUTER_RADIUS);
-      veil.addColorStop(0.0, 'rgba(9, 14, 24, 0.000)');
-      veil.addColorStop(clearStop * 0.72, 'rgba(9, 14, 24, 0.000)');
-      veil.addColorStop(clearStop, `rgba(9, 14, 24, ${(darkAlpha * 0.12).toFixed(3)})`);
-      veil.addColorStop(0.78, `rgba(9, 14, 24, ${(darkAlpha * 0.74).toFixed(3)})`);
-      veil.addColorStop(1.0, `rgba(9, 14, 24, ${darkAlpha.toFixed(3)})`);
-      ctx.fillStyle = veil;
-      ctx.fillRect(0, 0, w, h);
+      // 1) Bazowy mały krąg widoczności pod nosem rodziny
+      let baseInner = Infinity;
+      let baseOuter = Infinity;
+      if (hasFog) {
+        baseInner = Math.min(baseInner, fogR0);
+        baseOuter = Math.min(baseOuter, fogR1);
+      }
+      if (hasDownpour) {
+        baseInner = Math.min(baseInner, DOWNPOUR_CLEAR_RADIUS);
+        baseOuter = Math.min(baseOuter, DOWNPOUR_OUTER_RADIUS);
+      }
+      if (hasNight) {
+        baseInner = Math.min(baseInner, NIGHT_CLEAR_RADIUS);
+        baseOuter = Math.min(baseOuter, NIGHT_OUTER_RADIUS);
+      }
+      if (Number.isFinite(baseInner) && Number.isFinite(baseOuter)) {
+        cutRadialHole(mctx, fx, fy, baseInner, baseOuter, 1.0);
+      }
 
-      // Delikatna poświata na najbliższe kroki wokół rodziny
-      const glowRadius = DOWNPOUR_CLEAR_RADIUS * 1.25;
-      const glow = ctx.createRadialGradient(fx, fy, 3, fx, fy, glowRadius);
-      glow.addColorStop(0.0, `rgba(232, 224, 204, ${(0.13 * df).toFixed(3)})`);
-      glow.addColorStop(0.6, `rgba(208, 218, 228, ${(0.05 * df).toFixed(3)})`);
-      glow.addColorStop(1.0, 'rgba(208, 218, 228, 0.000)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(
-        Math.floor(fx - glowRadius),
-        Math.floor(fy - glowRadius),
-        Math.ceil(glowRadius * 2),
-        Math.ceil(glowRadius * 2)
-      );
+      // 2) Ciepły krąg Pochodni (360°, 100 px noc / 55 px mgła / 70 px ulewa + pulsowanie)
+      if (light.torch.active && light.torch.range > 1) {
+        const torchCutStrength = clamp(lerp(0.95, 0.72, light.fog), 0.65, 0.96);
+        cutRadialHole(mctx, fx, fy, light.torch.range * 0.42, light.torch.range, torchCutStrength);
+      }
+
+      // 3) Stożek Latarki Ojca (48°..74°, zasięg 190..82 px, rozproszenie w mgle, migotanie < 15%)
+      if (light.flashlight.active) {
+        cutFlashlightCone(mctx, fx, fy, light.flashlight);
+      }
+
+      mctx.restore();
+
+      // Przeniesienie gotowej maski na główny bufor
+      ctx.save();
+      ctx.drawImage(maskBuffer.canvas, 0, 0);
+      ctx.restore();
     } else {
-      ctx.fillStyle = `rgba(9, 14, 24, ${(darkAlpha * 0.85).toFixed(3)})`;
-      ctx.fillRect(0, 0, w, h);
+      // Bezpieczny fallback bez DOM / OffscreenCanvas (np. czyste testy w Node.js)
+      if (hasFog) {
+        ctx.save();
+        if (typeof ctx.createRadialGradient === 'function') {
+          const clearStop = clamp(fogR0 / fogR1, 0.05, 0.85);
+          const midStop = lerp(clearStop, 1.0, 0.72);
+          const fogVeil = ctx.createRadialGradient(fx, fy, 0, fx, fy, fogR1);
+          fogVeil.addColorStop(0.0, `rgba(${fogCr}, ${fogCg}, ${fogCb}, 0.000)`);
+          fogVeil.addColorStop(clearStop * 0.75, `rgba(${fogCr}, ${fogCg}, ${fogCb}, 0.000)`);
+          fogVeil.addColorStop(clearStop, `rgba(${fogCr}, ${fogCg}, ${fogCb}, ${(fogOuterAlpha * 0.08).toFixed(3)})`);
+          fogVeil.addColorStop((clearStop + midStop) * 0.5, `rgba(${fogCr}, ${fogCg}, ${fogCb}, ${(fogOuterAlpha * 0.50).toFixed(3)})`);
+          fogVeil.addColorStop(midStop, `rgba(${fogCr}, ${fogCg}, ${fogCb}, ${(fogOuterAlpha * 0.82).toFixed(3)})`);
+          fogVeil.addColorStop(1.0, `rgba(${fogCr}, ${fogCg}, ${fogCb}, ${fogOuterAlpha.toFixed(3)})`);
+          ctx.fillStyle = fogVeil;
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          ctx.fillStyle = `rgba(${fogCr}, ${fogCg}, ${fogCb}, ${fogOuterAlpha.toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.restore();
+      }
+      if (hasDownpour) {
+        const darkAlpha = lerp(DOWNPOUR_MIN_ALPHA, DOWNPOUR_MAX_ALPHA, severity.downpourFactor);
+        ctx.save();
+        if (typeof ctx.createRadialGradient === 'function') {
+          const clearStop = DOWNPOUR_CLEAR_RADIUS / DOWNPOUR_OUTER_RADIUS;
+          const veil = ctx.createRadialGradient(fx, fy, 0, fx, fy, DOWNPOUR_OUTER_RADIUS);
+          veil.addColorStop(0.0, 'rgba(9, 14, 24, 0.000)');
+          veil.addColorStop(clearStop * 0.72, 'rgba(9, 14, 24, 0.000)');
+          veil.addColorStop(clearStop, `rgba(9, 14, 24, ${(darkAlpha * 0.12).toFixed(3)})`);
+          veil.addColorStop(0.78, `rgba(9, 14, 24, ${(darkAlpha * 0.74).toFixed(3)})`);
+          veil.addColorStop(1.0, `rgba(9, 14, 24, ${darkAlpha.toFixed(3)})`);
+          ctx.fillStyle = veil;
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          ctx.fillStyle = `rgba(9, 14, 24, ${(darkAlpha * 0.85).toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.restore();
+      }
+      if (hasNight) {
+        const nightAlpha = NIGHT_MAX_ALPHA * severity.nightFactor;
+        ctx.save();
+        if (typeof ctx.createRadialGradient === 'function') {
+          const clearStop = NIGHT_CLEAR_RADIUS / NIGHT_OUTER_RADIUS;
+          const nightVeil = ctx.createRadialGradient(fx, fy, 0, fx, fy, NIGHT_OUTER_RADIUS);
+          nightVeil.addColorStop(0.0, 'rgba(8, 10, 14, 0.000)');
+          nightVeil.addColorStop(clearStop * 0.70, 'rgba(8, 10, 14, 0.000)');
+          nightVeil.addColorStop(clearStop, `rgba(8, 10, 14, ${(nightAlpha * 0.12).toFixed(3)})`);
+          nightVeil.addColorStop(0.76, `rgba(8, 10, 14, ${(nightAlpha * 0.72).toFixed(3)})`);
+          nightVeil.addColorStop(1.0, `rgba(8, 10, 14, ${nightAlpha.toFixed(3)})`);
+          ctx.fillStyle = nightVeil;
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          ctx.fillStyle = `rgba(8, 10, 14, ${nightAlpha.toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.restore();
+      }
     }
-    ctx.restore();
-  }
 
-  // 9. Ciemność nocy i półmrok zmierzchu/świtu (cykl dobowy na bazie state.gameHours % 24)
-  if (severity.nightFactor > 0.005) {
-    const nf = severity.nightFactor;
-    const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
-    const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
-
-    ctx.save();
-    if (!isInterior) {
-      const nightAlpha = NIGHT_MAX_ALPHA * nf;
-      if (typeof ctx.createRadialGradient === 'function') {
-        const clearStop = NIGHT_CLEAR_RADIUS / NIGHT_OUTER_RADIUS; // ~0.439 (36 px)
-        const nightVeil = ctx.createRadialGradient(fx, fy, 0, fx, fy, NIGHT_OUTER_RADIUS);
-        nightVeil.addColorStop(0.0, 'rgba(8, 10, 14, 0.000)');
-        nightVeil.addColorStop(clearStop * 0.70, 'rgba(8, 10, 14, 0.000)');
-        nightVeil.addColorStop(clearStop, `rgba(8, 10, 14, ${(nightAlpha * 0.12).toFixed(3)})`);
-        nightVeil.addColorStop(0.76, `rgba(8, 10, 14, ${(nightAlpha * 0.72).toFixed(3)})`);
-        nightVeil.addColorStop(1.0, `rgba(8, 10, 14, ${nightAlpha.toFixed(3)})`);
-        ctx.fillStyle = nightVeil;
-        ctx.fillRect(0, 0, w, h);
-
-        // Delikatny ciepły krąg widoczności wokół rodziny w nocy
+    // Delikatna poświata pod nogami rodziny w ulewie / nocy (gdy nie pali się pochodnia)
+    if (!light.torch.active && typeof ctx.createRadialGradient === 'function') {
+      if (hasDownpour) {
+        const df = severity.downpourFactor;
+        const glowRadius = DOWNPOUR_CLEAR_RADIUS * 1.25;
+        ctx.save();
+        const glow = ctx.createRadialGradient(fx, fy, 3, fx, fy, glowRadius);
+        glow.addColorStop(0.0, `rgba(232, 224, 204, ${(0.13 * df).toFixed(3)})`);
+        glow.addColorStop(0.6, `rgba(208, 218, 228, ${(0.05 * df).toFixed(3)})`);
+        glow.addColorStop(1.0, 'rgba(208, 218, 228, 0.000)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(
+          Math.floor(fx - glowRadius),
+          Math.floor(fy - glowRadius),
+          Math.ceil(glowRadius * 2),
+          Math.ceil(glowRadius * 2)
+        );
+        ctx.restore();
+      }
+      if (hasNight) {
+        const nf = severity.nightFactor;
         const warmRadius = NIGHT_CLEAR_RADIUS * 1.2;
+        ctx.save();
         const warmGlow = ctx.createRadialGradient(fx, fy, 2, fx, fy, warmRadius);
         warmGlow.addColorStop(0.0, `rgba(238, 214, 168, ${(0.14 * nf).toFixed(3)})`);
         warmGlow.addColorStop(0.58, `rgba(222, 196, 152, ${(0.05 * nf).toFixed(3)})`);
@@ -1587,14 +1854,90 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
           Math.ceil(warmRadius * 2),
           Math.ceil(warmRadius * 2)
         );
-      } else {
-        ctx.fillStyle = `rgba(8, 10, 14, ${nightAlpha.toFixed(3)})`;
-        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
       }
-    } else {
-      // We wnętrzu noc daje jedynie subtelny, czytelny półmrok
-      ctx.fillStyle = `rgba(8, 10, 14, ${(0.22 * nf).toFixed(3)})`;
+    }
+  } else if (isInterior) {
+    // We wnętrzu: delikatna mgła na krawędziach i subtelny, czytelny półmrok nocy
+    if (hasFog && typeof ctx.createRadialGradient === 'function') {
+      const interiorOuterAlpha = fogOuterAlpha * FOG_INTERIOR_ALPHA_SCALE;
+      ctx.save();
+      const interiorFog = ctx.createRadialGradient(
+        fx, fy, FOG_INTERIOR_INNER_RADIUS,
+        fx, fy, FOG_INTERIOR_OUTER_RADIUS
+      );
+      interiorFog.addColorStop(0.0, `rgba(${fogCr}, ${fogCg}, ${fogCb}, 0.000)`);
+      interiorFog.addColorStop(0.45, `rgba(${fogCr}, ${fogCg}, ${fogCb}, ${(interiorOuterAlpha * 0.45).toFixed(3)})`);
+      interiorFog.addColorStop(1.0, `rgba(${fogCr}, ${fogCg}, ${fogCb}, ${interiorOuterAlpha.toFixed(3)})`);
+      ctx.fillStyle = interiorFog;
       ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+    if (hasNight) {
+      ctx.save();
+      ctx.fillStyle = `rgba(8, 10, 14, ${(0.22 * severity.nightFactor).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+  }
+
+  // 9b. Efekty świetlne nad maską (subtelny klimat pochodni i rozproszenia backscatter w mgle)
+  if (light.torch.active && light.torch.range > 1) {
+    const glowR = light.torch.range * 0.92;
+    const glowAlpha = clamp(TORCH_WARM_GLOW_ALPHA * (0.94 + (light.torch.pulse - 1) * 1.1), 0.09, 0.16);
+    ctx.save();
+    if (typeof ctx.createRadialGradient === 'function') {
+      const torchGlow = ctx.createRadialGradient(fx, fy, 2, fx, fy, glowR);
+      torchGlow.addColorStop(0.0, `rgba(255, 190, 105, ${glowAlpha.toFixed(3)})`);
+      torchGlow.addColorStop(0.48, `rgba(255, 178, 92, ${(glowAlpha * 0.48).toFixed(3)})`);
+      torchGlow.addColorStop(1.0, 'rgba(255, 170, 82, 0.000)');
+      ctx.fillStyle = torchGlow;
+      ctx.fillRect(
+        Math.floor(fx - glowR),
+        Math.floor(fy - glowR),
+        Math.ceil(glowR * 2),
+        Math.ceil(glowR * 2)
+      );
+    } else {
+      ctx.fillStyle = `rgba(255, 190, 105, ${(glowAlpha * 0.5).toFixed(3)})`;
+      ctx.fillRect(
+        Math.floor(fx - glowR * 0.5),
+        Math.floor(fy - glowR * 0.5),
+        Math.ceil(glowR),
+        Math.ceil(glowR)
+      );
+    }
+    ctx.restore();
+  }
+
+  if (!isInterior && light.flashlight.active && light.flashlight.backscatterAlpha > 0.002) {
+    const bsAlpha = light.flashlight.backscatterAlpha;
+    const bsRange = Math.max(light.flashlight.nearRadius, light.flashlight.range * 0.92);
+    const halfAngle = light.flashlight.coneAngleRad * 0.54;
+    ctx.save();
+    if (typeof ctx.createRadialGradient === 'function') {
+      const bsGrad = ctx.createRadialGradient(fx, fy, 4, fx, fy, bsRange);
+      bsGrad.addColorStop(0.0, `rgba(216, 224, 228, ${(bsAlpha * 0.95).toFixed(3)})`);
+      bsGrad.addColorStop(0.45, `rgba(212, 220, 224, ${(bsAlpha * 0.62).toFixed(3)})`);
+      bsGrad.addColorStop(0.82, `rgba(206, 214, 218, ${(bsAlpha * 0.22).toFixed(3)})`);
+      bsGrad.addColorStop(1.0, 'rgba(206, 214, 218, 0.000)');
+      ctx.fillStyle = bsGrad;
+    } else {
+      ctx.fillStyle = `rgba(214, 222, 226, ${(bsAlpha * 0.6).toFixed(3)})`;
+    }
+    if (typeof ctx.beginPath === 'function' && typeof ctx.arc === 'function') {
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.arc(fx, fy, bsRange, light.flashlight.aimAngle - halfAngle, light.flashlight.aimAngle + halfAngle);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillRect(
+        Math.floor(fx - bsRange * 0.5),
+        Math.floor(fy - bsRange * 0.5),
+        Math.ceil(bsRange),
+        Math.ceil(bsRange)
+      );
     }
     ctx.restore();
   }

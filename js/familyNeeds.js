@@ -122,7 +122,66 @@ function createMemberState(role) {
   };
 }
 
-/** Tworzy początkowy stan przetrwania 3-osobowej rodziny oraz wbudowanej siekiery Ojca. */
+export const MEMBER_CARRY_KG = Object.freeze({
+  father: 32,
+  mother: 18,
+  child: 7
+});
+
+export const LOAD_TIERS = Object.freeze({
+  comfort: Object.freeze({ max: 0.70, speed: 1.00, fatigue: 1.00 }),
+  heavy: Object.freeze({ max: 1.00, speed: 0.82, fatigue: 1.35 }),
+  overloaded: Object.freeze({ max: Infinity, speed: 0.58, fatigue: 1.90 })
+});
+
+export const LIGHT_CONFIG = Object.freeze({
+  flashlight: Object.freeze({
+    startCharge: 65,
+    maxCharge: 100,
+    drainPerHour: 12.5,
+    chargePerPart: 30,
+    flickerBelow: 15
+  }),
+  torch: Object.freeze({
+    woodCost: 1,
+    burnHours: 1.5,
+    warmthPerHour: 0.35,
+    rainOutAfterSec: 8
+  })
+});
+
+function ensureLightState(survivalState) {
+  if (!survivalState || typeof survivalState !== 'object') return;
+  if (!survivalState.flashlight || typeof survivalState.flashlight !== 'object') {
+    survivalState.flashlight = {
+      active: false,
+      charge: LIGHT_CONFIG.flashlight.startCharge
+    };
+  } else {
+    survivalState.flashlight.active = Boolean(survivalState.flashlight.active);
+    survivalState.flashlight.charge = Number.isFinite(survivalState.flashlight.charge)
+      ? clamp(survivalState.flashlight.charge, 0, LIGHT_CONFIG.flashlight.maxCharge)
+      : LIGHT_CONFIG.flashlight.startCharge;
+  }
+
+  if (!survivalState.torch || typeof survivalState.torch !== 'object') {
+    survivalState.torch = {
+      active: false,
+      burnHoursLeft: 0,
+      wetTimer: 0
+    };
+  } else {
+    survivalState.torch.active = Boolean(survivalState.torch.active);
+    survivalState.torch.burnHoursLeft = Number.isFinite(survivalState.torch.burnHoursLeft)
+      ? Math.max(0, survivalState.torch.burnHoursLeft)
+      : 0;
+    survivalState.torch.wetTimer = Number.isFinite(survivalState.torch.wetTimer)
+      ? Math.max(0, survivalState.torch.wetTimer)
+      : 0;
+  }
+}
+
+/** Tworzy początkowy stan przetrwania 3-osobowej rodziny, wbudowanej siekiery Ojca oraz światła. */
 export function createSurvivalState() {
   return {
     members: {
@@ -134,10 +193,146 @@ export function createSurvivalState() {
       state: AXE_STATE.SHARP,
       usesLeft: AXE_MAX_USES_SHARP
     },
+    flashlight: {
+      active: false,
+      charge: LIGHT_CONFIG.flashlight.startCharge
+    },
+    torch: {
+      active: false,
+      burnHoursLeft: 0,
+      wetTimer: 0
+    },
     cookedToday: false,
     dayNumber: 1,
     signalCooldownHours: 0,
     lastSignalKey: null
+  };
+}
+
+/** Zwraca jakościowy opis stanu naładowania latarki Ojca (bez procentów). */
+export function getFlashlightQualitativeLabel(survivalState) {
+  if (!survivalState || typeof survivalState !== 'object') return 'rozładowana';
+  const charge =
+    survivalState.flashlight && Number.isFinite(survivalState.flashlight.charge)
+      ? survivalState.flashlight.charge
+      : LIGHT_CONFIG.flashlight.startCharge;
+
+  if (charge >= 45) return 'sprawna';
+  if (charge >= 15) return 'słaba';
+  if (charge > 0) return 'miga';
+  return 'rozładowana';
+}
+
+/** Włącza lub wyłącza wbudowaną latarkę Ojca ([F]). */
+export function toggleFlashlight(survivalState) {
+  if (!survivalState || typeof survivalState !== 'object') {
+    return { ok: false, active: false, charge: 0, message: 'Brak danych latarki.' };
+  }
+  ensureLightState(survivalState);
+  const fl = survivalState.flashlight;
+
+  if (fl.active) {
+    fl.active = false;
+    return {
+      ok: true,
+      active: false,
+      charge: fl.charge,
+      message: 'Ojciec wyłączył latarkę.'
+    };
+  }
+
+  if (fl.charge <= 0) {
+    return {
+      ok: false,
+      active: false,
+      charge: 0,
+      message: 'Latarka rozładowana — doładuj w Postoju (1 Część).'
+    };
+  }
+
+  fl.active = true;
+  return {
+    ok: true,
+    active: true,
+    charge: fl.charge,
+    message: 'Ojciec włączył latarkę.'
+  };
+}
+
+/** Doładowuje latarkę Ojca kosztem 1 Części (+30 do charge, max 100). */
+export function rechargeFlashlight(survivalState, inventory) {
+  if (!survivalState || typeof survivalState !== 'object' || !inventory) {
+    return { ok: false, message: 'Nie można doładować latarki.' };
+  }
+  ensureLightState(survivalState);
+  const fl = survivalState.flashlight;
+
+  if (fl.charge >= LIGHT_CONFIG.flashlight.maxCharge) {
+    return { ok: false, charge: fl.charge, message: 'Latarka jest już w pełni naładowana.' };
+  }
+
+  if (!spendResource(inventory, 'parts', 1)) {
+    return { ok: false, charge: fl.charge, message: 'Potrzeba 1 Części do doładowania latarki.' };
+  }
+
+  fl.charge = clamp(
+    fl.charge + LIGHT_CONFIG.flashlight.chargePerPart,
+    0,
+    LIGHT_CONFIG.flashlight.maxCharge
+  );
+
+  return {
+    ok: true,
+    charge: fl.charge,
+    label: getFlashlightQualitativeLabel(survivalState),
+    message: 'Ojciec doładował latarkę (-1 Część).'
+  };
+}
+
+/** Rozpala pochodnię awaryjną kosztem 1 Opału (pali się 1,5 h; nie odpala w ulewie na zewnątrz). */
+export function igniteTorch(survivalState, inventory, isDownpour = false, isInterior = false) {
+  if (!survivalState || typeof survivalState !== 'object' || !inventory) {
+    return { ok: false, active: false, message: 'Nie można rozpalić pochodni.' };
+  }
+  ensureLightState(survivalState);
+  const torch = survivalState.torch;
+
+  if (torch.active) {
+    return {
+      ok: false,
+      active: true,
+      burnHoursLeft: torch.burnHoursLeft,
+      message: 'Pochodnia już płonie.'
+    };
+  }
+
+  if (!isInterior && isDownpour) {
+    return {
+      ok: false,
+      active: false,
+      burnHoursLeft: 0,
+      message: 'W tej ulewie nie rozpalisz pochodni na zewnątrz.'
+    };
+  }
+
+  if (!spendResource(inventory, 'wood', LIGHT_CONFIG.torch.woodCost)) {
+    return {
+      ok: false,
+      active: false,
+      burnHoursLeft: 0,
+      message: 'Brak opału do rozpalenia pochodni (wymagany 1 Opał).'
+    };
+  }
+
+  torch.active = true;
+  torch.burnHoursLeft = LIGHT_CONFIG.torch.burnHours;
+  torch.wetTimer = 0;
+
+  return {
+    ok: true,
+    active: true,
+    burnHoursLeft: torch.burnHoursLeft,
+    message: 'Ojciec rozpalił pochodnię (-1 Opał).'
   };
 }
 
@@ -273,6 +468,8 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     return null;
   }
 
+  ensureLightState(survivalState);
+
   const safeEnv = {
     isInterior: Boolean(env && env.isInterior),
     coldMultiplier: Number.isFinite(env && env.coldMultiplier) ? env.coldMultiplier : 1.0,
@@ -282,8 +479,63 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     hasFire: Boolean(env && env.hasFire)
   };
 
+  let carryFatigueMult = 1.0;
+  if (Number.isFinite(env && env.fatigueMultiplier) && env.fatigueMultiplier > 0) {
+    carryFatigueMult = env.fatigueMultiplier;
+  } else if (env && env.inventory) {
+    carryFatigueMult = getCarryStatus(survivalState, env.inventory).fatigueMultiplier;
+  }
+
   if (survivalState.signalCooldownHours > 0) {
     survivalState.signalCooldownHours = Math.max(0, survivalState.signalCooldownHours - dtHours);
+  }
+
+  let lightSignal = null;
+
+  // Latarka Ojca: zużycie 12.5/h podczas świecenia
+  const fl = survivalState.flashlight;
+  if (fl.active) {
+    fl.charge = Math.max(0, fl.charge - LIGHT_CONFIG.flashlight.drainPerHour * dtHours);
+    if (fl.charge <= 0) {
+      fl.charge = 0;
+      fl.active = false;
+      lightSignal = {
+        speakerRole: 'father',
+        text: 'Latarka padła. Potrzebuję Części, żeby ją podładować.'
+      };
+    }
+  }
+
+  // Pochodnia awaryjna: czas palenia, ciepło dla rodziny i gaszenie w ulewie (8 s)
+  const torch = survivalState.torch;
+  const torchWarmthBonus = torch.active ? LIGHT_CONFIG.torch.warmthPerHour * dtHours : 0;
+  if (torch.active) {
+    torch.burnHoursLeft = Math.max(0, torch.burnHoursLeft - dtHours);
+
+    if (!safeEnv.isInterior && safeEnv.isDownpour) {
+      const dtSec =
+        Number.isFinite(env && env.dtSec) && env.dtSec >= 0 ? env.dtSec : dtHours * 60;
+      torch.wetTimer = (torch.wetTimer || 0) + dtSec;
+      if (torch.wetTimer >= LIGHT_CONFIG.torch.rainOutAfterSec) {
+        torch.active = false;
+        torch.burnHoursLeft = 0;
+        torch.wetTimer = 0;
+        if (!lightSignal) {
+          lightSignal = {
+            speakerRole: 'father',
+            text: 'Ulewa zgasiła pochodnię.'
+          };
+        }
+      }
+    } else {
+      torch.wetTimer = 0;
+    }
+
+    if (torch.active && torch.burnHoursLeft <= 0) {
+      torch.active = false;
+      torch.burnHoursLeft = 0;
+      torch.wetTimer = 0;
+    }
   }
 
   const childMember = survivalState.members.child;
@@ -330,12 +582,20 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       );
     }
 
-    // Zmęczenie
+    if (torchWarmthBonus > 0) {
+      member.warmth = clamp(member.warmth + torchWarmthBonus, 0, 100);
+    }
+
+    // Zmęczenie (uwzględnia próg obciążenia plecaka)
     if (safeEnv.sleeping) {
       const totalRestMult = fatigueRecMult * restEffMult;
       member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult, 0, 100);
     } else {
-      member.fatigue = clamp(member.fatigue + rates.fatigue * dtHours, 0, 100);
+      member.fatigue = clamp(
+        member.fatigue + rates.fatigue * dtHours * carryFatigueMult,
+        0,
+        100
+      );
     }
 
     // Morale
@@ -379,7 +639,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     }
   }
 
-  return pickDiscreetSignal(survivalState, safeEnv);
+  return lightSignal || pickDiscreetSignal(survivalState, safeEnv);
 }
 
 /** Zwraca krótkie, jakościowe polskie tagi stanu członka rodziny (BEZ liczb i pasków). */
@@ -466,21 +726,29 @@ export function getMemberQualitativeStatus(survivalState, role) {
 }
 
 export const RESOURCE_WEIGHTS = Object.freeze({
-  food: 1.0,
-  water: 1.2,
-  wood: 2.0,
-  meds: 0.5,
-  fuel: 2.5,
-  parts: 1.5
+  food: 0.40,
+  water: 0.75,
+  wood: 1.20,
+  meds: 0.10,
+  fuel: 1.50,
+  parts: 0.50
 });
 
-const BASE_CARRY_CAPACITY = 26;
+/** Oblicza aktualną nośność jednego członka rodziny wg VISIBILITY_CARRY_SPEC.md. */
+function memberCapacity(member, baseKg) {
+  if (!member || typeof member !== 'object') return baseKg;
+  const health = clamp((Number.isFinite(member.health) ? member.health : 100) / 100, 0, 1);
+  const fatigue = clamp((Number.isFinite(member.fatigue) ? member.fatigue : 0) / 100, 0, 1);
+  const condition = clamp(0.55 + health * 0.30 + (1 - fatigue) * 0.15, 0.45, 1.0);
+  return baseKg * condition;
+}
 
 /**
- * Oblicza miękki udźwig rodziny (bez twardego limitu — przeciążenie spowalnia marsz).
+ * Oblicza miękki udźwig 3-osobowej rodziny (baza 57 kg: Ojciec 32, Matka 18, Dziecko 7)
+ * oraz 3 progi obciążenia: comfort (<=0.70), heavy (0.70..1.00), overloaded (>1.00).
  * @param {object} survivalState
  * @param {object} inventory
- * @returns {{ weight: number, capacity: number, overencumbered: boolean, speedMultiplier: number }}
+ * @returns {{ weight: number, capacity: number, ratio: number, tier: 'comfort'|'heavy'|'overloaded', overencumbered: boolean, speedMultiplier: number, fatigueMultiplier: number }}
  */
 export function getCarryStatus(survivalState, inventory) {
   let rawWeight = 0;
@@ -494,41 +762,31 @@ export function getCarryStatus(survivalState, inventory) {
   }
   const weight = Math.round(rawWeight * 10) / 10;
 
-  let capacity = BASE_CARRY_CAPACITY;
-  const father = survivalState?.members?.father;
-  const mother = survivalState?.members?.mother;
-
-  if (
-    father &&
-    (father.food < 50 ||
-      father.fatigue >= 75 ||
-      father.health < 60 ||
-      father.illness?.stage === 'acute')
-  ) {
-    capacity -= 5;
+  const members = survivalState?.members || {};
+  let rawCapacity = 0;
+  const carryEntries = Object.entries(MEMBER_CARRY_KG);
+  for (let i = 0; i < carryEntries.length; i++) {
+    const [role, baseKg] = carryEntries[i];
+    rawCapacity += memberCapacity(members[role], baseKg);
   }
+  const capacity = Math.round(Math.max(1, rawCapacity) * 10) / 10;
 
-  if (
-    mother &&
-    (mother.health < 75 ||
-      mother.fatigue >= 75 ||
-      mother.food < 40 ||
-      mother.illness?.stage === 'acute')
-  ) {
-    capacity -= 3;
-  }
+  const ratio = rawWeight / Math.max(rawCapacity, 1);
+  const tier =
+    ratio <= LOAD_TIERS.comfort.max
+      ? 'comfort'
+      : (ratio <= LOAD_TIERS.heavy.max ? 'heavy' : 'overloaded');
 
-  capacity = Math.max(12, capacity);
-  const overencumbered = weight > capacity;
-  const speedMultiplier = overencumbered
-    ? (weight > capacity * 1.4 ? 0.62 : 0.76)
-    : 1.0;
+  const tierCfg = LOAD_TIERS[tier];
 
   return {
     weight,
     capacity,
-    overencumbered,
-    speedMultiplier
+    ratio,
+    tier,
+    overencumbered: tier === 'overloaded',
+    speedMultiplier: tierCfg.speed,
+    fatigueMultiplier: tierCfg.fatigue
   };
 }
 
@@ -591,8 +849,10 @@ export function getGroupActiveStatuses(
 ) {
   const statuses = [];
   const carry = getCarryStatus(survivalState, inventory);
-  if (carry.overencumbered) {
+  if (carry.tier === 'overloaded') {
     statuses.push('Przeciążeni');
+  } else if (carry.tier === 'heavy') {
+    statuses.push('Ciężki plecak');
   }
 
   const members = survivalState?.members;

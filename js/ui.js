@@ -17,7 +17,8 @@ import {
   getMemberQualitativeStatus,
   getCarryStatus,
   getNeedingMembers,
-  canAffordRecipe
+  canAffordRecipe,
+  getFlashlightQualitativeLabel
 } from './familyNeeds.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
@@ -98,10 +99,18 @@ export function renderResourceHudHTML(inventory, carryStatus = null) {
       `<span class="res-hud-item" title="${label}: ${count}">${svg}<span class="res-hud-val">${count}</span></span>`
     );
   }
-  if (carryStatus && carryStatus.overencumbered) {
-    chunks.push(
-      '<span class="res-hud-carry is-over" title="Rodzina jest przeciążona — wolniejszy marsz">Przeciążeni</span>'
-    );
+  if (carryStatus) {
+    const tier =
+      carryStatus.tier || (carryStatus.overencumbered ? 'overloaded' : 'comfort');
+    if (tier === 'overloaded') {
+      chunks.push(
+        '<span class="res-hud-carry is-over" title="Rodzina jest przeciążona — wolniejszy marsz i szybsze zmęczenie">Przeciążeni</span>'
+      );
+    } else if (tier === 'heavy') {
+      chunks.push(
+        '<span class="res-hud-carry is-heavy" title="Ciężki plecak — lekko wolniejszy marsz">Ciężki plecak</span>'
+      );
+    }
   }
   return chunks.join('');
 }
@@ -281,6 +290,14 @@ const PANEL_CSS = `
   margin-left: 4px;
 }
 
+.res-hud-carry.is-heavy {
+  font-family: monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #c4b284;
+  margin-left: 4px;
+}
+
 #${BACKDROP_ID} .cp-res-strip {
   display: flex;
   align-items: center;
@@ -303,6 +320,11 @@ const PANEL_CSS = `
   font-size: 10px;
   color: #a99d84;
   white-space: nowrap;
+}
+
+#${BACKDROP_ID} .cp-carry-badge.is-heavy {
+  color: #d4be8e;
+  font-weight: 700;
 }
 
 #${BACKDROP_ID} .cp-carry-badge.is-over {
@@ -531,6 +553,26 @@ const PANEL_CSS = `
   color: #e8dec4;
 }
 
+#${BACKDROP_ID} .cp-carry-comfort {
+  font-size: 11px;
+  font-weight: 700;
+  color: #a99d84;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(196, 178, 132, 0.28);
+  background: rgba(196, 178, 132, 0.08);
+}
+
+#${BACKDROP_ID} .cp-carry-heavy {
+  font-size: 11px;
+  font-weight: 700;
+  color: #d9c28c;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(217, 194, 140, 0.45);
+  background: rgba(217, 194, 140, 0.12);
+}
+
 #${BACKDROP_ID} .cp-carry-over {
   font-size: 11px;
   font-weight: 700;
@@ -539,6 +581,23 @@ const PANEL_CSS = `
   border-radius: 2px;
   border: 1px solid rgba(201, 156, 87, 0.55);
   background: rgba(201, 156, 87, 0.14);
+}
+
+#${BACKDROP_ID} .cp-light-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+#${BACKDROP_ID} .cp-torch-lit {
+  font-size: 11px;
+  font-weight: 700;
+  color: #d9a85b;
+  padding: 7px 9px;
+  border-radius: 3px;
+  border: 1px solid rgba(217, 168, 91, 0.48);
+  background: rgba(217, 168, 91, 0.12);
+  text-align: center;
 }
 
 #${BACKDROP_ID} .cp-res-name-wrap {
@@ -1145,20 +1204,73 @@ export function createCampPanelUI(callbacks = {}) {
       }
       bodyEl.appendChild(subtleRow);
     }
+    // 4. Światło (Ojciec) — latarka i pochodnia awaryjna
+    bodyEl.appendChild(el('div', 'cp-section-title', 'Światło (Ojciec)'));
+    const lightCard = el('div', 'cp-card');
+
+    const flActive = Boolean(survivalState?.flashlight?.active);
+    const flCharge = Number.isFinite(survivalState?.flashlight?.charge)
+      ? survivalState.flashlight.charge
+      : 65;
+    const flLabel = getFlashlightQualitativeLabel(survivalState);
+    const flWarn = flLabel === 'miga' || flLabel === 'rozładowana';
+
+    const flRow = el('div', 'cp-row');
+    flRow.appendChild(el('div', 'cp-member-name', 'Latarka'));
+    flRow.appendChild(el('span', flWarn ? 'cp-tag is-warn' : 'cp-tag', flLabel));
+    lightCard.appendChild(flRow);
+
+    const flActions = el('div', 'cp-light-actions');
+    const toggleFlBtn = el(
+      'button',
+      'cp-btn',
+      flActive ? 'Wyłącz latarkę [F]' : 'Włącz latarkę [F]'
+    );
+    toggleFlBtn.type = 'button';
+    toggleFlBtn.setAttribute('data-ui-hit', 'true');
+    toggleFlBtn.addEventListener('click', () => invokeAction(cb.onToggleFlashlight));
+    flActions.appendChild(toggleFlBtn);
+
+    const rechargeFlBtn = el('button', 'cp-btn', 'Doładuj (-1 Część)');
+    rechargeFlBtn.type = 'button';
+    rechargeFlBtn.setAttribute('data-ui-hit', 'true');
+    rechargeFlBtn.disabled = (inv.parts ?? 0) < 1 || flCharge >= 100;
+    rechargeFlBtn.addEventListener('click', () => invokeAction(cb.onRechargeFlashlight));
+    flActions.appendChild(rechargeFlBtn);
+    lightCard.appendChild(flActions);
+
+    const torchActive = Boolean(survivalState?.torch?.active);
+    if (torchActive) {
+      lightCard.appendChild(el('div', 'cp-torch-lit', 'Pochodnia płonie'));
+    } else {
+      const igniteTorchBtn = el('button', 'cp-btn', 'Rozpal pochodnię (-1 Opał)');
+      igniteTorchBtn.type = 'button';
+      igniteTorchBtn.setAttribute('data-ui-hit', 'true');
+      igniteTorchBtn.disabled = (inv.wood ?? 0) < 1;
+      igniteTorchBtn.addEventListener('click', () => invokeAction(cb.onIgniteTorch));
+      lightCard.appendChild(igniteTorchBtn);
+    }
+
+    bodyEl.appendChild(lightCard);
   }
 
   function renderResourcesTab(snapshot) {
     const inv = snapshot.inventory || {};
     const carry = snapshot.carryStatus || getCarryStatus(snapshot.survivalState, inv);
     const weight = Number.isFinite(carry?.weight) ? carry.weight : 0;
-    const capacity = Number.isFinite(carry?.capacity) ? carry.capacity : 26;
+    const capacity = Number.isFinite(carry?.capacity) ? carry.capacity : 57;
+    const tier = carry?.tier || (carry?.overencumbered ? 'overloaded' : 'comfort');
 
     const carryBox = el('div', 'cp-carry-summary');
     carryBox.appendChild(
       el('div', 'cp-carry-text', `Obciążenie: ${weight.toFixed(1)} / ${capacity} kg`)
     );
-    if (carry && carry.overencumbered) {
-      carryBox.appendChild(el('span', 'cp-carry-over', 'Przeciążeni — wolniejszy marsz'));
+    if (tier === 'overloaded') {
+      carryBox.appendChild(el('span', 'cp-carry-over', 'Przeciążeni'));
+    } else if (tier === 'heavy') {
+      carryBox.appendChild(el('span', 'cp-carry-heavy', 'Ciężki plecak'));
+    } else {
+      carryBox.appendChild(el('span', 'cp-carry-comfort', 'Komfort'));
     }
     bodyEl.appendChild(carryBox);
 
@@ -1195,7 +1307,7 @@ export function createCampPanelUI(callbacks = {}) {
 
       const footer = el('div', 'cp-res-footer');
       footer.appendChild(
-        el('span', 'cp-muted', `Waga jedn.: ${unitWeight.toFixed(1)} kg/szt.`)
+        el('span', 'cp-muted', `Waga jedn.: ${unitWeight.toFixed(2)} kg/szt.`)
       );
 
       const dropBtn = el('button', 'cp-drop-btn', 'Wyrzuć -1');
@@ -1237,9 +1349,14 @@ export function createCampPanelUI(callbacks = {}) {
 
     const inv = snapshot.inventory || {};
     const carry = snapshot.carryStatus || getCarryStatus(snapshot.survivalState, inv);
+    const carryTier = carry?.tier || (carry?.overencumbered ? 'overloaded' : 'comfort');
     resStripItemsEl.innerHTML = renderResourceHudHTML(inv, null);
-    resStripCarryEl.textContent = carry.overencumbered ? 'Przeciążeni' : 'Udźwig: OK';
-    resStripCarryEl.classList.toggle('is-over', Boolean(carry.overencumbered));
+    resStripCarryEl.textContent =
+      carryTier === 'overloaded'
+        ? 'Przeciążeni'
+        : (carryTier === 'heavy' ? 'Ciężki plecak' : 'Komfort');
+    resStripCarryEl.classList.toggle('is-over', carryTier === 'overloaded');
+    resStripCarryEl.classList.toggle('is-heavy', carryTier === 'heavy');
 
     const placeLabel = snapshot.isInterior ? 'W schronieniu' : 'Na zewnątrz';
     const weatherText = snapshot.weatherLabel ? ` · ${snapshot.weatherLabel}` : '';

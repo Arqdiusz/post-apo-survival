@@ -82,7 +82,7 @@
     import { createFloatingTextState, spawnFloatingText, updateFloatingTexts, renderFloatingTexts, getResourceFloatColor } from './js/floatingText.js';
     import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getFormattedGameClock, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues } from './js/weather.js';
     import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './js/wildlife.js';
-    import { createSurvivalState, tickSurvivalNeeds, getFamilyAlertLevel, getCarryStatus, getGroupActiveStatuses, getFamilyMoveSpeedMultiplier, quickFeedFamily, quickDrinkFamily, useMedsOnFamily, cookMealByMother, repairFatherAxe, chopWoodByFather, restInShelter } from './js/familyNeeds.js';
+    import { createSurvivalState, tickSurvivalNeeds, getFamilyAlertLevel, getCarryStatus, getGroupActiveStatuses, getFamilyMoveSpeedMultiplier, quickFeedFamily, quickDrinkFamily, useMedsOnFamily, cookMealByMother, repairFatherAxe, chopWoodByFather, restInShelter, toggleFlashlight, rechargeFlashlight, igniteTorch, LIGHT_CONFIG } from './js/familyNeeds.js';
     import { createCampPanelUI, renderResourceHudHTML } from './js/ui.js';
     import { saveGame, loadGame, clearSave } from './js/save.js';
     import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './js/input.js';
@@ -91,7 +91,7 @@
       'use strict';
       const W = WORLD_CONFIG.viewW;
       const H = WORLD_CONFIG.viewH;
-      const GAME_VERSION = 'v0.5.0';
+      const GAME_VERSION = 'v0.5.1';
       const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
       const VERSION_COLOR = '#7d756b';
       const VERSION_FONT = '10px monospace';
@@ -268,6 +268,19 @@
       const toastState = { text: '', timer: 0 };
       let lastCamX = 0;
       let lastCamY = 0;
+      let lastAimAngle = Math.PI / 2;
+      function getCurrentLightInfo() {
+        const fl = survivalState && survivalState.flashlight ? survivalState.flashlight : null;
+        const torch = survivalState && survivalState.torch ? survivalState.torch : null;
+        const maxBurn = LIGHT_CONFIG && LIGHT_CONFIG.torch ? LIGHT_CONFIG.torch.burnHours : 1.5;
+        return {
+          flashlightOn: Boolean(fl && fl.active && fl.charge > 0),
+          flashlightCharge: fl && Number.isFinite(fl.charge) ? fl.charge : 0,
+          aimAngle: lastAimAngle,
+          torchOn: Boolean(torch && torch.active),
+          torchBurnRatio: torch && Number.isFinite(torch.burnHoursLeft) ? Math.max(0, Math.min(1, torch.burnHoursLeft / maxBurn)) : 0
+        };
+      }
       let currentInteriorAngle = INTERIOR_TARGET_ANGLE;
       let currentInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
       let gameElapsedSec = 0;
@@ -660,6 +673,23 @@
           }
           return;
         }
+        if (k === 'f') {
+          if (!isMenuOpen && !exteriorSearchState.activeEvent && entryState.transition === 'idle') {
+            e.preventDefault();
+            const res = toggleFlashlight(survivalState);
+            if (res && res.message) {
+              showSearchToast(res.message);
+            }
+            if (campPanelUI && campPanelUI.isOpen()) {
+              if (res && res.message) campPanelUI.setFeedback(res.message);
+              refreshCampPanel();
+            }
+            syncClockAndStatusHud();
+            persistGameState();
+            autosaveTimer = 0;
+          }
+          return;
+        }
         if (k === 'escape') {
           if (isMenuOpen) {
             e.preventDefault();
@@ -831,6 +861,19 @@
         onRepairAxe() {
           const res = repairFatherAxe(survivalState, inventory);
           return applyCampActionFeedback(res, res.ok ? 'father' : null, 'craft');
+        },
+        onToggleFlashlight() {
+          const res = toggleFlashlight(survivalState);
+          return applyCampActionFeedback(res, null, 'light');
+        },
+        onRechargeFlashlight() {
+          const res = rechargeFlashlight(survivalState, inventory);
+          return applyCampActionFeedback(res, res.ok ? 'father' : null, 'craft');
+        },
+        onIgniteTorch() {
+          const severity = getWeatherSeverityInfo(weatherState);
+          const res = igniteTorch(survivalState, inventory, severity.isDownpour, locationState.mode === 'interior');
+          return applyCampActionFeedback(res, res.ok ? 'father' : null, 'light');
         },
         onRest(mode) {
           if (locationState.mode !== 'interior') {
@@ -1360,7 +1403,9 @@
           {
             isInterior: locationState.mode === 'interior',
             coldMultiplier: severity.coldMultiplier,
-            isDownpour: severity.isDownpour
+            isDownpour: severity.isDownpour,
+            dtSec: dt,
+            inventory
           },
           survivalRng
         );
@@ -1452,6 +1497,9 @@
           }
         }
         const isInterior = locationState.mode === 'interior';
+        if (Math.hypot(mx, my) > 0.05) {
+          lastAimAngle = Math.atan2(my, mx);
+        }
         const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
         mx *= moveSpeedMult;
         my *= moveSpeedMult;
@@ -1614,7 +1662,7 @@
           bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
         }
         const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
-        renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos);
+        renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, getCurrentLightInfo());
         const isInterior = locationState.mode === 'interior';
         const severity = getWeatherSeverityInfo(weatherState);
         if (!isInterior && severity.isLowVisibility) {

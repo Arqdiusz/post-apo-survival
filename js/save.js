@@ -57,6 +57,21 @@ function sanitizeSurvivalState(raw) {
         ? Math.max(0, Math.floor(raw.axe.usesLeft))
         : defaults.axe.usesLeft
     },
+    flashlight: {
+      active: Boolean(raw.flashlight?.active),
+      charge: Number.isFinite(raw.flashlight?.charge)
+        ? clamp(raw.flashlight.charge, 0, 100)
+        : defaults.flashlight.charge
+    },
+    torch: {
+      active: Boolean(raw.torch?.active),
+      burnHoursLeft: Number.isFinite(raw.torch?.burnHoursLeft)
+        ? Math.max(0, raw.torch.burnHoursLeft)
+        : defaults.torch.burnHoursLeft,
+      wetTimer: Number.isFinite(raw.torch?.wetTimer)
+        ? Math.max(0, raw.torch.wetTimer)
+        : 0
+    },
     cookedToday: Boolean(raw.cookedToday),
     dayNumber: Number.isFinite(raw.dayNumber) ? Math.max(1, Math.floor(raw.dayNumber)) : defaults.dayNumber,
     signalCooldownHours: Number.isFinite(raw.signalCooldownHours)
