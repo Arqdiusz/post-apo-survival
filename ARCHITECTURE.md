@@ -115,8 +115,8 @@ Aby nie przepalać limitów tokenów i unikać regresji:
 | Etap | Zakres | Status |
 |---|---|---|
 | **Etap 1** | Sprzątnięcie starych subagentów, utworzenie `ARCHITECTURE.md` i aktualizacja `AGENTS.md` | **Ukończony** |
-| **Etap 2** | Automatyczny skrypt testowy `tests/smoke.mjs` (świat, A*, wnętrza BFS, udźwig, światło, zapis) | Następny |
-| **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | Oczekuje |
+| **Etap 2** | Automatyczny skrypt testowy `tests/smoke.mjs` (świat, A*, wnętrza BFS, udźwig, światło, zapis) | **Ukończony** |
+| **Etap 3** | Rozbicie `index.html` (cz. 1): wydzielenie `js/hud.js` i `js/interactions.js` + test | Następny |
 | **Etap 4** | Rozbicie `index.html` (cz. 2): wydzielenie `js/game.js` (~150 linii w `index.html`) + podgląd Desktop/Mobile | Oczekuje |
 
 Po zakończeniu Etapu 4 na czystym fundamencie wchodzą: **klikanie podświetlonych obiektów**, **Panel Testowy (Dev)**, a następnie Milestone 5 (`v0.6.0`: spotkania turowe + „Zły sen”).

@@ -1,0 +1,370 @@
+#!/usr/bin/env node
+// tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
+// Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, czas < 2 s).
+
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  makeCircle,
+  makeObb,
+  resolveCollision,
+  snapTargetToWalkable,
+  findPath
+} from '../js/engine.js';
+
+import {
+  WORLD_CONFIG,
+  buildChunkData,
+  fillTerrainPixels,
+  getGlobalMainRoadX,
+  getRanchDirtRoadY
+} from '../js/world.js';
+
+import {
+  INTERIOR_VARIANT_COUNT,
+  createLocationState,
+  enterInterior,
+  exitInterior,
+  getActiveFloor,
+  validateInteriorReachability,
+  searchInteriorFurniture
+} from '../js/interiors.js';
+
+import {
+  RESOURCE_TYPES,
+  createInventory,
+  addResource,
+  spendResource
+} from '../js/inventory.js';
+
+import {
+  createSurvivalState,
+  getCarryStatus,
+  toggleFlashlight,
+  rechargeFlashlight,
+  igniteTorch,
+  tickSurvivalNeeds
+} from '../js/familyNeeds.js';
+
+import {
+  createWeatherState,
+  advanceWeather,
+  getWeatherSeverityInfo,
+  computeVisibilityLightParams
+} from '../js/weather.js';
+
+import {
+  serializeGameState,
+  validateSaveData
+} from '../js/save.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+let passed = 0;
+let failed = 0;
+
+function runTest(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`  [OK] ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`  [FAIL] ${name}`);
+    console.error(`         ${err && err.stack ? err.stack : err}`);
+  }
+}
+
+console.log('Post-Apo Road Trip — Smoke Test Suite\n');
+
+// 1. Składnia modułów ES6 + brak Math.random() w modułach symulacji
+runTest('Składnia wszystkich plików js/*.js oraz modułu w index.html', () => {
+  const jsDir = path.join(ROOT_DIR, 'js');
+  const jsFiles = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js')).sort();
+  assert.ok(jsFiles.length >= 16, `Oczekiwano min. 16 plików w js/, znaleziono ${jsFiles.length}`);
+  for (const file of jsFiles) {
+    execFileSync(process.execPath, ['--check', path.join(jsDir, file)], { stdio: 'pipe' });
+  }
+
+  const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const inlineModuleMatch = indexHtml.match(/<script\s+type="module">([\s\S]*?)<\/script>/);
+  if (inlineModuleMatch && inlineModuleMatch[1].trim().length > 0) {
+    const tmpFile = path.join(os.tmpdir(), `post_apo_index_check_${process.pid}.mjs`);
+    try {
+      fs.writeFileSync(tmpFile, inlineModuleMatch[1], 'utf8');
+      execFileSync(process.execPath, ['--check', tmpFile], { stdio: 'pipe' });
+    } finally {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    }
+  }
+});
+
+runTest('Brak Math.random() w deterministycznych modułach symulacji', () => {
+  const deterministicFiles = [
+    'world.js',
+    'weather.js',
+    'interiors.js',
+    'inventory.js',
+    'familyNeeds.js',
+    'wildlife.js',
+    'trees.js',
+    'buildings.js',
+    'ranchProps.js'
+  ];
+  for (const file of deterministicFiles) {
+    const raw = fs.readFileSync(path.join(ROOT_DIR, 'js', file), 'utf8');
+    const codeOnly = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    assert.equal(
+      /\bMath\.random\s*\(/.test(codeOnly),
+      false,
+      `Znaleziono niedozwolone Math.random() w js/${file}`
+    );
+  }
+});
+
+// 2. Silnik: kolizje, snapTargetToWalkable i pathfinding A*
+runTest('Engine: kolizje OBB/koło, snapTargetToWalkable i A* omija przeszkodę', () => {
+  const box = makeObb(100, 100, 0, -20, -20, 20, 20);
+  const rock = makeCircle(160, 100, 10);
+  const colliders = [box, rock];
+  const resolvePos = (x, y, r) => resolveCollision(x, y, r, colliders);
+
+  const pushed = resolvePos(100, 100, 2);
+  assert.ok(
+    Math.abs(pushed.x - 100) >= 21 || Math.abs(pushed.y - 100) >= 21,
+    'resolveCollision powinno wypchnąć punkt poza wnętrze OBB'
+  );
+
+  const snapped = snapTargetToWalkable(100, 100, 60, 100, 2, resolvePos);
+  assert.ok(snapped && Number.isFinite(snapped.x) && Number.isFinite(snapped.y));
+  const checkSnap = resolvePos(snapped.x, snapped.y, 2);
+  assert.ok(Math.hypot(checkSnap.x - snapped.x, checkSnap.y - snapped.y) < 0.5, 'Cel po snap powinien być wolny');
+
+  const pathPts = findPath(60, 100, 140, 100, 2, resolvePos, { maxRange: 120 });
+  assert.ok(Array.isArray(pathPts) && pathPts.length >= 2, 'A* powinno znaleźć ścieżkę wokół OBB');
+  const lastPt = pathPts[pathPts.length - 1];
+  assert.ok(Math.hypot(lastPt.x - 140, lastPt.y - 100) < 8, 'Ostatni punkt A* powinien być blisko celu');
+});
+
+// 3. Świat: determinizm, ciągłość dróg, brak szwów i proceduralne POI
+runTest('World: determinizm chunków, ciągłość dróg i proceduralne POI poza (0,0)', () => {
+  const a = buildChunkData(1, 0, WORLD_CONFIG);
+  const b = buildChunkData(1, 0, WORLD_CONFIG);
+  assert.equal(a.trees.length, b.trees.length);
+  assert.equal(a.buildings.length, b.buildings.length);
+  assert.equal(a.props.length, b.props.length);
+
+  // Ciągłość szosy i drogi gruntowej na granicach chunku (0,0)
+  assert.ok(Math.abs(getGlobalMainRoadX(540) - getGlobalMainRoadX(539.5)) < 2);
+  assert.ok(Math.abs(getRanchDirtRoadY(960) - getRanchDirtRoadY(959.5)) < 2);
+
+  // Proceduralne POI w okolicznych chunkach
+  let totalPoiBuildings = 0;
+  let totalPoiProps = 0;
+  for (let cy = -2; cy <= 2; cy++) {
+    for (let cx = -2; cx <= 2; cx++) {
+      if (cx === 0 && cy === 0) continue;
+      const ch = buildChunkData(cx, cy, WORLD_CONFIG);
+      totalPoiBuildings += ch.buildings.length;
+      totalPoiProps += ch.props.length;
+    }
+  }
+  assert.ok(totalPoiBuildings >= 2, `Oczekiwano min. 2 przydrożnych domów POI, jest ${totalPoiBuildings}`);
+  assert.ok(totalPoiProps >= 6, `Oczekiwano min. 6 rekwizytów POI (wraki/kontenery/opał), jest ${totalPoiProps}`);
+});
+
+runTest('World: płynne przejście pikseli terenu na granicy chunku (0,0) -> (1,0)', () => {
+  const W = WORLD_CONFIG.viewW;
+  const H = WORLD_CONFIG.viewH;
+  const c0 = buildChunkData(0, 0, WORLD_CONFIG);
+  const c1 = buildChunkData(1, 0, WORLD_CONFIG);
+  const p0 = new Uint8ClampedArray(W * H * 4);
+  const p1 = new Uint8ClampedArray(W * H * 4);
+  fillTerrainPixels(p0, c0, WORLD_CONFIG);
+  fillTerrainPixels(p1, c1, WORLD_CONFIG);
+
+  let diffSum = 0;
+  for (let y = 0; y < H; y++) {
+    const i0 = (y * W + (W - 1)) * 4;
+    const i1 = (y * W + 0) * 4;
+    diffSum += Math.abs(p0[i0] - p1[i1]) + Math.abs(p0[i0 + 1] - p1[i1 + 1]) + Math.abs(p0[i0 + 2] - p1[i1 + 2]);
+  }
+  const avgDiff = diffSum / (H * 3);
+  assert.ok(avgDiff < 12, `Zbyt duża różnica na granicy chunków (0,0)-(1,0): ${avgDiff.toFixed(2)}`);
+});
+
+// 4. Wnętrza: 6 wariantów przechodzi BFS + wejście/wyjście i przeszukiwanie
+runTest('Interiors: wszystkie 6 wariantów przechodzą walidator BFS + cykl enter/search/exit', () => {
+  const loc = createLocationState('smoke-test-seed');
+  const inv = createInventory();
+  const seenVariants = new Set();
+
+  for (let i = 0; i < 36; i++) {
+    const buildingId = `poi_house_smoke_${i}`;
+    const interior = enterInterior(loc, buildingId, 100 + i * 10, 200);
+    assert.ok(interior && interior.floors && typeof interior.floors === 'object');
+    const floor = getActiveFloor(interior);
+    assert.ok(floor && Array.isArray(floor.rooms) && floor.rooms.length >= 4);
+    const bfs = validateInteriorReachability(floor);
+    assert.equal(bfs.ok, true, `Wariant ${interior.variantId} (${buildingId}) nie przeszedł BFS`);
+    seenVariants.add(interior.variantId);
+
+    if (i === 0) {
+      const f = floor.furniture.find((item) => item.searchable && !item.searched);
+      assert.ok(f, 'Wnętrze powinno mieć co najmniej jeden przeszukiwalny mebel');
+      const res1 = searchInteriorFurniture(loc, f.id, inv);
+      assert.ok(res1 && res1.item && res1.loot, 'Pierwsze przeszukanie mebla powinno zwrócić wynik');
+      const res2 = searchInteriorFurniture(loc, f.id, inv);
+      assert.equal(res2, null, 'Powtórne przeszukanie tego samego mebla musi zwrócić null');
+    }
+
+    const ret = exitInterior(loc);
+    assert.equal(loc.mode, 'exterior');
+    assert.equal(ret.x, 100 + i * 10);
+    assert.equal(ret.y, 200);
+  }
+  assert.equal(seenVariants.size, INTERIOR_VARIANT_COUNT, `Nie trafiono wszystkich ${INTERIOR_VARIANT_COUNT} wariantów`);
+});
+
+// 5. Ekonomia, 3 progi udźwigu (57 kg), latarka Ojca i pochodnia
+runTest('FamilyNeeds: 6 pul zasobów, 3 progi udźwigu (57 kg), latarka [F] i pochodnia w ulewie', () => {
+  assert.deepEqual([...RESOURCE_TYPES], ['food', 'water', 'wood', 'meds', 'fuel', 'parts']);
+  const inv = createInventory({ food: 4, water: 4, wood: 2, meds: 1, fuel: 2, parts: 2 });
+  assert.equal(addResource(inv, 'wood', 1), 3);
+  assert.equal(spendResource(inv, 'wood', 1), true);
+
+  const s = createSurvivalState();
+  const cComfort = getCarryStatus(s, inv);
+  assert.equal(cComfort.tier, 'comfort');
+  assert.equal(cComfort.speedMultiplier, 1.0);
+  assert.ok(cComfort.capacity > 50 && cComfort.capacity <= 57.1, `Nieoczekiwana nośność startowa: ${cComfort.capacity}`);
+
+  const invHeavy = createInventory({ food: 10, water: 20, wood: 16, meds: 1, fuel: 5, parts: 2 });
+  const cHeavy = getCarryStatus(s, invHeavy);
+  assert.equal(cHeavy.tier, 'heavy');
+  assert.equal(cHeavy.speedMultiplier, 0.82);
+
+  const invOver = createInventory({ food: 10, water: 20, wood: 25, meds: 1, fuel: 15, parts: 4 });
+  const cOver = getCarryStatus(s, invOver);
+  assert.equal(cOver.tier, 'overloaded');
+  assert.equal(cOver.speedMultiplier, 0.58);
+
+  // Latarka Ojca
+  assert.equal(s.flashlight.active, false);
+  assert.equal(s.flashlight.charge, 65);
+  assert.equal(toggleFlashlight(s).ok, true);
+  assert.equal(s.flashlight.active, true);
+  tickSurvivalNeeds(s, 1.0, { isInterior: false, coldMultiplier: 1, isDownpour: false, dtSec: 1, inventory: inv });
+  assert.ok(Math.abs(s.flashlight.charge - 52.5) < 0.05, 'Latarka powinna zużyć 12.5% na 1h gry');
+  assert.equal(rechargeFlashlight(s, inv).ok, true);
+  assert.ok(Math.abs(s.flashlight.charge - 82.5) < 0.05, 'Doładowanie powinno dodać +30%');
+  assert.equal(inv.parts, 1);
+
+  // Pochodnia awaryjna i gaśnięcie po 8 s w ulewie
+  assert.equal(igniteTorch(s, inv, false, false).ok, true);
+  assert.equal(s.torch.active, true);
+  const sig = tickSurvivalNeeds(s, 0.05, { isInterior: false, coldMultiplier: 1, isDownpour: true, dtSec: 8.5, inventory: inv });
+  assert.equal(s.torch.active, false, 'Pochodnia powinna zgasnąć po >8 s w MEGA ulewie');
+  assert.ok(sig && typeof sig.text === 'string' && sig.text.length > 0);
+});
+
+// 6. Pogoda i fizyka światła we mgle
+runTest('Weather: determinizm, rampa mgły oraz rozproszenie latarki (backscatter)', () => {
+  const w1 = createWeatherState(1337);
+  const w2 = createWeatherState(1337);
+  advanceWeather(w1, 45, 0.75);
+  advanceWeather(w2, 45, 0.75);
+  assert.equal(w1.gameHours, w2.gameHours);
+  assert.equal(w1.type, w2.type);
+
+  const wClear = createWeatherState(1337);
+  wClear.type = 'clear';
+  wClear.fogDensity = 0;
+  wClear.rain = 0;
+  wClear.intensity = 0;
+  const clearLight = computeVisibilityLightParams(wClear, {
+    flashlightOn: true,
+    flashlightCharge: 65,
+    aimAngle: 0,
+    torchOn: false,
+    torchBurnRatio: 0
+  });
+  assert.ok(clearLight.flashlight.range >= 180, 'W czystą noc latarka powinna sięgać ~190 px');
+  assert.equal(clearLight.flashlight.backscatterAlpha, 0);
+
+  const wFog = createWeatherState(1337);
+  wFog.type = 'fog';
+  wFog.fogDensity = 0.95;
+  wFog.intensity = 0.95;
+  const sevFog = getWeatherSeverityInfo(wFog);
+  assert.equal(sevFog.isHeavyFog, true);
+  const fogLight = computeVisibilityLightParams(wFog, {
+    flashlightOn: true,
+    flashlightCharge: 65,
+    aimAngle: 0,
+    torchOn: true,
+    torchBurnRatio: 1
+  });
+  assert.ok(fogLight.flashlight.range < 100, 'W mlecznej mgle zasięg latarki musi spaść do ~82 px');
+  assert.ok(fogLight.flashlight.backscatterAlpha > 0.1, 'W mlecznej mgle musi działać rozproszenie backscatter');
+  assert.ok(fogLight.torch.range < 70, 'W mgle zasięg pochodni powinien być wyraźnie mniejszy niż 100 px');
+});
+
+// 7. Zapis i kompatybilność wsteczna
+runTest('Save: round-trip serializacji + kompatybilność ze starym zapisem (bez wood/light)', () => {
+  const s = createSurvivalState();
+  s.flashlight.active = true;
+  s.flashlight.charge = 42;
+  s.torch.active = true;
+  s.torch.burnHoursLeft = 0.9;
+
+  const inv = createInventory({ food: 3, water: 2, wood: 5, meds: 1, fuel: 1, parts: 3 });
+  const w = createWeatherState(1337);
+  const payload = serializeGameState({
+    worldSeed: 'smoke-seed',
+    family: [{ role: 'father', x: 120, y: 240, facing: 'right' }],
+    locationState: createLocationState('smoke-seed'),
+    inventory: inv,
+    weatherState: w,
+    survivalState: s,
+    chronicle: [{ kind: 'dialogue', speakerRole: 'mother', text: 'Test kroniki', ts: 1 }]
+  });
+  assert.equal(validateSaveData(payload), true, 'Poprawny zapis musi przejść walidację');
+  assert.equal(payload.inventory.wood, 5);
+  assert.equal(payload.survivalState.flashlight.active, true);
+  assert.equal(payload.survivalState.flashlight.charge, 42);
+  assert.equal(payload.survivalState.torch.active, true);
+
+  // Stary zapis bez wood, flashlight, torch, prologFlags
+  const legacy = structuredClone(payload);
+  delete legacy.inventory.wood;
+  delete legacy.survivalState.flashlight;
+  delete legacy.survivalState.torch;
+  delete legacy.prologFlags;
+  assert.equal(validateSaveData(legacy), true, 'Stary zapis musi przejść walidację wsteczną');
+  const migrated = serializeGameState({
+    worldSeed: legacy.worldSeed,
+    family: legacy.family,
+    locationState: createLocationState(legacy.worldSeed),
+    inventory: legacy.inventory,
+    weatherState: legacy.weather,
+    survivalState: legacy.survivalState,
+    chronicle: legacy.chronicle,
+    flags: legacy.flags
+  });
+  assert.equal(migrated.inventory.wood, 2);
+  assert.equal(migrated.survivalState.flashlight.charge, 65);
+  assert.equal(migrated.survivalState.torch.active, false);
+});
+
+console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);
+if (failed > 0) {
+  process.exit(1);
+}
