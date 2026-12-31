@@ -68,8 +68,9 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/AUDIO_SPEC.md` — oszczędny dźwięk w przeglądarce.
 - `docs/ANIMAL_ENCOUNTER_SPEC.md` — pierwsze spotkanie z wilkiem, ostrzeżenia, wątek lisa.
 - `docs/VEHICLES_SPEC.md` — pojazd na jeden etap drogi.
+- `docs/TERRAIN_BARRIERS_SPEC.md` — wzniesienia, skarpy, przepaście i wyrwy.
 - `docs/WORLD_V2_ROADMAP.md` §4.2 — co z tych raportów już działa, a co zostało.
 
 ## 7. Zamówione raporty (stan na `v0.5.28`)
 
-Czeka: `TERRAIN_BARRIERS_SPEC.md` (wzniesienia, przepaście i wyrwy jako naturalne blokady). Pozostałe zamówione raporty są już w repo. Kolejne tematy wyznacza kolejka w `docs/WORLD_V2_ROADMAP.md` §4.3.
+Wszystkie zamówione raporty są już w repo. Kolejne tematy wyznacza kolejka w `docs/WORLD_V2_ROADMAP.md` §4.3.

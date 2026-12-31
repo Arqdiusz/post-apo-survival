@@ -140,6 +140,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `WORLD_CONDITION_SPEC.md` | Podtopienia (`v0.5.27`). Świadome różnice: wylew zależy od pogody bez dodatkowego losowania (inaczej zdarzałby się raz na kilkadziesiąt dni), a rozlana woda nie blokuje drogi | Skrytka po wodzie, głębokie rozlewiska, śnieg, spalona ziemia |
 | `ANIMAL_ENCOUNTER_SPEC.md` | Tylko lis przy plecaku na postoju (`v0.5.26`) | Wilk (`v0.6.0`), potem wątek lisa. Do poprawienia przy wdrożeniu: Dziecko ma w grze zdrowie, wbrew raportowi; żółta smuga obejścia kłóci się z minimalistycznym ekranem |
 | `VEHICLES_SPEC.md` | Nic, wraki tylko się przeszukuje | Całość, po `v0.6.0`. Do przeliczenia: rodzina idzie 28 px/s, nie 45; start za 3 Paliwa to przy obecnym łupie około 3 dni zbierania |
+| `TERRAIN_BARRIERS_SPEC.md` | Tylko szybszy marsz drogami (`v0.5.28`) | Etapy `T1`–`T4` (§4.3) |
 | `AUDIO_SPEC.md` | Nic, gra nie ma dźwięku | Całość; pierwszy krok to wiatr z kodu i wyciszenie w menu |
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
@@ -154,7 +155,12 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 4. ~~**`W2.6`, część 1**: podtopienia, z zalewaniem szosy, domów i piwnic~~ (`v0.5.27`, `js/worldCondition.js`).
 5. **`W2.6`, część 2**: skrytka po opadnięciu wody, śnieg, potem spalona ziemia.
 6. **Szkic mapy podróży** (§4.1) i opisy statusów.
-   - **Rzeźba terenu i wyrwy** (pomysł Arka, 2026-12-31): wzniesienia, skarpy i przepaście jako naturalne blokady, a po anomaliach wyrwy w ziemi i drogach, które trzeba obejść. Najpierw raport `TERRAIN_BARRIERS_SPEC.md`, potem miejsce w kolejce. Warunki: rodzina nigdy nie utknie, wyznaczanie drogi po kliknięciu omija przeszkody, wyrwa zostaje w tym samym miejscu po wczytaniu gry.
+   - **Rzeźba terenu i wyrwy** (pomysł Arka, 2026-12-31; raport `TERRAIN_BARRIERS_SPEC.md`). Miejsce w kolejce wybiera Arek. Etapy, każdy jako osobna wersja:
+     - `T1` łagodne wzniesienia: jaśniejszy płaskowyż, przerywany kontur, wolniejszy marsz, bez blokad; szosa bez kary.
+     - `T2` skarpy do 600 px długości, z szosą w wykopie; razem z obchodzeniem przeszkód dłuższych niż ekran po dotknięciu.
+     - `T3` wyrwy w drogach i ziemi po podtopieniach i burzach, trwałe, najwyżej 12 w okolicy.
+     - `T4` wąwozy i przepaście; potem widok z góry (do szkicu mapy) i osłona od wiatru.
+     - Warunki: obejście najwyżej około 40 s marszu, rodzina nigdy nie utknie, krawędź zatrzymuje i nie rani. Rozlana woda w grze nie blokuje drogi, więc obniżanie wody z §5 raportu jest zbędne.
 7. **`v0.6.0`**: pierwsze spotkanie turowe z jednym zwierzęciem (wilk, raport `ANIMAL_ENCOUNTER_SPEC.md`), potem ewentualnie ludzie. Od tego kroku można włączyć stałych specjalistów (Świat, Rozgrywka, Silnik; `ARCHITECTURE.md` §4), wcześniej jeden wątek.
 8. **Dźwięk** (raport `AUDIO_SPEC.md` gotowy), reżyser zdarzeń, pojazdy (raport `VEHICLES_SPEC.md` gotowy).
 
