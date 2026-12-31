@@ -140,13 +140,13 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
-| `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Zdarzenia na postoju, trudniejsza pogoda daleko od rancza |
+| `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
 
 ### 4.3. Kolejka po zmianach z 2026-12-31
 
 1. ~~**`W2.5`** głębszy mrok i wskazówki zmysłowe, w tym latarka w piwnicy~~ (`v0.5.23`, razem z agregatami na Paliwo).
 2. ~~**Błysk w oddali**: drzwi szop i blacha kontenerów błyskają w mroku, szelest przy zwierzętach~~ (`v0.5.25`). Bez obozowisk i ognisk, bo sugerują ludzi (Arek).
-3. **Zdarzenia na postoju**: kilka kart z wyborem podczas odpoczynku w drodze (`EVENTS_SPEC.md`).
+3. ~~**Zdarzenia na postoju**: pięć kart z wyborem podczas odpoczynku w drodze~~ (`v0.5.26`, `js/roadEvents.js`).
 4. **`W2.6`, część 1**: pierwsza odmiana świata (najpierw raport `WORLD_CONDITION_SPEC.md`).
 5. **`W2.6`, część 2**: pozostałe odmiany, zalewanie dróg, domów i piwnic (§4.1).
 6. **Szkic mapy podróży** (§4.1) i opisy statusów.

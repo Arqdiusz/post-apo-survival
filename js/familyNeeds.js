@@ -226,7 +226,9 @@ export function createSurvivalState() {
     cookedToday: false,
     dayNumber: 1,
     signalCooldownHours: 0,
-    lastSignalKey: null
+    lastSignalKey: null,
+    /** Zdarzenia z postojów, które już były (patrz js/roadEvents.js). */
+    roadEventsSeen: []
   };
 }
 

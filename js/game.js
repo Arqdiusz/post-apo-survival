@@ -36,7 +36,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.25';
+  const GAME_VERSION = 'v0.5.26';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -271,6 +271,11 @@ import { createInteractionController } from './interactions.js';
       torchOn: Boolean(torch && torch.active),
       torchBurnRatio: torch && Number.isFinite(torch.burnHoursLeft) ? Math.max(0, Math.min(1, torch.burnHoursLeft / maxBurn)) : 0
     };
+  }
+  /** Za ile godzin lunie, jeśli deszcz lub burza już nadciąga; inaczej `null`. */
+  function getHoursToRain() {
+    const { phase, nextFront, gameHours } = weatherState;
+    return phase === 'FRONT_APPROACH' && ['rain', 'storm'].includes(nextFront.type) ? nextFront.etaHours - gameHours : null;
   }
   /** Godziny prądu w domu, w którym jest rodzina. */
   function getHousePower() {
@@ -847,6 +852,7 @@ import { createInteractionController } from './interactions.js';
     clearNavPath,
     saveRest,
     getHousePower,
+    onRoadStop: () => interactions.openRoadEvent(),
     onResizeRequested: () => resizeCanvas(),
     onDevAction: handleDevAction
   });
@@ -894,6 +900,7 @@ import { createInteractionController } from './interactions.js';
     getActiveWorldBuildings,
     getActiveWorldProps,
     getGameHours: () => weatherState.gameHours,
+    getHoursToRain,
     resolveActivePos,
     resolveWorldPos,
     placeFamilyAt,

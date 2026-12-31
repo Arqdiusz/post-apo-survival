@@ -619,6 +619,15 @@ Zakres:
 - Decyzja Arka: bez porzuconych obozowisk i ognisk, bo sugerują ludzi. Łup bez zmian.
 - Podpis „szelest” wrócił, ale tylko przy sarnie, która się rusza.
 
+### S9 — Zdarzenia na postoju w drodze (`v0.5.26`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/roadEvents.js` (nowy), `js/interactions.js`, `js/hud.js`, `js/game.js`, `js/save.js`
+
+- Po postoju w drodze w 45% przypadków pojawia się karta z wyborem, a potem karta ze skutkiem. Zdarzenie wraca dopiero, gdy były już wszystkie możliwe.
+- Pięć zdarzeń zaakceptowanych przez Arka: szelest przy plecaku (lis, jeż albo wiatr), jagody, pęknięty pasek, zapach deszczu (tylko gdy deszcz naprawdę idzie), „Dokąd idziemy?”. Bez ludzi, walki i śmierci.
+- Pomysł na później: ten sam lis wraca i powoli się oswaja.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

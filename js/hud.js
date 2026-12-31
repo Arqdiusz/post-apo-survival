@@ -54,6 +54,7 @@ export function createHudController(ctx) {
     clearNavPath,
     saveRest,
     getHousePower,
+    onRoadStop,
     onResizeRequested,
     onDevAction
   } = ctx;
@@ -349,7 +350,9 @@ export function createHudController(ctx) {
       passRest(hours, res.message, 'rest');
       if (sheltered) saveRest(); // zapis gry daje tylko odpoczynek pod dachem, także przy gotowaniu
     }
-    return applyCampActionFeedback(res, null, 'rest');
+    applyCampActionFeedback(res, null, 'rest');
+    if (res && res.ok && !sheltered) onRoadStop();
+    return res;
   }
 
   campPanelUI = createCampPanelUI({

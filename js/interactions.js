@@ -28,6 +28,7 @@ import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { AXE_STATE, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
 import { GENERATOR, canFuelGenerator, fixGenerator, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
+import { rollRoadEvent } from './roadEvents.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, resolveBlocker, resolveGap } from './verticalAccess.js';
 
 /**
@@ -59,6 +60,7 @@ export function createInteractionController(ctx) {
     getActiveWorldBuildings,
     getActiveWorldProps,
     getGameHours,
+    getHoursToRain,
     resolveActivePos,
     resolveWorldPos,
     placeFamilyAt,
@@ -179,6 +181,27 @@ export function createInteractionController(ctx) {
       { label: `Napij się i nabierz od razu: +${raw.water} Woda (${raw.minutes} min, ktoś może zachorować)`, onChoose: () => takeWater(spot, false) },
       { label: 'Idziemy dalej', onChoose: () => {} }
     ]);
+  }
+
+  /** Po postoju w drodze czasem coś się dzieje; karta zastępuje otwarty panel rodziny. */
+  function openRoadEvent() {
+    const eventCtx = { inventory, survivalState, hoursToRain: getHoursToRain() };
+    const event = rollRoadEvent(eventCtx, survivalRng);
+    if (!event) return;
+    hud.closeCampPanel();
+    openChoiceCard(event.title, event.text, event.options(eventCtx).map((option) => ({
+      label: option.label,
+      disabled: option.disabled,
+      onChoose: () => {
+        const { message, minutes } = option.run(eventCtx, survivalRng);
+        if (minutes > 0) passTime(minutes);
+        hud.syncInventoryHud();
+        hud.syncCampAlertDot();
+        recordChronicle(dialogueState, { kind: 'event', speakerRole: 'mother', text: `${event.title}: ${message}` });
+        // Skutek na karcie, bo dłuższe zdanie nie mieści się w dymku na telefonie
+        openChoiceCard(event.title, message, [{ label: 'Idziemy dalej', onChoose: () => {} }]);
+      }
+    })));
   }
 
   function getNearestGenerator(px, py) {
@@ -744,6 +767,7 @@ export function createInteractionController(ctx) {
   }
 
   return {
+    openRoadEvent,
     closeMicroEventCard,
     openMicroEventCard,
     chooseMicroEventOption,
