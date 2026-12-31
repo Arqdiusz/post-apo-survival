@@ -71,6 +71,6 @@ Ustalone z Arkiem 2026-12-31.
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.34`** (`tests/smoke.mjs`: `42 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
+Aktualna wersja gry to **`v0.5.35`** (`tests/smoke.mjs`: `42 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
 
 Przed większym krokiem przygotuj Arkowi zapytanie do Perplexity, a wklejony raport zapisz w `docs/` (zasady: `docs/WORLD_V2_ROADMAP.md` §4.4).

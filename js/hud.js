@@ -39,7 +39,7 @@ const SEARCH_TOAST_SEC = 3.2;
  *
  * @param {object} ctx — referencje stanu i callbacki przekazane z głównej pętli gry
  */
-const FLOODED_SHELTER_TEXT = 'Woda w środku. Trzeba poszukać suchego miejsca.';
+const FLOODED_SHELTER_TEXT = 'Woda w środku. Trzeba poszukać suchego miejsca, choćby na piętrze.';
 
 export function createHudController(ctx) {
   const {
@@ -269,11 +269,11 @@ export function createHudController(ctx) {
           ext_search: 'Przeszukaj',
           enter: 'Wejdź',
           exit: 'Wyjdź',
-          collect_wood: 'Opał',
+          collect_wood: 'Przeszukaj',
           chop_tree: 'Porąb',
-          gap: 'Szczelina',
-          shore: 'Woda',
-          generator: 'Agregat'
+          gap: 'Przeszukaj',
+          shore: 'Nabierz',
+          generator: 'Przeszukaj'
         };
         const isShed = activeTrigger.action === 'enter' && activeTrigger.building.shelterOnly;
         const shortLabel = (isShed ? 'Schroń się' : actionLabels[activeTrigger.action])
@@ -359,7 +359,9 @@ export function createHudController(ctx) {
 
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
-    if (sheltered && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
+    // W zalanym domu da się spać na suchym piętrze albo poddaszu (zgoda Arka), ale nie gotować
+    const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
+    if (sheltered && getFloodAtShelter() && !isDryFloor) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
     const res = sheltered
       ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short', getHousePower(), isSnowy())
       : restOnRoad(survivalState, inventory, getRoadWeather());

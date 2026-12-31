@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, stairs, risk, stop, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -299,6 +299,60 @@ const scenarios = {
       }
       assert.equal(level2, level, `Stuknięcie w przejście: ${name}`);
     }
+    return page;
+  },
+
+  /** Telefon: schody samym joystickiem, przycisk akcji drugim palcem, napis o znalezisku nad ciemnością piwnicy. */
+  async stairs(browser) {
+    const page = await openGame(browser, devices['Pixel 7']);
+    const interior = enterInterior(createLocationState((await saved(page)).worldSeed), HOUSE, 0, 0, 0, ranchHouse());
+    const link = interior.floors[0].links.find((l) => l.to === -1);
+    await loadModified(page, (s) => {
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      placeFamily(s, link.x + link.w / 2, link.y + link.h + 10);
+    });
+    if (!(await page.locator('#joystick-base').isVisible())) {
+      await page.tap('#menu-btn');
+      await page.tap('#mobile-mode-btn');
+      await page.tap('#menu-resume-btn');
+    }
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const middle = async (id) => {
+      const b = await page.locator(id).boundingBox();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const stick = { ...(await middle('#joystick-base')), id: 1 };
+    const up = { ...stick, y: stick.y - 45 };
+    const floor = async () => (await saved(page)).location.floor;
+    for (const level of [-1, 0]) {
+      await touch('touchStart', [stick]);
+      await touch('touchMove', [up]);
+      await page.waitForTimeout(1600);
+      assert.equal(await floor(), level, 'Schody joystickiem, bez odbijania z powrotem');
+      await touch('touchEnd', []);
+      await page.waitForTimeout(150);
+    }
+    // Drugi palec na przycisku, gdy pierwszy trzyma joystick
+    const button = { ...(await middle('#mobile-action-btn')), id: 2 };
+    for (const level of [-1, 0]) {
+      await touch('touchStart', [stick]);
+      await touch('touchStart', [stick, button]);
+      await touch('touchEnd', [stick]);
+      await page.waitForTimeout(400);
+      assert.equal(await floor(), level, 'Przycisk akcji przy trzymanym joysticku');
+      await touch('touchEnd', []);
+    }
+    const item = interior.floors[-1].furniture.find((f) => f.searchable);
+    await loadModified(page, (s) => {
+      s.location.floor = -1;
+      placeFamily(s, item.x + item.w / 2, item.y + item.h + 5);
+    });
+    assert.equal(await page.locator('#mobile-action-btn').innerText(), 'Przeszukaj');
+    await page.tap('#mobile-action-btn');
+    await page.waitForTimeout(250);
+    await shot(page, 'piwnica-znalezisko');
     return page;
   },
 
