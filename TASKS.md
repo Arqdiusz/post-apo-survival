@@ -546,6 +546,15 @@ Zakres:
 - Szopa (`shelterOnly`) nie ma wnętrza: zbliżenie na budynek i menu. Menu nie zatrzymuje czasu, więc można przeczekać pogodę; plecak i menu gry działają.
 - `renderWeatherOutside` rysuje opady, mgłę, noc i błyskawice na przyciemnionym otoczeniu domu, przed wnętrzem. W piwnicy nic nie widać.
 
+### UI1 — Joystick, przycisk akcji i numer wersji na telefonie (`v0.5.17`)
+
+**Status:** ukończone  
+**Pliki:** `js/input.js`, `js/game.js`, `js/hud.js`, `index.html`
+
+- Joystick ustawia się pod palcem w całym obszarze `#joystick-wrap` (pion: lewa część panelu, poziom: lewy dolny róg ekranu) i po puszczeniu wraca. W spoczynku stoi wyżej.
+- Przycisk akcji ma stałe 112×60 px.
+- Numer wersji rysuje się w rogu widocznej części kadru, także na telefonie.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

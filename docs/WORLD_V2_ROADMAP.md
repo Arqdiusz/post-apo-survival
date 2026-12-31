@@ -150,6 +150,8 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 
 **Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; domy są dawno splądrowane, więc łupu jest mało, za to nieotwarta piwnica może być nietknięta; dom służy głównie jako schronienie; bez czarnych otworów na traktorze i silosie; po kliknięciu rodzina sama znajduje drogę; zapis tylko przy odpoczynku pod dachem; po „Złym śnie” znany świat zostaje, a odkryty we śnie znika; łom od początku; ma być trudniej, ale da się przeżyć.
 
+**Panel zarządzania (życzenie Arka, 2026-12-31, czeka na raporty `MANAGEMENT_PANEL_SPEC.md` i `GAME_RULES_SPEC.md`):** panel zamiast „Plecaka”, wejście obok zasobów lub przy menu, może sama ikona. W Postoju kolejno: odpoczynek, gotowanie Matki, Ojciec z siekierą i latarką. Wszystko bardzo małe. Opis zasobu dopiero po kliknięciu, bez „i”. Ogólny status rodziny, np. morale. Nie wdrażać przed raportem.
+
 **Propozycja do decyzji:** losowane scenariusze testowe z numerem widocznym w Panelu Testowym, żeby zgłoszenie dało się odtworzyć.
 
 ### 4.4. Raport przed większym krokiem
