@@ -2596,6 +2596,11 @@ export class ChunkManager {
   }
 
   /** Zbiera widoczne propsy POI z aktywnych chunków (poza (0,0)). */
+  /** Budynki i rekwizyty z już przygotowanych kawałków świata; niczego nie generuje, więc nie zacina gry. */
+  getPreparedObjects() {
+    return [...this.cache.values()].flatMap((rec) => [...rec.buildings, ...rec.props]);
+  }
+
   getVisibleProps(camX, camY, margin = 48) {
     const { viewW, viewH, chunkW, chunkH } = this.config;
     const minCx = Math.floor((camX - margin) / chunkW);

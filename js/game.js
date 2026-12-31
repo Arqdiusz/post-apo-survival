@@ -19,6 +19,7 @@ import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, re
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { getPropCollider, drawSearchedProp } from './searchedLook.js';
 import { createHudController } from './hud.js';
+import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
 import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { createInteractionController } from './interactions.js';
 
@@ -35,7 +36,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.24';
+  const GAME_VERSION = 'v0.5.25';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -189,7 +190,7 @@ import { createInteractionController } from './interactions.js';
   const weatherState = createWeatherState(WORLD_SEED_U32);
   const wildlifeState = createWildlifeState(WORLD_CONFIG.seed);
   const choppedTreeKeys = new Set();
-  const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false, firstDark: false };
+  const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false, firstDark: false, firstLight: false };
   let lastDrizzleFrontIndex = -1;
   let lastFogRiseFrontIndex = -1;
   let lastDownpourFrontIndex = -1;
@@ -440,6 +441,7 @@ import { createInteractionController } from './interactions.js';
       prologFlags.firstResource = Boolean(saved.prologFlags.firstResource);
       prologFlags.firstRainHint = Boolean(saved.prologFlags.firstRainHint);
       prologFlags.firstDark = Boolean(saved.prologFlags.firstDark);
+      prologFlags.firstLight = Boolean(saved.prologFlags.firstLight);
     } else if (saved.flags && typeof saved.flags === 'object') {
       if (typeof saved.flags.introPlayed === 'boolean') prologFlags.intro = saved.flags.introPlayed;
       if (typeof saved.flags.enteredHouseOnce === 'boolean') prologFlags.firstHouse = saved.flags.enteredHouseOnce;
@@ -1222,10 +1224,32 @@ import { createInteractionController } from './interactions.js';
     }
     if (!isLowVisibility) return cues;
     for (const b of getActiveWorldBuildings(camX, camY)) glint(b, false);
-    for (const d of wildlifeState.deers) glint(d, false);
+    for (const d of wildlifeState.deers) {
+      // Szelest słychać tylko wtedy, gdy zwierzę naprawdę się rusza
+      if (d.state === 'flee' || d.walkTimer > 0) cues.push({ screenX: d.x - camX, screenY: d.y - camY, kind: 'sound', label: 'szelest' });
+      else glint(d, false);
+    }
     const water = getNearestWater(family[0].x, family[0].y);
     if (water) cues.push({ screenX: water.x - camX, screenY: water.y - camY, kind: 'sound', label: 'szum' });
     return cues;
+  }
+  /** Nieprzeszukane szopy, stodoły i kontenery, których metal błyska w mroku, mgle i ulewie. */
+  function getLures() {
+    return RANCH_BUILDINGS.concat(chunkManager.getPreparedObjects())
+      .filter((o) => isLure(o) && !exteriorSearchState.searchedIds.has(o.id));
+  }
+  function renderLures(camX, camY, severity) {
+    if (!severity.isLowVisibility || !chunkManager) return;
+    const view = getVisibleBufferRect();
+    for (const o of getLures()) {
+      const p = getLurePoint(o);
+      const glow = getLureGlow(o, Math.hypot(p.x - family[0].x, p.y - family[0].y), gameElapsedSec);
+      renderLureLight(bctx, p.x - camX, p.y - camY, glow, severity.fogDensity, view);
+      if (glow > 0.6 && !prologFlags.firstLight && !dialogueState.active) {
+        prologFlags.firstLight = true;
+        queueDialogue(dialogueState, { speakerRole: 'child', text: 'Widzieliście? Tam coś błysnęło…', duration: 4.5 });
+      }
+    }
   }
   function render(){
     if (entryState.interiorBlend > 0 && locationState.activeInterior && entryState.targetBuilding) {
@@ -1334,6 +1358,7 @@ import { createInteractionController } from './interactions.js';
     const isInterior = locationState.mode === 'interior';
     const severity = getWeatherSeverityInfo(weatherState);
     if (!isInterior) renderDarknessSensoryCues(bctx, focusPos, collectCues(camX, camY, severity.isLowVisibility), gameElapsedSec, W, H);
+    if (!isInterior) renderLures(camX, camY, severity);
     renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
     drawVersion(bctx);
     ctx.imageSmoothingEnabled = false;

@@ -610,6 +610,15 @@ Zakres:
 - Agregat stoi przy około 40% domów z wnętrzem i na ranczu, mniej więcej połowa jest zepsuta (1 Część, 30 min). 1 Paliwo daje 8 h prądu, najwyżej 24 h na zapas. Prąd: światło w całym domu i piwnicy, ładowanie latarki 25% na godzinę, gotowanie i nocleg bez Opału, dom świeci z daleka.
 - Pomysł na później (nie wdrożony): hałas i światło agregatu mogą przyciągać obcych (`v0.6.0`).
 
+### S8 — Błysk w oddali (`v0.5.25`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/lure.js` (nowy), `js/world.js`, `js/game.js`
+
+- W nocy, mgle i ulewie drzwi nieprzeszukanych szop i stodół oraz blacha kontenerów błyskają co 7 s, widoczne do 620 px. Poza kadrem błysk widać na krawędzi obrazu. Po przeszukaniu przestają.
+- Decyzja Arka: bez porzuconych obozowisk i ognisk, bo sugerują ludzi. Łup bez zmian.
+- Podpis „szelest” wrócił, ale tylko przy sarnie, która się rusza.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

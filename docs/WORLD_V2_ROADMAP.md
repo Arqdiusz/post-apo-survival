@@ -145,11 +145,15 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 ### 4.3. Kolejka po zmianach z 2026-12-31
 
 1. ~~**`W2.5`** głębszy mrok i wskazówki zmysłowe, w tym latarka w piwnicy~~ (`v0.5.23`, razem z agregatami na Paliwo).
-2. **`W2.6`** odmiana świata po schronieniu.
-   - **Kuszące sygnały** (pomysł Arka, 2026-12-31, czeka na jego zgodę): w nocy, mgle i ulewie coś ma ciągnąć gracza w bok od drogi, np. odległy ciepły błysk światła, szelest w krzakach. Dziś są tylko gwiazdki kierunku i „szum” wody. Propozycja: rzadkie światełko w oddali, pod którym jest lepszy łup, nic albo (od `v0.6.0`) obcy.
-3. Poprawki z §4.1: zalewanie dróg i domów, mapa podróży, opisy statusów.
-4. **`v0.6.0`** spotkania turowe.
-5. Dźwięk (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, losowe zdarzenia na postoju, pojazdy (Paliwo ma już użycie w agregatach).
+2. ~~**Błysk w oddali**: drzwi szop i blacha kontenerów błyskają w mroku, szelest przy zwierzętach~~ (`v0.5.25`). Bez obozowisk i ognisk, bo sugerują ludzi (Arek).
+3. **Zdarzenia na postoju**: kilka kart z wyborem podczas odpoczynku w drodze (`EVENTS_SPEC.md`).
+4. **`W2.6`, część 1**: pierwsza odmiana świata (najpierw raport `WORLD_CONDITION_SPEC.md`).
+5. **`W2.6`, część 2**: pozostałe odmiany, zalewanie dróg, domów i piwnic (§4.1).
+6. **Szkic mapy podróży** (§4.1) i opisy statusów.
+7. **`v0.6.0`**: pierwsze spotkanie turowe z jednym zwierzęciem, potem ludzie. Od tego kroku można włączyć stałych specjalistów (Świat, Rozgrywka, Silnik; `ARCHITECTURE.md` §4), wcześniej jeden wątek.
+8. **Dźwięk** (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, pojazdy.
+
+Plan zaakceptowany przez Arka 2026-12-31. Każdy krok to osobna mała wersja.
 
 **Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; domy są dawno splądrowane, więc łupu jest mało, za to nieotwarta piwnica może być nietknięta; dom służy głównie jako schronienie; bez czarnych otworów na traktorze i silosie; po kliknięciu rodzina sama znajduje drogę; zapis tylko przy odpoczynku pod dachem; po „Złym śnie” znany świat zostaje, a odkryty we śnie znika; łom od początku; ma być trudniej, ale da się przeżyć.
 

@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.24`
+- **Wersja:** `v0.5.25`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -77,7 +77,7 @@ npx tailwindcss@3 -i css/tailwind.src.css -o css/tailwind.css --minify --content
 
 ## Co dalej
 
-1. World V2: `W2.6`.
+1. Kolejka: `docs/WORLD_V2_ROADMAP.md` §4.3 (zdarzenia na postoju, `W2.6`, mapa podróży).
 2. `v0.6.0`: spotkania turowe według [`ENCOUNTERS_TURN_SPEC.md`](docs/ENCOUNTERS_TURN_SPEC.md).
 3. Dźwięk i pojazdy.
 

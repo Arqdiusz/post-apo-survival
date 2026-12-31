@@ -166,7 +166,8 @@ function sanitizePrologFlags(rawPrologFlags, legacyFlags) {
     firstHouse: src && typeof src.firstHouse === 'boolean' ? src.firstHouse : Boolean(legacy?.enteredHouseOnce),
     firstResource: Boolean(src?.firstResource),
     firstRainHint: Boolean(src?.firstRainHint),
-    firstDark: Boolean(src?.firstDark)
+    firstDark: Boolean(src?.firstDark),
+    firstLight: Boolean(src?.firstLight)
   };
 }
 
