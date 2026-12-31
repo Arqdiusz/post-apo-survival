@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, home, floors, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, floors, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -149,6 +149,37 @@ const scenarios = {
       await page.waitForTimeout(1500);
     }, 0, 1);
     await shot(page, 'desktop');
+    return page;
+  },
+
+  async paths(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    const [ox, oy] = RANCH_ORIGIN;
+    // [opis, start, cel]: płot od szosy (zgłoszenie Arka), przez całe podwórko, za silos, na zewnątrz
+    const trips = [
+      ['płot od szosy', [323, 312], [440, 285]],
+      ['przy samym płocie', [464, 249], [523, 311]],
+      ['z podwórka za płot', [440, 285], [420, 340]],
+      ['dookoła stodoły', [440, 285], [390, 150]],
+      ['z pola na podwórko', [ox + 520, oy + 60], [420, 245]]
+    ];
+    for (const [label, from, to] of trips) {
+      await loadModified(page, (s) => placeFamily(s, ...from));
+      const start = father(await saved(page));
+      const cam = [Math.round(start.x - 480), Math.round(start.y - 270)];
+      const box = await page.locator('canvas').first().boundingBox();
+      const k = box.width / 960;
+      await page.evaluate(() => (window.__t = performance.now()));
+      await page.mouse.click(box.x + (to[0] - cam[0]) * k, box.y + (to[1] - cam[1]) * k);
+      let end;
+      for (let i = 0; i < 30; i++) {
+        await page.waitForTimeout(500);
+        end = father(await saved(page));
+        if (Math.hypot(end.x - to[0], end.y - to[1]) < 10) break;
+      }
+      const off = Math.hypot(end.x - to[0], end.y - to[1]);
+      assert.ok(off < 10, `${label}: stanęli ${off.toFixed(0)} px od celu (${end.x.toFixed(0)}, ${end.y.toFixed(0)})`);
+    }
     return page;
   },
 

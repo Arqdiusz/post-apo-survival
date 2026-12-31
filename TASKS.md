@@ -490,6 +490,15 @@ Zakres:
 - Część wejść jest zablokowana i na razie nie da się ich otworzyć (W2.4d).
 - Zostaje: poza osią schodów układ piętra nie powtarza ścian parteru; piwnica nie reaguje jeszcze na latarkę.
 
+### Naprawa chodzenia po kliknięciu (`v0.5.11`)
+
+**Status:** ukończone (`v0.5.11`)
+
+- Szukanie drogi sprawdza też odcinki między kratkami, więc trasa nie prowadzi przez cienki płot, tylko przez bramę.
+- Wąskie przejścia mają drugą próbę na gęstszej siatce; gdy celu nie da się osiągnąć, rodzina podchodzi najbliżej, jak się da.
+- Po zablokowaniu rodzina szuka nowej drogi zamiast napierać.
+- Testy: smoke `2b` i scenariusz `paths` w `tests/playthrough.mjs`.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
