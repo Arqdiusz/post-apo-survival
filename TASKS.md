@@ -640,6 +640,15 @@ Zakres:
 - Panel Testowy: „Odmiana świata”. Sprawdza to scenariusz `flood`.
 - Zostaje: skrytka po opadnięciu wody, głębokie rozlewiska do obejścia, ślady osadu, potem śnieg i spalona ziemia.
 
+### S10 — Drogi szybsze niż na przełaj (`v0.5.28`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/world.js` (`TERRAIN_SPEED`, `getTerrainSpeed`), `js/game.js`
+
+- Tempo względem podwórka: szosa 115%, droga gruntowa i boczna 108%, pole i łąka 88%, las 76%. Szosą idzie się o około 30% szybciej niż przez pole i o około 50% szybciej niż przez las.
+- W rozlanej wodzie liczy się tylko głębokość, nie droga pod spodem.
+- Po kliknięciu rodzina nadal idzie najkrótszą trasą, nie najszybszą.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

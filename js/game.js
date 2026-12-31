@@ -1,6 +1,6 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, setFloodLevel, getActiveFloodLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
+import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, setFloodLevel, getActiveFloodLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
 import { WADING, getFloodLevel, tryStartFlood } from './worldCondition.js';
 import { sampleWaterSignedDepth, sampleFloodDepth, getWaterAt } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './trees.js';
@@ -37,7 +37,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.27';
+  const GAME_VERSION = 'v0.5.28';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -1156,9 +1156,10 @@ import { createInteractionController } from './interactions.js';
     }
     const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
     const wading = isInterior ? 0 : getFloodDepth(family[0].x, family[0].y);
-    const wadeSpeed = wading === 0 ? 1 : wading < WADING.knee ? WADING.ankleSpeed : WADING.kneeSpeed;
-    mx *= moveSpeedMult * wadeSpeed;
-    my *= moveSpeedMult * wadeSpeed;
+    // W wodzie nie ma znaczenia, czy pod spodem jest droga
+    const groundSpeed = isInterior ? 1 : wading === 0 ? getTerrainSpeed(family[0].x, family[0].y, chunkManager.getSideRoadDistance(family[0].x, family[0].y)) : wading < WADING.knee ? WADING.ankleSpeed : WADING.kneeSpeed;
+    mx *= moveSpeedMult * groundSpeed;
+    my *= moveSpeedMult * groundSpeed;
     const famRes = updateFamily(family, mx, my, dt, resolveActivePos);
     if (usingTarget) {
       const moved = Math.hypot(family[0].x - navPath.lastX, family[0].y - navPath.lastY);
