@@ -38,7 +38,7 @@ import {
 
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
 import { createRanchProps } from '../js/ranchProps.js';
-import { drawSearchedBuilding, drawSearchedProp, getPropCollider } from '../js/searchedLook.js';
+import { drawSearchedProp, getPropCollider } from '../js/searchedLook.js';
 
 import {
   GEO_CONFIG,
@@ -79,6 +79,7 @@ import {
   igniteTorch,
   tickSurvivalNeeds,
   getCollapsedRole,
+  restOnRoad,
   applyBadDreamWake
 } from '../js/familyNeeds.js';
 
@@ -560,11 +561,10 @@ runTest('POI Prefabs (W2.3a): ciąg przyczynowy (0 kontenerów/aut w polu, 0 kł
           if (p.poiType === 'roadside_truck' || p.poiType === 'car_trailer' || p.poiType === 'roadside_yard') {
             roadsideCount++;
             assert.ok(distRoad <= 96, `Przydrożny obiekt ${p.id} (${p.poiType}) za daleko od szosy (${distRoad.toFixed(0)} px)`);
-          } else if (p.poiType === 'lone_shed') {
-            shedCount++;
           }
         }
       }
+      shedCount += ch.buildings.filter((b) => b.poiType === 'lone_shed').length;
       if (!hasManMade && ch.buildings.length === 0) emptyManMadeChunks++;
     }
   }
@@ -852,10 +852,7 @@ runTest('W2.4: każdy przeszukiwalny obiekt ma wygląd po przeszukaniu, a zebran
       if (collider) assert.equal(collider.clearedBy, undefined);
     }
   }
-  for (const k of ['wreck', 'container', 'crate_pile', 'shed', 'woodpile', 'fallen_log', 'tractor']) assert.ok(kinds.has(k), `Nie sprawdzono: ${k}`);
-  for (const b of createRanchBuildings(0, 0, 0).filter((x) => x.id === 'ranch_tool_shed')) {
-    assert.ok(countFills((c) => drawSearchedBuilding(c, b)) > 0, b.id);
-  }
+  for (const k of ['wreck', 'container', 'crate_pile', 'woodpile', 'fallen_log', 'tractor']) assert.ok(kinds.has(k), `Nie sprawdzono: ${k}`);
 });
 
 runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy zgodne z bryłą', () => {
@@ -921,6 +918,50 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
   assert.equal(forms.size, 4);
   assert.ok(withoutBed <= HOUSES * 0.02, `Domy bez łóżka: ${withoutBed}`);
   for (const [name, count] of Object.entries(levelCounts)) assert.ok(count >= 5, `Za mało: ${name} ${count}`);
+});
+
+runTest('Szopy i stodoły: jedna izba z dojściem do sprzętów, wolne wejście', () => {
+  const sheds = createRanchBuildings(0, 0, 0).filter((b) => b.interiorKind);
+  assert.equal(sheds.length, 2);
+  for (let cy = -20; cy < 20; cy++) {
+    for (let cx = -4; cx < 5; cx++) {
+      const { buildings, props } = buildChunkData(cx, cy, WORLD_CONFIG);
+      const solid = getBuildingColliders(buildings).concat(props.map((p) => p.collider).filter(Boolean));
+      for (const b of buildings.filter((o) => o.interiorKind)) {
+        sheds.push(b);
+        const [ex, ey] = [b.door.offsetX, b.d / 2 + 7];
+        const x = b.x + ex * Math.cos(b.angle) - ey * Math.sin(b.angle);
+        const y = b.y + ex * Math.sin(b.angle) + ey * Math.cos(b.angle);
+        const free = resolveCollision(x, y, 1.5, solid);
+        assert.ok(Math.hypot(free.x - x, free.y - y) < 3, `Zastawione wejście: ${b.id}`);
+        assert.ok(getActiveEntryTrigger([b], x, y), b.id);
+      }
+    }
+  }
+  for (const type of ['lone_shed', 'full_farm']) assert.ok(sheds.some((b) => b.poiType === type), type);
+  const loc = createLocationState('szopy');
+  for (const b of sheds) {
+    const interior = enterInterior(loc, b.id, 0, 0, 0, b);
+    const floor = getActiveFloor(interior);
+    assert.equal(interior.variantId, GENERATED_VARIANT_ID, b.id);
+    assert.deepEqual(floor.rooms.map((r) => r.role), ['shed'], b.id);
+    assert.ok(validateInteriorReachability(floor).ok, b.id);
+    assert.ok(floor.furniture.length >= 2, `${b.id}: pusto`);
+  }
+});
+
+runTest('Postój w drodze: kosztuje wodę i godzinę, nie zapisuje, nie działa w ulewie', () => {
+  const survival = createSurvivalState();
+  const inventory = createInventory();
+  Object.assign(inventory, { water: 1 });
+  for (const m of Object.values(survival.members)) Object.assign(m, { fatigue: 60, water: 50, warmth: 60 });
+  assert.equal(restOnRoad(survival, inventory, { isDownpour: true }).ok, false);
+  assert.equal(inventory.water, 1);
+  const res = restOnRoad(survival, inventory, { isDownpour: false, coldMultiplier: 1 });
+  assert.deepEqual([res.ok, res.hours, res.savedCheckpoint, inventory.water], [true, 1, false, 0]);
+  const { father } = survival.members;
+  assert.ok(father.fatigue < 55 && father.water > 50 && father.warmth < 60);
+  assert.equal(restOnRoad(survival, inventory).ok, false, 'Bez wody nie ma postoju');
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {

@@ -157,6 +157,8 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       overhang: 2,
       hasChimney: false,
       door: { offsetX: 0, w: 14, h: 5, style: 'barn' },
+      interiorKind: 'shed',
+      entryZone: { offsetX: 0, w: 14, d: 8, label: '[E] Wejdź do stodoły' },
       windows: [
         { offsetX: -20, yOff: 1, w: 5, h: 3 },
         { offsetX: 20, yOff: 1, w: 5, h: 3 }
@@ -166,7 +168,7 @@ export function createRanchBuildings(ox, oy, crossAngle) {
     {
       id: 'ranch_tool_shed',
       kind: 'rect',
-      name: 'Wiata narzędziowa',
+      name: 'Szopa narzędziowa',
       x: ox + 422,
       y: oy + 132,
       w: 46,
@@ -182,6 +184,8 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       overhang: 1,
       hasChimney: false,
       door: { offsetX: -6, w: 8, h: 4, style: 'shed' },
+      interiorKind: 'shed',
+      entryZone: { offsetX: -6, w: 14, d: 8, label: '[E] Wejdź do szopy' },
       windows: [{ offsetX: 12, yOff: 1, w: 6, h: 3 }],
       holes: [[16, 4, 7, 3]]
     },

@@ -279,58 +279,38 @@ function createCrateStackProp(id, x, y, angle, poiType, anchorType) {
   };
 }
 
-/** Prop: samotna drewniana szopa (na skraju lasu lub nad wodą). */
-function createLoneShedProp(id, x, y, angle, variant) {
-  const roofTint = (variant & 1) === 0 ? '#5c4b3b' : '#525954';
-  const roofHi = (variant & 1) === 0 ? '#73604c' : '#68706a';
+/** Wejście do budynku gospodarczego: `interiorKind` mówi generatorowi, że w środku jest jedna izba. */
+const shedEntry = (offsetX, where) => ({
+  interiorKind: 'shed',
+  entryZone: { offsetX, w: 14, d: 8, label: `[E] Wejdź do ${where}` }
+});
+
+/** Samotna drewniana szopa na skraju lasu lub przy drodze: jedno pomieszczenie, w którym można się schronić. */
+function createLoneShed(id, x, y, angle, variant) {
+  const wood = (variant & 1) === 0;
   return {
     id,
-    kind: 'shed',
-    searchKind: 'shed',
+    kind: 'rect',
+    name: 'Samotna szopa',
     poiType: 'lone_shed',
-    anchorType: 'forest_edge',
-    label: 'Samotna szopa',
-    cueKind: 'sound',
-    cueLabel: 'skrzypi',
     x,
     y,
+    w: 30,
+    d: 20,
     angle,
-    sortY: y + 10,
-    collider: makeObb(x, y, angle, -15, -10, 15, 10),
-    drawShadow(c) {
-      c.save();
-      c.translate(x, y);
-      c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.42)';
-      c.fillRect(-13, -6, 32, 20);
-      c.restore();
-    },
-    draw(c) {
-      c.save();
-      c.translate(x, y);
-      c.rotate(angle);
-      // Południowa ściana (~80°)
-      c.fillStyle = '#3b3024';
-      c.fillRect(-15, 6, 30, 5);
-      c.fillStyle = '#574636';
-      c.fillRect(-14, 7, 28, 3);
-      // Drzwi szopy
-      c.fillStyle = '#292018';
-      c.fillRect(-3, 6, 6, 5);
-      // Dach skośny
-      c.fillStyle = '#28221c';
-      c.fillRect(-16, -10, 32, 17);
-      c.fillStyle = roofTint;
-      c.fillRect(-15, -9, 30, 15);
-      c.fillStyle = roofHi;
-      c.fillRect(-15, -9, 30, 6);
-      // Kalenica i łaty dachu
-      c.fillStyle = '#3a3228';
-      c.fillRect(-15, -2, 30, 1);
-      c.fillStyle = '#6c4936';
-      c.fillRect(4, -7, 6, 4);
-      c.restore();
-    }
+    wallH: WALL_H_TOP_DOWN,
+    wall: '#574636',
+    wallShade: '#3b3024',
+    roofTop: wood ? '#73604c' : '#68706a',
+    roofBot: wood ? '#5c4b3b' : '#525954',
+    ridge: '#3a3228',
+    roofStyle: wood ? 'gable' : 'corrugated',
+    overhang: 1,
+    hasChimney: false,
+    door: { offsetX: 0, w: 6, h: 4, style: 'shed' },
+    ...shedEntry(0, 'szopy'),
+    windows: [],
+    rust: [[19, 3, 6, 4]]
   };
 }
 
@@ -463,7 +443,7 @@ function createCompositionalBarn(id, x, y, angle, seedU32, salt, poiType, label 
   return {
     id,
     kind: 'rect',
-    name: isWorkshop ? 'Warsztat / wiata' : label,
+    name: isWorkshop ? 'Warsztat' : label,
     poiType,
     x,
     y,
@@ -480,6 +460,7 @@ function createCompositionalBarn(id, x, y, angle, seedU32, salt, poiType, label 
     overhang: isWorkshop ? 1 : 2,
     hasChimney: false,
     door: { offsetX: isWorkshop ? -5 : 0, w: isWorkshop ? 8 : 12, h: 4, style: isWorkshop ? 'shed' : 'barn' },
+    ...(isWorkshop ? shedEntry(-5, 'warsztatu') : shedEntry(0, 'stodoły')),
     windows: isWorkshop ? [{ offsetX: 10, yOff: 1, w: 6, h: 3 }] : [],
     holes: rand2D(seedU32, x, y, salt + 7) < 0.7 ? [[holeX, holeY, 6, 4]] : []
   };
@@ -872,7 +853,7 @@ export function generateChunkCausalPois(params) {
       const angle = -0.27 + (rand2D(seedU32, cx, cy, 923) - 0.5) * 0.25;
       const variant = Math.floor(rand2D(seedU32, cx, cy, 924) * 8);
       pads.push({ cx: sx, cy: sy, rx: 32, ry: 24, angle, style: 'dirt', feather: 0.45, respectRoads: true });
-      props.push(createLoneShedProp(`poi_shed_${cx}_${cy}`, sx, sy, angle, variant));
+      buildings.push(createLoneShed(`poi_shed_${cx}_${cy}`, sx, sy, angle, variant));
       const wx = Math.round(sx + Math.cos(angle) * 20);
       const wy = Math.round(sy + Math.sin(angle) * 20 + 2);
       if (isDrySite(geoSeed, wx, wy, getGlobalMainRoadX, -0.35)) {

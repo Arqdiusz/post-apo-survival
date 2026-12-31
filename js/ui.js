@@ -18,7 +18,8 @@ import {
   getCarryStatus,
   getNeedingMembers,
   canAffordRecipe,
-  getFlashlightQualitativeLabel
+  getFlashlightQualitativeLabel,
+  getRoadStopObstacle
 } from './familyNeeds.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
@@ -1066,7 +1067,7 @@ export function createCampPanelUI(callbacks = {}) {
 
     bodyEl.appendChild(el('div', 'cp-section-title', 'Przepisy gotowania Matki'));
     if (!isInterior) {
-      bodyEl.appendChild(el('div', 'cp-note', 'Wejdź do domu, aby gotować.'));
+      bodyEl.appendChild(el('div', 'cp-note', 'Wejdź pod dach, aby gotować.'));
     }
 
     const motherUnwell = Boolean(
@@ -1119,7 +1120,7 @@ export function createCampPanelUI(callbacks = {}) {
         'cp-muted',
         isInterior
           ? 'Ciepłe posiłki dla całej rodziny (wymagają opału i schronienia).'
-          : 'Wejdź do domu, aby gotować ciepłe posiłki dla rodziny.'
+          : 'Gotować można tylko pod dachem: w domu, szopie albo stodole.'
       )
     );
     const openRecipesBtn = el('button', 'cp-btn', 'Otwórz przepisy gotowania →');
@@ -1132,19 +1133,20 @@ export function createCampPanelUI(callbacks = {}) {
     cookCard.appendChild(openRecipesBtn);
     bodyEl.appendChild(cookCard);
 
-    // 2. Odpoczynek w kryjówce — 2 czytelne przyciski z jawnym kosztem
-    bodyEl.appendChild(el('div', 'cp-section-title', 'Odpoczynek w kryjówce'));
+    // 2. Odpoczynek: pod dachem z zapisem, w drodze tylko krótki postój
+    bodyEl.appendChild(el('div', 'cp-section-title', isInterior ? 'Odpoczynek pod dachem' : 'Postój w drodze'));
     const restCard = el('div', 'cp-card');
+    const stopObstacle = isInterior ? null : getRoadStopObstacle(inv, snapshot.isDownpour);
     if (!isInterior) {
       restCard.appendChild(
-        el('div', 'cp-muted', 'Wejdź do domu, aby bezpiecznie odpocząć pod dachem.')
+        el('div', 'cp-muted', stopObstacle || 'Chwila oddechu, bez zapisu gry. Nocleg i zapis tylko pod dachem: w domu, szopie albo stodole.')
       );
     }
 
-    const shortRestBtn = el('button', 'cp-btn', 'Krótki odpoczynek i zapis 2 h (-1 Woda)');
+    const shortRestBtn = el('button', 'cp-btn', isInterior ? 'Krótki odpoczynek i zapis 2 h (-1 Woda)' : 'Krótki postój 1 h (-1 Woda)');
     shortRestBtn.type = 'button';
     shortRestBtn.setAttribute('data-ui-hit', 'true');
-    shortRestBtn.disabled = !isInterior || (inv.water ?? 0) < 1;
+    shortRestBtn.disabled = isInterior ? (inv.water ?? 0) < 1 : Boolean(stopObstacle);
     shortRestBtn.addEventListener('click', () => invokeAction(cb.onRest, 'short'));
     restCard.appendChild(shortRestBtn);
 
@@ -1154,7 +1156,7 @@ export function createCampPanelUI(callbacks = {}) {
     nightRestBtn.disabled =
       !isInterior || (inv.food ?? 0) < 1 || (inv.water ?? 0) < 1 || (inv.wood ?? 0) < 1;
     nightRestBtn.addEventListener('click', () => invokeAction(cb.onRest, 'night'));
-    restCard.appendChild(nightRestBtn);
+    if (isInterior) restCard.appendChild(nightRestBtn);
 
     bodyEl.appendChild(restCard);
 
