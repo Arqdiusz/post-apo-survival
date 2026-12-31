@@ -33,7 +33,7 @@ To nie horror, strzelanka ani gra o budowaniu bazy. To spokojna, melancholijna p
 - Pixel art 1:1, rozdzielczość `960×540`, skalowanie nearest-neighbor.
 - Bez minimapy z ikonami. Jest mapa, kompas i pamięć.
 
-## Aktualna architektura (`v0.5.15`)
+## Aktualna architektura (`v0.5.16`)
 
 - `index.html` (~100 linii) — minimalistyczny szkielet HTML/CSS + `<script type="module" src="./js/game.js">` (z dyskretnym, zwijanym Panelem Testowym Dev w Menu `☰`).
 - `js/game.js`, `js/hud.js`, `js/interactions.js` — główna pętla `update`/`render` i inicjalizacja świata, kontroler DOM HUD/Menu/Pauzy/skrótów/Dev oraz kontroler interakcji (`[E]` i klikanie bezpośrednio na podświetlone obiekty, przeszukiwanie, mikro-eventy).
@@ -62,7 +62,7 @@ Najbliższe kroki (po `W2.5`–`W2.6`, Milestone 5 / `v0.6.0`):
 ## Decyzje podjęte
 
 - **Śmierć nie jest permanentna** (Arek, 2026-12-31): zerowe zdrowie uruchamia „Zły sen” i powrót do ostatniego noclegu. Świat poznany przed odpoczynkiem zostaje, odkryty dopiero we śnie powstaje na nowo.
-- **Zapis tylko przy odpoczynku pod dachem** (Arek, 2026-12-31): bez autozapisu i zapisu ręcznego. Szopa i stodoła liczą się jako dach, postój w drodze nie.
+- **Zapis tylko przy odpoczynku pod dachem** (Arek, 2026-12-31): bez autozapisu i zapisu ręcznego. Szopa i stodoła liczą się jako dach, postój w drodze nie. Szopy nie mają wnętrz, tylko zbliżenie i menu.
 - **Dziecko w szczelinie** (Arek, 2026-12-31): zwykle kończy się na zadrapaniach leczonych Lekami; śmierć jest rzadka i możliwa tylko po przestrodze Matki i drugim potwierdzeniu. Łom rodzina ma od początku.
 
 ## Otwarte decyzje

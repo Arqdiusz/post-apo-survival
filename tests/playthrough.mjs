@@ -352,19 +352,56 @@ const scenarios = {
     assert.ok(after.weather.gameHours - before.weather.gameHours >= 1);
     assert.equal(after.inventory.water, before.inventory.water - 1);
 
-    // Szopa na ranczu: wejście, odpoczynek z zapisem
+    // Szopa: zbliżenie i menu, czas płynie, odpoczynek z zapisem, przeszukanie, wyjście
+    const dev = (action) => page.evaluate((a) => document.querySelector(`[data-dev-action="${a}"]`).click(), action);
     const shed = createRanchBuildings(...RANCH_ORIGIN, Math.atan2(-0.27, 1)).find((b) => b.id === 'ranch_tool_shed');
     const [ex, ey] = [shed.door.offsetX, shed.d / 2 + 7];
-    await loadModified(page, (s) => placeFamily(s, shed.x + ex * Math.cos(shed.angle) - ey * Math.sin(shed.angle), shed.y + ex * Math.sin(shed.angle) + ey * Math.cos(shed.angle)));
+    await loadModified(page, (s) => {
+      placeFamily(s, shed.x + ex * Math.cos(shed.angle) - ey * Math.sin(shed.angle), shed.y + ex * Math.sin(shed.angle) + ey * Math.cos(shed.angle));
+      s.inventory.water = 4;
+    });
+    await dev('weather:downpour');
     await page.keyboard.press('e');
+    await page.waitForTimeout(1200);
+    const card = page.locator('#micro-event-card');
+    assert.match(await card.innerText(), /Szopa narzędziowa/);
+    await shot(page, 'szopa-menu');
+    const t0 = (await saved(page)).weather.gameHours;
     await page.waitForTimeout(1500);
-    await shot(page, 'szopa');
-    await page.click('#camp-panel-btn');
-    await page.locator('.cp-tab', { hasText: 'Postój' }).click();
-    await page.getByText('Krótki odpoczynek i zapis').click();
+    assert.ok((await saved(page)).weather.gameHours > t0, 'W szopie czas płynie');
+    await card.getByText('Krótki odpoczynek').click();
     const rested = await page.evaluate((k) => JSON.parse(localStorage[k]), SAVE);
-    assert.equal(rested.mode, 'interior');
-    assert.equal(rested.location.activeBuildingId, 'ranch_tool_shed');
+    assert.ok(rested.mode === 'interior' && rested.location.activeBuildingId === 'ranch_tool_shed' && rested.weather.gameHours > t0 + 2);
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForTimeout(900);
+    assert.match(await card.innerText(), /Szopa narzędziowa/, 'Zapis wraca do szopy');
+    await card.getByText('Gotowanie i plecak').click();
+    assert.ok(await page.getByText('Odpoczynek pod dachem').isVisible());
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    await card.getByText('Przeszukujemy').click();
+    await page.waitForTimeout(300);
+    if (!/Wychodzimy/.test(await card.innerText())) await page.keyboard.press('1');
+    await page.waitForTimeout(300);
+    assert.ok(!/Przeszukujemy/.test(await card.innerText()), 'Szopę przeszukuje się raz');
+    await card.getByText('Wychodzimy').click();
+    await page.waitForTimeout(1200);
+    const out = await saved(page);
+    assert.ok(out.mode === 'exterior' && Math.hypot(father(out).x - shed.x, father(out).y - shed.y) < 40);
+
+    // Pogoda i pora dnia widoczne wokół domu
+    await loadModified(page, (s) => {
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      placeFamily(s, 148, 150);
+    });
+    for (const action of ['weather:clear', 'weather:downpour', 'weather:fog_milk', 'time:23']) {
+      if (action === 'time:23') await dev('weather:clear');
+      await dev(action);
+      await page.waitForTimeout(250);
+      await shot(page, `dom-${action.replace(':', '-')}`);
+    }
     return page;
   },
 

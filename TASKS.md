@@ -534,9 +534,17 @@ Zakres:
 **Pliki:** `js/familyNeeds.js`, `js/hud.js`, `js/ui.js`, `js/poiPrefabs.js`, `js/buildings.js`, `js/interiorPlan.js`, `js/interiors.js`
 
 - Postój w drodze (Plecak → Postój): 1 godzina i 1 Woda, mniejsze zmęczenie, chłód działa jak w marszu. Bez zapisu, niedostępny w ulewie.
-- Samotne szopy, warsztaty i stodoły (także na ranczu) mają wejście i jedną izbę (`interiorKind: 'shed'`). Działają jak dom: chronią przed pogodą, pozwalają gotować, nocować i zapisać grę.
+- Samotne szopy, warsztaty i stodoły (także na ranczu) są schronieniem. Wnętrza z `v0.5.15` zastąpiło menu, patrz S3b.
 - Bilans po zmianie (ta sama symulacja co w W2.4d): Jedzenie 5,7, Woda 6,1 na dobę, w najgorszym świecie 3,1 i 3,4.
 - Później: losowe zdarzenia podczas postoju.
+
+### S3b — Szopy z menu, pogoda widoczna z domu (`v0.5.16`)
+
+**Status:** ukończone  
+**Pliki:** `js/interactions.js`, `js/game.js`, `js/hud.js`, `js/interiors.js`, `js/weather.js`, `index.html`
+
+- Szopa (`shelterOnly`) nie ma wnętrza: zbliżenie na budynek i menu. Menu nie zatrzymuje czasu, więc można przeczekać pogodę; plecak i menu gry działają.
+- `renderWeatherOutside` rysuje opady, mgłę, noc i błyskawice na przyciemnionym otoczeniu domu, przed wnętrzem. W piwnicy nic nie widać.
 
 ## Kolejność pracy
 

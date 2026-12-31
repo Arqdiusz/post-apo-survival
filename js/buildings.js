@@ -157,8 +157,8 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       overhang: 2,
       hasChimney: false,
       door: { offsetX: 0, w: 14, h: 5, style: 'barn' },
-      interiorKind: 'shed',
-      entryZone: { offsetX: 0, w: 14, d: 8, label: '[E] Wejdź do stodoły' },
+      shelterOnly: true,
+      entryZone: { offsetX: 0, w: 14, d: 8, label: '[E] Schroń się w stodole' },
       windows: [
         { offsetX: -20, yOff: 1, w: 5, h: 3 },
         { offsetX: 20, yOff: 1, w: 5, h: 3 }
@@ -184,8 +184,8 @@ export function createRanchBuildings(ox, oy, crossAngle) {
       overhang: 1,
       hasChimney: false,
       door: { offsetX: -6, w: 8, h: 4, style: 'shed' },
-      interiorKind: 'shed',
-      entryZone: { offsetX: -6, w: 14, d: 8, label: '[E] Wejdź do szopy' },
+      shelterOnly: true,
+      entryZone: { offsetX: -6, w: 14, d: 8, label: '[E] Schroń się w szopie' },
       windows: [{ offsetX: 12, yOff: 1, w: 6, h: 3 }],
       holes: [[16, 4, 7, 3]]
     },

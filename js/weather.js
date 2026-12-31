@@ -1503,6 +1503,163 @@ function renderDepartingBirds(ctx, state, viewW, viewH) {
   ctx.restore();
 }
 
+/** Opady, płatki i niesiony wiatrem kurz na całym kadrze. */
+function renderPrecipitation(ctx, state, w, h) {
+  const t = state.visualTime || 0;
+  const wind = getWeatherWindVector(state);
+  const severity = getWeatherSeverityInfo(state);
+
+  // 2. Deszcz: lekki deszczyk (drizzle), zwykły deszcz oraz MEGA ULEWA (downpour)
+  if (severity.isDownpour) {
+    const df = severity.downpourFactor;
+    const dropCount = Math.min(MAX_RAIN_DROPS, Math.max(180, Math.round(180 + df * 60)));
+    const slopeX = clamp(wind.vx * 0.09, -7, 7);
+    const fallSpeed = 420 + df * 160;
+
+    ctx.save();
+    ctx.fillStyle = state.type === 'storm' ? '#a6bad0' : '#b7cadc';
+    ctx.globalAlpha = clamp(0.50 + df * 0.28, 0.48, 0.78);
+
+    for (let i = 0; i < dropCount; i++) {
+      const p = PARTICLE_SEEDS[i];
+      const px = Math.round(posMod(p.x * w + wind.vx * t * 2.4 * p.speed, w));
+      const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
+      const steps = p.len + 4;
+      for (let s = 0; s < steps; s++) {
+        ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
+      }
+    }
+
+    // Drobne pikselowe rozpryski na ziemi podczas ulewy
+    const splashCount = Math.min(MAX_RAIN_SPLASHES, Math.max(28, Math.round(32 + df * 36)));
+    ctx.fillStyle = '#cad8e6';
+    for (let i = 0; i < splashCount; i++) {
+      const sp = SPLASH_SEEDS[i];
+      const cycle = (t / sp.period + sp.offset) % 1;
+      if (cycle > 0.52) continue;
+      const sx = Math.round(posMod(sp.x * w + Math.floor(t / sp.period + sp.offset) * 37, w));
+      const sy = Math.round(posMod(sp.y * h + Math.floor(t / sp.period + sp.offset) * 53, h));
+      ctx.globalAlpha = (1 - cycle / 0.52) * (0.28 + df * 0.20);
+      if (cycle < 0.22) {
+        ctx.fillRect(sx, sy, 1, 1);
+      } else {
+        ctx.fillRect(sx - 1, sy, 1, 1);
+        ctx.fillRect(sx + 1, sy, 1, 1);
+      }
+    }
+    ctx.restore();
+  } else if (severity.isDrizzle) {
+    // Lekki deszczyk — drobne, rzadkie, wolniejsze krople zwiastujące możliwą ulewę
+    const drizzlePower = clamp(Math.max(state.rain || 0, 0.08) / 0.28, 0.15, 1.0);
+    const dropCount = Math.max(14, Math.min(44, Math.round(14 + drizzlePower * 28)));
+    const slopeX = clamp(wind.vx * 0.04, -2.5, 2.5);
+    const fallSpeed = 175 + drizzlePower * 45;
+
+    ctx.save();
+    ctx.fillStyle = '#c4d1dc';
+    ctx.globalAlpha = clamp(0.22 + drizzlePower * 0.16, 0.20, 0.38);
+
+    for (let i = 0; i < dropCount; i++) {
+      const p = PARTICLE_SEEDS[i];
+      const px = Math.round(posMod(p.x * w + wind.vx * t * 1.2 * p.speed, w));
+      const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
+      const steps = p.size === 2 ? 3 : 2;
+      for (let s = 0; s < steps; s++) {
+        ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
+      }
+    }
+    ctx.restore();
+  } else if (state.rain > 0.02) {
+    // Zwykły deszcz — ukośne pikselowe krople
+    const dropCount = Math.min(140, Math.max(24, Math.round(state.rain * 140)));
+    const slopeX = clamp(wind.vx * 0.06, -4, 4);
+    const fallSpeed = 240 + state.rain * 140;
+
+    ctx.save();
+    ctx.fillStyle = state.type === 'storm' ? '#aebfd2' : '#bccad6';
+    ctx.globalAlpha = clamp(0.28 + state.rain * 0.36, 0.24, 0.66);
+
+    for (let i = 0; i < dropCount; i++) {
+      const p = PARTICLE_SEEDS[i];
+      const px = Math.round(posMod(p.x * w + wind.vx * t * 1.8 * p.speed, w));
+      const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
+      const steps = p.len;
+      for (let s = 0; s < steps; s++) {
+        ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
+      }
+    }
+    ctx.restore();
+  }
+
+  // 4. Śnieg (snow) — lekkie płatki 1×1 i 2×2 z kołysaniem
+  if (state.snow > 0.02) {
+    const flakeCount = Math.min(MAX_SNOW_FLAKES, Math.max(14, Math.round(state.snow * MAX_SNOW_FLAKES)));
+    const fallSpeed = 34 + state.snow * 26;
+
+    ctx.save();
+    ctx.fillStyle = '#dde6ee';
+    ctx.globalAlpha = clamp(0.45 + state.snow * 0.40, 0.38, 0.85);
+
+    for (let i = 0; i < flakeCount; i++) {
+      const p = PARTICLE_SEEDS[i];
+      const sway = Math.sin(t * 2.1 + p.phase) * 9;
+      const px = Math.round(posMod(p.x * w + wind.vx * t * 0.85 * p.speed + sway, w));
+      const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
+      ctx.fillRect(px, py, p.size, p.size);
+    }
+    ctx.restore();
+  }
+
+  // 5. Podmuchy liści i kurzu (windstorm lub narastający wiatr w FRONT_APPROACH)
+  const windStrength =
+    state.type === 'windstorm'
+      ? clamp(0.45 + (state.intensity || 0.5) * 0.55, 0.35, 1)
+      : (state.phase === 'FRONT_APPROACH' && state.approachProgress > 0.32)
+        ? (state.approachProgress - 0.32) * 0.65
+        : 0;
+
+  if (windStrength > 0.05) {
+    const count = Math.min(MAX_WIND_PARTICLES, Math.max(10, Math.round(windStrength * MAX_WIND_PARTICLES)));
+    const colors = ['#8c7a5b', '#75684e', '#a39270'];
+    const speedMul = state.type === 'windstorm' ? 3.2 : 1.8;
+
+    ctx.save();
+    ctx.globalAlpha = clamp(0.32 + windStrength * 0.42, 0.25, 0.78);
+
+    for (let i = 0; i < count; i++) {
+      const p = PARTICLE_SEEDS[i];
+      const flutter = Math.sin(t * 5.2 + p.phase) * 5;
+      const px = Math.round(posMod(p.x * w + wind.vx * t * speedMul * p.speed, w));
+      const py = Math.round(posMod(p.y * h + wind.vy * t * speedMul * p.speed + flutter, h));
+      ctx.fillStyle = colors[p.tone];
+      ctx.fillRect(px, py, p.size + 1, 1);
+    }
+    ctx.restore();
+  }
+}
+
+/**
+ * Pogoda i pora dnia na przyciemnionym otoczeniu domu. Rysowana przed wnętrzem, więc pod dachem zostaje sucho.
+ */
+export function renderWeatherOutside(ctx, state, w, h) {
+  if (!ctx || !state) return;
+  const severity = getWeatherSeverityInfo(state);
+  const wash = (rgb, alpha) => {
+    if (alpha <= 0.005) return;
+    ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+  };
+  ctx.save();
+  wash('9, 13, 28', 0.55 * severity.nightFactor);
+  wash('38, 52, 72', 0.30 * severity.downpourFactor);
+  wash('158, 166, 160', 0.32 * severity.fogDensity);
+  ctx.restore();
+  renderPrecipitation(ctx, state, w, h);
+  ctx.save();
+  wash('200, 218, 240', 0.30 * clamp(state.lightningFlash || 0, 0, 1));
+  ctx.restore();
+}
+
 /**
  * Rysuje warstwę atmosfery pogody (opady, wiatr, mgła, zasłona ulewy z kręgiem
  * widoczności wokół rodziny, błyski, tint palety).
@@ -1533,133 +1690,7 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     // 1. Odlot ptaków jako diegetyczny sygnał przed frontem
     renderDepartingBirds(ctx, state, w, h);
 
-    // 2. Deszcz: lekki deszczyk (drizzle), zwykły deszcz oraz MEGA ULEWA (downpour)
-    if (severity.isDownpour) {
-      const df = severity.downpourFactor;
-      const dropCount = Math.min(MAX_RAIN_DROPS, Math.max(180, Math.round(180 + df * 60)));
-      const slopeX = clamp(wind.vx * 0.09, -7, 7);
-      const fallSpeed = 420 + df * 160;
-
-      ctx.save();
-      ctx.fillStyle = state.type === 'storm' ? '#a6bad0' : '#b7cadc';
-      ctx.globalAlpha = clamp(0.50 + df * 0.28, 0.48, 0.78);
-
-      for (let i = 0; i < dropCount; i++) {
-        const p = PARTICLE_SEEDS[i];
-        const px = Math.round(posMod(p.x * w + wind.vx * t * 2.4 * p.speed, w));
-        const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
-        const steps = p.len + 4;
-        for (let s = 0; s < steps; s++) {
-          ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
-        }
-      }
-
-      // Drobne pikselowe rozpryski na ziemi podczas ulewy
-      const splashCount = Math.min(MAX_RAIN_SPLASHES, Math.max(28, Math.round(32 + df * 36)));
-      ctx.fillStyle = '#cad8e6';
-      for (let i = 0; i < splashCount; i++) {
-        const sp = SPLASH_SEEDS[i];
-        const cycle = (t / sp.period + sp.offset) % 1;
-        if (cycle > 0.52) continue;
-        const sx = Math.round(posMod(sp.x * w + Math.floor(t / sp.period + sp.offset) * 37, w));
-        const sy = Math.round(posMod(sp.y * h + Math.floor(t / sp.period + sp.offset) * 53, h));
-        ctx.globalAlpha = (1 - cycle / 0.52) * (0.28 + df * 0.20);
-        if (cycle < 0.22) {
-          ctx.fillRect(sx, sy, 1, 1);
-        } else {
-          ctx.fillRect(sx - 1, sy, 1, 1);
-          ctx.fillRect(sx + 1, sy, 1, 1);
-        }
-      }
-      ctx.restore();
-    } else if (severity.isDrizzle) {
-      // Lekki deszczyk — drobne, rzadkie, wolniejsze krople zwiastujące możliwą ulewę
-      const drizzlePower = clamp(Math.max(state.rain || 0, 0.08) / 0.28, 0.15, 1.0);
-      const dropCount = Math.max(14, Math.min(44, Math.round(14 + drizzlePower * 28)));
-      const slopeX = clamp(wind.vx * 0.04, -2.5, 2.5);
-      const fallSpeed = 175 + drizzlePower * 45;
-
-      ctx.save();
-      ctx.fillStyle = '#c4d1dc';
-      ctx.globalAlpha = clamp(0.22 + drizzlePower * 0.16, 0.20, 0.38);
-
-      for (let i = 0; i < dropCount; i++) {
-        const p = PARTICLE_SEEDS[i];
-        const px = Math.round(posMod(p.x * w + wind.vx * t * 1.2 * p.speed, w));
-        const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
-        const steps = p.size === 2 ? 3 : 2;
-        for (let s = 0; s < steps; s++) {
-          ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
-        }
-      }
-      ctx.restore();
-    } else if (state.rain > 0.02) {
-      // Zwykły deszcz — ukośne pikselowe krople
-      const dropCount = Math.min(140, Math.max(24, Math.round(state.rain * 140)));
-      const slopeX = clamp(wind.vx * 0.06, -4, 4);
-      const fallSpeed = 240 + state.rain * 140;
-
-      ctx.save();
-      ctx.fillStyle = state.type === 'storm' ? '#aebfd2' : '#bccad6';
-      ctx.globalAlpha = clamp(0.28 + state.rain * 0.36, 0.24, 0.66);
-
-      for (let i = 0; i < dropCount; i++) {
-        const p = PARTICLE_SEEDS[i];
-        const px = Math.round(posMod(p.x * w + wind.vx * t * 1.8 * p.speed, w));
-        const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
-        const steps = p.len;
-        for (let s = 0; s < steps; s++) {
-          ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
-        }
-      }
-      ctx.restore();
-    }
-
-    // 4. Śnieg (snow) — lekkie płatki 1×1 i 2×2 z kołysaniem
-    if (state.snow > 0.02) {
-      const flakeCount = Math.min(MAX_SNOW_FLAKES, Math.max(14, Math.round(state.snow * MAX_SNOW_FLAKES)));
-      const fallSpeed = 34 + state.snow * 26;
-
-      ctx.save();
-      ctx.fillStyle = '#dde6ee';
-      ctx.globalAlpha = clamp(0.45 + state.snow * 0.40, 0.38, 0.85);
-
-      for (let i = 0; i < flakeCount; i++) {
-        const p = PARTICLE_SEEDS[i];
-        const sway = Math.sin(t * 2.1 + p.phase) * 9;
-        const px = Math.round(posMod(p.x * w + wind.vx * t * 0.85 * p.speed + sway, w));
-        const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
-        ctx.fillRect(px, py, p.size, p.size);
-      }
-      ctx.restore();
-    }
-
-    // 5. Podmuchy liści i kurzu (windstorm lub narastający wiatr w FRONT_APPROACH)
-    const windStrength =
-      state.type === 'windstorm'
-        ? clamp(0.45 + (state.intensity || 0.5) * 0.55, 0.35, 1)
-        : (state.phase === 'FRONT_APPROACH' && state.approachProgress > 0.32)
-          ? (state.approachProgress - 0.32) * 0.65
-          : 0;
-
-    if (windStrength > 0.05) {
-      const count = Math.min(MAX_WIND_PARTICLES, Math.max(10, Math.round(windStrength * MAX_WIND_PARTICLES)));
-      const colors = ['#8c7a5b', '#75684e', '#a39270'];
-      const speedMul = state.type === 'windstorm' ? 3.2 : 1.8;
-
-      ctx.save();
-      ctx.globalAlpha = clamp(0.32 + windStrength * 0.42, 0.25, 0.78);
-
-      for (let i = 0; i < count; i++) {
-        const p = PARTICLE_SEEDS[i];
-        const flutter = Math.sin(t * 5.2 + p.phase) * 5;
-        const px = Math.round(posMod(p.x * w + wind.vx * t * speedMul * p.speed, w));
-        const py = Math.round(posMod(p.y * h + wind.vy * t * speedMul * p.speed + flutter, h));
-        ctx.fillStyle = colors[p.tone];
-        ctx.fillRect(px, py, p.size + 1, 1);
-      }
-      ctx.restore();
-    }
+    renderPrecipitation(ctx, state, w, h);
   }
 
   // 6. Subtelny tint palety światła (we wnętrzu mocno złagodzony)

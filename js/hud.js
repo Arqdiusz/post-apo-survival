@@ -326,6 +326,21 @@ export function createHudController(ctx) {
     return res;
   }
 
+  function rest(mode) {
+    const sheltered = locationState.mode === 'interior';
+    const res = sheltered
+      ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short')
+      : restOnRoad(survivalState, inventory, getWeatherSeverityInfo(weatherState));
+    if (res && res.ok) {
+      const hours = Number.isFinite(res.hours) ? res.hours : 2;
+      advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
+      syncClockAndStatusHud();
+      recordChronicle(dialogueState, { kind: 'rest', speakerRole: 'mother', text: res.message });
+      if (sheltered) saveRest(); // jedyny zapis gry: odpoczynek pod dachem
+    }
+    return applyCampActionFeedback(res, null, 'rest');
+  }
+
   campPanelUI = createCampPanelUI({
     onQuickFeed(targetRole) {
       const res = quickFeedFamily(survivalState, inventory, survivalRng, targetRole);
@@ -360,20 +375,7 @@ export function createHudController(ctx) {
       const res = igniteTorch(survivalState, inventory, severity.isDownpour, locationState.mode === 'interior');
       return applyCampActionFeedback(res, res.ok ? 'father' : null, 'light');
     },
-    onRest(mode) {
-      const sheltered = locationState.mode === 'interior';
-      const res = sheltered
-        ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short')
-        : restOnRoad(survivalState, inventory, getWeatherSeverityInfo(weatherState));
-      if (res && res.ok) {
-        const hours = Number.isFinite(res.hours) ? res.hours : 2;
-        advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
-        syncClockAndStatusHud();
-        recordChronicle(dialogueState, { kind: 'rest', speakerRole: 'mother', text: res.message });
-        if (sheltered) saveRest(); // jedyny zapis gry: odpoczynek pod dachem
-      }
-      return applyCampActionFeedback(res, null, 'rest');
-    },
+    onRest: rest,
     onDropResource(key) {
       if (!spendResource(inventory, key, 1)) return { ok: false };
       const msg = `Zostawiono 1 szt.: ${RESOURCE_LABELS[key] || key}.`;
@@ -389,24 +391,27 @@ export function createHudController(ctx) {
     }
   });
 
-  function toggleCampPanel() {
+  /** Karta wyboru zatrzymuje grę; menu szopy nie, więc przy nim działa plecak i menu gry. */
+  const isCardBlocking = () => Boolean(exteriorSearchState.activeEvent && !exteriorSearchState.activeEvent.shelter);
+
+  function toggleCampPanel(tab) {
     if (!campPanelUI) return;
     if (campPanelUI.isOpen()) {
       campPanelUI.close();
       return;
     }
-    if (menuOpen || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
+    if (menuOpen || entryState.transition !== 'idle' || isCardBlocking()) return;
     clearNavPath();
     const input = getInput ? getInput() : null;
     if (input) input.clearMoveTarget();
     campPanelUI.render(buildCampPanelSnapshot());
-    campPanelUI.open();
+    campPanelUI.open(tab);
   }
 
   function openGameMenu() {
     if (menuOpen) return;
     if (campPanelUI && campPanelUI.isOpen()) return;
-    if (exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
+    if (isCardBlocking() || entryState.transition !== 'idle') return;
     menuOpen = true;
     disarmResetBtn();
     clearNavPath();
@@ -446,7 +451,7 @@ export function createHudController(ctx) {
         e.preventDefault();
         e.stopImmediatePropagation();
         closeGameMenu();
-      } else if ((!campPanelUI || !campPanelUI.isOpen()) && !exteriorSearchState.activeEvent && entryState.transition === 'idle') {
+      } else if ((!campPanelUI || !campPanelUI.isOpen()) && !isCardBlocking() && entryState.transition === 'idle') {
         e.preventDefault();
         e.stopImmediatePropagation();
         openGameMenu();
@@ -454,7 +459,7 @@ export function createHudController(ctx) {
       return;
     }
     if (k === 'f') {
-      if (!menuOpen && !exteriorSearchState.activeEvent && entryState.transition === 'idle') {
+      if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') {
         e.preventDefault();
         const res = toggleFlashlight(survivalState);
         if (res && res.message) {
@@ -477,7 +482,7 @@ export function createHudController(ctx) {
       }
       if (campPanelUI && campPanelUI.isOpen()) return;
       if (dialogueState.active) return;
-      if (exteriorSearchState.activeEvent) return;
+      if (isCardBlocking()) return;
       if (entryState.transition === 'idle') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -588,6 +593,7 @@ export function createHudController(ctx) {
     isCampOpen: () => Boolean(campPanelUI && campPanelUI.isOpen()),
     closeCampPanel: () => { if (campPanelUI) campPanelUI.close(); },
     toggleCampPanel,
+    rest,
     openGameMenu,
     closeGameMenu,
     syncInventoryHud,

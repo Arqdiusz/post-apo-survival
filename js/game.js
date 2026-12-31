@@ -11,7 +11,7 @@ import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue } from './dialogue.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
-import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
+import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, createNewWorldSeed } from './save.js';
@@ -32,7 +32,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.15';
+  const GAME_VERSION = 'v0.5.16';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -473,6 +473,7 @@ import { createInteractionController } from './interactions.js';
     if (!ch) return null;
     if (locationState.mode === 'interior' && locationState.activeInterior) {
       const interior = locationState.activeInterior;
+      if (interior.shelterOnly) return { x: W / 2, y: H / 2 - 24 };
       const floor = interior.floors && interior.floors[interior.currentFloor];
       const originX = floor ? floor.w / 2 : interior.w / 2;
       const originY = floor ? (floor.h - floor.backWallH + floor.foundationH) / 2 : interior.h / 2;
@@ -709,6 +710,7 @@ import { createInteractionController } from './interactions.js';
     }
     if (group === 'jump') {
       if (locationState.mode === 'interior') {
+        interactions.closeMicroEventCard();
         exitInterior(locationState);
         entryState.interiorBlend = 0;
         entryState.transition = 'idle';
@@ -833,10 +835,13 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     if (exteriorSearchState.activeEvent) {
+      const { shelter } = exteriorSearchState.activeEvent;
       if (snap.choiceIndex >= 0) chooseMicroEventOption(snap.choiceIndex);
-      if (snap.cancelPressed) dismissDialogue(dialogueState);
-      updateSearchToast(dt);
-      return;
+      if (!shelter) {
+        if (snap.cancelPressed) dismissDialogue(dialogueState);
+        updateSearchToast(dt);
+        return;
+      }
     }
     advanceWeather(weatherState, dt, GAME_TIME_SCALE);
     const dtHours = (dt * GAME_TIME_SCALE) / 60;
@@ -949,6 +954,7 @@ import { createInteractionController } from './interactions.js';
         return updateFamily(family, 0, 0, dt, resolveActivePos);
       }
     }
+    if (locationState.activeInterior && locationState.activeInterior.shelterOnly) return updateFamily(family, 0, 0, dt, resolveActivePos);
     let { mx, my, usingTarget } = input.computeMoveVector(family[0].x, family[0].y, locationState.mode);
     if (!usingTarget) {
       // Bez celu: albo właśnie doszli (sterowanie gasi cel tuż przed metą), albo gracz przejął ruch
@@ -1041,7 +1047,7 @@ import { createInteractionController } from './interactions.js';
     const extZoom = lerp(1.0, EXT_ZOOM_TARGET, ease);
     const camX = cx - W / 2;
     const camY = cy - H / 2;
-    const roofAlpha = ease <= 0.15 ? 1 : (ease >= 0.45 ? 0 : 1 - (ease - 0.15) / 0.30);
+    const roofAlpha = house.shelterOnly ? 1 : ease <= 0.15 ? 1 : (ease >= 0.45 ? 0 : 1 - (ease - 0.15) / 0.30);
     const extraBgTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
     worldScene.buildings = getActiveWorldBuildings(camX, camY);
     worldScene.props = getActiveWorldProps(camX, camY);
@@ -1078,12 +1084,27 @@ import { createInteractionController } from './interactions.js';
     c.restore();
     c.restore();
   }
+  /** Schronienie bez wnętrza: zbliżenie na szopę w prawdziwej pogodzie, rodzina siedzi w środku. */
+  function renderShelterView(shed, ease) {
+    renderExteriorZoomedBackground(bctx, shed, ease);
+    // Bez kręgu widoczności: spod dachu widać okolicę i to, co się na niej dzieje
+    if (ease < 1) renderWeatherAtmosphere(bctx, weatherState, W, H, false, { x: W / 2, y: H / 2 }, null);
+    else renderWeatherOutside(bctx, weatherState, W, H);
+    renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
+    drawVersion(bctx);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+  }
   function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(GAME_VERSION, VERSION_X, VERSION_Y); }
   function render(){
     if (entryState.interiorBlend > 0 && locationState.activeInterior && entryState.targetBuilding) {
       const interior = locationState.activeInterior;
       const house = entryState.targetBuilding;
       const ease = smoothstep(entryState.interiorBlend);
+      if (interior.shelterOnly) {
+        renderShelterView(house, ease);
+        return;
+      }
       const dimAlpha = getFloorDimAlpha(interior.currentFloor) * ease;
 
       renderExteriorZoomedBackground(bctx, house, ease);
@@ -1091,6 +1112,9 @@ import { createInteractionController } from './interactions.js';
         bctx.fillStyle = `rgba(11,11,9,${dimAlpha.toFixed(3)})`;
         bctx.fillRect(0, 0, W, H);
       }
+
+      // W piwnicy nic nie widać; wyżej pogoda i pora dnia zostają na otoczeniu domu
+      if (entryState.interiorBlend >= 1 && interior.currentFloor >= 0) renderWeatherOutside(bctx, weatherState, W, H);
 
       const interiorAlpha = ease <= 0.12 ? 0 : Math.min(1, (ease - 0.12) / 0.48);
       // Na wąskim ekranie cały dom musi zmieścić się w kadrze

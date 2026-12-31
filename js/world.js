@@ -1430,7 +1430,7 @@ function hasRoadShelter(dir) {
     const cxBottom = Math.floor(getGlobalMainRoadX(y0 + chunkH) / chunkW);
     for (let cx = Math.min(cxTop, cxBottom); cx <= Math.max(cxTop, cxBottom); cx++) {
       const sideRoads = getSideRoadsInBounds(seed, cx * chunkW, y0, (cx + 1) * chunkW, y0 + chunkH, 32);
-      if (buildCausalPois(cx, cy, WORLD_CONFIG, sideRoads).buildings.some((b) => b.entryZone && !b.interiorKind)) return true;
+      if (buildCausalPois(cx, cy, WORLD_CONFIG, sideRoads).buildings.some((b) => b.entryZone && !b.shelterOnly)) return true;
     }
   }
   return false;

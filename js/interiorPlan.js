@@ -17,11 +17,9 @@ const PROPOSALS = 24;
 /** Skala przejścia z rzutu domu na mapie na wnętrze. */
 const SCALE_X = 5.1;
 const SCALE_Y = 6.7;
-const SHED_SCALE = 0.8;
 
 /** `loot` wskazuje tabelę łupów mebla, a `pass` mówi, jak źle jest przechodzić przez ten pokój. */
 const ROLES = {
-  shed:           { name: 'Szopa',              floor: 'concrete', wall: 'attic',   pass: 1 },
   attic:          { name: 'Poddasze',           floor: 'wood',     wall: 'attic',   pass: 1 },
   cellar:         { name: 'Piwnica',            floor: 'concrete', wall: 'stone',   pass: 1 },
   hall:           { name: 'Hall',               floor: 'wood',     wall: 'plaster', pass: 0 },
@@ -38,12 +36,6 @@ const ROLES = {
 // [klucz, rodzaj rysunku, nazwa, szer., głęb., front, do przeszukania, miejsce]
 // Miejsce: N = pod północną ścianą, S = przy południowej, E = przy bocznej, C = na środku.
 const FURNITURE = {
-  shed: [
-    ['cellar_bench', 'workbench', 'Warsztat', 34, 15, 7, true, 'N'],
-    ['cellar_crates', 'crate', 'Skrzynie', 18, 14, 7, true, 'N'],
-    ['cellar_barrel', 'barrel', 'Beczka', 12, 13, 6, true, 'E'],
-    ['attic_trunk', 'trunk', 'Stary kufer', 24, 13, 6, true, 'S']
-  ],
   attic: [
     ['attic_trunk', 'trunk', 'Stary kufer', 24, 13, 6, true, 'N'],
     ['attic_boxes', 'crate', 'Pudła', 18, 14, 7, true, 'N'],
@@ -136,13 +128,6 @@ const overlaps = (a, b, gap = 0) =>
 /** Wymiary wnętrza, drzwi i okna frontowe wynikające z bryły domu na mapie. */
 export function getInteriorShape(building) {
   if (!building || !building.w || !building.d) return { w: 296, h: 188, doorX: 136, annexCut: null, southWindows: [44, 230] };
-  if (building.interiorKind === 'shed') {
-    // Szopa, warsztat, stodoła: jedna izba bez ścian działowych
-    const w = clamp(Math.round((building.w * SCALE_X * SHED_SCALE) / 4) * 4, 112, 232);
-    const h = clamp(Math.round((building.d * SCALE_Y * SHED_SCALE) / 4) * 4, 104, 148);
-    const doorX = clamp(Math.round((building.w / 2 + building.door.offsetX) * (w / building.w)) - ENTRY_W / 2, 24, w - ENTRY_W - 24);
-    return { w, h, doorX, annexCut: null, southWindows: [], single: 'shed' };
-  }
   const annex = building.annex || null;
   const leftW = building.w / 2 + (annex && annex.side === 'left' ? annex.w : 0);
   const totalW = building.w + (annex ? annex.w : 0);
@@ -238,7 +223,7 @@ function divideHouse(shape, rnd) {
 
   const isMain = (r) => r.x <= shape.doorX && r.x + r.w >= shape.doorX + ENTRY_W;
   const main = rooms.find(isMain);
-  if (!shape.single && main.w >= 230 && rnd() < 0.55) {
+  if (main.w >= 230 && rnd() < 0.55) {
     // Dom z korytarzem od drzwi w głąb
     const hallW = 40 + Math.floor(rnd() * 5) * 4;
     const hx = clamp(shape.doorX - Math.round((hallW - ENTRY_W) * (0.25 + rnd() * 0.5)), main.x + MIN_W + WALL, main.x + main.w - MIN_W - WALL - hallW);
@@ -257,7 +242,7 @@ function divideHouse(shape, rnd) {
   }
 
   const area = (shape.w - 8) * (shape.h - 8);
-  const target = shape.single ? 1 : shape.level === 2 || shape.level === -1
+  const target = shape.level === 2 || shape.level === -1
     ? 1 + (shape.w > 150 && rnd() < 0.5 ? 1 : 0)
     : clamp(Math.round(area / 9400 + (rnd() - 0.4) * 2.4), 2, 9);
   for (let guard = 0; rooms.length < target && guard < 14; guard++) {
@@ -302,11 +287,6 @@ function findConnections(rooms) {
 
 function assignRoles(plan, rnd, shape) {
   const { rooms, entry, hall } = plan;
-  if (shape.single) {
-    entry.role = shape.single;
-    nameRooms(rooms);
-    return;
-  }
   if (shape.level === 2 || shape.level === -1) {
     for (const r of rooms) r.role = shape.level === 2 ? 'attic' : 'cellar';
     nameRooms(rooms);
@@ -400,8 +380,7 @@ function placeWindowsAndDecor(rooms, rnd, ladders) {
   for (const r of rooms) {
     if (!r.isTop || r.role === 'cellar') continue;
     const bath = r.role === 'bathroom';
-    const plain = r.wallStyle === 'attic'; // surowe deski: małe okienka, bez obrazków
-    const small = bath || plain || r.w < 70;
+    const small = bath || r.role === 'attic' || r.w < 70;
     const count = r.w >= 140 ? 2 : 1;
     const slot = r.w / count;
     const taken = [];
@@ -412,7 +391,7 @@ function placeWindowsAndDecor(rooms, rnd, ladders) {
       windows.push(win);
       taken.push(win);
     }
-    if (plain) continue;
+    if (r.role === 'attic') continue;
     const kind = bath ? 'mirror' : r.role === 'child_room' ? 'poster' : r.wallStyle === 'kitchen' ? 'kitchen_cabinet' : 'picture';
     const [w, h, y] = { mirror: [14, 12, -14], poster: [20, 12, -14], kitchen_cabinet: [22, 11, -15], picture: [18, 12, -14] }[kind];
     const copies = kind === 'kitchen_cabinet' ? 2 : 1;
