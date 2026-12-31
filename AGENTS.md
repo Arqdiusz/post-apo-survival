@@ -46,4 +46,4 @@ Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.1`**. Bieżący priorytet to **porządkowanie fundamentów** (Etapy 1–4 w `ARCHITECTURE.md`: `ARCHITECTURE.md`, automatyczne testy `tests/smoke.mjs`, rozbicie monolitu `index.html` na `js/hud.js`, `js/interactions.js`, `js/game.js`), a następnie **Milestone 5 (`v0.6.0`)**: klikanie podświetlonych obiektów, Panel Testowy (Dev), spotkania turowe (`docs/ENCOUNTERS_TURN_SPEC.md`) oraz mechanika „Złego snu”.
+Aktualna wersja gry to **`v0.5.6`** (gałąź `main`, `tests/smoke.mjs`: `14 OK, 0 FAIL`). Ukończone: porządkowanie fundamentów (Etapy 1–4) oraz World V2 etapy **`W2.0`–`W2.3b`**. **Następne zadanie w kolejce:** **`W2.4`** z `docs/WORLD_V2_ROADMAP.md` (*Dwa stany wizualne obiektów: Przed / Po przeszukaniu*), a następnie `W2.5`, `W2.6`, pomysły z §4.1 roadmapu oraz Milestone 5 (`v0.6.0`: spotkania turowe `docs/ENCOUNTERS_TURN_SPEC.md`, mechanika „Złego snu”).
