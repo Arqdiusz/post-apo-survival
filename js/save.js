@@ -1,6 +1,7 @@
 // save.js — serializacja, walidacja i zapis stanu gry w localStorage.
 // Separacja warstw: wyłącznie Model / Persistence (zero zależności od Canvas/DOM).
 
+import { sanitizeWorldCondition } from './worldCondition.js';
 import { cleanVisitedRecord } from './interiors.js';
 import { createSurvivalState, FAMILY_ROLES, AXE_STATE } from './familyNeeds.js';
 
@@ -100,7 +101,8 @@ function sanitizeSurvivalState(raw) {
       ? Math.max(0, raw.signalCooldownHours)
       : 0,
     lastSignalKey: typeof raw.lastSignalKey === 'string' ? raw.lastSignalKey : null,
-    roadEventsSeen: Array.isArray(raw.roadEventsSeen) ? raw.roadEventsSeen.filter((id) => typeof id === 'string') : []
+    roadEventsSeen: Array.isArray(raw.roadEventsSeen) ? raw.roadEventsSeen.filter((id) => typeof id === 'string') : [],
+    worldCondition: sanitizeWorldCondition(raw.worldCondition)
   };
 
   for (let i = 0; i < FAMILY_ROLES.length; i++) {

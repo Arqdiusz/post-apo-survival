@@ -1,7 +1,8 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
-import { sampleWaterSignedDepth, getWaterAt } from './worldGeo.js';
+import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, setFloodLevel, getActiveFloodLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
+import { WADING, getFloodLevel, tryStartFlood } from './worldCondition.js';
+import { sampleWaterSignedDepth, sampleFloodDepth, getWaterAt } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding } from './buildings.js';
@@ -9,7 +10,7 @@ import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWor
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
-import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue } from './dialogue.js';
+import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue, recordChronicle } from './dialogue.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
@@ -36,7 +37,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.26';
+  const GAME_VERSION = 'v0.5.27';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -489,6 +490,7 @@ import { createInteractionController } from './interactions.js';
         placeFamilyAt(locationState.returnPos.x, locationState.returnPos.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
       }
     }
+    syncFlood();
     syncInventoryHud();
     syncClockAndStatusHud();
     return true;
@@ -619,6 +621,41 @@ import { createInteractionController } from './interactions.js';
       dirtRoadHalfW: ROAD_CONFIG.sideRoadHalfWidth
     });
   }
+  /** Głębokość rozlanej wody 0–1; most, ranczo i suchy ląd dają 0. */
+  function getFloodDepth(x, y) {
+    const level = getActiveFloodLevel();
+    if (level === 0 || getWaterInfo(x, y).isBridge) return 0;
+    const depth = sampleFloodDepth(WORLD_SEED_U32, x, y, level);
+    return depth >= WADING.min ? depth : 0;
+  }
+  /** Czy budynek, w którym jest rodzina, stoi w wodzie. */
+  function getFloodAtShelter() {
+    const house = entryState.targetBuilding;
+    return Boolean(house) && getFloodDepth(house.x, house.y) > 0;
+  }
+  /** Przemalowuje teren, gdy woda przybrała albo opadła. */
+  function syncFlood() {
+    const changed = setFloodLevel(getFloodLevel(survivalState.worldCondition, weatherState.gameHours));
+    if (changed && chunkManager) chunkManager.reset();
+    return changed;
+  }
+  /** Po odpoczynku, gotowaniu i postoju: tylko wtedy świat może się zmienić. */
+  function onTimeSkipped(cycleBefore) {
+    const before = getActiveFloodLevel();
+    if (locationState.mode === 'interior') tryStartFlood(survivalState, weatherState, cycleBefore);
+    if (!syncFlood()) return;
+    const level = getActiveFloodLevel();
+    const { activeInterior } = locationState;
+    if (activeInterior && !activeInterior.shelterOnly && activeInterior.currentFloor === -1 && getFloodAtShelter()) {
+      const spot = switchInteriorFloor(activeInterior, 0);
+      placeFamilyAt(spot.x, spot.y, 'down', resolveActivePos, [[-6, 4], [6, 4]]);
+    }
+    let text = 'Woda powoli opada. Widać już ślady na ścianach.';
+    if (level > before) text = 'Słyszycie? Woda wyszła z brzegów. Na zewnątrz wszystko wygląda inaczej.';
+    else if (level === 0) text = 'Woda zeszła. Zostało błoto i cisza.';
+    queueDialogue(dialogueState, { speakerRole: 'mother', text, duration: 5.5, priority: true });
+    recordChronicle(dialogueState, { kind: 'event', speakerRole: 'mother', text });
+  }
   function isPointInDeepWater(x, y) {
     return getWaterInfo(x, y).isImpassable;
   }
@@ -633,6 +670,7 @@ import { createInteractionController } from './interactions.js';
       const y = py + Math.sin((i * Math.PI) / 4) * 18;
       const w = getWaterInfo(x, y);
       if (w.isWater && !w.isBridge) shore.spot = { x, y };
+      else if (getFloodDepth(x, y) > 0) shore.spot = { x, y, flood: true };
     }
     return shore.spot;
   }
@@ -784,6 +822,13 @@ import { createInteractionController } from './interactions.js';
       hud.closeGameMenu();
       return;
     }
+    if (group === 'world') {
+      survivalState.worldCondition = val === 'flood' ? { type: 'flooded', endsAt: weatherState.gameHours + 48 } : null;
+      syncFlood();
+      hud.showSearchToast(val === 'flood' ? '[Dev] Świat: podtopienia na 48 h.' : '[Dev] Świat: bez zmian.');
+      hud.closeGameMenu();
+      return;
+    }
     if (group === 'res') {
       if (val === 'all5') {
         for (const k of RESOURCE_TYPES) addResource(inventory, k, 5);
@@ -853,6 +898,8 @@ import { createInteractionController } from './interactions.js';
     saveRest,
     getHousePower,
     onRoadStop: () => interactions.openRoadEvent(),
+    getFloodAtShelter,
+    onTimeSkipped,
     onResizeRequested: () => resizeCanvas(),
     onDevAction: handleDevAction
   });
@@ -909,6 +956,7 @@ import { createInteractionController } from './interactions.js';
     maybeTriggerFirstResourceProlog,
     passTime,
     getShorePoint,
+    getFloodAtShelter,
     isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
     hud
   });
@@ -997,7 +1045,7 @@ import { createInteractionController } from './interactions.js';
       dtHours,
       {
         isInterior: locationState.mode === 'interior',
-        coldMultiplier: severity.coldMultiplier,
+        coldMultiplier: severity.coldMultiplier * (locationState.mode === 'exterior' && getFloodDepth(family[0].x, family[0].y) > 0 ? WADING.coldMultiplier : 1),
         isDownpour: severity.isDownpour,
         dtSec: dt,
         inventory,
@@ -1107,8 +1155,10 @@ import { createInteractionController } from './interactions.js';
       lastAimAngle = Math.atan2(my, mx);
     }
     const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
-    mx *= moveSpeedMult;
-    my *= moveSpeedMult;
+    const wading = isInterior ? 0 : getFloodDepth(family[0].x, family[0].y);
+    const wadeSpeed = wading === 0 ? 1 : wading < WADING.knee ? WADING.ankleSpeed : WADING.kneeSpeed;
+    mx *= moveSpeedMult * wadeSpeed;
+    my *= moveSpeedMult * wadeSpeed;
     const famRes = updateFamily(family, mx, my, dt, resolveActivePos);
     if (usingTarget) {
       const moved = Math.hypot(family[0].x - navPath.lastX, family[0].y - navPath.lastY);
@@ -1299,6 +1349,7 @@ import { createInteractionController } from './interactions.js';
         zoom: interiorZoom,
         alpha: interiorAlpha,
         powered: getHousePower() > 0,
+        flooded: getFloodAtShelter(),
         daylight: 1 - getWeatherSeverityInfo(weatherState).nightFactor,
         highlightedFurnitureId
       });

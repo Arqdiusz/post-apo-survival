@@ -33,11 +33,12 @@ To nie horror, strzelanka ani gra o budowaniu bazy. To spokojna, melancholijna p
 - Pixel art 1:1, rozdzielczość `960×540`, skalowanie nearest-neighbor.
 - Bez minimapy z ikonami. Jest mapa, kompas i pamięć.
 
-## Aktualna architektura (`v0.5.26`)
+## Aktualna architektura (`v0.5.27`)
 
 - `index.html` (~100 linii) — minimalistyczny szkielet HTML/CSS + `<script type="module" src="./js/game.js">` (z dyskretnym, zwijanym Panelem Testowym Dev w Menu `☰`).
 - `js/game.js`, `js/hud.js`, `js/interactions.js` — główna pętla `update`/`render` i inicjalizacja świata, kontroler DOM HUD/Menu/Pauzy/skrótów/Dev oraz kontroler interakcji (`[E]` i klikanie bezpośrednio na podświetlone obiekty, przeszukiwanie, mikro-eventy).
 - `tests/smoke.mjs` — automatyczny test dymny (`node tests/smoke.mjs`, kilka sekund: składnia, importy, brak `Math.random()`, A*, świat/POI bez szwów, BFS wnętrz, udźwig, światło, zapis).
+- `js/worldCondition.js` — odmiana świata po przeczekanej pogodzie (podtopienia).
 - `js/searchedLook.js` — wygląd obiektów po przeszukaniu (otwarte, puste) i znikające drewno.
 - `js/engine.js` — kolizje (OBB, koła, odcinki), sortowanie głębi DAG oraz pathfinding A* + `snapTargetToWalkable`.
 - `js/world.js` — jeden zunifikowany, deterministyczny generator terenu (`Bayer 4×4`, ukośne pola pod skosem rancza `0.27`, ciągła szosa i droga gruntowa C2, lasy-klastry, helper `blendPoiGround`) oraz generator proceduralnych POI w otwartym świecie (przydrożne domy-schronienia, wraki, kontenery, skrzynie, sterty opału).

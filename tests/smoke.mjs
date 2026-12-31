@@ -2,6 +2,8 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { FLOOD, WADING, getFloodLevel, tryStartFlood, sanitizeWorldCondition } from '../js/worldCondition.js';
+import { sampleFloodDepth } from '../js/worldGeo.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
 import { GENERATOR, fixGenerator, fuelGenerator, getPowerHours } from '../js/generator.js';
@@ -1131,6 +1133,36 @@ runTest('Zdarzenia na postoju: nie powtarzają się, a żaden wybór nie zabija 
     }
     assert.ok(event.options({ ...make(), inventory: createInventory({ food: 1, water: 0, wood: 2, meds: 0, fuel: 0, parts: 0 }) }).some((o) => !o.disabled));
   }
+});
+
+runTest('Podtopienia: tylko po ulewie przeczekanej pod dachem, opadają same, ranczo zostaje suche', () => {
+  const survival = createSurvivalState();
+  const cycle = { decayFloodLevel: 2, frontEndHours: 90, frontIntensity: 0.5 };
+  const weather = (gameHours, current = { decayFloodLevel: 0, frontEndHours: 0 }) => ({ gameHours, _cycle: current });
+  assert.equal(tryStartFlood(survival, weather(20, { ...cycle, frontEndHours: 15 }), null), false, 'Pierwsza doba sucha');
+  assert.equal(tryStartFlood(survival, weather(80, cycle), null), false, 'Front jeszcze trwa');
+  assert.equal(tryStartFlood(survival, weather(100), null), false, 'Zwykła pogoda nic nie zmienia');
+  assert.ok(tryStartFlood(survival, weather(100), cycle), 'Front skończył się podczas snu');
+  const { endsAt } = survival.worldCondition;
+  assert.equal(endsAt, 100 + FLOOD.minHours + FLOOD.extraHours * 0.5);
+  assert.deepEqual([100, endsAt - 5, endsAt - 1, endsAt].map((h) => getFloodLevel(survival.worldCondition, h)), [3, 2, 1, 0]);
+  assert.equal(tryStartFlood(survival, weather(endsAt + 5, { ...cycle, frontEndHours: endsAt }), null), false, 'Przerwa między podtopieniami');
+  assert.deepEqual(sanitizeWorldCondition({ type: 'flooded', endsAt: 5, x: 1 }), { type: 'flooded', endsAt: 5 });
+  assert.equal(sanitizeWorldCondition({ type: 'lava', endsAt: 5 }), null);
+
+  const seed = seedToUint32('powodz');
+  let wet = 0;
+  let count = 0;
+  for (let y = -6000; y < 6000; y += 97) {
+    for (let x = -4000; x < 4000; x += 89) {
+      const depths = [0, 1, 2, 3].map((level) => sampleFloodDepth(seed, x, y, level));
+      assert.ok(depths.every((d, i) => i === 0 || d >= depths[i - 1]), 'Wyższy poziom to nigdy płycej');
+      if (x >= 0 && x <= 960 && y >= 0 && y <= 540) assert.equal(depths[3], 0, 'Ranczo suche');
+      if (depths[3] >= WADING.min) wet++;
+      count++;
+    }
+  }
+  assert.ok(wet / count > 0.12 && wet / count < 0.5, `Woda na ${(100 * wet / count).toFixed(0)}% świata`);
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {

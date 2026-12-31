@@ -69,6 +69,7 @@ export function createInteractionController(ctx) {
     maybeTriggerFirstResourceProlog,
     passTime,
     getShorePoint,
+    getFloodAtShelter,
     isDownpour,
     hud
   } = ctx;
@@ -154,7 +155,8 @@ export function createInteractionController(ctx) {
   /** Menu szopy zamiast wnętrza. Czas płynie dalej, więc można tu też przeczekać pogodę. */
   function openShelterMenu() {
     const shed = entryState.targetBuilding;
-    const enough = (needs) => Object.entries(needs).every(([key, n]) => inventory[key] >= n);
+    const flooded = getFloodAtShelter();
+    const enough = (needs) => !flooded && Object.entries(needs).every(([key, n]) => inventory[key] >= n);
     const options = [
       { label: 'Krótki odpoczynek i zapis 2 h (-1 Woda)', disabled: !enough({ water: 1 }), onChoose: () => hud.rest('short') },
       { label: 'Nocleg i zapis 6 h (-1 Jedz, -1 Woda, -1 Opał)', disabled: !enough({ food: 1, water: 1, wood: 1 }), onChoose: () => hud.rest('night') },
@@ -165,14 +167,14 @@ export function createInteractionController(ctx) {
       const prop = { id: shed.id, kind: 'shed', label: shed.name, x: shed.x, y: shed.y };
       options.unshift({ label: 'Przeszukujemy', onChoose: () => startEntryTransition({ action: 'ext_search', prop }) });
     }
-    openMicroEventCard({ shelter: true, event: { title: shed.name, text: 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
+    openMicroEventCard({ shelter: true, event: { title: shed.name, text: flooded ? 'Woda stoi w środku po kostki. Nie da się tu spać ani gotować.' : 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
   }
 
   /** Rzeka albo staw: bezpieczna woda za czas i opał albo szybka z ryzykiem choroby. */
   function openShoreCard(spot) {
     const { boil, raw } = SHORE_WATER;
     const obstacle = getBoilObstacle(inventory, isDownpour());
-    openChoiceCard('Woda z brzegu', 'Wygląda na czystą. Matka i tak wolałaby ją przegotować.', [
+    openChoiceCard('Woda z brzegu', spot.flood ? 'Mętna, niesie ziemię i liście. Matka wolałaby ją przegotować.' : 'Wygląda na czystą. Matka i tak wolałaby ją przegotować.', [
       {
         label: `Przegotuj i nabierz: +${boil.water} Woda (${boil.minutes} min, -${boil.wood} Opał)${obstacle ? `, ${obstacle}` : ''}`,
         disabled: Boolean(obstacle),
@@ -566,6 +568,10 @@ export function createInteractionController(ctx) {
 
     if (trigger.action === 'floor' && trigger.link) {
       const { link } = trigger;
+      if (link.to === -1 && getFloodAtShelter()) {
+        hud.showSearchToast('Piwnica stoi pod wodą. Trzeba poczekać, aż opadnie.');
+        return;
+      }
       if (link.blocked) {
         openBlockerCard(link);
         return;

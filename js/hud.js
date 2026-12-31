@@ -38,6 +38,8 @@ const SEARCH_TOAST_SEC = 3.2;
  *
  * @param {object} ctx — referencje stanu i callbacki przekazane z głównej pętli gry
  */
+const FLOODED_SHELTER_TEXT = 'Woda w środku. Trzeba poszukać suchego miejsca.';
+
 export function createHudController(ctx) {
   const {
     gameTimeScale,
@@ -55,6 +57,8 @@ export function createHudController(ctx) {
     saveRest,
     getHousePower,
     onRoadStop,
+    getFloodAtShelter,
+    onTimeSkipped,
     onResizeRequested,
     onDevAction
   } = ctx;
@@ -335,13 +339,16 @@ export function createHudController(ctx) {
 
   /** Potrzeby policzył już odpoczynek; tu rusza zegar z pogodą i Kronika. */
   function passRest(hours, message, kind) {
+    const cycleBefore = weatherState._cycle;
     advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
+    onTimeSkipped(cycleBefore);
     syncClockAndStatusHud();
     recordChronicle(dialogueState, { kind, speakerRole: 'mother', text: message });
   }
 
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
+    if (sheltered && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
     const res = sheltered
       ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short', getHousePower())
       : restOnRoad(survivalState, inventory, getWeatherSeverityInfo(weatherState));
@@ -369,6 +376,7 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
     },
     onCook(recipeId) {
+      if (locationState.mode === 'interior' && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'cook');
       const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower());
       if (res.ok) {
         passRest(res.hours, res.message, 'cook');

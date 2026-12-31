@@ -228,7 +228,8 @@ export function createSurvivalState() {
     signalCooldownHours: 0,
     lastSignalKey: null,
     /** Zdarzenia z postojów, które już były (patrz js/roadEvents.js). */
-    roadEventsSeen: []
+    roadEventsSeen: [],
+    worldCondition: null
   };
 }
 

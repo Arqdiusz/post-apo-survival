@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, flood, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
 import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
-import { buildChunkData, getGlobalMainRoadX, setActiveWorldSeed } from '../js/world.js';
-import { getWaterAt } from '../js/worldGeo.js';
+import { WORLD_CONFIG, buildChunkData, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
+import { getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -483,6 +483,78 @@ const scenarios = {
       await page.waitForTimeout(250);
       await shot(page, `dom-${action.replace(':', '-')}`);
     }
+    return page;
+  },
+
+  async flood(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    const flooded = (s) => { s.survivalState.worldCondition = { type: 'flooded', endsAt: s.weather.gameHours + 48 }; };
+    const worldSeed = 'q2'; // stały świat, w którym blisko rancza jest dom na zalewanym terenie
+    await loadModified(page, (s) => { s.worldSeed = worldSeed; });
+    assert.equal((await saved(page)).worldSeed, worldSeed);
+    const seedU32 = seedToUint32(worldSeed);
+    setActiveWorldSeed(worldSeed);
+
+    // Szosa pod wodą po kolana: ten sam odcinek przechodzi się wyraźnie wolniej, ale przechodzi
+    let spot = null;
+    for (let y = -400; y > -20000 && !spot; y -= 20) {
+      const depths = [0, 20, 40].map((d) => sampleFloodDepth(seedU32, getGlobalMainRoadX(y - d), y - d, 3));
+      const bases = [0, 20, 40].map((d) => sampleWaterSignedDepth(seedU32, getGlobalMainRoadX(y - d), y - d));
+      if (depths.every((d) => d > 0.55) && bases.every((b) => b < -0.6)) spot = [getGlobalMainRoadX(y), y];
+    }
+    assert.ok(spot, 'Jest zalany odcinek szosy');
+    const walk = async (change) => {
+      await loadModified(page, (s) => { placeFamily(s, ...spot); s.weather.gameHours = 35; change(s); });
+      const a = father(await saved(page));
+      await holdKey(page, 'w', 1000);
+      const b = father(await saved(page));
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
+    const dry = await walk((s) => { s.survivalState.worldCondition = null; });
+    await shot(page, 'podtopienia-przed');
+    const wet = await walk(flooded);
+    await shot(page, 'podtopienia-po');
+    assert.ok(wet > 5 && wet < dry * 0.75, `W wodzie wolniej: ${wet.toFixed(1)} i ${dry.toFixed(1)}`);
+    assert.match(await promptText(page), /Nabierz wody/);
+
+    // Zalany dom: przeszukać można, spać i gotować nie; po opadnięciu wody znowu można
+    let house = null;
+    for (let cy = -1; cy > -40 && !house; cy--) {
+      for (const cx of [-1, 0, 1]) {
+        house = house || buildChunkData(cx, cy, WORLD_CONFIG).buildings.find((b) => !b.shelterOnly && sampleFloodDepth(seedU32, b.x, b.y, 3) > 0.15) || null;
+      }
+    }
+    assert.ok(house, 'Jest zalany dom');
+    const inside = (s) => {
+      s.mode = 'interior';
+      s.location.activeBuildingId = house.id;
+      s.location.returnPos = { x: house.x, y: house.y + 40 };
+      s.weather.gameHours = 35;
+      Object.assign(s.inventory, { food: 3, water: 5, wood: 3 });
+    };
+    const rest = async () => {
+      const before = await saved(page);
+      assert.equal(before.mode, 'interior');
+      await page.keyboard.press('Tab');
+      await page.locator('[data-key="rest-short"]').click();
+      await page.keyboard.press('Tab');
+      return (await saved(page)).weather.gameHours - before.weather.gameHours;
+    };
+    await loadModified(page, (s) => { inside(s); flooded(s); });
+    await shot(page, 'podtopienia-dom');
+    assert.ok((await rest()) < 0.5, 'W zalanym domu nie da się odpocząć');
+    await loadModified(page, (s) => { inside(s); s.survivalState.worldCondition = null; });
+    assert.ok((await rest()) >= 1.5, 'W suchym domu da się odpocząć');
+
+    // Woda opada podczas odpoczynku i Matka o tym mówi
+    await loadModified(page, (s) => {
+      inside(s);
+      s.location.activeBuildingId = HOUSE;
+      s.location.returnPos = { x: houseEntrance()[0], y: houseEntrance()[1] };
+      s.survivalState.worldCondition = { type: 'flooded', endsAt: 36 };
+    });
+    await rest();
+    assert.ok((await saved(page)).chronicle.some((e) => /Woda zeszła/.test(e.text)), 'Wiadomość o opadnięciu wody');
     return page;
   },
 

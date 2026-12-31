@@ -24,6 +24,10 @@ export const GEO_CONFIG = Object.freeze({
   pondThreshold: 0.775,
   pondBankMargin: 0.045,
 
+  // Podtopienia (najwyższy poziom): o ile woda wychodzi poza brzeg rzeki i jak nisko sięga próg jezior
+  floodRiverReach: 120,
+  floodPondDrop: 0.12,
+
   // Progi gęstego lasu
   forestEdgeStart: 0.44,
   forestCoreStart: 0.54
@@ -156,6 +160,8 @@ function syncRiverShape(seedU32) {
     (gridHash01(seedU32, 3, 0, 0xc1e1) * 2 - 1) * RIVER_SHIFT_MAX;
 }
 
+const lastWater = { outside: 0, riverGap: 0, widthWave: 0, pondNoise: 0 }; // składniki ostatniej próbki, dla podtopień
+
 /**
  * Szybkie próbkowanie wody (rzeki + stawy/jeziorka) bez alokacji dla pętli pikselowej.
  * Zwraca wartość `signedDepth`:
@@ -165,6 +171,7 @@ function syncRiverShape(seedU32) {
  */
 export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0, distMainRoad = Infinity) {
   const outside = getOutsideRanchFactor(wx, wy);
+  lastWater.outside = outside;
   if (outside <= 0.001) return -2;
 
   // 1. Ciągła, meandrująca rodzina rzek
@@ -195,7 +202,11 @@ export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0, di
   const pondRoadClearance = Number.isFinite(distMainRoad) ? smoothstep(55, 145, distMainRoad) : 1;
   const pMacro = valueNoise2D(seedU32, wx * 0.00095, wy * 0.00095, 0xa3c5);
   const pDetail = valueNoise2D(seedU32, wx * 0.0029, wy * 0.0029, 0xb4d7);
-  const pondNoise = (pMacro * 0.76 + pDetail * 0.24) * outside * pondRoadClearance;
+  const rawPond = (pMacro * 0.76 + pDetail * 0.24) * outside;
+  const pondNoise = rawPond * pondRoadClearance;
+  lastWater.riverGap = distToRiver - riverHalfW;
+  lastWater.widthWave = widthWave;
+  lastWater.pondNoise = rawPond;
   const pondThresh = GEO_CONFIG.pondThreshold - waterLevelOffset * 0.07;
 
   let pondVal = -2;
@@ -206,6 +217,23 @@ export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0, di
   }
 
   return riverVal > pondVal ? riverVal : pondVal;
+}
+
+/**
+ * Głębokość podtopienia 0–1 w punkcie świata; `level` 1–3. Rzeki wychodzą z brzegów, jeziora zalewają też szosę.
+ * W samej rzece i jeziorze zwraca 1. Teren rancza zostaje suchy.
+ */
+export function sampleFloodDepth(seedU32, wx, wy, level) {
+  if (level <= 0) return 0;
+  const base = sampleWaterSignedDepth(seedU32, wx, wy);
+  if (base > 0) return 1;
+  if (lastWater.outside <= 0.001) return 0;
+  const rise = level / 3;
+  const reach = GEO_CONFIG.floodRiverReach * rise * lastWater.outside * (0.35 + lastWater.widthWave * 1.3);
+  const river = reach > 1 ? 1 - lastWater.riverGap / reach : 0;
+  const drop = GEO_CONFIG.floodPondDrop * rise;
+  const pond = 1 - (GEO_CONFIG.pondThreshold - lastWater.pondNoise) / drop;
+  return clamp(river > pond ? river : pond, 0, 1);
 }
 
 /**
