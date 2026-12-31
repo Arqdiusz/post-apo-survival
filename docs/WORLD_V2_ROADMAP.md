@@ -130,13 +130,13 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | Raport | Działa w grze | Zostało |
 |---|---|---|
 | `INTERIORS_SPEC.md` | Wejście do domów, przeszukiwanie mebli; stałe układy zastąpił generator pomieszczeń i kondygnacji | Nic pilnego |
-| `WORLD_GEN_SPEC.md` | Drogi, pola, lasy, woda, farmy i wioski (rozwinięte w tym roadmapie) | Etapy `W2.5` i `W2.6` |
+| `WORLD_GEN_SPEC.md` | Drogi, pola, lasy, woda, farmy i wioski (rozwinięte w tym roadmapie) | Etap `W2.6` |
 | `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Trwała zmiana krajobrazu po froncie (`W2.6`) |
 | `FAMILY_MODEL_SPEC.md` | Potrzeby, morale, choroba z inkubacją, zadania Dziecka przy przeszukiwaniu, ciasne przejścia | Nic pilnego |
 | `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Zastosowanie dla Paliwa (razem z pojazdami) |
 | `UI_CONTROLS_SPEC.md` | WASD, kliknięcie, Dotyk i Pad, plecak, pełny ekran | Mapa podróży i opisy statusów (§4.1) |
-| `VISIBILITY_CARRY_SPEC.md` | Udźwig i wagi, latarka z ładowaniem, pochodnia, mgła | Ciemniejsza noc (`W2.5`), światło w piwnicach, dźwięk |
-| `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Światło (`W2.5`) i zalewanie piwnic (§4.1) |
+| `VISIBILITY_CARRY_SPEC.md` | Udźwig i wagi, latarka z ładowaniem, pochodnia, mgła | Dźwięk (mrok i światło w domach działają od `v0.5.23`) |
+| `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Zalewanie piwnic (§4.1) |
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
@@ -144,7 +144,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 
 ### 4.3. Kolejka po zmianach z 2026-12-31
 
-1. **`W2.5`** głębszy mrok i wskazówki zmysłowe, w tym latarka w piwnicy.
+1. ~~**`W2.5`** głębszy mrok i wskazówki zmysłowe, w tym latarka w piwnicy~~ (`v0.5.23`, razem z agregatami na Paliwo).
 2. **`W2.6`** odmiana świata po schronieniu.
 3. Poprawki z §4.1: zalewanie dróg i domów, mapa podróży, opisy statusów.
 4. **`v0.6.0`** spotkania turowe.

@@ -2,6 +2,7 @@
 // Zasada układu: jeden wiersz na osobę, czynność i narzędzie; szczegóły dopiero po dotknięciu wiersza.
 // Warstwa View/DOM: brak zależności od fizyki świata i Canvasa; import bezpieczny w Node.js.
 
+import { withoutWood } from './generator.js';
 import {
   RESOURCE_TYPES,
   RESOURCE_META,
@@ -17,7 +18,6 @@ import {
   getMemberQualitativeStatus,
   getCarryStatus,
   getNeedingMembers,
-  canAffordRecipe,
   getFamilyStatus,
   getFlashlightQualitativeLabel,
   getRoadStopObstacle
@@ -378,6 +378,9 @@ export function createCampPanelUI(callbacks = {}) {
     }
   }
 
+  /** W domu z prądem nic nie kosztuje Opału. */
+  const withPower = (cost) => (snapshot.powerHours > 0 ? withoutWood(cost) : cost);
+
   function renderRest(inv) {
     bodyEl.appendChild(el('div', 'cp-section-title', 'Postój'));
     if (!snapshot.isInterior) {
@@ -392,7 +395,15 @@ export function createCampPanelUI(callbacks = {}) {
       });
       return;
     }
-    const night = { food: 1, water: 1, wood: 1 };
+    if (snapshot.powerHours > 0) {
+      addRow({
+        key: 'power',
+        name: 'Prąd z agregatu',
+        details: [`jeszcze ok. ${Math.max(1, Math.round(snapshot.powerHours))} h`],
+        more: () => moreBox('Kuchenka i farelka zastępują Opał, a latarka się ładuje. Paliwo dolewa się przy agregacie na zewnątrz.')
+      });
+    }
+    const night = withPower({ food: 1, water: 1, wood: 1 });
     addRow({
       key: 'short',
       name: 'Odpoczynek',
@@ -426,8 +437,8 @@ export function createCampPanelUI(callbacks = {}) {
             parent: list,
             key: recipe.id,
             name: recipe.name,
-            details: [`${String(recipe.hours).replace('.', ',')} h`, costNode(recipe.cost)],
-            action: actionButton('Ugotuj', `cook-${recipe.id}`, obstacle || !canAffordRecipe(inv, recipe), cb.onCook, recipe.id),
+            details: [`${String(recipe.hours).replace('.', ',')} h`, costNode(withPower(recipe.cost))],
+            action: actionButton('Ugotuj', `cook-${recipe.id}`, obstacle || !canPay(inv, withPower(recipe.cost)), cb.onCook, recipe.id),
             more: () => moreBox(recipe.desc),
             isOpen: openRecipe === recipe.id,
             onToggle: () => {

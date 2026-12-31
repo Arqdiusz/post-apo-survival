@@ -27,6 +27,7 @@ import {
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { AXE_STATE, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
+import { GENERATOR, canFuelGenerator, fixGenerator, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, resolveBlocker, resolveGap } from './verticalAccess.js';
 
 /**
@@ -56,6 +57,8 @@ export function createInteractionController(ctx) {
     getLastCam,
     getInput,
     getActiveWorldBuildings,
+    getActiveWorldProps,
+    getGameHours,
     resolveActivePos,
     resolveWorldPos,
     placeFamilyAt,
@@ -176,6 +179,50 @@ export function createInteractionController(ctx) {
       { label: `Napij się i nabierz od razu: +${raw.water} Woda (${raw.minutes} min, ktoś może zachorować)`, onChoose: () => takeWater(spot, false) },
       { label: 'Idziemy dalej', onChoose: () => {} }
     ]);
+  }
+
+  function getNearestGenerator(px, py) {
+    return getActiveWorldProps(px - W / 2, py - H / 2)
+      .find((p) => p.kind === 'generator' && Math.hypot(px - p.x, py - p.y) <= GENERATOR.reach) || null;
+  }
+
+  function openGeneratorCard(generator) {
+    const leave = { label: 'Zostawiamy to', onChoose: () => {} };
+    if (isGeneratorBroken(survivalState, generator)) {
+      openChoiceCard('Zepsuty agregat', 'Ktoś wymontował mu rozrusznik. Naprawiony i zatankowany da prąd w domu obok.', [
+        {
+          label: `Ojciec naprawia (${GENERATOR.fixMinutes} min, -${GENERATOR.fixParts} Część)`,
+          disabled: inventory.parts < GENERATOR.fixParts,
+          onChoose: () => {
+            const res = fixGenerator(survivalState, inventory, generator);
+            if (res.ok) passTime(GENERATOR.fixMinutes);
+            reportGenerator(res);
+            openGeneratorCard(generator);
+          }
+        },
+        leave
+      ]);
+      return;
+    }
+    const left = getPowerHours(survivalState, generator.id, getGameHours());
+    openChoiceCard(
+      left > 0 ? 'Agregat pracuje' : 'Agregat',
+      `${left > 0 ? `Prądu starczy jeszcze na około ${Math.max(1, Math.round(left))} h.` : 'Bak jest suchy, ale silnik wygląda na cały.'} W domu z prądem świeci się wszędzie, także w piwnicy, latarka się ładuje, a gotowanie i nocleg nie zużywają Opału.`,
+      [
+        {
+          label: `${left > 0 ? 'Dolej' : 'Zatankuj i odpal'}: +${GENERATOR.hoursPerFuel} h prądu (-1 Paliwo)`,
+          disabled: !canFuelGenerator(survivalState, inventory, generator, getGameHours()),
+          onChoose: () => reportGenerator(fuelGenerator(survivalState, inventory, generator, getGameHours()))
+        },
+        leave
+      ]
+    );
+  }
+
+  function reportGenerator(res) {
+    hud.syncInventoryHud();
+    hud.showSearchToast(res.message);
+    if (res.ok) recordChronicle(dialogueState, { kind: 'action', speakerRole: 'father', text: res.message });
   }
 
   function takeWater(spot, boil) {
@@ -484,6 +531,11 @@ export function createInteractionController(ctx) {
       return;
     }
 
+    if (trigger.action === 'generator') {
+      openGeneratorCard(trigger.generator);
+      return;
+    }
+
     if (trigger.action === 'gap' && trigger.gap) {
       openGapCard(trigger.gap);
       return;
@@ -571,8 +623,11 @@ export function createInteractionController(ctx) {
       if (extTrigger) {
         entryState.activeTrigger = { ...extTrigger, action: 'enter' };
       } else if (exteriorSearchState.activeEvent === null) {
-        const prop = getNearestExteriorSearchable(family[0].x, family[0].y);
-        if (prop) {
+        const generator = getNearestGenerator(family[0].x, family[0].y);
+        const prop = generator ? null : getNearestExteriorSearchable(family[0].x, family[0].y);
+        if (generator) {
+          entryState.activeTrigger = { action: 'generator', generator, label: '[E] Agregat' };
+        } else if (prop) {
           entryState.activeTrigger = prop.searchableWood
             ? { action: 'collect_wood', prop, label: '[E] Zbierz opał: ' + (prop.label || 'Sterta drewna') }
             : { action: 'ext_search', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Obiekt') };
@@ -601,6 +656,7 @@ export function createInteractionController(ctx) {
       return { x: trigger.tree.x, y: trigger.tree.y, r: 16 };
     }
     if (trigger.action === 'shore') return { ...trigger.spot, r: 16 };
+    if (trigger.action === 'generator') return { x: trigger.generator.x, y: trigger.generator.y, r: 20 };
     if (trigger.action === 'enter' && trigger.building) {
       const b = trigger.building;
       const dx = Number.isFinite(trigger.doorX) ? trigger.doorX : b.x;

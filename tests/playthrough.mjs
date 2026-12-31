@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, floors, risk, stop, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, risk, stop, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -225,6 +225,37 @@ const scenarios = {
     const reloaded = await saved(page);
     assert.equal(reloaded.mode, 'interior');
     assert.deepEqual(searched(reloaded), searched(after), 'Przeszukany mebel przetrwał F5');
+    return page;
+  },
+
+  async power(browser) {
+    const page = await openGame(browser, { ...devices['Pixel 7 landscape'] });
+    await loadModified(page, (s) => {
+      placeFamily(s, 524, 205);
+      Object.assign(s.inventory, { food: 5, water: 5, wood: 0, fuel: 1, parts: 1 });
+      s.weather.gameHours = 23;
+    });
+    const action = page.locator('#mobile-action-btn');
+    assert.equal(await action.textContent(), 'Agregat');
+    await action.tap();
+    await page.locator('#micro-event-options button').first().tap(); // naprawa
+    await page.locator('#micro-event-options button').first().tap(); // paliwo
+    await page.locator('#mobile-light-btn').tap();
+    await page.waitForTimeout(400);
+    const fueled = await saved(page);
+    assert.deepEqual([fueled.inventory.fuel, fueled.inventory.parts, fueled.survivalState.flashlight.active], [0, 0, true]);
+    await shot(page, 'agregat');
+
+    await loadModified(page, (s) => placeFamily(s, ...houseEntrance()));
+    await action.tap();
+    await page.waitForTimeout(1300);
+    await shot(page, 'dom-z-pradem');
+    await page.tap('#inventory-hud');
+    await shot(page, 'panel-z-pradem');
+    await page.tap('[data-key="rest-night"]');
+    const slept = await stored(page);
+    assert.equal(slept.inventory.wood, 0, 'Przy prądzie nocleg nie wymaga Opału');
+    assert.ok(slept.survivalState.flashlight.charge > fueled.survivalState.flashlight.charge);
     return page;
   },
 

@@ -19,6 +19,7 @@ import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, re
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { getPropCollider, drawSearchedProp } from './searchedLook.js';
 import { createHudController } from './hud.js';
+import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { createInteractionController } from './interactions.js';
 
 (function () {
@@ -34,9 +35,12 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.22';
+  const GAME_VERSION = 'v0.5.23';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
+  /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
+  const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
   const VERSION_COLOR = '#b3a98f';
+  const DARK_HINT = 'Nic nie widzę… Tato, zapal latarkę. (Klawisz [F] albo przycisk Latarka)';
   const VERSION_FONT = '10px monospace';
   const VERSION_MARGIN = 8;
   const canvas = document.getElementById('gameCanvas');
@@ -52,6 +56,8 @@ import { createInteractionController } from './interactions.js';
   const CROSS_ANGLE = Math.atan2(-0.27, 1);
   const RANCH_BUILDINGS = createRanchBuildings(OX, OY, CROSS_ANGLE);
   const RANCH_PROPS = createRanchProps(OX, OY);
+  // Pierwszy agregat stoi na ranczu: zepsuty, więc od razu uczy, do czego są Części i Paliwo
+  RANCH_PROPS.push(createGeneratorProp(RANCH_BUILDINGS[0], OX + 375, OY + 95, true));
   const RANCH_FENCE = createRanchFence(OX, OY, getGlobalMainRoadX, getRanchDirtRoadY);
   const COLLIDERS = [
     ...getBuildingColliders(RANCH_BUILDINGS),
@@ -183,7 +189,7 @@ import { createInteractionController } from './interactions.js';
   const weatherState = createWeatherState(WORLD_SEED_U32);
   const wildlifeState = createWildlifeState(WORLD_CONFIG.seed);
   const choppedTreeKeys = new Set();
-  const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false };
+  const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false, firstDark: false };
   let lastDrizzleFrontIndex = -1;
   let lastFogRiseFrontIndex = -1;
   let lastDownpourFrontIndex = -1;
@@ -265,6 +271,36 @@ import { createInteractionController } from './interactions.js';
       torchBurnRatio: torch && Number.isFinite(torch.burnHoursLeft) ? Math.max(0, Math.min(1, torch.burnHoursLeft / maxBurn)) : 0
     };
   }
+  /** Godziny prądu w domu, w którym jest rodzina. */
+  function getHousePower() {
+    const house = locationState.mode === 'interior' ? entryState.targetBuilding : null;
+    return house ? getPowerHours(survivalState, house.generatorId, weatherState.gameHours) : 0;
+  }
+  /** Jak ciemno jest tu, gdzie stoi rodzina, gdy nic nie świeci (0..1). */
+  function getDarknessHere(severity) {
+    const interior = locationState.activeInterior;
+    if (locationState.mode !== 'interior' || !interior) return Math.max(severity.nightFactor, severity.downpourFactor || 0);
+    if (interior.shelterOnly || getHousePower() > 0) return 0;
+    return Math.max(severity.nightFactor, FLOOR_DARKNESS[interior.currentFloor] || 0);
+  }
+  /** Prostokąt domu na ekranie i jego ciemność dla `renderWeatherAtmosphere`. */
+  function getRoomLight(interior, zoom) {
+    const floor = interior.floors[interior.currentFloor];
+    const h = floor.h + floor.backWallH + floor.foundationH;
+    return {
+      zoom,
+      lit: getHousePower() > 0,
+      dark: FLOOR_DARKNESS[interior.currentFloor] || 0,
+      angle: currentInteriorAngle,
+      rect: { w: floor.w * zoom, h: h * zoom }
+    };
+  }
+  /** Domy z pracującym agregatem świecą w nocy. */
+  function getLamps(camX, camY) {
+    return getActiveWorldBuildings(camX, camY)
+      .filter((b) => getPowerHours(survivalState, b.generatorId, weatherState.gameHours) > 0)
+      .map((b) => ({ x: b.x - camX, y: b.y - camY + 6, r: b.w * 1.5 }));
+  }
   let currentInteriorAngle = INTERIOR_TARGET_ANGLE;
   let currentInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
   let gameElapsedSec = 0;
@@ -312,7 +348,7 @@ import { createInteractionController } from './interactions.js';
   function passTime(minutes) {
     advanceWeather(weatherState, minutes / GAME_TIME_SCALE, GAME_TIME_SCALE);
     const { isDownpour, coldMultiplier } = getWeatherSeverityInfo(weatherState);
-    const env = locationState.mode === 'interior' ? { isInterior: true, inventory } : { isInterior: false, isDownpour, coldMultiplier, inventory };
+    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour, coldMultiplier, inventory };
     tickSurvivalNeeds(survivalState, minutes / 60, env, survivalRng);
     syncClockAndStatusHud();
     syncCampAlertDot();
@@ -403,6 +439,7 @@ import { createInteractionController } from './interactions.js';
       prologFlags.firstHouse = Boolean(saved.prologFlags.firstHouse);
       prologFlags.firstResource = Boolean(saved.prologFlags.firstResource);
       prologFlags.firstRainHint = Boolean(saved.prologFlags.firstRainHint);
+      prologFlags.firstDark = Boolean(saved.prologFlags.firstDark);
     } else if (saved.flags && typeof saved.flags === 'object') {
       if (typeof saved.flags.introPlayed === 'boolean') prologFlags.intro = saved.flags.introPlayed;
       if (typeof saved.flags.enteredHouseOnce === 'boolean') prologFlags.firstHouse = saved.flags.enteredHouseOnce;
@@ -591,6 +628,21 @@ import { createInteractionController } from './interactions.js';
       if (w.isWater && !w.isBridge) shore.spot = { x, y };
     }
     return shore.spot;
+  }
+  const river = { key: '', spot: null };
+  /** Najbliższa woda w zasięgu słuchu; liczona od nowa co kilkanaście kroków. */
+  function getNearestWater(px, py) {
+    const key = `${Math.round(px / 24)},${Math.round(py / 24)}`;
+    if (river.key === key) return river.spot;
+    Object.assign(river, { key, spot: null });
+    for (let r = 40; r <= 340 && !river.spot; r += 30) {
+      for (let i = 0; i < 16 && !river.spot; i++) {
+        const x = px + Math.cos((i * Math.PI) / 8) * r;
+        const y = py + Math.sin((i * Math.PI) / 8) * r;
+        if (getWaterInfo(x, y).isWater) river.spot = { x, y };
+      }
+    }
+    return river.spot;
   }
   function isWildlifeBlocked(x, y) {
     if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
@@ -792,6 +844,7 @@ import { createInteractionController } from './interactions.js';
     getCurrentLayout: () => currentLayout,
     clearNavPath,
     saveRest,
+    getHousePower,
     onResizeRequested: () => resizeCanvas(),
     onDevAction: handleDevAction
   });
@@ -837,6 +890,8 @@ import { createInteractionController } from './interactions.js';
     getLastCam: () => ({ x: lastCamX, y: lastCamY }),
     getInput: () => input,
     getActiveWorldBuildings,
+    getActiveWorldProps,
+    getGameHours: () => weatherState.gameHours,
     resolveActivePos,
     resolveWorldPos,
     placeFamilyAt,
@@ -927,6 +982,7 @@ import { createInteractionController } from './interactions.js';
     if (weatherLine) {
       queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine, duration: 5.0 });
     }
+    const housePower = getHousePower();
     const needSignal = tickSurvivalNeeds(
       survivalState,
       dtHours,
@@ -935,7 +991,9 @@ import { createInteractionController } from './interactions.js';
         coldMultiplier: severity.coldMultiplier,
         isDownpour: severity.isDownpour,
         dtSec: dt,
-        inventory
+        inventory,
+        hasFire: housePower > 0,
+        powerHours: housePower
       },
       survivalRng
     );
@@ -949,6 +1007,13 @@ import { createInteractionController } from './interactions.js';
       queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text, duration: 4.8 });
     }
     syncCampAlertDot();
+    const dark = getDarknessHere(severity) > 0.5;
+    hud.syncLightButton(dark);
+    if (dark && !prologFlags.firstDark && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
+      prologFlags.firstDark = true;
+      const { flashlightOn, torchOn } = getCurrentLightInfo();
+      if (!flashlightOn && !torchOn) queueDialogue(dialogueState, { speakerRole: 'child', text: DARK_HINT, duration: 5.5 });
+    }
     updateEntryState(dt);
     syncClockAndStatusHud(severity);
     updateDialogue(dialogueState, dt);
@@ -1058,7 +1123,10 @@ import { createInteractionController } from './interactions.js';
   }
   function drawWorldProp(c, p) {
     if (exteriorSearchState.searchedIds.has(p.id)) drawSearchedProp(c, p);
-    else p.draw(c);
+    else if (p.kind === 'generator') {
+      const running = getPowerHours(survivalState, p.id, weatherState.gameHours) > 0;
+      drawGenerator(c, p, running ? 'running' : isGeneratorBroken(survivalState, p) ? 'broken' : null, gameElapsedSec);
+    } else p.draw(c);
   }
   const worldScene = {
     buildings: RANCH_BUILDINGS,
@@ -1141,6 +1209,24 @@ import { createInteractionController } from './interactions.js';
     c.fillStyle = VERSION_COLOR;
     c.fillText(GAME_VERSION, x, y);
   }
+  /**
+   * Dyskretne gwiazdki: za dnia migoczą na nieprzeszukanych rzeczach, w mroku i we mgle na skraju widoczności
+   * wskazują kierunek także do budynków i saren. Podpis ma tylko rzeka: „szum”.
+   */
+  function collectCues(camX, camY, isLowVisibility) {
+    const cues = [];
+    const glint = (o, onObject) => cues.push({ screenX: o.x - camX, screenY: o.y - camY, kind: 'glint', onObject, seed: Math.round(o.x * 7 + o.y) });
+    for (const p of getActiveWorldProps(camX, camY)) {
+      const lootable = p.searchKind || p.searchableWood || ['wreck', 'tractor', 'machinery'].includes(p.kind);
+      if (lootable && !exteriorSearchState.searchedIds.has(p.id)) glint(p, !isLowVisibility);
+    }
+    if (!isLowVisibility) return cues;
+    for (const b of getActiveWorldBuildings(camX, camY)) glint(b, false);
+    for (const d of wildlifeState.deers) glint(d, false);
+    const water = getNearestWater(family[0].x, family[0].y);
+    if (water) cues.push({ screenX: water.x - camX, screenY: water.y - camY, kind: 'sound', label: 'szum' });
+    return cues;
+  }
   function render(){
     if (entryState.interiorBlend > 0 && locationState.activeInterior && entryState.targetBuilding) {
       const interior = locationState.activeInterior;
@@ -1181,6 +1267,8 @@ import { createInteractionController } from './interactions.js';
         angle: interiorAngle,
         zoom: interiorZoom,
         alpha: interiorAlpha,
+        powered: getHousePower() > 0,
+        daylight: 1 - getWeatherSeverityInfo(weatherState).nightFactor,
         highlightedFurnitureId
       });
       if (interior.switchFade > 0) {
@@ -1208,7 +1296,9 @@ import { createInteractionController } from './interactions.js';
         bctx.fillStyle = `rgba(232,220,185,${(m.alpha * INTERIOR_DUST_ALPHA_SCALE).toFixed(2)})`;
         bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
       }
-      renderWeatherAtmosphere(bctx, weatherState, W, H, entryState.interiorBlend >= 1);
+      const inside = entryState.interiorBlend >= 1;
+      const lightInfo = { ...getCurrentLightInfo(), room: inside ? getRoomLight(interior, interiorZoom) : null };
+      renderWeatherAtmosphere(bctx, weatherState, W, H, inside, getSpeakerScreenPos('father'), lightInfo);
       renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
       drawVersion(bctx);
       ctx.imageSmoothingEnabled = false;
@@ -1240,57 +1330,10 @@ import { createInteractionController } from './interactions.js';
       bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
     }
     const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
-    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, getCurrentLightInfo());
+    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), lamps: getLamps(camX, camY) });
     const isInterior = locationState.mode === 'interior';
     const severity = getWeatherSeverityInfo(weatherState);
-    if (!isInterior && severity.isLowVisibility) {
-      const cues = [];
-      for (let i = 0; i < RANCH_BUILDINGS.length; i++) {
-        const b = RANCH_BUILDINGS[i];
-        if (!b) continue;
-        if (b.id === 'ranch_main_house') {
-          cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'skrzypi' });
-        } else if (b.id === 'ranch_barn') {
-          cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'stuka' });
-        } else if (b.id === 'ranch_tool_shed' || b.id === 'ranch_silo') {
-          cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'blacha' });
-        }
-      }
-      for (let i = 0; i < RANCH_PROPS.length; i++) {
-        const p = RANCH_PROPS[i];
-        if (p && p.kind === 'wreck' && !exteriorSearchState.searchedIds.has(p.id)) {
-          cues.push({ screenX: p.x - camX, screenY: p.y - camY, kind: 'glint', label: 'błysk' });
-        }
-      }
-      if (chunkManager) {
-        const poiBuildings = chunkManager.getVisibleBuildings(camX, camY);
-        for (let i = 0; i < poiBuildings.length; i++) {
-          const b = poiBuildings[i];
-          if (b) {
-            cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'skrzypi' });
-          }
-        }
-        const poiProps = chunkManager.getVisibleProps(camX, camY);
-        for (let i = 0; i < poiProps.length; i++) {
-          const p = poiProps[i];
-          if (p && !exteriorSearchState.searchedIds.has(p.id)) {
-            cues.push({ screenX: p.x - camX, screenY: p.y - camY, kind: p.cueKind || 'sound', label: p.cueLabel || 'szelest' });
-          }
-        }
-      }
-      const deerList = Array.isArray(wildlifeState?.deers)
-        ? wildlifeState.deers
-        : (Array.isArray(wildlifeState?.deer) ? wildlifeState.deer : null);
-      if (deerList) {
-        for (let i = 0; i < deerList.length; i++) {
-          const d = deerList[i];
-          if (d) {
-            cues.push({ screenX: d.x - camX, screenY: d.y - camY, kind: 'sound', label: 'szelest' });
-          }
-        }
-      }
-      renderDarknessSensoryCues(bctx, focusPos, cues, gameElapsedSec, W, H);
-    }
+    if (!isInterior) renderDarknessSensoryCues(bctx, focusPos, collectCues(camX, camY, severity.isLowVisibility), gameElapsedSec, W, H);
     renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
     drawVersion(bctx);
     ctx.imageSmoothingEnabled = false;

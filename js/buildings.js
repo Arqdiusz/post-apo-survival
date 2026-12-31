@@ -113,6 +113,7 @@ export function createRanchBuildings(ox, oy, crossAngle) {
   return [
     {
       id: 'ranch_main_house',
+      generatorId: 'gen_ranch_main_house',
       kind: 'rect',
       name: 'Dom Główny',
       x: ox + 324,

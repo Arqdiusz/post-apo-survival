@@ -3,6 +3,7 @@
 // i docs/RESOURCE_ECONOMY_SPEC.md.
 // Separacja warstw: wyłącznie State + Logic (zero DOM, zero Canvas, zero Math.random()).
 
+import { GENERATOR, withoutWood } from './generator.js';
 import {
   COOK_RECIPES,
   addResource,
@@ -220,6 +221,8 @@ export function createSurvivalState() {
       burnHoursLeft: 0,
       wetTimer: 0
     },
+    /** Naprawione i zatankowane agregaty: id -> { fixed, until } (patrz js/generator.js). */
+    generators: {},
     cookedToday: false,
     dayNumber: 1,
     signalCooldownHours: 0,
@@ -521,8 +524,10 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
 
   // Latarka Ojca: zużycie 12.5/h podczas świecenia
   const fl = survivalState.flashlight;
-  if (fl.active) {
-    fl.charge = Math.max(0, fl.charge - LIGHT_CONFIG.flashlight.drainPerHour * dtHours);
+  const plugged = env && env.powerHours > 0 ? Math.min(dtHours, env.powerHours) : 0;
+  if (plugged > 0) fl.charge = Math.min(LIGHT_CONFIG.flashlight.maxCharge, fl.charge + GENERATOR.chargePerHour * plugged);
+  if (fl.active && plugged < dtHours) {
+    fl.charge = Math.max(0, fl.charge - LIGHT_CONFIG.flashlight.drainPerHour * (dtHours - plugged));
     if (fl.charge <= 0) {
       fl.charge = 0;
       fl.active = false;
@@ -1171,7 +1176,7 @@ export function useMedsOnFamily(survivalState, inventory, targetRole = null, rng
 }
 
 /** Gotowanie Matki w schronieniu (nakłada efekty na całą 3-osobową rodzinę). */
-export function cookMealByMother(survivalState, inventory, recipeId, isSheltered) {
+export function cookMealByMother(survivalState, inventory, recipeId, isSheltered, powerHours = 0) {
   if (!survivalState || !survivalState.members || !inventory) {
     return { ok: false, reason: 'invalid_state', message: 'Nie można teraz gotować.' };
   }
@@ -1190,11 +1195,12 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
     return { ok: false, reason: 'mother_unwell', message: 'Matka jest zbyt słaba, by teraz gotować.' };
   }
 
-  if (!canAffordRecipe(inventory, recipe)) {
+  const cost = powerHours > 0 ? withoutWood(recipe.cost) : recipe.cost;
+  if (!canAffordRecipe(inventory, { cost })) {
     return { ok: false, reason: 'missing_resources', message: 'Brakuje składników lub opału.' };
   }
 
-  const costEntries = Object.entries(recipe.cost);
+  const costEntries = Object.entries(cost);
   for (let i = 0; i < costEntries.length; i++) {
     spendResource(inventory, costEntries[i][0], costEntries[i][1]);
   }
@@ -1203,7 +1209,7 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
   tickSurvivalNeeds(
     survivalState,
     recipe.hours,
-    { isInterior: true, coldMultiplier: 0.4, isDownpour: false, moraleMultiplier: 0.5, sleeping: true, hasFire: true },
+    { isInterior: true, coldMultiplier: 0.4, isDownpour: false, moraleMultiplier: 0.5, sleeping: true, hasFire: true, powerHours },
     null
   );
 
@@ -1405,7 +1411,7 @@ export function takeShoreWater(survivalState, inventory, { boil, isDownpour = fa
  * - mode === 'night': 6 h, koszt 1 Jedzenie + 1 Woda + 1 Opał, mocna regeneracja,
  *   resetuje `cookedToday = false` i zwraca `savedCheckpoint: true`.
  */
-export function restInShelter(survivalState, inventory, mode = 'short') {
+export function restInShelter(survivalState, inventory, mode = 'short', powerHours = 0) {
   if (!survivalState || !survivalState.members || !inventory) {
     return { ok: false, hours: 0, timeMin: 0, savedCheckpoint: false, message: 'Nie można teraz odpocząć.' };
   }
@@ -1413,7 +1419,8 @@ export function restInShelter(survivalState, inventory, mode = 'short') {
   const resolvedMode = mode === 'night' ? 'night' : 'short';
 
   if (resolvedMode === 'night') {
-    if ((inventory.food ?? 0) < 1 || (inventory.water ?? 0) < 1 || (inventory.wood ?? 0) < 1) {
+    const wood = powerHours > 0 ? 0 : 1; // farelka zamiast ognia
+    if ((inventory.food ?? 0) < 1 || (inventory.water ?? 0) < 1 || (inventory.wood ?? 0) < wood) {
       return {
         ok: false,
         mode: 'night',
@@ -1426,7 +1433,7 @@ export function restInShelter(survivalState, inventory, mode = 'short') {
 
     spendResource(inventory, 'food', 1);
     spendResource(inventory, 'water', 1);
-    spendResource(inventory, 'wood', 1);
+    if (wood) spendResource(inventory, 'wood', wood);
 
     const hours = 6;
     tickSurvivalNeeds(
@@ -1438,7 +1445,8 @@ export function restInShelter(survivalState, inventory, mode = 'short') {
         isDownpour: false,
         moraleMultiplier: 0.35,
         sleeping: true,
-        hasFire: true
+        hasFire: true,
+        powerHours
       },
       null
     );
@@ -1461,7 +1469,9 @@ export function restInShelter(survivalState, inventory, mode = 'short') {
       hours,
       timeMin: hours * 60,
       savedCheckpoint: true,
-      message: 'Rodzina przespała noc w kryjówce (6 h, -1 Jedz, -1 Woda, -1 Opał). Zapisano stan.'
+      message: wood
+        ? 'Rodzina przespała noc w kryjówce (6 h, -1 Jedz, -1 Woda, -1 Opał). Zapisano stan.'
+        : 'Rodzina przespała noc przy cieple z agregatu (6 h, -1 Jedz, -1 Woda). Zapisano stan.'
     };
   }
 
@@ -1487,7 +1497,8 @@ export function restInShelter(survivalState, inventory, mode = 'short') {
       isDownpour: false,
       moraleMultiplier: 0.5,
       sleeping: true,
-      hasFire: false
+      hasFire: powerHours > 0,
+      powerHours
     },
     null
   );

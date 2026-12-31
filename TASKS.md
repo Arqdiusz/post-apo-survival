@@ -598,6 +598,17 @@ Zakres:
 - Bonusy z `RESOURCE_ECONOMY_SPEC.md` działały już wcześniej: rosół 8 h lepszego snu (+25%) i zdrowienia (+10%), kasza 8 h lepszego snu (+15%), wywar skraca rekonwalescencję o 2 h, zacierka syci najmocniej. Teraz widać je po dotknięciu dania. Bonus przysługuje raz na nocleg.
 - Potrzeba na dobę z rosołem: 3,4 Jedzenia i 5,3 Wody.
 
+### W2.5 — Głębszy mrok, ciemne domy i żółte agregaty (`v0.5.23`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/generator.js` (nowy), `js/weather.js`, `js/game.js`, `js/interiors.js`, `js/interactions.js`, `js/hud.js`, `js/ui.js`, `js/inventory.js`, `js/poiPrefabs.js`, `js/save.js`
+
+- Noc i MEGA ulewa: ciaśniejszy i ciemniejszy krąg wokół rodziny. We wnętrzu mrok zasłania sam dom, pogodę wokół dalej widać. Piwnica jest ciemna zawsze, poddasze prawie, piętra nocą. Latarka i pochodnia działają też pod dachem. Na telefonie w ciemności pojawia się przycisk „Latarka”.
+- Zamiast podpisów „skrzypi”, „blacha” itd. są gwiazdki, za dnia na nieprzeszukanych rzeczach. Podpis „szum” ma tylko woda.
+- Paliwo: 3,9 → 1,2 na dobę przy przeszukaniu wszystkiego (12 światów), start 2 → 1. Jedzenie i Woda bez zmian (6,0 i 5,6).
+- Agregat stoi przy około 40% domów z wnętrzem i na ranczu, mniej więcej połowa jest zepsuta (1 Część, 30 min). 1 Paliwo daje 8 h prądu, najwyżej 24 h na zapas. Prąd: światło w całym domu i piwnicy, ładowanie latarki 25% na godzinę, gotowanie i nocleg bez Opału, dom świeci z daleka.
+- Pomysł na później (nie wdrożony): hałas i światło agregatu mogą przyciągać obcych (`v0.6.0`).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

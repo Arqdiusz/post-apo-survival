@@ -53,6 +53,7 @@ export function createHudController(ctx) {
     getCurrentLayout,
     clearNavPath,
     saveRest,
+    getHousePower,
     onResizeRequested,
     onDevAction
   } = ctx;
@@ -65,6 +66,7 @@ export function createHudController(ctx) {
     joystickBaseEl: document.getElementById('joystick-base'),
     joystickKnobEl: document.getElementById('joystick-knob'),
     mobileActionBtn: document.getElementById('mobile-action-btn'),
+    mobileLightBtn: document.getElementById('mobile-light-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
     entryPromptBtn: document.getElementById('entry-prompt'),
     searchToastEl: document.getElementById('search-toast'),
@@ -260,7 +262,8 @@ export function createHudController(ctx) {
           collect_wood: 'Opał',
           chop_tree: 'Porąb',
           gap: 'Szczelina',
-          shore: 'Woda'
+          shore: 'Woda',
+          generator: 'Agregat'
         };
         const isShed = activeTrigger.action === 'enter' && activeTrigger.building.shelterOnly;
         const shortLabel = (isShed ? 'Schroń się' : actionLabels[activeTrigger.action])
@@ -278,12 +281,30 @@ export function createHudController(ctx) {
     }
   }
 
+  /** Przycisk latarki na telefonie: tylko gdy jest ciemno albo latarka już świeci. */
+  function syncLightButton(isDark) {
+    const { active } = survivalState.flashlight;
+    els.mobileLightBtn.classList.toggle('hidden', !isDark && !active);
+    els.mobileLightBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  function switchFlashlight() {
+    const res = toggleFlashlight(survivalState);
+    showSearchToast(res.message);
+    if (campPanelUI && campPanelUI.isOpen()) {
+      campPanelUI.setFeedback(res.message);
+      refreshCampPanel();
+    }
+    syncClockAndStatusHud();
+  }
+
   function buildCampPanelSnapshot() {
     const severity = getWeatherSeverityInfo(weatherState);
     return {
       survivalState,
       inventory,
       isInterior: locationState.mode === 'interior',
+      powerHours: getHousePower(),
       weatherLabel: severity.label,
       isDownpour: severity.isDownpour,
       chronicle: dialogueState.chronicle
@@ -321,7 +342,7 @@ export function createHudController(ctx) {
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
     const res = sheltered
-      ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short')
+      ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short', getHousePower())
       : restOnRoad(survivalState, inventory, getWeatherSeverityInfo(weatherState));
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;
@@ -345,7 +366,7 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
     },
     onCook(recipeId) {
-      const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior');
+      const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower());
       if (res.ok) {
         passRest(res.hours, res.message, 'cook');
         saveRest();
@@ -455,15 +476,7 @@ export function createHudController(ctx) {
     if (k === 'f') {
       if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') {
         e.preventDefault();
-        const res = toggleFlashlight(survivalState);
-        if (res && res.message) {
-          showSearchToast(res.message);
-        }
-        if (campPanelUI && campPanelUI.isOpen()) {
-          if (res && res.message) campPanelUI.setFeedback(res.message);
-          refreshCampPanel();
-        }
-        syncClockAndStatusHud();
+        switchFlashlight();
       }
       return;
     }
@@ -493,6 +506,10 @@ export function createHudController(ctx) {
       else openGameMenu();
     });
   }
+  els.mobileLightBtn.addEventListener('click', () => {
+    els.mobileLightBtn.blur();
+    if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') switchFlashlight();
+  });
   if (els.menuResumeBtn) {
     els.menuResumeBtn.addEventListener('click', () => {
       els.menuResumeBtn.blur();
@@ -590,6 +607,7 @@ export function createHudController(ctx) {
     syncClockHudPosition,
     syncMobileControlsUi,
     syncEntryPrompt,
+    syncLightButton,
     syncFullscreenBtn,
     refreshCampPanel,
     showSearchToast,
