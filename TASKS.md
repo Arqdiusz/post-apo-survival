@@ -528,6 +528,16 @@ Zakres:
 - Zejście do piwnicy ma prawie dwa razy większą szerokość i dwuskrzydłową klapę rozłożoną na boki, więc nic nie zasłania go od góry.
 - Schody na piętro jaśnieją ku górze i mają widoczne podstopnice, schody w dół ciemnieją w głąb.
 
+### S3 — Postój w drodze i szopy jako schronienie (`v0.5.15`)
+
+**Status:** ukończone  
+**Pliki:** `js/familyNeeds.js`, `js/hud.js`, `js/ui.js`, `js/poiPrefabs.js`, `js/buildings.js`, `js/interiorPlan.js`, `js/interiors.js`
+
+- Postój w drodze (Plecak → Postój): 1 godzina i 1 Woda, mniejsze zmęczenie, chłód działa jak w marszu. Bez zapisu, niedostępny w ulewie.
+- Samotne szopy, warsztaty i stodoły (także na ranczu) mają wejście i jedną izbę (`interiorKind: 'shed'`). Działają jak dom: chronią przed pogodą, pozwalają gotować, nocować i zapisać grę.
+- Bilans po zmianie (ta sama symulacja co w W2.4d): Jedzenie 5,7, Woda 6,1 na dobę, w najgorszym świecie 3,1 i 3,4.
+- Później: losowe zdarzenia podczas postoju.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

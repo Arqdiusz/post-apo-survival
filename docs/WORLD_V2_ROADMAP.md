@@ -119,7 +119,7 @@ Każdy etap dotyka **1–2 plików**, kończy się testem `node tests/smoke.mjs`
   - Zamiast tego **jezioro / wylew naturalnie zalewa główną szosę i pobliskie domy** (na płyciźnie droga jest widoczna pod wodą i przechodnia; w głębszej wodzie urywa się i wyłania dopiero na drugim brzegu — jak w przypadku dróg gruntowych, plus rzadkie wyrwy/zapadliska w asfalcie).
   - **Podtopione domy** (stojące na skraju zalania / w płytkiej wodzie) **można przeszukać**, ale **nie nadają się na schronisko / nocleg** (odmowa noclegu z komunikatem o wodzie w środku).
   - `blendPoiGround` w `js/world.js` nie może malować żwirowych padów po pikselach wody (`waterSigned > 0`).
-- **Szopy i wiaty jako lekkie kryjówki (bez osobnego wnętrza):** zamiast budować pełne wnętrze każdej szopy (`lone_shed` / stodoła / wiata), można się w niej schronić przed burzą/nocą — gra robi lekkie zbliżenie na szopę i otwiera panel postoju (`[Tab]`), dając prostą osłonę przed pogodą.
+- **Szopy jako kryjówki: zrobione w `v0.5.15`**, jako jedna izba z wejściem `[E]` zamiast samego zbliżenia. Do zrobienia później: losowe zdarzenia podczas postoju w drodze (Arek, 2026-12-31; razem z reżyserem zdarzeń).
 - **Rysowana na bieżąco odręczna Mapa / Szkic podróży** (zakładka w `Plecak [Tab]`, bez minimapy z ikonami na HUD): odkrywa w trakcie marszu przebytą szosę, rzeki, ranczo `(0,0)` i napotkane farmy/wioski, żeby gracz nigdy nie czuł się bezradnie zagubiony szukając odwiedzonej farmy.
 - **Opisy aktywnych statusów i ogólny stan / morale rodziny** w zakładce `Rodzina` w `Plecak [Tab]` (każdy status typu `Zmoknięci` / `Ciężki plecak` ma krótki opis wpływu na grupę + ogólne, jakościowe morale/kondycja rodziny).
 
@@ -144,7 +144,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 
 1. **`W2.5`** głębszy mrok i wskazówki zmysłowe, w tym latarka w piwnicy.
 2. **`W2.6`** odmiana świata po schronieniu.
-3. Poprawki z §4.1: zalewanie dróg i domów, kryjówki w szopach, mapa podróży, opisy statusów.
+3. Poprawki z §4.1: zalewanie dróg i domów, mapa podróży, opisy statusów.
 4. **`v0.6.0`** spotkania turowe.
 5. Dźwięk (najpierw raport `AUDIO_SPEC.md`), reżyser zdarzeń, pojazdy i zastosowanie Paliwa.
 

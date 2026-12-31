@@ -1184,7 +1184,7 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
   }
 
   if (!isSheltered) {
-    return { ok: false, reason: 'not_sheltered', message: 'Wejdź do domu, aby gotować.' };
+    return { ok: false, reason: 'not_sheltered', message: 'Wejdź pod dach, aby gotować.' };
   }
 
   const mother = survivalState.members.mother;
@@ -1319,6 +1319,36 @@ export function chopWoodByFather(survivalState, inventory, rngFn = null) {
     axeNotice,
     flavor,
     message: axeNotice ? `${baseMsg} ${axeNotice}` : baseMsg
+  };
+}
+
+/** Postój w drodze, bez dachu: krótszy i słabszy od odpoczynku w schronieniu, nie zapisuje gry. */
+export const ROAD_STOP = Object.freeze({ hours: 1, water: 1, drink: 20, morale: 1 });
+
+/** Powód, dla którego nie da się teraz zrobić postoju pod gołym niebem, albo `null`. */
+export function getRoadStopObstacle(inventory, isDownpour) {
+  if (isDownpour) return 'W takiej ulewie nie odpoczniecie. Poszukajcie domu albo szopy.';
+  if ((inventory.water ?? 0) < ROAD_STOP.water) return 'Brak wody na postój.';
+  return null;
+}
+
+/** Postój w drodze: godzina siedzenia, woda na spółkę. Chłód działa tak jak w marszu. */
+export function restOnRoad(survivalState, inventory, { isDownpour = false, coldMultiplier = 1 } = {}) {
+  const obstacle = getRoadStopObstacle(inventory, isDownpour);
+  if (obstacle) return { ok: false, mode: 'road', hours: 0, savedCheckpoint: false, message: obstacle };
+  spendResource(inventory, 'water', ROAD_STOP.water);
+  tickSurvivalNeeds(survivalState, ROAD_STOP.hours, { isInterior: false, isDownpour, coldMultiplier, sleeping: true, inventory }, null);
+  for (const role of FAMILY_ROLES) {
+    const m = survivalState.members[role];
+    m.water = clamp(m.water + ROAD_STOP.drink, 0, 100);
+    m.morale = clamp(m.morale + ROAD_STOP.morale, 0, 100);
+  }
+  return {
+    ok: true,
+    mode: 'road',
+    hours: ROAD_STOP.hours,
+    savedCheckpoint: false,
+    message: 'Krótki postój w drodze (1 h, -1 Woda). Bez zapisu, bo nie ma dachu.'
   };
 }
 

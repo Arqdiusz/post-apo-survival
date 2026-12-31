@@ -17,7 +17,7 @@ import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, g
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
-import { getPropCollider, drawSearchedProp, drawSearchedBuilding } from './searchedLook.js';
+import { getPropCollider, drawSearchedProp } from './searchedLook.js';
 import { createHudController } from './hud.js';
 import { createInteractionController } from './interactions.js';
 
@@ -32,7 +32,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.14';
+  const GAME_VERSION = 'v0.5.15';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -155,9 +155,7 @@ import { createInteractionController } from './interactions.js';
   };
   const EXTERIOR_SEARCHABLES = [];
   for (const b of RANCH_BUILDINGS) {
-    if (b.id === 'ranch_tool_shed') {
-      EXTERIOR_SEARCHABLES.push({ id: b.id, kind: 'shed', label: 'Wiata narzędziowa', x: b.x, y: b.y, radius: 28 });
-    } else if (b.id === 'ranch_silo') {
+    if (b.id === 'ranch_silo') {
       EXTERIOR_SEARCHABLES.push({ id: b.id, kind: 'silo', label: 'Silos', x: b.x, y: b.y, radius: 23 });
     }
   }
@@ -1022,10 +1020,6 @@ import { createInteractionController } from './interactions.js';
     if (exteriorSearchState.searchedIds.has(p.id)) drawSearchedProp(c, p);
     else p.draw(c);
   }
-  function drawWorldBuilding(c, b, ox, oy) {
-    drawBuilding(c, b, ox, oy);
-    if (exteriorSearchState.searchedIds.has(b.id)) drawSearchedBuilding(c, b);
-  }
   const worldScene = {
     buildings: RANCH_BUILDINGS,
     props: RANCH_PROPS,
@@ -1033,7 +1027,7 @@ import { createInteractionController } from './interactions.js';
     family,
     variant: DEFAULT_FAMILY_VARIANT,
     isBuildingVisible,
-    drawBuilding: drawWorldBuilding,
+    drawBuilding,
     drawProp: drawWorldProp,
     isTreeVisible,
     drawTreeTrunk,
@@ -1060,11 +1054,11 @@ import { createInteractionController } from './interactions.js';
           if (roofAlpha <= 0.02) return;
           g.save();
           g.globalAlpha *= roofAlpha;
-          drawWorldBuilding(g, b, ox, oy);
+          drawBuilding(g, b, ox, oy);
           g.restore();
           return;
         }
-        drawWorldBuilding(g, b, ox, oy);
+        drawBuilding(g, b, ox, oy);
       }
     };
     c.save();

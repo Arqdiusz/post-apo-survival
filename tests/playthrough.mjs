@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, floors, risk, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, floors, risk, stop, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -334,6 +334,37 @@ const scenarios = {
     const woke = await saved(page);
     assert.ok(woke.survivalState.members.child.health > 0 && woke.worldMemory.epoch > 0, 'Pobudka ze zmienionym światem');
     assert.equal(woke.worldSeed, 'ryzyko-4');
+    return page;
+  },
+
+  async stop(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    // Postój w drodze: czas i woda, bez zapisu
+    const before = await saved(page);
+    await page.click('#camp-panel-btn');
+    await page.locator('.cp-tab', { hasText: 'Postój' }).click();
+    await shot(page, 'postoj-panel');
+    await page.getByText('Krótki postój 1 h').click();
+    const stored = await page.evaluate((k) => JSON.parse(localStorage[k]).weather.gameHours, SAVE);
+    assert.ok(stored < before.weather.gameHours + 0.5, 'Postój w drodze nie zapisuje gry');
+    await page.keyboard.press('Tab');
+    const after = await saved(page);
+    assert.ok(after.weather.gameHours - before.weather.gameHours >= 1);
+    assert.equal(after.inventory.water, before.inventory.water - 1);
+
+    // Szopa na ranczu: wejście, odpoczynek z zapisem
+    const shed = createRanchBuildings(...RANCH_ORIGIN, Math.atan2(-0.27, 1)).find((b) => b.id === 'ranch_tool_shed');
+    const [ex, ey] = [shed.door.offsetX, shed.d / 2 + 7];
+    await loadModified(page, (s) => placeFamily(s, shed.x + ex * Math.cos(shed.angle) - ey * Math.sin(shed.angle), shed.y + ex * Math.sin(shed.angle) + ey * Math.cos(shed.angle)));
+    await page.keyboard.press('e');
+    await page.waitForTimeout(1500);
+    await shot(page, 'szopa');
+    await page.click('#camp-panel-btn');
+    await page.locator('.cp-tab', { hasText: 'Postój' }).click();
+    await page.getByText('Krótki odpoczynek i zapis').click();
+    const rested = await page.evaluate((k) => JSON.parse(localStorage[k]), SAVE);
+    assert.equal(rested.mode, 'interior');
+    assert.equal(rested.location.activeBuildingId, 'ranch_tool_shed');
     return page;
   },
 

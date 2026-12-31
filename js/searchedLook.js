@@ -61,13 +61,6 @@ const LOOKS = {
     [WOOD_LEAF, -8, 4, 7, 1],
     [WOOD_LEAF, 7, -3, 1, 5]
   ],
-  // Samotna szopa: drzwi otwarte na zewnątrz
-  shed: [
-    [DIM, -16, -10, 32, 21],
-    [INSIDE, -4, 6, 8, 5],
-    [WOOD_LEAF_DARK, 4, 9, 7, 4],
-    [WOOD_LEAF, 4, 9, 7, 2]
-  ],
   // Traktor, maszyny i silos celowo bez śladu: czarny otwór na małej bryle wyglądał jak błąd
   // Zebrane szczapy: kora, trociny i dwa patyki na ziemi
   woodpile: [
@@ -117,17 +110,4 @@ export function drawSearchedProp(c, prop) {
   // Wraki przydrożne różnią się sylwetką (poiType); pozostałe obiekty opisuje sam rodzaj
   const look = (prop.kind === 'wreck' && LOOKS[prop.poiType]) || LOOKS[prop.kind];
   if (look) drawLook(c, look, prop.x, prop.y, prop.angle);
-}
-
-/** Dorysowuje ślad przeszukania na budynku bez wnętrza (wiata). */
-export function drawSearchedBuilding(c, b) {
-  if (b.kind === 'silo' || !b.door) return;
-  const hd = Math.floor(b.d / 2);
-  const dx = Math.round(b.door.offsetX - b.door.w / 2);
-  const dy = hd - b.door.h;
-  drawLook(c, [
-    [INSIDE, dx, dy, b.door.w, b.door.h],
-    [WOOD_LEAF_DARK, dx + b.door.w, dy + 2, b.door.w - 1, b.door.h],
-    [WOOD_LEAF, dx + b.door.w, dy + 2, b.door.w - 1, 2]
-  ], b.x, b.y, b.angle);
 }

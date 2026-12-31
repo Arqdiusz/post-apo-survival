@@ -892,6 +892,7 @@ function buildActiveInterior(record, buildingId, worldSeed, angle = INTERIOR_TAR
     seed: record.seed,
     variantId: floor0.variantId,
     label: ((building && building.name) || 'Dom').toUpperCase(),
+    hasLevels: !(building && building.interiorKind),
     angle,
     currentFloor: 0,
     floors,
@@ -1785,7 +1786,7 @@ function drawWallCapsAndEntry(ctx, floor) {
 /** Rysuje dyskretną etykietę aktywnej lokacji w przestrzeni ekranu 960×540. */
 function drawInteriorHeader(ctx, interior, alpha) {
   const floorLabel = { '-1': 'PIWNICA', 0: 'PARTER', 1: 'PIĘTRO', 2: 'PODDASZE' }[interior.currentFloor];
-  const title = `${interior.label}  •  ${floorLabel}`;
+  const title = interior.hasLevels ? `${interior.label}  •  ${floorLabel}` : interior.label;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = '10px monospace';

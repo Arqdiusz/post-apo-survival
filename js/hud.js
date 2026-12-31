@@ -19,6 +19,7 @@ import {
   cookMealByMother,
   repairFatherAxe,
   restInShelter,
+  restOnRoad,
   toggleFlashlight,
   rechargeFlashlight,
   igniteTorch
@@ -299,6 +300,7 @@ export function createHudController(ctx) {
       inventory,
       isInterior: locationState.mode === 'interior',
       weatherLabel: severity.label,
+      isDownpour: severity.isDownpour,
       chronicle: dialogueState.chronicle
     };
   }
@@ -359,18 +361,16 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(res, res.ok ? 'father' : null, 'light');
     },
     onRest(mode) {
-      if (locationState.mode !== 'interior') {
-        const fail = { ok: false, message: 'Wejdź do domu, aby bezpiecznie odpocząć.' };
-        return applyCampActionFeedback(fail, null, 'rest');
-      }
-      const resolvedMode = mode === 'night' ? 'night' : 'short';
-      const res = restInShelter(survivalState, inventory, resolvedMode);
+      const sheltered = locationState.mode === 'interior';
+      const res = sheltered
+        ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short')
+        : restOnRoad(survivalState, inventory, getWeatherSeverityInfo(weatherState));
       if (res && res.ok) {
         const hours = Number.isFinite(res.hours) ? res.hours : 2;
         advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
         syncClockAndStatusHud();
         recordChronicle(dialogueState, { kind: 'rest', speakerRole: 'mother', text: res.message });
-        saveRest(); // jedyny zapis gry: odpoczynek pod dachem
+        if (sheltered) saveRest(); // jedyny zapis gry: odpoczynek pod dachem
       }
       return applyCampActionFeedback(res, null, 'rest');
     },
