@@ -366,6 +366,17 @@ Zakres:
 - Wbudowana latarka Ojca (`[F]` oraz sekcja `Światło (Ojciec)` w zakładce `Postój`): start `65%`, zużycie `12.5%/h`, doładowanie `1 Część = +30%`, migotanie `<15%`, stożek `48°` / `190 px` w czystą noc oraz realistyczne rozproszenie (`backscatter`) i skrócenie stożka do `82 px` w mlecznej mgle.
 - Pochodnia awaryjna (`1 Opał` = `1.5 h` palenia, ciepły krąg `360°`, `+0.35` ciepła/h, gaśnie po `8 s` w MEGA ulewie na zewnątrz) z pełnym zapisem stanu światła w `js/save.js`.
 
+### F0 — Porządkowanie fundamentów (Etapy 1–4): `ARCHITECTURE.md`, `tests/smoke.mjs` i rozbicie monolitu `index.html`
+
+**Status:** ukończone (`v0.5.1`, czysty refaktor)  
+**Zależności:** L1  
+**Pliki:** `ARCHITECTURE.md`, `AGENTS.md`, `tests/smoke.mjs`, `js/hud.js`, `js/interactions.js`, `js/game.js`, `index.html`, `PROJECT_BRIEF.md`
+
+Zakres:
+- Etap 1: centralny przewodnik projektu `ARCHITECTURE.md` (mapa modułów, kontrakty danych, niezmienniki, zasady oszczędnego „Biura AI”) + odświeżony `AGENTS.md`.
+- Etap 2: automatyczny, deterministyczny test dymny `tests/smoke.mjs` (`node tests/smoke.mjs`, 9 testów w <2 s, w tym walidacja importów ES6 i brak `Math.random()`).
+- Etap 3–4: rozbicie 1969-liniowego `index.html` na `js/hud.js`, `js/interactions.js` i `js/game.js` (`index.html` ma teraz 75 linii samego szkieletu HTML/CSS) + naprawa startu modułu ES6 (`DOMContentLoaded`) i brakujących referencji DOM, zweryfikowane w żywej przeglądarce dla Desktop (`1280×720`) i Mobile Portrait (`390×844`) z 0 błędów konsoli.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

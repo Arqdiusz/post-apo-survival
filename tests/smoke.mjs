@@ -90,7 +90,14 @@ runTest('Składnia wszystkich plików js/*.js oraz modułu w index.html', () => 
   const jsFiles = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js')).sort();
   assert.ok(jsFiles.length >= 16, `Oczekiwano min. 16 plików w js/, znaleziono ${jsFiles.length}`);
   for (const file of jsFiles) {
-    execFileSync(process.execPath, ['--check', path.join(jsDir, file)], { stdio: 'pipe' });
+    const fullPath = path.join(jsDir, file);
+    execFileSync(process.execPath, ['--check', fullPath], { stdio: 'pipe' });
+    const src = fs.readFileSync(fullPath, 'utf8');
+    const importMatches = src.matchAll(/\bfrom\s+['"](\.[^'"]+)['"]/g);
+    for (const m of importMatches) {
+      const target = path.resolve(jsDir, m[1]);
+      assert.ok(fs.existsSync(target), `Błędny import '${m[1]}' w js/${file} (brak pliku)`);
+    }
   }
 
   const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');

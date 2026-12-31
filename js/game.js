@@ -1,0 +1,1156 @@
+// game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
+// Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
+import { WORLD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, buildChunkData, renderChunkCanvas, ChunkManager, updateCamera } from './world.js';
+import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './trees.js';
+import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
+import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding } from './buildings.js';
+import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
+import { createRanchProps, createRanchFence } from './ranchProps.js';
+import { createInventory } from './inventory.js';
+import { createLocationState, hashLocationSeed, enterInterior, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
+import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue } from './dialogue.js';
+import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
+import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues } from './weather.js';
+import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
+import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, LIGHT_CONFIG } from './familyNeeds.js';
+import { saveGame, loadGame } from './save.js';
+import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
+import { createHudController } from './hud.js';
+import { createInteractionController } from './interactions.js';
+
+(function () {
+  'use strict';
+  const W = WORLD_CONFIG.viewW;
+  const H = WORLD_CONFIG.viewH;
+  const GAME_VERSION = 'v0.5.1';
+  const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
+  const VERSION_COLOR = '#7d756b';
+  const VERSION_FONT = '10px monospace';
+  const VERSION_X = 8;
+  const VERSION_Y = H - 8;
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const buffer = document.createElement('canvas');
+  buffer.width = W; buffer.height = H;
+  const bctx = buffer.getContext('2d', { alpha: false });
+  bctx.imageSmoothingEnabled = false;
+  let chunkManager = null;
+  function makeRng(seed) { let s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  const OX = 160;
+  const OY = 90;
+  const CROSS_ANGLE = Math.atan2(-0.27, 1);
+  const RANCH_BUILDINGS = createRanchBuildings(OX, OY, CROSS_ANGLE);
+  const RANCH_PROPS = createRanchProps(OX, OY);
+  const RANCH_FENCE = createRanchFence(OX, OY, getGlobalMainRoadX, getRanchDirtRoadY);
+  const COLLIDERS = [
+    ...getBuildingColliders(RANCH_BUILDINGS),
+    ...RANCH_FENCE.colliders,
+    ...RANCH_PROPS.map(p => p.collider).filter(Boolean)
+  ];
+  const TREES = []; // lokalne duże drzewa rancza (r >= 6), pnie w Y-sortingu, korony w warstwie górnej
+  const RANCH_BUSHES = []; // lokalne krzaki rancza rysowane na terenie
+  function addTree(t) { TREES.push(t); COLLIDERS.push(makeCircle(t.x, t.y, TREE_TRUNK_RADIUS)); }
+  const dustMotes = [];
+  (function initDust() { const rand = makeRng(44921); for (let i = 0; i < 120; i++) dustMotes.push({ x: rand()*W, y: rand()*H, vx: 5 + rand()*10, vy: -0.8 + rand()*2.2, size: rand() < 0.85 ? 1 : 2, alpha: 0.10 + rand()*0.22 }); })();
+  function initRanchFlora() {
+    const rand = makeRng(20261230);
+    for (let i = 0; i < 120; i++) {
+      const tx = Math.floor(rand() * W);
+      const ty = Math.floor(rand() * H);
+      // Bezpieczny margines od krawędzi chunku (0,0), by cienie nie ucinały się na granicy
+      if (tx < 24 || tx > W - 24 || ty < 24 || ty > H - 24) continue;
+      const roadX = getGlobalMainRoadX(ty);
+      const dirtY = getRanchDirtRoadY(tx);
+      if (Math.abs(tx - roadX) < 34 || Math.abs(ty - dirtY) < 18) continue;
+      // Wykluczenie podwórza rancza i punktu startu rodziny
+      if (tx > OX + 296 && tx < OX + 488 && ty > OY + 34 && ty < OY + 204) continue;
+      if (Math.hypot(tx - (OX + 312), ty - (OY + 298)) < 24) continue;
+      const tr = 4 + Math.floor(rand() * 7);
+      if (tr < TREE_MIN_RADIUS) {
+        RANCH_BUSHES.push({ x: tx, y: ty, r: tr });
+      } else {
+        addTree(createTree(tx, ty, tr));
+      }
+    }
+    TREES.sort((a, b) => a.y - b.y);
+  }
+  const WORLD_SEED_U32 = seedToUint32(WORLD_CONFIG.seed);
+  const ranchOverlay = {
+    onImageData(img) {
+      // Miękko wtopiona elipsa klepiska podwórza (w środku chunku (0,0), z Bayer 4x4 ditheringiem)
+      const data = img.data;
+      const cx = OX + 384;
+      const cy = OY + 118;
+      const cosA = Math.cos(-CROSS_ANGLE);
+      const sinA = Math.sin(-CROSS_ANGLE);
+      const minX = Math.max(0, Math.floor(cx - 132));
+      const maxX = Math.min(W - 1, Math.ceil(cx + 132));
+      const minY = Math.max(0, Math.floor(cy - 108));
+      const maxY = Math.min(H - 1, Math.ceil(cy + 108));
+      for (let y = minY; y <= maxY; y++) {
+        const roadX = getGlobalMainRoadX(y);
+        const bayerRow = BAYER4[y & 3];
+        const rowOff = y * W;
+        for (let x = minX; x <= maxX; x++) {
+          if (Math.abs(x - roadX) < 20) continue;
+          if (Math.abs(y - getRanchDirtRoadY(x)) < 9.5) continue;
+          const relX = x - cx;
+          const relY = y - cy;
+          const ryX = relX * cosA - relY * sinA;
+          const ryY = relX * sinA + relY * cosA;
+          const yardEllipse = (ryX / 112) * (ryX / 112) + (ryY / 82) * (ryY / 82);
+          if (yardEllipse >= 1.0) continue;
+          const bayer = bayerRow[x & 3] * 0.0625;
+          const n = fbmTerrain(WORLD_SEED_U32, x, y);
+          if ((1.0 - yardEllipse) * 1.45 + (n - 0.5) * 0.38 + bayer * 0.24 > 0.52) {
+            const idx = (rowOff + x) * 4;
+            if (bayer > 0.5) {
+              data[idx] = 126; data[idx + 1] = 110; data[idx + 2] = 80;
+            } else {
+              data[idx] = 98; data[idx + 1] = 84; data[idx + 2] = 60;
+            }
+          }
+        }
+      }
+    },
+    onCanvas(tctx) {
+      // Płot rancza, łukowaty podjazd z drogi gruntowej na podwórze, cienie obiektów, lokalna zieleń i cienie budynków
+      RANCH_FENCE.draw(tctx);
+      tctx.strokeStyle = 'rgba(72,58,40,0.45)';
+      tctx.lineWidth = 2;
+      tctx.beginPath();
+      tctx.moveTo(OX + 276, getRanchDirtRoadY(OX + 276) - 2);
+      tctx.quadraticCurveTo(OX + 328, OY + 140, OX + 382, OY + 118);
+      tctx.stroke();
+      tctx.beginPath();
+      tctx.moveTo(OX + 276, getRanchDirtRoadY(OX + 276) + 4);
+      tctx.quadraticCurveTo(OX + 330, OY + 147, OX + 384, OY + 125);
+      tctx.stroke();
+      tctx.lineWidth = 1;
+      for (const p of RANCH_PROPS) p.drawShadow(tctx);
+      for (const b of RANCH_BUSHES) drawBush(tctx, b.x, b.y, b.r);
+      for (const t of TREES) drawTreeShadow(tctx, t);
+      for (const b of RANCH_BUILDINGS) drawBuildingShadow(tctx, b);
+    }
+  };
+  const family = createFamily(OX + 312, OY + 298);
+  for (const m of family) {
+    if (m && !Number.isFinite(m.fatigue)) m.fatigue = 20;
+    if (m && !Number.isFinite(m.warmth)) m.warmth = 75;
+  }
+  const familyByRole = {
+    father: family.find(m => m.role === 'father') || null,
+    mother: family.find(m => m.role === 'mother') || null,
+    child: family.find(m => m.role === 'child') || null
+  };
+  const EXTERIOR_SEARCHABLES = [];
+  for (const b of RANCH_BUILDINGS) {
+    if (b.id === 'ranch_tool_shed') {
+      EXTERIOR_SEARCHABLES.push({ id: b.id, kind: 'shed', label: 'Wiata narzędziowa', x: b.x, y: b.y, radius: 28 });
+    } else if (b.id === 'ranch_silo') {
+      EXTERIOR_SEARCHABLES.push({ id: b.id, kind: 'silo', label: 'Silos', x: b.x, y: b.y, radius: 23 });
+    }
+  }
+  for (const p of RANCH_PROPS) {
+    if (p.kind === 'wreck') {
+      EXTERIOR_SEARCHABLES.push({ id: p.id, kind: 'wreck', label: 'Wrak auta', x: p.x, y: p.y, radius: 22 });
+    } else if (p.kind === 'tractor') {
+      EXTERIOR_SEARCHABLES.push({ id: p.id, kind: 'tractor', label: 'Traktor', x: p.x, y: p.y, radius: 22 });
+    } else if (p.kind === 'machinery') {
+      EXTERIOR_SEARCHABLES.push({ id: p.id, kind: 'tractor', label: 'Maszyna rolnicza', x: p.x, y: p.y, radius: 22 });
+    } else if (p.searchableWood === true) {
+      EXTERIOR_SEARCHABLES.push({ id: p.id, kind: 'woodpile', searchableWood: true, label: p.label || 'Sterta drewna', x: p.x, y: p.y, radius: 22 });
+    }
+  }
+  const exteriorSearchState = { searchedIds: new Set(), dryStreak: 0, lastWasEvent: false, activeEvent: null };
+  let input = null;
+  let currentLayout = computeViewportLayout(window.innerWidth, window.innerHeight, W, H, isTouchDevice());
+  const locationState = createLocationState(WORLD_CONFIG.seed);
+  const inventory = createInventory();
+  const survivalState = createSurvivalState();
+  const survivalRng = makeRng((WORLD_SEED_U32 ^ 0x51A7BEEF) >>> 0);
+  const dialogueState = createDialogueState();
+  const floatingTextState = createFloatingTextState();
+  const weatherState = createWeatherState(WORLD_SEED_U32);
+  const wildlifeState = createWildlifeState(WORLD_CONFIG.seed);
+  const choppedTreeKeys = new Set();
+  const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false };
+  let lastDrizzleFrontIndex = -1;
+  let lastFogRiseFrontIndex = -1;
+  let lastDownpourFrontIndex = -1;
+  const navPath = { waypoints: [], space: 'exterior', stuckTimer: 0, lastX: family[0].x, lastY: family[0].y };
+  function clearNavPath() {
+    navPath.waypoints = [];
+    navPath.stuckTimer = 0;
+  }
+  function getTreeKey(t) {
+    return `${Math.round(t.x)},${Math.round(t.y)}`;
+  }
+  function maybeTriggerFirstResourceProlog() {
+    if (prologFlags.firstResource) return;
+    prologFlags.firstResource = true;
+    queueDialogue(dialogueState, {
+      speakerRole: 'father',
+      text: 'Każdy zapas się liczy. Opał zbierajmy ze stert drewna — w ostateczności porąbię drzewo siekierą, ale stępi się i będzie wymagać Części.',
+      duration: 5.5
+    });
+  }
+  let lastCamX = 0;
+  let lastCamY = 0;
+  let lastAimAngle = Math.PI / 2;
+  function getCurrentLightInfo() {
+    const fl = survivalState && survivalState.flashlight ? survivalState.flashlight : null;
+    const torch = survivalState && survivalState.torch ? survivalState.torch : null;
+    const maxBurn = LIGHT_CONFIG && LIGHT_CONFIG.torch ? LIGHT_CONFIG.torch.burnHours : 1.5;
+    return {
+      flashlightOn: Boolean(fl && fl.active && fl.charge > 0),
+      flashlightCharge: fl && Number.isFinite(fl.charge) ? fl.charge : 0,
+      aimAngle: lastAimAngle,
+      torchOn: Boolean(torch && torch.active),
+      torchBurnRatio: torch && Number.isFinite(torch.burnHoursLeft) ? Math.max(0, Math.min(1, torch.burnHoursLeft / maxBurn)) : 0
+    };
+  }
+  let currentInteriorAngle = INTERIOR_TARGET_ANGLE;
+  let currentInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
+  let gameElapsedSec = 0;
+  const AUTOSAVE_INTERVAL_SEC = 5;
+  let autosaveTimer = 0;
+  let saveDisabledForReset = false;
+  const VALID_FACINGS = new Set(['up', 'down', 'left', 'right']);
+  function persistGameState() {
+    if (saveDisabledForReset) return;
+    saveGame({
+      worldSeed: WORLD_CONFIG.seed,
+      family,
+      locationState,
+      inventory,
+      exteriorSearchState,
+      weatherState,
+      survivalState,
+      chronicle: dialogueState.chronicle,
+      choppedTreeKeys,
+      prologFlags,
+      flags: {
+        introPlayed: prologFlags.intro,
+        enteredHouseOnce: prologFlags.firstHouse
+      }
+    });
+  }
+  function applySavedFamilyPositions(savedFamily, resolvePos) {
+    if (!Array.isArray(savedFamily) || savedFamily.length === 0) return;
+    for (let i = 0; i < family.length; i++) {
+      const ch = family[i];
+      const src = savedFamily.find((item) => item && item.role === ch.role) || savedFamily[i];
+      if (!src || !Number.isFinite(src.x) || !Number.isFinite(src.y)) continue;
+      const radius = i === 0 ? PLAYER_R : FOLLOWER_R;
+      const resolved = resolvePos(src.x, src.y, radius);
+      ch.x = resolved.x;
+      ch.y = resolved.y;
+      if (VALID_FACINGS.has(src.facing)) ch.facing = src.facing;
+      ch.isMoving = false;
+      if (i === 0) {
+        ch.trail = [{ x: resolved.x, y: resolved.y }];
+        ch.hasMoved = false;
+      } else {
+        ch.trailIndex = 0;
+        ch.avoidSign = 0;
+        ch.avoidTimer = 0;
+        ch.stuckTimer = 0;
+      }
+    }
+  }
+  function restoreSavedGame() {
+    const saved = loadGame();
+    if (!saved) return false;
+    if (saved.inventory) {
+      Object.assign(inventory, createInventory(saved.inventory));
+      syncInventoryHud();
+    }
+    if (saved.exteriorSearch) {
+      if (Array.isArray(saved.exteriorSearch.searchedIds)) {
+        exteriorSearchState.searchedIds = new Set(
+          saved.exteriorSearch.searchedIds.filter((id) => typeof id === 'string')
+        );
+      }
+      if (Number.isFinite(saved.exteriorSearch.dryStreak)) {
+        exteriorSearchState.dryStreak = Math.max(0, Math.floor(saved.exteriorSearch.dryStreak));
+      }
+      if (typeof saved.exteriorSearch.lastWasEvent === 'boolean') {
+        exteriorSearchState.lastWasEvent = saved.exteriorSearch.lastWasEvent;
+      }
+    }
+    if (saved.location) {
+      if (saved.location.visited && typeof saved.location.visited === 'object') {
+        const nextVisited = {};
+        for (const [locId, rec] of Object.entries(saved.location.visited)) {
+          if (!rec || typeof rec !== 'object') continue;
+          nextVisited[locId] = {
+            locationId: typeof rec.locationId === 'string' ? rec.locationId : locId,
+            seed: Number.isFinite(rec.seed) ? (rec.seed >>> 0) : hashLocationSeed(locId, locationState.worldSeed),
+            variantId: Number.isFinite(rec.variantId) ? Math.floor(rec.variantId) : 0,
+            searched: Array.isArray(rec.searched) ? rec.searched.filter((id) => typeof id === 'string') : []
+          };
+        }
+        locationState.visited = nextVisited;
+      }
+      if (
+        saved.location.returnPos &&
+        Number.isFinite(saved.location.returnPos.x) &&
+        Number.isFinite(saved.location.returnPos.y)
+      ) {
+        locationState.returnPos = { x: saved.location.returnPos.x, y: saved.location.returnPos.y };
+      } else {
+        locationState.returnPos = null;
+      }
+    }
+    if (saved.weather && Number.isFinite(saved.weather.gameHours)) {
+      const deltaHours = saved.weather.gameHours - weatherState.gameHours;
+      if (deltaHours > 0) {
+        advanceWeather(weatherState, deltaHours * 60, 1.0);
+      }
+      weatherState._lastAnnouncedFrontIndex = weatherState.frontIndex;
+      weatherState._lastAnnouncedPhase = weatherState.phase;
+    }
+    if (saved.survivalState && typeof saved.survivalState === 'object') {
+      Object.assign(survivalState, saved.survivalState);
+    }
+    if (Array.isArray(saved.chronicle)) {
+      dialogueState.chronicle = saved.chronicle.slice(-60);
+    }
+    if (Array.isArray(saved.choppedTreeKeys)) {
+      choppedTreeKeys.clear();
+      for (const k of saved.choppedTreeKeys) {
+        if (typeof k === 'string' && k.length > 0) choppedTreeKeys.add(k);
+      }
+    }
+    if (saved.prologFlags && typeof saved.prologFlags === 'object') {
+      prologFlags.intro = Boolean(saved.prologFlags.intro);
+      prologFlags.firstHouse = Boolean(saved.prologFlags.firstHouse);
+      prologFlags.firstResource = Boolean(saved.prologFlags.firstResource);
+      prologFlags.firstRainHint = Boolean(saved.prologFlags.firstRainHint);
+    } else if (saved.flags && typeof saved.flags === 'object') {
+      if (typeof saved.flags.introPlayed === 'boolean') prologFlags.intro = saved.flags.introPlayed;
+      if (typeof saved.flags.enteredHouseOnce === 'boolean') prologFlags.firstHouse = saved.flags.enteredHouseOnce;
+    }
+    syncCampAlertDot();
+    const activeBuildingId = saved.location && saved.location.activeBuildingId;
+    let house = activeBuildingId
+      ? RANCH_BUILDINGS.find((b) => b.id === activeBuildingId) || null
+      : null;
+    if (!house && activeBuildingId && saved.mode === 'interior' && chunkManager && locationState.returnPos) {
+      const poiBuildings = chunkManager.getVisibleBuildings(
+        locationState.returnPos.x - W / 2,
+        locationState.returnPos.y - H / 2
+      );
+      house = poiBuildings.find((b) => b.id === activeBuildingId) || null;
+    }
+    if (saved.mode === 'interior' && house) {
+      const retX = locationState.returnPos ? locationState.returnPos.x : house.x;
+      const retY = locationState.returnPos ? locationState.returnPos.y : house.y + 24;
+      enterInterior(locationState, house.id, retX, retY, INTERIOR_TARGET_ANGLE);
+      const retCam = updateCamera({ x: retX, y: retY }, WORLD_CONFIG);
+      entryState.baseCamCenterX = retCam.camX + W / 2;
+      entryState.baseCamCenterY = retCam.camY + H / 2;
+      entryState.interiorBlend = 1;
+      entryState.targetBuilding = house;
+      entryState.transition = 'idle';
+      currentInteriorAngle = INTERIOR_TARGET_ANGLE;
+      currentInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
+      applySavedFamilyPositions(saved.family, resolveActivePos);
+      entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
+      syncEntryPrompt();
+    } else {
+      entryState.interiorBlend = 0;
+      entryState.targetBuilding = null;
+      entryState.transition = 'idle';
+      if (saved.mode === 'exterior') {
+        applySavedFamilyPositions(saved.family, resolveWorldPos);
+      } else if (locationState.returnPos) {
+        placeFamilyAt(locationState.returnPos.x, locationState.returnPos.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
+      }
+    }
+    syncInventoryHud();
+    syncClockAndStatusHud();
+    return true;
+  }
+  function getSpeakerScreenPos(role) {
+    const ch = familyByRole[role];
+    if (!ch) return null;
+    if (locationState.mode === 'interior' && locationState.activeInterior) {
+      const interior = locationState.activeInterior;
+      const floor = interior.floors && interior.floors[interior.currentFloor];
+      const originX = floor ? floor.w / 2 : interior.w / 2;
+      const originY = floor ? (floor.h - floor.backWallH + floor.foundationH) / 2 : interior.h / 2;
+      const lx = ch.x - originX;
+      const ly = ch.y - originY;
+      const cosA = Math.cos(currentInteriorAngle);
+      const sinA = Math.sin(currentInteriorAngle);
+      return {
+        x: W / 2 + (lx * cosA - ly * sinA) * currentInteriorZoom,
+        y: H / 2 + (lx * sinA + ly * cosA) * currentInteriorZoom
+      };
+    }
+    return { x: ch.x - lastCamX, y: ch.y - lastCamY };
+  }
+  function getVisibleBufferRect() {
+    if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
+      return { x: 0, y: 0, w: W, h: H };
+    }
+    const cRect = canvas.getBoundingClientRect();
+    if (!cRect || cRect.width <= 0 || cRect.height <= 0) {
+      return { x: 0, y: 0, w: W, h: H };
+    }
+    const sRect = canvasContainerEl && typeof canvasContainerEl.getBoundingClientRect === 'function'
+      ? canvasContainerEl.getBoundingClientRect()
+      : null;
+    if (!sRect || sRect.width <= 0 || sRect.height <= 0) {
+      return { x: 0, y: 0, w: W, h: H };
+    }
+    const visLeft = Math.max(cRect.left, sRect.left);
+    const visRight = Math.min(cRect.right, sRect.right);
+    const visTop = Math.max(cRect.top, sRect.top);
+    const visBottom = Math.min(cRect.bottom, sRect.bottom);
+    if (visRight <= visLeft || visBottom <= visTop) {
+      return { x: 0, y: 0, w: W, h: H };
+    }
+    const x0 = ((visLeft - cRect.left) / cRect.width) * W;
+    const x1 = ((visRight - cRect.left) / cRect.width) * W;
+    const y0 = ((visTop - cRect.top) / cRect.height) * H;
+    const y1 = ((visBottom - cRect.top) / cRect.height) * H;
+    const x = Math.max(0, Math.min(W, x0));
+    let y = Math.max(0, Math.min(H, y0));
+    let right = Math.max(x, Math.min(W, x1));
+    const bottom = Math.max(y, Math.min(H, y1));
+    if (currentLayout.mode !== LayoutMode.DESKTOP) {
+      let topGuardPx = 0;
+      if (clockHudEl && typeof clockHudEl.getBoundingClientRect === 'function') {
+        const clkRect = clockHudEl.getBoundingClientRect();
+        if (clkRect && clkRect.height > 0) topGuardPx = Math.max(topGuardPx, clkRect.bottom);
+      }
+      if (menuBtn && typeof menuBtn.getBoundingClientRect === 'function') {
+        const mRect = menuBtn.getBoundingClientRect();
+        if (mRect && mRect.height > 0) topGuardPx = Math.max(topGuardPx, mRect.bottom);
+      }
+      if (topGuardPx > visTop) {
+        const guardBufY = ((topGuardPx + 4 - cRect.top) / cRect.height) * H;
+        y = Math.max(y, Math.min(bottom - 80, guardBufY));
+      }
+    } else if (menuBtn && typeof menuBtn.getBoundingClientRect === 'function') {
+      const mRect = menuBtn.getBoundingClientRect();
+      if (mRect && mRect.width > 0) {
+        const menuBufLeft = ((mRect.left - cRect.left) / cRect.width) * W;
+        const curW = right - x;
+        const estMaxBoxW = Math.min(540, Math.max(180, curW - 24));
+        const estBoxRight = x + (curW + estMaxBoxW) * 0.5;
+        if (menuBufLeft > x + 180 && estBoxRight > menuBufLeft - 6) {
+          right = Math.max(x, Math.min(right, menuBufLeft - 4));
+        }
+      }
+    }
+    const w = right - x;
+    const h = bottom - y;
+    if (w <= 0 || h <= 0) {
+      return { x: 0, y: 0, w: W, h: H };
+    }
+    return { x, y, w, h };
+  }
+  function isWildlifeBlocked(x, y) {
+    if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
+    if (x > OX + 270 && x < OX + 500 && y > OY + 20 && y < OY + 215) return true;
+    return false;
+  }
+  function resolveWorldPos(nx, ny, r) {
+    const extra = chunkManager ? chunkManager.getCollidersNear(nx, ny, 48) : [];
+    const colliders = extra.length ? COLLIDERS.concat(extra) : COLLIDERS;
+    return resolveCollision(nx, ny, r, colliders);
+  }
+  function getActiveWorldBuildings(camX, camY) {
+    const extra = chunkManager ? chunkManager.getVisibleBuildings(camX, camY) : [];
+    return extra.length ? RANCH_BUILDINGS.concat(extra) : RANCH_BUILDINGS;
+  }
+  function getActiveWorldProps(camX, camY) {
+    const extra = chunkManager ? chunkManager.getVisibleProps(camX, camY) : [];
+    return extra.length ? RANCH_PROPS.concat(extra) : RANCH_PROPS;
+  }
+  function resolveActivePos(nx, ny, r) {
+    if (locationState.mode === 'interior' && locationState.activeInterior) {
+      return resolveCollision(nx, ny, r, locationState.activeInterior.colliders);
+    }
+    return resolveWorldPos(nx, ny, r);
+  }
+  function placeFamilyAt(x, y, facing, resolvePos, followerOffsets) {
+    clearNavPath();
+    if (input) input.clearMoveTarget();
+    const lead = family[0];
+    const leadPos = resolvePos(x, y, PLAYER_R);
+    lead.x = leadPos.x;
+    lead.y = leadPos.y;
+    lead.facing = facing;
+    lead.isMoving = false;
+    if ('trail' in lead) lead.trail = [{ x: leadPos.x, y: leadPos.y }];
+    if ('hasMoved' in lead) lead.hasMoved = false;
+    for (let i = 1; i < family.length; i++) {
+      const follower = family[i];
+      const offset = followerOffsets[i - 1] || [0, 0];
+      const fPos = resolvePos(leadPos.x + offset[0], leadPos.y + offset[1], FOLLOWER_R);
+      follower.x = fPos.x;
+      follower.y = fPos.y;
+      follower.facing = facing;
+      follower.isMoving = false;
+      if ('trailIndex' in follower) follower.trailIndex = 0;
+      if ('avoidSign' in follower) follower.avoidSign = 0;
+      if ('avoidTimer' in follower) follower.avoidTimer = 0;
+      if ('stuckTimer' in follower) follower.stuckTimer = 0;
+    }
+  }
+  const EXT_ZOOM_TARGET = 2.6;
+  const INTERIOR_DUST_ALPHA_SCALE = 0.45;
+  const entryState = {
+    activeTrigger: null,
+    transition: 'idle',
+    interiorBlend: 0,
+    targetBuilding: null,
+    baseCamCenterX: W / 2,
+    baseCamCenterY: H / 2
+  };
+  function smoothstep(t) {
+    const x = Math.max(0, Math.min(1, t));
+    return x * x * (3 - 2 * x);
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  const hud = createHudController({
+    gameTimeScale: GAME_TIME_SCALE,
+    inventory,
+    survivalState,
+    survivalRng,
+    weatherState,
+    locationState,
+    dialogueState,
+    exteriorSearchState,
+    entryState,
+    getInput: () => input,
+    getCurrentLayout: () => currentLayout,
+    clearNavPath,
+    persistGameState,
+    resetAutosaveTimer: () => { autosaveTimer = 0; },
+    setSaveDisabledForReset: (val) => { saveDisabledForReset = val; },
+    onResizeRequested: () => resizeCanvas()
+  });
+  const {
+    canvasContainerEl,
+    mobileControlsDeckEl,
+    joystickBaseEl,
+    joystickKnobEl,
+    mobileModeBtn,
+    bottomRightHudEl,
+    inventoryHudEl,
+    searchToastEl,
+    clockHudEl,
+    menuBtn
+  } = hud.els;
+  const {
+    syncInventoryHud,
+    syncClockAndStatusHud,
+    syncCampAlertDot,
+    syncMobileControlsUi,
+    syncEntryPrompt,
+    updateSearchToast,
+    toggleCampPanel
+  } = hud;
+  const interactions = createInteractionController({
+    W,
+    H,
+    family,
+    familyByRole,
+    TREES,
+    EXTERIOR_SEARCHABLES,
+    choppedTreeKeys,
+    inventory,
+    survivalState,
+    survivalRng,
+    locationState,
+    dialogueState,
+    floatingTextState,
+    exteriorSearchState,
+    entryState,
+    prologFlags,
+    getChunkManager: () => chunkManager,
+    getLastCam: () => ({ x: lastCamX, y: lastCamY }),
+    getInput: () => input,
+    getActiveWorldBuildings,
+    resolveActivePos,
+    resolveWorldPos,
+    placeFamilyAt,
+    getTreeKey,
+    clearNavPath,
+    maybeTriggerFirstResourceProlog,
+    persistGameState,
+    resetAutosaveTimer: () => { autosaveTimer = 0; },
+    hud
+  });
+  const { chooseMicroEventOption, startEntryTransition, updateEntryState } = interactions;
+  function update(dt){
+    const snap = input.consume();
+    if (hud.isMenuOpen()) {
+      updateSearchToast(dt);
+      return;
+    }
+    if (snap.panelPressed) {
+      toggleCampPanel();
+    }
+    if (hud.isCampOpen()) {
+      if (snap.cancelPressed) hud.closeCampPanel();
+      updateSearchToast(dt);
+      return;
+    }
+    if (exteriorSearchState.activeEvent) {
+      if (snap.choiceIndex >= 0) chooseMicroEventOption(snap.choiceIndex);
+      if (snap.cancelPressed) dismissDialogue(dialogueState);
+      updateSearchToast(dt);
+      return;
+    }
+    advanceWeather(weatherState, dt, GAME_TIME_SCALE);
+    const dtHours = (dt * GAME_TIME_SCALE) / 60;
+    const severity = getWeatherSeverityInfo(weatherState);
+    const wind = getWeatherWindVector(weatherState);
+    for(const m of dustMotes){
+      const speedScale = 0.55 + (m.vx - 5) * 0.06;
+      const dvx = wind.vx * speedScale;
+      const dvy = wind.vy * speedScale + m.vy * 0.6;
+      m.x = ((m.x + dvx * dt) % W + W) % W;
+      m.y = ((m.y + dvy * dt) % H + H) % H;
+    }
+    gameElapsedSec += dt;
+    if (!prologFlags.intro && gameElapsedSec >= 1.2) {
+      prologFlags.intro = true;
+      queueDialogue(dialogueState, {
+        speakerRole: 'mother',
+        text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci. (Ruch: WSAD lub kliknij teren · Zamknij: [×] lub Spacja)',
+        duration: 5.5
+      });
+    }
+    if (severity.isFogRising && weatherState.frontIndex !== lastFogRiseFrontIndex) {
+      lastFogRiseFrontIndex = weatherState.frontIndex;
+      queueDialogue(dialogueState, {
+        speakerRole: 'mother',
+        text: 'Mgła się podnosi… Za chwilę możemy nic nie widzieć.',
+        duration: 5.0
+      });
+    }
+    if (severity.isDrizzle && weatherState.frontIndex !== lastDrizzleFrontIndex) {
+      lastDrizzleFrontIndex = weatherState.frontIndex;
+      prologFlags.firstRainHint = true;
+      queueDialogue(dialogueState, {
+        speakerRole: 'mother',
+        text: 'Zaczyna kropić… To może być zapowiedź większej ulewy. Trzymajmy się blisko domu.',
+        duration: 5.0
+      });
+    }
+    if (severity.isDownpour && locationState.mode === 'exterior' && weatherState.frontIndex !== lastDownpourFrontIndex) {
+      lastDownpourFrontIndex = weatherState.frontIndex;
+      prologFlags.firstRainHint = true;
+      queueDialogue(dialogueState, {
+        speakerRole: 'mother',
+        text: 'Rozpadało się na dobre, ledwo widać na kilka kroków! Musimy schować się w domu.',
+        duration: 5.2,
+        priority: true
+      });
+    }
+    const weatherLine = getMotherWeatherLine(weatherState, 1);
+    if (weatherLine) {
+      queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine, duration: 5.0 });
+    }
+    const needSignal = tickSurvivalNeeds(
+      survivalState,
+      dtHours,
+      {
+        isInterior: locationState.mode === 'interior',
+        coldMultiplier: severity.coldMultiplier,
+        isDownpour: severity.isDownpour,
+        dtSec: dt,
+        inventory
+      },
+      survivalRng
+    );
+    if (needSignal) {
+      queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text, duration: 4.8 });
+    }
+    syncCampAlertDot();
+    updateEntryState(dt);
+    syncClockAndStatusHud(severity);
+    updateDialogue(dialogueState, dt);
+    updateFloatingTexts(floatingTextState, dt);
+    if (entryState.transition === 'idle') {
+      autosaveTimer += dt;
+      if (autosaveTimer >= AUTOSAVE_INTERVAL_SEC) {
+        autosaveTimer = 0;
+        persistGameState();
+      }
+    }
+    const isFullyInterior = locationState.mode === 'interior' && entryState.interiorBlend >= 1;
+    if (!isFullyInterior) {
+      const lx = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos.x : family[0].x;
+      const ly = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos.y : family[0].y;
+      updateWildlife(
+        wildlifeState,
+        dt,
+        lx,
+        ly,
+        {
+          phase: weatherState.phase,
+          approachProgress: weatherState.approachProgress,
+          windDir: weatherState.wind.dir,
+          type: weatherState.type,
+          intensity: weatherState.intensity
+        },
+        isWildlifeBlocked
+      );
+    }
+    if (entryState.transition !== 'idle') {
+      if (snap.cancelPressed) dismissDialogue(dialogueState);
+      return updateFamily(family, 0, 0, dt, resolveActivePos);
+    }
+    if (snap.cancelPressed) {
+      if (!dismissDialogue(dialogueState)) {
+        clearNavPath();
+        input.clearMoveTarget();
+      }
+    }
+    if (snap.contextPressed) {
+      startEntryTransition(entryState.activeTrigger);
+      if (entryState.transition !== 'idle' || exteriorSearchState.activeEvent) {
+        return updateFamily(family, 0, 0, dt, resolveActivePos);
+      }
+    }
+    let { mx, my, usingTarget } = input.computeMoveVector(family[0].x, family[0].y, locationState.mode);
+    if (!usingTarget) {
+      clearNavPath();
+    } else if (navPath.waypoints.length > 0 && navPath.space === locationState.mode) {
+      while (navPath.waypoints.length > 0) {
+        const wp = navPath.waypoints[0];
+        if (Math.hypot(wp.x - family[0].x, wp.y - family[0].y) < 4) {
+          navPath.waypoints.shift();
+        } else {
+          break;
+        }
+      }
+      if (navPath.waypoints.length === 0) {
+        clearNavPath();
+        input.clearMoveTarget();
+        mx = 0;
+        my = 0;
+        usingTarget = false;
+      } else {
+        const wp = navPath.waypoints[0];
+        const wdx = wp.x - family[0].x;
+        const wdy = wp.y - family[0].y;
+        const wDist = Math.hypot(wdx, wdy);
+        mx = wDist > 1e-6 ? wdx / wDist : 0;
+        my = wDist > 1e-6 ? wdy / wDist : 0;
+      }
+    }
+    if (locationState.mode === 'interior' && locationState.activeInterior && !usingTarget && (mx !== 0 || my !== 0)) {
+      const a = INTERIOR_TARGET_ANGLE;
+      if (a !== 0) {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const lmx = mx * ca + my * sa;
+        const lmy = -mx * sa + my * ca;
+        mx = lmx;
+        my = lmy;
+      }
+    }
+    const isInterior = locationState.mode === 'interior';
+    if (Math.hypot(mx, my) > 0.05) {
+      lastAimAngle = Math.atan2(my, mx);
+    }
+    const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
+    mx *= moveSpeedMult;
+    my *= moveSpeedMult;
+    const famRes = updateFamily(family, mx, my, dt, resolveActivePos);
+    if (usingTarget) {
+      const moved = Math.hypot(family[0].x - navPath.lastX, family[0].y - navPath.lastY);
+      if (moved < 0.35) {
+        navPath.stuckTimer += dt;
+        if (navPath.stuckTimer > 0.45) {
+          clearNavPath();
+          input.clearMoveTarget();
+        }
+      } else {
+        navPath.stuckTimer = 0;
+        navPath.lastX = family[0].x;
+        navPath.lastY = family[0].y;
+      }
+    }
+    return famRes;
+  }
+  const worldScene = {
+    buildings: RANCH_BUILDINGS,
+    props: RANCH_PROPS,
+    trees: TREES,
+    family,
+    variant: DEFAULT_FAMILY_VARIANT,
+    isBuildingVisible,
+    drawBuilding,
+    isTreeVisible,
+    drawTreeTrunk,
+    drawTreeCrown,
+    isUnderTreeCrown,
+    drawCharacter
+  };
+  function renderExteriorZoomedBackground(c, house, ease) {
+    const cx = lerp(entryState.baseCamCenterX, house.x, ease);
+    const cy = lerp(entryState.baseCamCenterY, house.y, ease);
+    const extZoom = lerp(1.0, EXT_ZOOM_TARGET, ease);
+    const camX = cx - W / 2;
+    const camY = cy - H / 2;
+    const roofAlpha = ease <= 0.15 ? 1 : (ease >= 0.45 ? 0 : 1 - (ease - 0.15) / 0.30);
+    const extraBgTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
+    worldScene.buildings = getActiveWorldBuildings(camX, camY);
+    worldScene.props = getActiveWorldProps(camX, camY);
+    worldScene.trees = extraBgTrees.length ? TREES.concat(extraBgTrees) : TREES;
+    const bgScene = {
+      ...worldScene,
+      family: [],
+      drawBuilding: (g, b, ox, oy) => {
+        if (b.id === house.id) {
+          if (roofAlpha <= 0.02) return;
+          g.save();
+          g.globalAlpha *= roofAlpha;
+          drawBuilding(g, b, ox, oy);
+          g.restore();
+          return;
+        }
+        drawBuilding(g, b, ox, oy);
+      }
+    };
+    c.save();
+    c.translate(W / 2, H / 2);
+    c.scale(extZoom, extZoom);
+    c.translate(-W / 2, -H / 2);
+    c.imageSmoothingEnabled = false;
+    if (chunkManager) chunkManager.renderVisible(c, camX, camY);
+    else { c.fillStyle = '#111'; c.fillRect(0, 0, W, H); }
+    renderWeatherGroundEffects(c, weatherState, camX, camY, W, H);
+    c.save();
+    c.translate(-camX, -camY);
+    renderWildlifeGround(c, wildlifeState, camX, camY, W, H);
+    renderWorldEntities(c, bgScene, camX, camY, W, H);
+    renderWildlifeSky(c, wildlifeState, camX, camY, W, H);
+    renderFloatingTexts(c, floatingTextState, 'exterior');
+    c.restore();
+    c.restore();
+  }
+  function drawVersion(c) { c.fillStyle = VERSION_COLOR; c.font = VERSION_FONT; c.textBaseline = 'alphabetic'; c.fillText(GAME_VERSION, VERSION_X, VERSION_Y); }
+  function render(){
+    if (entryState.interiorBlend > 0 && locationState.activeInterior && entryState.targetBuilding) {
+      const interior = locationState.activeInterior;
+      const house = entryState.targetBuilding;
+      const ease = smoothstep(entryState.interiorBlend);
+      const dimAlpha = getFloorDimAlpha(interior.currentFloor) * ease;
+
+      renderExteriorZoomedBackground(bctx, house, ease);
+      if (dimAlpha > 0.005) {
+        bctx.fillStyle = `rgba(11,11,9,${dimAlpha.toFixed(3)})`;
+        bctx.fillRect(0, 0, W, H);
+      }
+
+      const interiorAlpha = ease <= 0.12 ? 0 : Math.min(1, (ease - 0.12) / 0.48);
+      const targetInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
+      const interiorZoom = lerp(targetInteriorZoom * 0.56, targetInteriorZoom, ease);
+      const interiorAngle = lerp(house.angle, INTERIOR_TARGET_ANGLE, ease);
+      currentInteriorAngle = interiorAngle;
+      currentInteriorZoom = interiorZoom;
+      const highlightedFurnitureId =
+        entryState.transition === 'idle' &&
+        entryState.activeTrigger &&
+        entryState.activeTrigger.action === 'search' &&
+        entryState.activeTrigger.furniture
+          ? entryState.activeTrigger.furniture.id
+          : null;
+      renderInterior(bctx, interior, family, DEFAULT_FAMILY_VARIANT, drawCharacter, {
+        centerX: W / 2,
+        centerY: H / 2,
+        angle: interiorAngle,
+        zoom: interiorZoom,
+        alpha: interiorAlpha,
+        highlightedFurnitureId
+      });
+
+      if (interiorAlpha > 0.01) {
+        const activeFloor = interior.floors && interior.floors[interior.currentFloor];
+        const originX = activeFloor ? activeFloor.w / 2 : interior.w / 2;
+        const originY = activeFloor ? (activeFloor.h - activeFloor.backWallH + activeFloor.foundationH) / 2 : interior.h / 2;
+        bctx.save();
+        bctx.globalAlpha *= interiorAlpha;
+        bctx.translate(W / 2, H / 2);
+        if (interiorAngle !== 0) bctx.rotate(interiorAngle);
+        if (interiorZoom !== 1) bctx.scale(interiorZoom, interiorZoom);
+        bctx.translate(-originX, -originY);
+        drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'interior');
+        renderFloatingTexts(bctx, floatingTextState, 'interior');
+        bctx.restore();
+      }
+
+      for (const m of dustMotes) {
+        bctx.fillStyle = `rgba(232,220,185,${(m.alpha * INTERIOR_DUST_ALPHA_SCALE).toFixed(2)})`;
+        bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
+      }
+      renderWeatherAtmosphere(bctx, weatherState, W, H, entryState.interiorBlend >= 1);
+      renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
+      drawVersion(bctx);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const { camX, camY } = updateCamera(family[0], WORLD_CONFIG);
+    lastCamX = camX;
+    lastCamY = camY;
+    const extraTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
+    worldScene.buildings = getActiveWorldBuildings(camX, camY);
+    worldScene.props = getActiveWorldProps(camX, camY);
+    worldScene.trees = extraTrees.length ? TREES.concat(extraTrees) : TREES;
+    if (chunkManager) chunkManager.renderVisible(bctx, camX, camY);
+    else { bctx.fillStyle = '#111'; bctx.fillRect(0, 0, W, H); }
+    renderWeatherGroundEffects(bctx, weatherState, camX, camY, W, H);
+    bctx.save();
+    bctx.translate(-camX, -camY);
+    renderWildlifeGround(bctx, wildlifeState, camX, camY, W, H);
+    drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'exterior');
+    renderWorldEntities(bctx, worldScene, camX, camY, W, H);
+    renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
+    renderFloatingTexts(bctx, floatingTextState, 'exterior');
+    bctx.restore();
+    for (const m of dustMotes) {
+      bctx.fillStyle = `rgba(232,220,185,${m.alpha.toFixed(2)})`;
+      bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
+    }
+    const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
+    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, getCurrentLightInfo());
+    const isInterior = locationState.mode === 'interior';
+    const severity = getWeatherSeverityInfo(weatherState);
+    if (!isInterior && severity.isLowVisibility) {
+      const cues = [];
+      for (let i = 0; i < RANCH_BUILDINGS.length; i++) {
+        const b = RANCH_BUILDINGS[i];
+        if (!b) continue;
+        if (b.id === 'ranch_main_house') {
+          cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'skrzypi' });
+        } else if (b.id === 'ranch_barn') {
+          cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'stuka' });
+        } else if (b.id === 'ranch_tool_shed' || b.id === 'ranch_silo') {
+          cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'blacha' });
+        }
+      }
+      for (let i = 0; i < RANCH_PROPS.length; i++) {
+        const p = RANCH_PROPS[i];
+        if (p && p.kind === 'wreck' && !exteriorSearchState.searchedIds.has(p.id)) {
+          cues.push({ screenX: p.x - camX, screenY: p.y - camY, kind: 'glint', label: 'błysk' });
+        }
+      }
+      if (chunkManager) {
+        const poiBuildings = chunkManager.getVisibleBuildings(camX, camY);
+        for (let i = 0; i < poiBuildings.length; i++) {
+          const b = poiBuildings[i];
+          if (b) {
+            cues.push({ screenX: b.x - camX, screenY: b.y - camY, kind: 'sound', label: 'skrzypi' });
+          }
+        }
+        const poiProps = chunkManager.getVisibleProps(camX, camY);
+        for (let i = 0; i < poiProps.length; i++) {
+          const p = poiProps[i];
+          if (p && !exteriorSearchState.searchedIds.has(p.id)) {
+            cues.push({ screenX: p.x - camX, screenY: p.y - camY, kind: p.cueKind || 'sound', label: p.cueLabel || 'szelest' });
+          }
+        }
+      }
+      const deerList = Array.isArray(wildlifeState?.deers)
+        ? wildlifeState.deers
+        : (Array.isArray(wildlifeState?.deer) ? wildlifeState.deer : null);
+      if (deerList) {
+        for (let i = 0; i < deerList.length; i++) {
+          const d = deerList[i];
+          if (d) {
+            cues.push({ screenX: d.x - camX, screenY: d.y - camY, kind: 'sound', label: 'szelest' });
+          }
+        }
+      }
+      renderDarknessSensoryCues(bctx, focusPos, cues, gameElapsedSec, W, H);
+    }
+    renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
+    drawVersion(bctx);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+  }
+  let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render(); requestAnimationFrame(loop); }
+  function resizeCanvas(){
+    const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    const layout = computeViewportLayout(vw, vh, W, H, isTouchDevice());
+    currentLayout = layout;
+    currentInteriorZoom = getAdaptiveInteriorZoom(vw);
+    canvas.width = W;
+    canvas.height = H;
+    canvas.style.width = layout.canvasW + 'px';
+    canvas.style.height = layout.canvasH + 'px';
+    ctx.imageSmoothingEnabled = false;
+    if (canvasContainerEl) {
+      canvasContainerEl.style.width = layout.stageW + 'px';
+      canvasContainerEl.style.height = layout.stageH + 'px';
+    }
+    document.body.classList.toggle('justify-center', layout.mode !== LayoutMode.MOBILE_PORTRAIT);
+    document.body.classList.toggle('justify-start', layout.mode === LayoutMode.MOBILE_PORTRAIT);
+    if (mobileControlsDeckEl) {
+      if (layout.mode === LayoutMode.DESKTOP) {
+        mobileControlsDeckEl.className = 'hidden';
+        mobileControlsDeckEl.style.cssText = '';
+      } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
+        mobileControlsDeckEl.className = 'relative z-20 flex items-center justify-between w-full shrink-0 px-5 bg-[#0b0b09] border-t border-[#c4b284]/25 pointer-events-auto';
+        mobileControlsDeckEl.style.height = layout.controlsH + 'px';
+        mobileControlsDeckEl.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)';
+      } else {
+        mobileControlsDeckEl.className = 'fixed bottom-0 left-0 right-0 z-20 flex items-end justify-between w-full pointer-events-none';
+        mobileControlsDeckEl.style.height = 'auto';
+        mobileControlsDeckEl.style.background = 'linear-gradient(to top, rgba(11,11,9,0.52), rgba(11,11,9,0))';
+        mobileControlsDeckEl.style.paddingTop = '12px';
+        mobileControlsDeckEl.style.paddingBottom = 'max(14px, env(safe-area-inset-bottom, 14px))';
+        mobileControlsDeckEl.style.paddingLeft = 'max(16px, env(safe-area-inset-left, 16px))';
+        mobileControlsDeckEl.style.paddingRight = 'max(16px, env(safe-area-inset-right, 16px))';
+      }
+    }
+    if (bottomRightHudEl) {
+      bottomRightHudEl.className = layout.mode === LayoutMode.DESKTOP
+        ? 'fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-1.5'
+        : 'contents';
+    }
+    if (inventoryHudEl) {
+      if (layout.mode === LayoutMode.DESKTOP) {
+        inventoryHudEl.className = 'px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
+        inventoryHudEl.style.cssText = '';
+      } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
+        inventoryHudEl.className = 'fixed z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
+        inventoryHudEl.style.top = (layout.stageH + 10) + 'px';
+        inventoryHudEl.style.bottom = 'auto';
+        inventoryHudEl.style.left = '50%';
+        inventoryHudEl.style.right = 'auto';
+        inventoryHudEl.style.transform = 'translateX(-50%)';
+      } else {
+        inventoryHudEl.className = 'fixed z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
+        inventoryHudEl.style.top = 'auto';
+        inventoryHudEl.style.bottom = 'max(14px, env(safe-area-inset-bottom, 14px))';
+        inventoryHudEl.style.left = '50%';
+        inventoryHudEl.style.right = 'auto';
+        inventoryHudEl.style.transform = 'translateX(-50%)';
+      }
+    }
+    if (searchToastEl) {
+      if (layout.mode === LayoutMode.DESKTOP) {
+        searchToastEl.style.bottom = '';
+      } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
+        searchToastEl.style.bottom = (layout.controlsH + 10) + 'px';
+      } else {
+        searchToastEl.style.bottom = 'max(78px, calc(env(safe-area-inset-bottom, 0px) + 78px))';
+      }
+    }
+    syncMobileControlsUi();
+    syncEntryPrompt();
+  }
+  input = createInputController(canvas, {
+    joystickBase: joystickBaseEl,
+    joystickKnob: joystickKnobEl,
+    onCanvasTap(bufX, bufY, pointerType) {
+      if (hud.isMenuOpen() || hud.isCampOpen()) return;
+      if (hitTestDialogue(dialogueState, bufX, bufY)) {
+        dismissDialogue(dialogueState);
+        return;
+      }
+      if (exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
+      let targetX = lastCamX + bufX;
+      let targetY = lastCamY + bufY;
+      if (locationState.mode === 'interior' && locationState.activeInterior) {
+        const interior = locationState.activeInterior;
+        const floor = interior.floors && interior.floors[interior.currentFloor];
+        const originX = floor ? floor.w / 2 : interior.w / 2;
+        const originY = floor ? (floor.h - floor.backWallH + floor.foundationH) / 2 : interior.h / 2;
+        const zoom = currentInteriorZoom || 1;
+        const sx = (bufX - W / 2) / zoom;
+        const sy = (bufY - H / 2) / zoom;
+        const cosNeg = Math.cos(-currentInteriorAngle);
+        const sinNeg = Math.sin(-currentInteriorAngle);
+        targetX = sx * cosNeg - sy * sinNeg + originX;
+        targetY = sx * sinNeg + sy * cosNeg + originY;
+      }
+      const snapped = snapTargetToWalkable(targetX, targetY, family[0].x, family[0].y, PLAYER_R, resolveActivePos);
+      if (!snapped) return;
+      const path = findPath(family[0].x, family[0].y, snapped.x, snapped.y, PLAYER_R, resolveActivePos, {
+        cellSize: locationState.mode === 'interior' ? 4 : 6
+      });
+      if (!path || path.length === 0) return;
+      navPath.waypoints = path.slice();
+      navPath.space = locationState.mode;
+      navPath.stuckTimer = 0;
+      navPath.lastX = family[0].x;
+      navPath.lastY = family[0].y;
+      input.setMoveTarget(snapped.x, snapped.y, locationState.mode);
+    },
+    onMobileModeChange() {
+      syncMobileControlsUi();
+    }
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!e || e.pointerType === 'mouse') return;
+    if (!input || input.state.mobileMode !== MobileControlMode.PAD || !dialogueState.active) return;
+    const { bufX, bufY, inside } = clientToBufferCoords(canvas, e.clientX, e.clientY, W, H);
+    if (inside && hitTestDialogue(dialogueState, bufX, bufY)) {
+      dismissDialogue(dialogueState);
+    }
+  });
+  if (mobileModeBtn) {
+    mobileModeBtn.addEventListener('click', () => {
+      mobileModeBtn.blur();
+      const nextMode = input.state.mobileMode === MobileControlMode.PAD
+        ? MobileControlMode.TOUCH
+        : MobileControlMode.PAD;
+      input.setMobileMode(nextMode);
+      saveMobileControlMode(nextMode);
+      syncMobileControlsUi();
+    });
+  }
+  window.addEventListener('resize', resizeCanvas);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resizeCanvas);
+  }
+  window.addEventListener('orientationchange', () => { setTimeout(resizeCanvas, 120); });
+  window.addEventListener('beforeunload', () => {
+    persistGameState();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      persistGameState();
+    }
+  });
+  function startGame() {
+    resizeCanvas();
+    initRanchFlora();
+    chunkManager = new ChunkManager(WORLD_CONFIG, (cx, cy) => {
+      if (cx !== 0 || cy !== 0) return null;
+      const data = buildChunkData(cx, cy, WORLD_CONFIG);
+      const canvas = renderChunkCanvas(data, WORLD_CONFIG, ranchOverlay);
+      return {
+        canvas,
+        bounds: data.bounds,
+        trees: data.trees,
+        colliders: data.colliders,
+        poles: data.poles,
+        sideRoads: data.sideRoads,
+      };
+    });
+    restoreSavedGame();
+    render();
+    requestAnimationFrame(loop);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startGame, { once: true });
+  } else {
+    startGame();
+  }
+})();

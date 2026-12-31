@@ -35,7 +35,9 @@ To nie horror, strzelanka ani gra o budowaniu bazy. To spokojna, melancholijna p
 
 ## Aktualna architektura (`v0.5.1`)
 
-- `index.html` — punkt wejścia, pętla gry, HUD (zegar + statusy w lewym górnym rogu, `☰` Menu w prawym górnym rogu), pauza, responsywny layout desktop/mobile (`65%/35%` w pionie) i prolog.
+- `index.html` (75 linii) — minimalistyczny szkielet HTML/CSS + `<script type="module" src="./js/game.js">`.
+- `js/game.js`, `js/hud.js`, `js/interactions.js` — główna pętla `update`/`render` i inicjalizacja świata, kontroler DOM HUD/Menu/Pauzy/skrótów oraz kontroler interakcji `[E]`/przeszukiwania/mikro-eventów.
+- `tests/smoke.mjs` — automatyczny test dymny (`node tests/smoke.mjs`, 9 testów w <2 s: składnia, importy, brak `Math.random()`, A*, świat/POI bez szwów, BFS wnętrz, udźwig, światło, zapis).
 - `js/engine.js` — kolizje (OBB, koła, odcinki), sortowanie głębi DAG oraz pathfinding A* + `snapTargetToWalkable`.
 - `js/world.js` — jeden zunifikowany, deterministyczny generator terenu (`Bayer 4×4`, ukośne pola pod skosem rancza `0.27`, ciągła szosa i droga gruntowa C2, lasy-klastry, helper `blendPoiGround`) oraz generator proceduralnych POI w otwartym świecie (przydrożne domy-schronienia, wraki, kontenery, skrzynie, sterty opału).
 - `js/buildings.js`, `js/ranchProps.js`, `js/trees.js` — zabudowa rancza i domów-schronień (~80°), rekwizyty, ogrodzenie z bramami, sterty opału i organiczne korony drzew/krzaków.
