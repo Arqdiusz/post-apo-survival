@@ -15,7 +15,7 @@ const SNAP_MIN_RADIUS = 4;
 const SNAP_MAX_RADIUS = 44;
 const SNAP_RADIUS_STEP = 4;
 const SNAP_ANGLE_STEPS = 16;
-const DEFAULT_LOS_STEP = 4;
+const DEFAULT_LOS_STEP = 2;          // krótszy niż grubość płotu, żeby linia go nie przeskoczyła
 const DEFAULT_CELL_SIZE = 6;
 const DEFAULT_GRID_PADDING = 72;
 const DEFAULT_MAX_NODES = 1400;
@@ -353,20 +353,22 @@ export function findPath(startX, startY, goalX, goalY, radius, resolvePos, optio
     return [{ x: goalX, y: goalY }];
   }
 
-  // Leniwa pamięć podręczna przejezdności komórek: 0 = nieznane, 1 = wolne, -1 = zablokowane
-  const walkable = new Int8Array(totalCells);
-  walkable[startIdx] = 1;
-  walkable[goalIdx] = 1;
-
-  const isCellWalkable = (c, r) => {
-    if (c < 0 || c >= cols || r < 0 || r >= rows) return false;
-    const idx = r * cols + c;
-    const cached = walkable[idx];
-    if (cached !== 0) return cached === 1;
-    const blocked = isPointBlocked(originX + c * cellSize, originY + r * cellSize, radius, resolvePos);
-    walkable[idx] = blocked ? -1 : 1;
-    return !blocked;
+  // Leniwa pamięć podręczna na siatce o połowę gęstszej: węzły i środki krawędzi między nimi.
+  // Bez środków krawędzi ścieżka przeskakiwała cienkie przeszkody (płot jest węższy niż komórka).
+  // 0 = nieznane, 1 = wolne, -1 = zablokowane
+  const fineCols = cols * 2 - 1;
+  const fineRows = rows * 2 - 1;
+  const half = cellSize / 2;
+  const walkable = new Int8Array(fineCols * fineRows);
+  const isFree = (fc, fr) => {
+    if (fc < 0 || fc >= fineCols || fr < 0 || fr >= fineRows) return false;
+    const idx = fr * fineCols + fc;
+    if (walkable[idx] === 0) {
+      walkable[idx] = isPointBlocked(originX + fc * half, originY + fr * half, radius, resolvePos) ? -1 : 1;
+    }
+    return walkable[idx] === 1;
   };
+  const canStep = (c, r, dc, dr) => isFree(c * 2 + dc, r * 2 + dr) && isFree((c + dc) * 2, (r + dr) * 2);
 
   const gScore = new Float32Array(totalCells);
   gScore.fill(Infinity);
@@ -429,11 +431,27 @@ export function findPath(startX, startY, goalX, goalY, radius, resolvePos, optio
     return (dx > dy ? dx : dy) + (SQRT2 - 1) * (dx < dy ? dx : dy);
   };
 
-  gScore[startIdx] = 0;
-  heapPush(startIdx, heuristic(startCol, startRow));
+  // Start: tylko węzły, do których z miejsca postaci da się dojść w linii prostej
+  for (let ring = 0; ring <= 2 && heapIdx.length === 0; ring++) {
+    for (let dr = -ring; dr <= ring; dr++) {
+      for (let dc = -ring; dc <= ring; dc++) {
+        const c = startCol + dc;
+        const r = startRow + dr;
+        if (c < 0 || c >= cols || r < 0 || r >= rows || !isFree(c * 2, r * 2)) continue;
+        const nx = originX + c * cellSize;
+        const ny = originY + r * cellSize;
+        if (!hasLineOfSight(startX, startY, nx, ny, radius, resolvePos, losStep)) continue;
+        const idx = r * cols + c;
+        gScore[idx] = Math.hypot(nx - startX, ny - startY) / cellSize;
+        heapPush(idx, gScore[idx] + heuristic(c, r));
+      }
+    }
+  }
 
   let expanded = 0;
   let found = false;
+  let nearestIdx = -1;
+  let nearestH = Infinity;
 
   while (heapIdx.length > 0 && expanded < maxNodes) {
     const current = heapPop();
@@ -449,6 +467,11 @@ export function findPath(startX, startY, goalX, goalY, radius, resolvePos, optio
     const curRow = Math.floor(current / cols);
     const curCol = current - curRow * cols;
     const curG = gScore[current];
+    const curH = heuristic(curCol, curRow);
+    if (curH < nearestH) {
+      nearestH = curH;
+      nearestIdx = current;
+    }
 
     for (let d = 0; d < 8; d++) {
       const dc = NEIGHBOR_DIRS[d][0];
@@ -456,17 +479,19 @@ export function findPath(startX, startY, goalX, goalY, radius, resolvePos, optio
       const nc = curCol + dc;
       const nr = curRow + dr;
 
-      if (!isCellWalkable(nc, nr)) continue;
-
-      // Zakaz ścinania narożników przy ruchu ukośnym
-      if (dc !== 0 && dr !== 0) {
-        if (!isCellWalkable(curCol + dc, curRow) || !isCellWalkable(curCol, curRow + dr)) {
-          continue;
-        }
-      }
-
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
       const nIdx = nr * cols + nc;
       if (closed[nIdx]) continue;
+
+      if (dc === 0 || dr === 0) {
+        if (!canStep(curCol, curRow, dc, dr)) continue;
+      } else if (
+        // Na ukos tylko wtedy, gdy wolne są obie drogi dookoła: bez ścinania rogów i przechodzenia przez płot
+        !canStep(curCol, curRow, dc, 0) || !canStep(curCol, curRow, 0, dr) ||
+        !canStep(nc, curRow, 0, dr) || !canStep(curCol, nr, dc, 0)
+      ) {
+        continue;
+      }
 
       const tentativeG = curG + NEIGHBOR_DIRS[d][2];
       if (tentativeG < gScore[nIdx]) {
@@ -477,14 +502,17 @@ export function findPath(startX, startY, goalX, goalY, radius, resolvePos, optio
     }
   }
 
+  // Bez pełnej drogi: na życzenie prowadź do najbliższego osiągalnego miejsca, o ile to coś daje
+  let endIdx = goalIdx;
   if (!found) {
-    return [];
+    if (!options.allowPartial || nearestIdx < 0 || nearestH > heuristic(startCol, startRow) - 2) return [];
+    endIdx = nearestIdx;
   }
 
   // Odtworzenie surowej ścieżki od startu do celu
   const rev = [];
-  let cur = goalIdx;
-  while (cur !== -1 && cur !== startIdx) {
+  let cur = endIdx;
+  while (cur !== -1) {
     if (cur === goalIdx) {
       rev.push({ x: goalX, y: goalY });
     } else {

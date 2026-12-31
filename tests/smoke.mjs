@@ -193,6 +193,36 @@ runTest('Engine: kolizje OBB/koło, snapTargetToWalkable i A* omija przeszkodę'
   assert.ok(Math.hypot(lastPt.x - 140, lastPt.y - 100) < 8, 'Ostatni punkt A* powinien być blisko celu');
 });
 
+// 2b. Cienki, ukośny płot z bramą: droga ma prowadzić przez bramę, nigdy przez sztachety
+runTest('Engine: findPath nie przeskakuje cienkiego płotu i idzie przez bramę', () => {
+  const PLAYER = 1.5;
+  for (const angle of [0, 0.35, Math.PI / 4, 1.2, Math.PI / 2]) {
+    const colliders = [
+      makeObb(0, 0, angle, -110, -1.2, 40, 1.2),
+      makeObb(0, 0, angle, 70, -1.2, 110, 1.2)
+    ];
+    const resolvePos = (x, y, r) => resolveCollision(x, y, r, colliders);
+    const at = (u, v) => ({ x: u * Math.cos(angle) - v * Math.sin(angle), y: u * Math.sin(angle) + v * Math.cos(angle) });
+    for (let u = -90; u <= 30; u += 7) {
+      const from = at(u, 3.2);
+      const to = at(u - 5, -20);
+      const pts = findPath(from.x, from.y, to.x, to.y, PLAYER, resolvePos, { cellSize: 6, padding: 150, maxNodes: 14000 });
+      assert.ok(pts.length >= 2, `Brak drogi przez bramę (kąt ${angle}, u ${u})`);
+      let prev = from;
+      for (const p of pts) {
+        const steps = Math.ceil(Math.hypot(p.x - prev.x, p.y - prev.y) / 0.5);
+        for (let i = 1; i <= steps; i++) {
+          const x = prev.x + ((p.x - prev.x) * i) / steps;
+          const y = prev.y + ((p.y - prev.y) * i) / steps;
+          const res = resolvePos(x, y, PLAYER);
+          assert.ok(Math.hypot(res.x - x, res.y - y) < 1.2, `Droga wchodzi w płot (kąt ${angle}, u ${u})`);
+        }
+        prev = p;
+      }
+    }
+  }
+});
+
 // 3. Świat: determinizm, ciągłość dróg, brak szwów i proceduralne POI
 runTest('World: determinizm chunków, ciągłość dróg i proceduralne POI poza (0,0)', () => {
   const a = buildChunkData(1, 0, WORLD_CONFIG);

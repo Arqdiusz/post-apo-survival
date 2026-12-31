@@ -29,7 +29,7 @@ import { createInteractionController } from './interactions.js';
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.10';
+  const GAME_VERSION = 'v0.5.11';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -186,9 +186,46 @@ import { createInteractionController } from './interactions.js';
   let lastFogRiseFrontIndex = -1;
   let lastDownpourFrontIndex = -1;
   const badDream = createBadDreamState();
-  const navPath = { waypoints: [], space: 'exterior', stuckTimer: 0, lastX: family[0].x, lastY: family[0].y };
+  const NAV_MAX_NODES = 14000;
+  const NAV_MAX_RETRIES = 2;
+  const navPath = { goal: null, retries: 0, waypoints: [], space: 'exterior', stuckTimer: 0, lastX: family[0].x, lastY: family[0].y };
+  /** Wyznacza drogę do celu z omijaniem przeszkód. Zwraca `false`, gdy nie da się nawet zbliżyć. */
+  function startNavTo(x, y) {
+    const inside = locationState.mode === 'interior';
+    const lead = family[0];
+    const resolve = createNavResolver();
+    const snapped = snapTargetToWalkable(x, y, lead.x, lead.y, PLAYER_R, resolve);
+    if (!snapped) return false;
+    const search = (cellSize) => findPath(lead.x, lead.y, snapped.x, snapped.y, PLAYER_R, resolve, {
+      cellSize,
+      padding: inside ? 60 : 150,
+      maxNodes: NAV_MAX_NODES,
+      allowPartial: true
+    });
+    const distToGoal = (pts) => {
+      const end = pts[pts.length - 1];
+      return end ? Math.hypot(end.x - snapped.x, end.y - snapped.y) : Infinity;
+    };
+    let path = search(inside ? 4 : 6);
+    if (distToGoal(path) > 1) {
+      // Wąskie przejście mogło zniknąć między kratkami: druga próba na gęstszej siatce
+      const fine = search(inside ? 2 : 3);
+      if (distToGoal(fine) < distToGoal(path)) path = fine;
+    }
+    if (!path.length) return false;
+    navPath.waypoints = path;
+    navPath.space = locationState.mode;
+    navPath.stuckTimer = 0;
+    navPath.lastX = lead.x;
+    navPath.lastY = lead.y;
+    navPath.goal = { x, y };
+    const end = path[path.length - 1];
+    input.setMoveTarget(end.x, end.y, locationState.mode);
+    return true;
+  }
   function clearNavPath() {
     navPath.waypoints = [];
+    navPath.goal = null;
     navPath.stuckTimer = 0;
   }
   function getTreeKey(t) {
@@ -517,10 +554,36 @@ import { createInteractionController } from './interactions.js';
     if (sampleWaterSignedDepth(WORLD_SEED_U32, x, y, 0) > -0.15) return true;
     return false;
   }
-  function resolveWorldPos(nx, ny, r) {
-    const extra = chunkManager ? chunkManager.getCollidersNear(nx, ny, 48) : [];
+  function getWorldCollidersNear(x, y, radius) {
+    const extra = chunkManager ? chunkManager.getCollidersNear(x, y, radius) : [];
     const near = extra.length ? COLLIDERS.concat(extra) : COLLIDERS;
-    const colliders = near.filter((c) => !c.clearedBy || !exteriorSearchState.searchedIds.has(c.clearedBy));
+    return near.filter((c) => !c.clearedBy || !exteriorSearchState.searchedIds.has(c.clearedBy));
+  }
+  /** Szybszy odpowiednik `resolveWorldPos` na czas jednego szukania drogi: przeszkody zebrane kratkami. */
+  function createNavResolver() {
+    if (locationState.mode === 'interior') return resolveActivePos;
+    const CELL = 32;
+    const REACH = CELL / 2 + 8;
+    const cells = new Map();
+    return (x, y, r) => {
+      const cx = Math.floor(x / CELL);
+      const cy = Math.floor(y / CELL);
+      const key = `${cx},${cy}`;
+      let list = cells.get(key);
+      if (!list) {
+        const mx = (cx + 0.5) * CELL;
+        const my = (cy + 0.5) * CELL;
+        list = getWorldCollidersNear(mx, my, REACH).filter((c) => {
+          const maxX = c.t === 's' ? c.x1b : c.x1;
+          const maxY = c.t === 's' ? c.y1b : c.y1;
+          return maxX >= mx - REACH && c.x0 <= mx + REACH && maxY >= my - REACH && c.y0 <= my + REACH;
+        });
+        cells.set(key, list);
+      }
+      return resolveWorldPos(x, y, r, list);
+    };
+  }
+  function resolveWorldPos(nx, ny, r, colliders = getWorldCollidersNear(nx, ny, 48)) {
     const pos = resolveCollision(nx, ny, r, colliders);
     if (isPointInDeepWater(pos.x, pos.y)) {
       let wx = pos.x;
@@ -895,7 +958,8 @@ import { createInteractionController } from './interactions.js';
     } else if (navPath.waypoints.length > 0 && navPath.space === locationState.mode) {
       while (navPath.waypoints.length > 0) {
         const wp = navPath.waypoints[0];
-        if (Math.hypot(wp.x - family[0].x, wp.y - family[0].y) < 4) {
+        // Mały margines: skracanie zakrętów wpychało rodzinę na słupki i rogi
+        if (Math.hypot(wp.x - family[0].x, wp.y - family[0].y) < Math.max(1.2, 60 * dt)) {
           navPath.waypoints.shift();
         } else {
           break;
@@ -939,8 +1003,13 @@ import { createInteractionController } from './interactions.js';
       if (moved < 0.35) {
         navPath.stuckTimer += dt;
         if (navPath.stuckTimer > 0.45) {
-          clearNavPath();
-          input.clearMoveTarget();
+          // Coś stoi na drodze: poszukaj nowej, zamiast napierać
+          const goal = navPath.goal;
+          if (!goal || navPath.retries >= NAV_MAX_RETRIES || !startNavTo(goal.x, goal.y)) {
+            clearNavPath();
+            input.clearMoveTarget();
+          }
+          navPath.retries++;
         }
       } else {
         navPath.stuckTimer = 0;
@@ -1269,18 +1338,8 @@ import { createInteractionController } from './interactions.js';
         startEntryTransition(entryState.activeTrigger);
         return;
       }
-      const snapped = snapTargetToWalkable(targetX, targetY, family[0].x, family[0].y, PLAYER_R, resolveActivePos);
-      if (!snapped) return;
-      const path = findPath(family[0].x, family[0].y, snapped.x, snapped.y, PLAYER_R, resolveActivePos, {
-        cellSize: locationState.mode === 'interior' ? 4 : 6
-      });
-      if (!path || path.length === 0) return;
-      navPath.waypoints = path.slice();
-      navPath.space = locationState.mode;
-      navPath.stuckTimer = 0;
-      navPath.lastX = family[0].x;
-      navPath.lastY = family[0].y;
-      input.setMoveTarget(snapped.x, snapped.y, locationState.mode);
+      navPath.retries = 0;
+      startNavTo(targetX, targetY);
     },
     onMobileModeChange() {
       syncMobileControlsUi();
