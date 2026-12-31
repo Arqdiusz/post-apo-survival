@@ -207,11 +207,17 @@ const scenarios = {
 
     const before = await saved(page);
     await page.click('#inventory-hud');
+    // Rosół: 2,5 h przy ogniu, posiłek i zapis
+    await page.click('[data-key="cook-toggle"]');
+    await page.click('[data-key="cook-broth"]');
+    const cooked = await stored(page);
+    assert.ok(cooked.weather.gameHours - before.weather.gameHours >= 2.5, 'Gotowanie zabiera czas');
+    assert.equal(cooked.inventory.food, before.inventory.food - 2);
     await page.locator('[data-key="rest-night"]').click();
     await page.waitForTimeout(3000);
     const after = await saved(page);
     assert.ok(after.weather.gameHours - before.weather.gameHours >= 6, 'Nocleg trwa 6 h');
-    assert.equal(after.inventory.wood, before.inventory.wood - 1);
+    assert.equal(after.inventory.wood, before.inventory.wood - 2);
     assert.ok((await stored(page, CHECKPOINT)).weather.gameHours > before.weather.gameHours, 'Nocleg tworzy punkt powrotu');
 
     await page.reload();

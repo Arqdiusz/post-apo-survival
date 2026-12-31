@@ -1199,6 +1199,14 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
     spendResource(inventory, costEntries[i][0], costEntries[i][1]);
   }
 
+  // Gdy garnek stoi na ogniu, rodzina odpoczywa; bonus z dania liczy się dopiero od posiłku
+  tickSurvivalNeeds(
+    survivalState,
+    recipe.hours,
+    { isInterior: true, coldMultiplier: 0.4, isDownpour: false, moraleMultiplier: 0.5, sleeping: true, hasFire: true },
+    null
+  );
+
   const fx = recipe.effects || {};
   const allowBuff = Boolean(fx.buff) && !survivalState.cookedToday;
 
@@ -1231,9 +1239,9 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
   return {
     ok: true,
     recipe,
-    timeMin: recipe.timeMin,
+    hours: recipe.hours,
     buffApplied: allowBuff,
-    message: `Matka ugotowała: ${recipe.name}.`
+    message: `Matka ugotowała: ${recipe.name}. Rodzina odpoczęła przy ogniu. Zapisano stan.`
   };
 }
 

@@ -80,7 +80,9 @@ import {
   igniteTorch,
   tickSurvivalNeeds,
   getCollapsedRole,
+  cookMealByMother,
   restOnRoad,
+  restInShelter,
   takeShoreWater,
   getFamilyStatus,
   applyBadDreamWake
@@ -1031,6 +1033,27 @@ runTest('S6: po dwóch domach bez jedzenia w trzecim zawsze coś zostało', () =
     dry = found ? 0 : dry + 1;
   }
   assert.ok(helped > 2, `Zasada zadziałała ${helped} razy`);
+});
+
+runTest('S7: przy gotowaniu rodzina odpoczywa, a rosół wzmacnia następny nocleg', () => {
+  const tired = () => {
+    const s = createSurvivalState();
+    for (const m of Object.values(s.members)) Object.assign(m, { fatigue: 90, food: 40, water: 60 });
+    return s;
+  };
+  const stock = () => Object.assign(createInventory(), { food: 6, water: 6, wood: 6 });
+  const cooked = tired();
+  const pot = stock();
+  const res = cookMealByMother(cooked, pot, 'broth', true);
+  assert.deepEqual([res.ok, res.hours, pot.food, pot.water, pot.wood], [true, 2.5, 4, 5, 5]);
+  const { father } = cooked.members;
+  assert.ok(father.fatigue < 60 && father.food > 70 && father.water < 60, 'Odpoczęli, zjedli, a czas minął');
+  assert.equal(father.buff.hours, 8, 'Bonus liczy się od posiłku');
+  const plain = tired();
+  plain.members.father.fatigue = father.fatigue = 100;
+  restInShelter(cooked, pot, 'night');
+  restInShelter(plain, stock(), 'night');
+  assert.ok(father.fatigue < plain.members.father.fatigue - 10);
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {
