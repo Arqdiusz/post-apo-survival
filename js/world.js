@@ -18,6 +18,7 @@ import {
   GEO_CONFIG,
   getOutsideRanchFactor,
   RELIEF,
+  traceScarp,
   getHillInCell,
   getReliefHeight,
   isOnSlope,
@@ -70,6 +71,8 @@ const ICE_PALETTE = Object.freeze([
   [146, 162, 166],
 ]);
 const SNOW_COVER = Object.freeze([0, 0.36, 0.62, 2]); // przy topnieniu śnieg zostaje płatami
+const SCARP_COLORS = Object.freeze({ edge: '#a3986f', wall: '#6a5b44', crack: '#4a3e2f', foot: '#2b251c', shadow: 'rgba(0,0,0,0.34)' });
+const SCARP_SNOW_COLORS = Object.freeze({ edge: '#eef2f3', wall: '#615d5a', crack: '#494749', foot: '#35363b', shadow: 'rgba(40,52,72,0.34)' });
 const RELIEF_COLORS = Object.freeze({ light: [232, 222, 184], shade: [22, 24, 18] });
 const RELIEF_SNOW_COLORS = Object.freeze({ light: [236, 240, 240], shade: [92, 106, 126] });
 const LAYER_GRID = 6; // co ile pikseli liczona jest głębokość, reszta to interpolacja
@@ -1522,6 +1525,69 @@ export function activateNewWorld(createSeed, maxAttempts = 24) {
   return WORLD_CONFIG.seed;
 }
 
+// Odstępy skarpy: szosa i drogi przechodzą przez nią szerokim wykopem, a przy domach się urywa
+const SCARP_CLEARANCE = Object.freeze({ mainRoad: 52, sideRoad: 34, poi: 44, prop: 34, tree: 23, fence: 44, minPoints: 6 });
+const SCARP_WALL = 13;
+/** Jak wysoka jest ściana w punkcie `along` odcinka (0–1); ku końcom maleje do zera. */
+const getScarpTaper = (along, run) => Math.min(1, Math.min(along, run.length - 1 - along) / 3);
+const scarpCache = new Map();
+
+/** Odcinki skarpy w komórce wzniesień: tablice punktów `{ x, y, nx, ny }`. Te same dla każdego chunka, przez który idą. */
+function getScarpRuns(col, row, config) {
+  const { chunkW, chunkH, seed } = config;
+  const line = traceScarp(seedToUint32(seed), col, row);
+  if (!line.length) return line;
+  const chunks = [...new Set(line.map((p) => `${Math.floor(p.x / chunkW)},${Math.floor(p.y / chunkH)}`))];
+  const key = `${seed}|${col},${row}|${chunks.map((c) => getChunkEpoch(...c.split(',').map(Number))).join()}`;
+  if (scarpCache.has(key)) return scarpCache.get(key);
+  const zones = [];
+  const props = [];
+  const sideRoads = getSideRoadsInBounds(seed, col * RELIEF.cellW, row * RELIEF.cellH, (col + 1) * RELIEF.cellW, (row + 1) * RELIEF.cellH, 32);
+  const { poi } = SCARP_CLEARANCE;
+  // Wszystkie chunki komórki, bo dom z sąsiedniego też potrzebuje dojścia
+  for (let cy = Math.floor((row * RELIEF.cellH) / chunkH); cy < ((row + 1) * RELIEF.cellH) / chunkH; cy++) {
+    for (let cx = Math.floor((col * RELIEF.cellW) / chunkW); cx < ((col + 1) * RELIEF.cellW) / chunkW; cx++) {
+      if (cx === 0 && cy === 0) continue;
+      const roads = getSideRoadsInBounds(seed, cx * chunkW, cy * chunkH, (cx + 1) * chunkW, (cy + 1) * chunkH, 32);
+      const causal = buildCausalPois(cx, cy, config, roads);
+      zones.push(...causal.zones.map((z) => ({ ...z, rx: z.rx + poi, ry: z.ry + poi })));
+      props.push(...causal.props, ...causal.buildings);
+    }
+  }
+  const isFree = (p) =>
+    Math.abs(p.x - getGlobalMainRoadX(p.y)) > SCARP_CLEARANCE.mainRoad &&
+    distToSideRoads(p.x, p.y, sideRoads) > SCARP_CLEARANCE.sideRoad &&
+    !isInsidePoiZones(p.x, p.y, zones) &&
+    !isNearPoiProps(p.x, p.y, props, SCARP_CLEARANCE.prop);
+  const runs = [];
+  let run = [];
+  for (const p of [...line, null]) {
+    if (p && isFree(p)) {
+      run.push(p);
+      continue;
+    }
+    if (run.length >= SCARP_CLEARANCE.minPoints) runs.push(run);
+    run = [];
+  }
+  if (scarpCache.size > 200) scarpCache.clear();
+  scarpCache.set(key, runs);
+  return runs;
+}
+
+/** Skarpy w prostokącie świata, z komórek, które go dotykają. */
+export function getScarpsInBounds(x0, y0, x1, y1, config = WORLD_CONFIG) {
+  const out = [];
+  for (let row = Math.floor(y0 / RELIEF.cellH); row <= Math.floor(y1 / RELIEF.cellH); row++) {
+    for (let col = Math.floor(x0 / RELIEF.cellW); col <= Math.floor(x1 / RELIEF.cellW); col++) out.push(...getScarpRuns(col, row, config));
+  }
+  return out;
+}
+
+/** Czy w promieniu `radius` biegnie skarpa. */
+export function isNearScarp(x, y, radius, scarps = getScarpsInBounds(x, y, x, y)) {
+  return scarps.some((run) => run.some((p) => Math.abs(p.x - x) < radius + 10 && Math.hypot(p.x - x, p.y - y) < radius));
+}
+
 /**
  * Buduje deterministyczne dane logiczne chunka (drzewa, cienie brzegowe, słupy, drogi boczne,
  * przydrożne domy POI, obiekty do przeszukania/opał i kolidery).
@@ -1580,6 +1646,20 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
     }
   }
 
+  const scarps = getScarpsInBounds(x0 - 1, y0 - 1, x1, y1, config);
+  for (const run of scarps) {
+    for (let i = 1; i < run.length; i++) {
+      const mx = (run[i - 1].x + run[i].x) / 2;
+      const my = (run[i - 1].y + run[i].y) / 2;
+      if (mx >= x0 && mx < x1 && my >= y0 && my < y1) {
+        // Blokada obejmuje całą narysowaną ścianę, nie tylko krawędź
+        const reach = (SCARP_WALL / 2) * getScarpTaper(i - 0.5, run);
+        const [a, b] = [run[i - 1], run[i]];
+        colliders.push(makeSegment(a.x + a.nx * reach * 0.7, a.y + a.ny * reach, b.x + b.nx * reach * 0.7, b.y + b.ny * reach, 2.5 + reach));
+      }
+    }
+  }
+
   // Kolidery słupów energetycznych wewnątrz chunka (jednolity system w całym świecie, łącznie z (0,0))
   for (let i = 0; i < poles.length; i++) {
     const p = poles[i];
@@ -1615,6 +1695,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
         if (isInsideRanchYard(wx, wy)) continue;
         if (poiZones.length > 0 && isInsidePoiZones(wx, wy, poiZones)) continue;
         if (props.length > 0 && isNearPoiProps(wx, wy, props, 22)) continue;
+        if (scarps.length > 0 && isNearScarp(wx, wy, SCARP_CLEARANCE.tree, scarps)) continue;
 
         // Nigdy nie sadź drzew w wodzie ani na mokrym wewnętrznym brzegu
         if (sampleWaterSignedDepth(seedU32, wx, wy) > -0.25) continue;
@@ -1715,6 +1796,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
         if (sampleWaterSignedDepth(seedU32, mx, my) > -0.35) continue;
         if (poiZones.length > 0 && isInsidePoiZones(mx, my, poiZones)) continue;
         if (props.length > 0 && isNearPoiProps(mx, my, props, 24)) continue;
+        if (scarps.length > 0 && isNearScarp(mx, my, SCARP_CLEARANCE.fence, scarps)) continue;
 
         // Celowe wyrwy (~38% przęseł + gwarantowana wyrwa co 5. przęsło — nigdy nie zamyka gracza)
         const isGap = ((sIdx % 5) + 5) % 5 === 2 || rand2D(seed, row, sIdx, 419) < 0.36;
@@ -1749,6 +1831,7 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
     trees,
     shadowTrees,
     forestBushes,
+    scarps,
     colliders,
   };
 }
@@ -2491,9 +2574,9 @@ function drawSnowLayer(ctx, x0, y0, config, sideRoads) {
 
 /**
  * Wzniesienia: jaśniejszy szczyt, stok jasny od słońca (północny wschód) i ciemny po drugiej stronie.
- * Przerywany kontur znaczy „da się przejść”; ciągły zostaje dla przyszłych skarp.
+ * Przerywany kontur znaczy „da się przejść”; ciągłą krawędź mają skarpy.
  */
-function drawReliefLayer(ctx, x0, y0, config, colors = RELIEF_COLORS) {
+function drawReliefLayer(ctx, x0, y0, config, scarps, colors = RELIEF_COLORS) {
   const seedU32 = seedToUint32(config.seed);
   const colOf = (x) => Math.floor(x / RELIEF.cellW);
   const rowOf = (y) => Math.floor(y / RELIEF.cellH);
@@ -2504,14 +2587,18 @@ function drawReliefLayer(ctx, x0, y0, config, colors = RELIEF_COLORS) {
   if (!hasHill) return;
   const sample = (wx, wy) => {
     const h = getReliefHeight(seedU32, wx, wy);
-    return [h, getReliefHeight(seedU32, wx + 6, wy - 6) - getReliefHeight(seedU32, wx - 6, wy + 6)];
+    // Przy skarpie cały spadek robi ściana, więc teren nad nią i pod nią jest płaski
+    let nearest = Infinity;
+    for (const run of scarps) for (const p of run) nearest = Math.min(nearest, (p.x - wx) ** 2 + (p.y - wy) ** 2);
+    const slope = Math.min(1, Math.max(0, Math.sqrt(nearest) - 30) / 60);
+    return [h, (getReliefHeight(seedU32, wx + 6, wy - 6) - getReliefHeight(seedU32, wx - 6, wy + 6)) * slope, slope];
   };
-  drawTerrainLayer(ctx, x0, y0, config, sample, (out, [h, rise], wx, wy, bayer) => {
+  drawTerrainLayer(ctx, x0, y0, config, sample, (out, [h, rise, slope], wx, wy, bayer) => {
     if (h === 0 && rise === 0) {
       out[3] = 0;
       return;
     }
-    const isContour = [0.3, 0.75].some((level) => Math.abs(h - level) < 0.007) && posMod(wx + wy * 0.6, 15) < 8;
+    const isContour = slope === 1 && [0.3, 0.75].some((level) => Math.abs(h - level) < 0.007) && posMod(wx + wy * 0.6, 15) < 8;
     if (isContour) {
       setPixel(out, colors.shade, 76);
       return;
@@ -2520,6 +2607,51 @@ function drawReliefLayer(ctx, x0, y0, config, colors = RELIEF_COLORS) {
     if (light >= 0) setPixel(out, colors.light, Math.min(84, light));
     else setPixel(out, colors.shade, Math.min(104, -light));
   });
+}
+
+/** Skarpy: ciągła jasna krawędź, ciemna ściana pod nią i cień u stóp. Ku końcom ściana maleje do zera. */
+function drawScarps(ctx, x0, y0, seed, scarps, colors) {
+  for (const run of scarps) {
+    const steps = [];
+    for (let i = 1; i < run.length; i++) {
+      const a = run[i - 1];
+      const b = run[i];
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 1.5);
+      for (let k = 0; k < n; k++) {
+        const t = k / n;
+        const along = i - 1 + t;
+        const nx = a.nx + (b.nx - a.nx) * t;
+        const ny = a.ny + (b.ny - a.ny) * t;
+        const taper = getScarpTaper(along, run);
+        let x = a.x + (b.x - a.x) * t;
+        let y = a.y + (b.y - a.y) * t;
+        const jag = Math.round(rand2D(seed, Math.floor(x / 4), Math.floor(y / 4), 0xc11f) * 3);
+        const shift = (rand2D(seed, Math.floor(x / 9), Math.floor(y / 9), 0xc12f) - 0.5) * 5 * taper;
+        x += nx * shift;
+        y += ny * shift;
+        steps.push({ x: x - x0, y: y - y0, nx: nx * 0.7, ny, wall: Math.round((SCARP_WALL + jag) * taper), jag });
+      }
+    }
+    const paint = (from, to, color) => {
+      ctx.fillStyle = color;
+      for (const s of steps) {
+        for (let d = from(s); d < to(s); d++) ctx.fillRect(Math.round(s.x + s.nx * d), Math.round(s.y + s.ny * d), 2, 1);
+      }
+    };
+    ctx.save();
+    // Cień jednym wypełnieniem, żeby nakładające się piksele nie ciemniały
+    ctx.fillStyle = colors.shadow;
+    ctx.beginPath();
+    steps.forEach((s, i) => ctx[i ? 'lineTo' : 'moveTo'](Math.round(s.x + s.nx * s.wall), Math.round(s.y + s.ny * s.wall)));
+    [...steps].reverse().forEach((s) => ctx.lineTo(Math.round(s.x + s.nx * s.wall - s.wall * 0.6), Math.round(s.y + s.ny * s.wall + s.wall * 0.6)));
+    ctx.fill();
+    ctx.restore();
+    paint(() => 0, (s) => s.wall, colors.wall);
+    paint((s) => (s.jag === 1 ? 1 : s.wall), (s) => s.wall, colors.crack);
+    paint((s) => Math.max(1, Math.round(s.wall * 0.6) - s.jag), (s) => s.wall, colors.crack);
+    paint((s) => s.wall - 3, (s) => s.wall, colors.foot);
+    paint(() => -1, (s) => (s.jag > 1 ? 1 : 0), colors.edge);
+  }
 }
 
 function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
@@ -2541,7 +2673,7 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   }
 
   ctx.putImageData(img, 0, 0);
-  drawReliefLayer(ctx, x0, y0, config);
+  drawReliefLayer(ctx, x0, y0, config, chunkData.scarps ?? []);
 
   // Detale na asfalcie (łaty smoły i drobne spękania)
   drawRoadPatches(ctx, seed, x0, y0, chunkW, chunkH);
@@ -2632,8 +2764,9 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   if (floodLevel > 0) drawFloodLayer(ctx, x0, y0, config);
   if (snowLevel > 0) {
     drawSnowLayer(ctx, x0, y0, config, sideRoads);
-    drawReliefLayer(ctx, x0, y0, config, RELIEF_SNOW_COLORS);
+    drawReliefLayer(ctx, x0, y0, config, chunkData.scarps ?? [], RELIEF_SNOW_COLORS);
   }
+  drawScarps(ctx, x0, y0, seed, chunkData.scarps ?? [], snowLevel > 0 ? SCARP_SNOW_COLORS : SCARP_COLORS);
 
   // Słupy energetyczne i zwisające przewody (na samej górze, ciągłe przez granice chunków)
   drawPowerLinesOnChunk(ctx, poles, x0, y0);

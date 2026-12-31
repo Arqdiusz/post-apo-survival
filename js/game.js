@@ -1,6 +1,6 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
+import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, isNearScarp, getScarpsInBounds, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
 import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './worldCondition.js';
 import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, setSnowOnTrees } from './trees.js';
@@ -51,7 +51,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.31';
+  const GAME_VERSION = 'v0.5.32';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
@@ -212,6 +212,9 @@ import { createInteractionController } from './interactions.js';
   const badDream = createBadDreamState();
   const NAV_MAX_NODES = 14000;
   const NAV_MAX_RETRIES = 2;
+  const NAV_WIDE_PADDING = 600;
+  const NAV_WIDE_NODES = 30000;
+  let nextDetourLine = 0;
   const navPath = { pending: null, goal: null, retries: 0, waypoints: [], space: 'exterior', stuckTimer: 0, lastX: family[0].x, lastY: family[0].y };
   /** Wyznacza drogę do celu z omijaniem przeszkód. Zwraca `false`, gdy nie da się nawet zbliżyć. */
   function startNavTo(x, y) {
@@ -236,6 +239,14 @@ import { createInteractionController } from './interactions.js';
       const fine = search(inside ? 2 : 3);
       if (distToGoal(fine) < distToGoal(path)) path = fine;
     }
+    if (!inside && distToGoal(path) > 1) {
+      // Długa skarpa albo rzeka: rzadsza siatka na dużo większym obszarze
+      const wide = findPath(lead.x, lead.y, snapped.x, snapped.y, PLAYER_R, resolve, { cellSize: 12, padding: NAV_WIDE_PADDING, maxNodes: NAV_WIDE_NODES, allowPartial: true });
+      if (distToGoal(wide) < distToGoal(path)) {
+        path = wide;
+        announceDetour(wide);
+      }
+    }
     if (!path.length) return false;
     navPath.waypoints = path;
     navPath.space = locationState.mode;
@@ -246,6 +257,12 @@ import { createInteractionController } from './interactions.js';
     const end = path[path.length - 1];
     input.setMoveTarget(end.x, end.y, locationState.mode);
     return true;
+  }
+  /** Matka uprzedza, że trasa prowadzi dookoła skarpy; najwyżej raz na pół godziny gry. */
+  function announceDetour(path) {
+    if (weatherState.gameHours < nextDetourLine || !path.some((p) => isNearScarp(p.x, p.y, 40))) return;
+    nextDetourLine = weatherState.gameHours + 0.5;
+    queueDialogue(dialogueState, { speakerRole: 'mother', text: 'Skarpa. Obejdziemy ją.', duration: 3, priority: true });
   }
   /** Po dojściu wykonuje to, w co stuknął gracz (schody, właz, szafka). */
   function finishNav() {
@@ -870,6 +887,16 @@ import { createInteractionController } from './interactions.js';
     return x * x * (3 - 2 * x);
   }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  /** Stopa najbliższej skarpy, do skoku z Panelu Testowego; za drugim razem następnej. */
+  function findNearestScarpFoot(x, y) {
+    let best = null;
+    for (const run of getScarpsInBounds(x - 5000, y - 4000, x + 5000, y + 4000)) {
+      const p = run[Math.floor(run.length / 2)];
+      const dist = Math.hypot(p.x - x, p.y - y);
+      if (dist > 120 && (!best || dist < best.dist)) best = { x: p.x + p.nx * 34, y: p.y + p.ny * 34, dist };
+    }
+    return best;
+  }
   /** Najbliższe wzniesienie, do skoku z Panelu Testowego; za drugim razem następne. */
   function findNearestHill(x, y) {
     let best = null;
@@ -969,6 +996,11 @@ import { createInteractionController } from './interactions.js';
           ty = hill.y + hill.ry * 0.8;
           face = 'up';
         }
+      }
+      if (val === 'scarp') {
+        const foot = findNearestScarpFoot(family[0].x, family[0].y);
+        if (foot) ({ x: tx, y: ty } = foot);
+        face = 'up';
       }
       placeFamilyAt(tx, ty, face, resolveWorldPos, [[-6, 4], [6, 4]]);
       hud.closeGameMenu();

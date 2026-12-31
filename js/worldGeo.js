@@ -304,6 +304,55 @@ export function getReliefHeight(seedU32, wx, wy) {
   return smoothstep(0, RELIEF.slopeShare, 1 - dist + wobble * Math.min(1, dist * 2));
 }
 
+// Skarpy (etap T2): urwany bok części wzniesień, zawsze po stronie cienia; reszta stoku zostaje łagodnym obejściem
+export const SCARP = Object.freeze({ chance: 0.55, minLength: 320, maxLength: 560, level: 0.5, step: 20 });
+
+/** Krawędź urwiska wzniesienia w komórce: punkty co ok. `step` px z kierunkiem w dół stoku. Bez skarpy pusta tablica. */
+export function traceScarp(seedU32, col, row) {
+  const hill = getHillInCell(seedU32, col, row);
+  if (!hill || gridHash01(seedU32, col, row, 0xe801) >= SCARP.chance) return [];
+  const rimAt = (a) => {
+    let low = 0.2;
+    let high = 1.1;
+    for (let i = 0; i < 14; i++) {
+      const k = (low + high) / 2;
+      const lx = Math.cos(a) * hill.rx * k;
+      const ly = Math.sin(a) * hill.ry * k;
+      const h = getReliefHeight(seedU32, hill.x + lx * hill.cos - ly * hill.sin, hill.y + lx * hill.sin + ly * hill.cos);
+      if (h > SCARP.level) low = k;
+      else high = k;
+    }
+    const lx = Math.cos(a) * hill.rx * low;
+    const ly = Math.sin(a) * hill.ry * low;
+    return { x: hill.x + lx * hill.cos - ly * hill.sin, y: hill.y + lx * hill.sin + ly * hill.cos };
+  };
+  // Środek łuku między południem a zachodem, dalej w obie strony do wylosowanej długości
+  const middle = Math.PI * (0.55 + gridHash01(seedU32, col, row, 0xe901) * 0.25);
+  const half = (SCARP.minLength + gridHash01(seedU32, col, row, 0xea01) * (SCARP.maxLength - SCARP.minLength)) / 2;
+  const walk = (dir) => {
+    const out = [];
+    let last = rimAt(middle);
+    let length = 0;
+    let gap = 0;
+    for (let a = middle + dir * 0.01; length < half && Math.abs(a - middle) < Math.PI * 0.5; a += dir * 0.01) {
+      const p = rimAt(a);
+      gap = Math.hypot(p.x - last.x, p.y - last.y);
+      if (gap < SCARP.step) continue;
+      length += gap;
+      last = p;
+      out.push(p);
+    }
+    return out;
+  };
+  const line = [...walk(1).reverse(), rimAt(middle), ...walk(-1)];
+  return line.map((p, i) => {
+    const a = line[Math.max(0, i - 1)];
+    const b = line[Math.min(line.length - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: p.x, y: p.y, nx: -(b.y - a.y) / len, ny: (b.x - a.x) / len };
+  });
+}
+
 /** Czy to stok; płaski szczyt nie zwalnia. */
 export function isOnSlope(seedU32, wx, wy) {
   const h = getReliefHeight(seedU32, wx, wy);

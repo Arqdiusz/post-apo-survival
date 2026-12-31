@@ -673,6 +673,18 @@ Zakres:
 - Panel Testowy: „Skok na wzniesienie”. Scenariusz `hills`.
 - Zostaje: skarpy (T2), wyrwy w drogach (T3), wąwozy i przepaście (T4).
 
+### T2 — Skarpy (`v0.5.32`)
+
+**Status:** ukończone, do oceny w grze przez Arka  
+**Pliki:** `js/worldGeo.js`, `js/world.js`, `js/game.js`, `index.html`
+
+- Około połowa wzniesień ma urwany bok po stronie cienia (jeden na mniej więcej 24 chunki, do 560 px). Reszta stoku zostaje łagodnym obejściem, więc skarpa nigdy nie zamyka terenu.
+- Szosa i drogi boczne przechodzą szerokim wykopem, przy domach i wrakach skarpa się urywa. Płoty i drzewa jej nie dotykają.
+- Krawędź tylko zatrzymuje, nikt nie spada. Ciągła jasna krawędź i ciemna ściana znaczą „nie przejdziesz”, przerywany kontur „przejdziesz wolniej”.
+- Stuknięcie za skarpę: gdy zwykłe szukanie drogi nie wystarcza, gra przeszukuje rzadszą siatkę na 600 px wokół trasy. Matka mówi „Skarpa. Obejdziemy ją.”. Działa też dla rzek z mostem lub brodem w zasięgu.
+- Smoke sprawdza obejście każdej z 18 skarp w dwóch światach; najdłuższe ma 533 px. Panel Testowy: „Skarpa”. Scenariusz `scarps`.
+- Zostaje: wyrwy w drogach (T3), wąwozy i przepaście, widok z góry, osłona od wiatru (T4).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.
