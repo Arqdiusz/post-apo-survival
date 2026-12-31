@@ -21,7 +21,9 @@ import {
   getNeedingMembers,
   getFamilyStatus,
   getFlashlightQualitativeLabel,
-  getRoadStopObstacle
+  getRoadStopObstacle,
+  NIGHT_WOOD,
+  getNightWood
 } from './familyNeeds.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
@@ -404,7 +406,8 @@ export function createCampPanelUI(callbacks = {}) {
         more: () => moreBox('Kuchenka i farelka zastępują Opał, a latarka się ładuje. Paliwo dolewa się przy agregacie na zewnątrz.')
       });
     }
-    const night = withPower({ food: 1, water: 1, wood: 1 });
+    const { wood, isShort } = getNightWood(inv, snapshot.powerHours, snapshot.isSnowy);
+    const night = { food: 1, water: 1, ...(wood ? { wood } : {}) };
     addRow({
       key: 'short',
       name: 'Odpoczynek',
@@ -414,8 +417,10 @@ export function createCampPanelUI(callbacks = {}) {
     addRow({
       key: 'night',
       name: 'Nocleg',
-      details: ['6 h, zapis gry', costNode(night)],
-      action: actionButton('Śpijcie', 'rest-night', !canPay(inv, night), cb.onRest, 'night')
+      details: [isShort ? '6 h, zapis gry, ale zmarzniecie' : '6 h, zapis gry', costNode(night)],
+      warn: isShort,
+      action: actionButton('Śpijcie', 'rest-night', !canPay(inv, night), cb.onRest, 'night'),
+      more: snapshot.isSnowy && snapshot.powerHours <= 0 ? () => moreBox(`Póki leży śnieg, całą noc grzeje dopiero ${NIGHT_WOOD.snowy} Opału. Z jedną sztuką prześpicie noc, ale obudzicie się zmarznięci.`) : undefined
     });
   }
 

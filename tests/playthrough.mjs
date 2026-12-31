@@ -595,8 +595,26 @@ const scenarios = {
     const after = (await saved(page)).inventory;
     assert.deepEqual([after.water, after.wood], [before.water + 2, before.wood - 1]);
 
+    // Nocleg przy śniegu z jednym Opałem: zapis jest, ale rodzina marznie; z dwoma schodzą oba
+    for (const wood of [1, 3]) {
+      await loadModified(page, (s) => {
+        snowy(48)(s);
+        s.mode = 'interior';
+        Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+        placeFamily(s, 148, 150);
+        Object.assign(s.inventory, { food: 4, water: 4, wood });
+      });
+      await page.click('#inventory-hud');
+      await shot(page, `snieg-nocleg-${wood}`);
+      await page.locator('[data-key="rest-night"]').click();
+      await page.waitForTimeout(500);
+      const slept = await stored(page, CHECKPOINT);
+      assert.equal(slept.inventory.wood, wood === 1 ? 0 : 1);
+      assert.equal(slept.survivalState.members.child.warmth < 50, wood === 1);
+    }
+
     // Odwilż podczas postoju na lodzie: rodzina schodzi na brzeg
-    await loadModified(page, (s) => { snowy(3.5)(s); placeFamily(s, ...ice); });
+    await loadModified(page, (s) => { snowy(3.5)(s); s.mode = 'exterior'; placeFamily(s, ...ice); });
     await page.click('#inventory-hud');
     await page.locator('[data-key="rest-short"]').click();
     const thawed = father(await saved(page));

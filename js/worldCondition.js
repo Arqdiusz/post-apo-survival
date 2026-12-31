@@ -17,7 +17,7 @@ export const SNOW = Object.freeze({ minHours: 48, extraHours: 24, minIntensity: 
 export const WADING = Object.freeze({ min: 0.06, knee: 0.5, ankleSpeed: 0.85, kneeSpeed: 0.55, coldMultiplier: 1.15 });
 
 // Marsz po śniegu: drogą lżej niż polem, najgorzej w zaspie. Od `iceLevel` rzeki i jeziora są przejściem.
-export const SNOW_WALK = Object.freeze({ road: 0.9, field: 0.8, drift: 0.65, coldMultiplier: 1.4, iceLevel: 2, iceHoleMinutes: 10, iceHoleFatigue: 8 });
+export const SNOW_WALK = Object.freeze({ road: 0.9, field: 0.8, drift: 0.65, coldMultiplier: 1.4, hungerMultiplier: 1.2, iceLevel: 2, iceHoleMinutes: 10, iceHoleFatigue: 8 });
 
 const TYPES = new Set(['flooded', 'snow']);
 
