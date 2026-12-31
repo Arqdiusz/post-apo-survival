@@ -15,6 +15,7 @@ import {
   AXE_STATE,
   AXE_STATE_LABELS,
   RESOURCE_WEIGHTS,
+  SNOW_WATER,
   getMemberQualitativeStatus,
   getCarryStatus,
   getNeedingMembers,
@@ -452,6 +453,17 @@ export function createCampPanelUI(callbacks = {}) {
     });
   }
 
+  /** Tylko gdy leży śnieg; działa też w drodze. */
+  function renderSnowWater(inv) {
+    const cost = withPower({ wood: SNOW_WATER.wood });
+    addRow({
+      key: 'melt',
+      name: 'Topienie śniegu',
+      details: [`${SNOW_WATER.minutes} min, +${SNOW_WATER.water} Woda`, costNode(cost)],
+      action: actionButton('Roztop', 'melt-snow', !canPay(inv, cost), cb.onMeltSnow)
+    });
+  }
+
   function renderTools(state, inv) {
     bodyEl.appendChild(el('div', 'cp-section-title', 'Ojciec'));
     const noParts = (inv.parts ?? 0) < 1;
@@ -540,6 +552,7 @@ export function createCampPanelUI(callbacks = {}) {
       renderPeople(state, inv);
       renderRest(inv);
       renderCooking(state, inv);
+      if (snapshot.isSnowy) renderSnowWater(inv);
       renderTools(state, inv);
     } else {
       renderResources(state, inv);

@@ -2,8 +2,9 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { meltSnow } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed } from '../js/world.js';
-import { FLOOD, WADING, getFloodLevel, tryStartFlood, sanitizeWorldCondition } from '../js/worldCondition.js';
+import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
@@ -1140,14 +1141,14 @@ runTest('Podtopienia: tylko po ulewie przeczekanej pod dachem, opadają same, ra
   const survival = createSurvivalState();
   const cycle = { decayFloodLevel: 2, frontEndHours: 90, frontIntensity: 0.5 };
   const weather = (gameHours, current = { decayFloodLevel: 0, frontEndHours: 0 }) => ({ gameHours, _cycle: current });
-  assert.equal(tryStartFlood(survival, weather(20, { ...cycle, frontEndHours: 15 }), null), false, 'Pierwsza doba sucha');
-  assert.equal(tryStartFlood(survival, weather(80, cycle), null), false, 'Front jeszcze trwa');
-  assert.equal(tryStartFlood(survival, weather(100), null), false, 'Zwykła pogoda nic nie zmienia');
-  assert.ok(tryStartFlood(survival, weather(100), cycle), 'Front skończył się podczas snu');
+  assert.equal(tryStartCondition(survival, weather(20, { ...cycle, frontEndHours: 15 }), null), false, 'Pierwsza doba sucha');
+  assert.equal(tryStartCondition(survival, weather(80, cycle), null), false, 'Front jeszcze trwa');
+  assert.equal(tryStartCondition(survival, weather(100), null), false, 'Zwykła pogoda nic nie zmienia');
+  assert.ok(tryStartCondition(survival, weather(100), cycle), 'Front skończył się podczas snu');
   const { endsAt } = survival.worldCondition;
   assert.equal(endsAt, 100 + FLOOD.minHours + FLOOD.extraHours * 0.5);
-  assert.deepEqual([100, endsAt - 5, endsAt - 1, endsAt].map((h) => getFloodLevel(survival.worldCondition, h)), [3, 2, 1, 0]);
-  assert.equal(tryStartFlood(survival, weather(endsAt + 5, { ...cycle, frontEndHours: endsAt }), null), false, 'Przerwa między podtopieniami');
+  assert.deepEqual([100, endsAt - 5, endsAt - 1, endsAt].map((h) => getConditionLevel(survival.worldCondition, 'flooded', h)), [3, 2, 1, 0]);
+  assert.equal(tryStartCondition(survival, weather(endsAt + 5, { ...cycle, frontEndHours: endsAt }), null), false, 'Przerwa między podtopieniami');
   assert.deepEqual(sanitizeWorldCondition({ type: 'flooded', endsAt: 5, x: 1 }), { type: 'flooded', endsAt: 5 });
   assert.equal(sanitizeWorldCondition({ type: 'lava', endsAt: 5 }), null);
 
@@ -1164,6 +1165,26 @@ runTest('Podtopienia: tylko po ulewie przeczekanej pod dachem, opadają same, ra
     }
   }
   assert.ok(wet / count > 0.12 && wet / count < 0.5, `Woda na ${(100 * wet / count).toFixed(0)}% świata`);
+});
+
+runTest('Śnieg: po śnieżycy przeczekanej pod dachem, woda z topienia kosztuje opał', () => {
+  const survival = createSurvivalState();
+  const cycle = { decayFloodLevel: 0, frontType: 'snow', frontIntensity: 0.6, frontStartHours: 60, frontEndHours: 70 };
+  const at = (gameHours, current = cycle) => ({ gameHours, _cycle: current });
+  assert.equal(tryStartCondition(survival, at(61), null), false, 'Dopiero zaczęło sypać');
+  assert.equal(tryStartCondition(survival, at(66, { ...cycle, frontIntensity: 0.4 }), null), false, 'Słaby śnieg nic nie zmienia');
+  assert.ok(tryStartCondition(survival, at(66), null));
+  assert.equal(survival.worldCondition.type, 'snow');
+  assert.equal(survival.worldCondition.endsAt, 66 + SNOW.minHours + SNOW.extraHours * 0.6);
+  assert.equal(getConditionLevel(survival.worldCondition, 'snow', 66), CONDITION.maxLevel);
+  assert.equal(getConditionLevel(survival.worldCondition, 'flooded', 66), 0, 'Jedna odmiana naraz');
+  assert.deepEqual(sanitizeWorldCondition(survival.worldCondition), survival.worldCondition);
+
+  const bag = createInventory({ food: 0, water: 0, wood: 1, meds: 0, fuel: 0, parts: 0 });
+  assert.ok(meltSnow(survival, bag).ok);
+  assert.deepEqual([bag.water, bag.wood], [2, 0]);
+  assert.equal(meltSnow(survival, bag).ok, false, 'Bez opału nie ma na czym');
+  assert.ok(meltSnow(survival, bag, 5).ok, 'W domu z prądem bez opału');
 });
 
 runTest('Tempo marszu: szosa, droga boczna, podwórko, pole, las', () => {

@@ -41,6 +41,14 @@ const CROWN_PALETTES = [
   ['#192219', '#243123', '#31422d', '#43563a', '#516546'],
 ];
 
+// Śnieg na koronie: podmienia dwa najjaśniejsze kolory liści
+const SNOWY_CROWN = new Map(CROWN_PALETTES.flatMap((p) => [[p[2], '#87938f'], [p[3], '#b3bdbe'], [p[4], '#dadfdd']]));
+let isSnowOnTrees = false;
+
+export function setSnowOnTrees(isOn) {
+  isSnowOnTrees = isOn;
+}
+
 const CROWN_RY_SCALE = 0.7;
 const SHADOW_TRUNK_DX = 1.0;
 const SHADOW_TRUNK_DY = 0.45;
@@ -676,7 +684,7 @@ export function drawTreeCrown(c, t, alpha = 1) {
   const activeLayers = t.crownLayers;
   for (let i = 0; i < activeLayers.length; i++) {
     const layer = activeLayers[i];
-    c.fillStyle = layer.color;
+    c.fillStyle = (isSnowOnTrees && SNOWY_CROWN.get(layer.color)) || layer.color;
     const runs = layer.runs;
     for (let j = 0; j < runs.length; j += 3) {
       c.fillRect(ox + runs[j], oy + runs[j + 1], runs[j + 2], 1);

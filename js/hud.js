@@ -20,6 +20,7 @@ import {
   repairFatherAxe,
   restInShelter,
   restOnRoad,
+  meltSnow,
   toggleFlashlight,
   rechargeFlashlight,
   igniteTorch
@@ -59,6 +60,9 @@ export function createHudController(ctx) {
     onRoadStop,
     getFloodAtShelter,
     onTimeSkipped,
+    getGroundCold,
+    isSnowy,
+    passTime,
     onResizeRequested,
     onDevAction
   } = ctx;
@@ -310,6 +314,7 @@ export function createHudController(ctx) {
       inventory,
       isInterior: locationState.mode === 'interior',
       powerHours: getHousePower(),
+      isSnowy: isSnowy(),
       weatherLabel: severity.label,
       isDownpour: severity.isDownpour,
       chronicle: dialogueState.chronicle
@@ -346,12 +351,17 @@ export function createHudController(ctx) {
     recordChronicle(dialogueState, { kind, speakerRole: 'mother', text: message });
   }
 
+  function getRoadWeather() {
+    const severity = getWeatherSeverityInfo(weatherState);
+    return { ...severity, coldMultiplier: severity.coldMultiplier * getGroundCold() };
+  }
+
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
     if (sheltered && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
     const res = sheltered
       ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short', getHousePower())
-      : restOnRoad(survivalState, inventory, getWeatherSeverityInfo(weatherState));
+      : restOnRoad(survivalState, inventory, getRoadWeather());
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;
       passRest(hours, res.message, 'rest');
@@ -383,6 +393,11 @@ export function createHudController(ctx) {
         saveRest();
       }
       return applyCampActionFeedback(res, null, 'cook');
+    },
+    onMeltSnow() {
+      const res = meltSnow(survivalState, inventory, getHousePower());
+      if (res.ok) passTime(res.minutes);
+      return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'cook');
     },
     onRepairAxe() {
       const res = repairFatherAxe(survivalState, inventory);

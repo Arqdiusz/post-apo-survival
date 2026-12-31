@@ -2,6 +2,7 @@
 // obiektów zewnętrznych/POI, zbierania opału, rąbania drzew oraz kart mikro-eventów.
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
+import { SNOW_WALK } from './worldCondition.js';
 import { WORLD_CONFIG, updateCamera } from './world.js';
 import { getActiveEntryTrigger } from './buildings.js';
 import {
@@ -174,13 +175,17 @@ export function createInteractionController(ctx) {
   function openShoreCard(spot) {
     const { boil, raw } = SHORE_WATER;
     const obstacle = getBoilObstacle(inventory, isDownpour());
-    openChoiceCard('Woda z brzegu', spot.flood ? 'Mętna, niesie ziemię i liście. Matka wolałaby ją przegotować.' : 'Wygląda na czystą. Matka i tak wolałaby ją przegotować.', [
+    const extra = spot.ice ? SNOW_WALK.iceHoleMinutes : 0;
+    let text = 'Wygląda na czystą. Matka i tak wolałaby ją przegotować.';
+    if (spot.flood) text = 'Mętna, niesie ziemię i liście. Matka wolałaby ją przegotować.';
+    if (spot.ice) text = 'Woda jest pod lodem. Ojciec musi najpierw wyrąbać przerębel.';
+    openChoiceCard(spot.ice ? 'Przerębel' : 'Woda z brzegu', text, [
       {
-        label: `Przegotuj i nabierz: +${boil.water} Woda (${boil.minutes} min, -${boil.wood} Opał)${obstacle ? `, ${obstacle}` : ''}`,
+        label: `Przegotuj i nabierz: +${boil.water} Woda (${boil.minutes + extra} min, -${boil.wood} Opał)${obstacle ? `, ${obstacle}` : ''}`,
         disabled: Boolean(obstacle),
         onChoose: () => takeWater(spot, true)
       },
-      { label: `Napij się i nabierz od razu: +${raw.water} Woda (${raw.minutes} min, ktoś może zachorować)`, onChoose: () => takeWater(spot, false) },
+      { label: `Napij się i nabierz od razu: +${raw.water} Woda (${raw.minutes + extra} min, ktoś może zachorować)`, onChoose: () => takeWater(spot, false) },
       { label: 'Idziemy dalej', onChoose: () => {} }
     ]);
   }
@@ -253,7 +258,8 @@ export function createInteractionController(ctx) {
   function takeWater(spot, boil) {
     const res = takeShoreWater(survivalState, inventory, { boil, isDownpour: isDownpour() }, survivalRng);
     if (!res.ok) return;
-    passTime(res.minutes);
+    if (spot.ice) strain('father', SNOW_WALK.iceHoleFatigue);
+    passTime(res.minutes + (spot.ice ? SNOW_WALK.iceHoleMinutes : 0));
     hud.syncInventoryHud();
     hud.showSearchToast(res.message);
     spawnFloatingText(floatingTextState, {
