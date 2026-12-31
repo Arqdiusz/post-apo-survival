@@ -154,6 +154,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 4. ~~**`W2.6`, część 1**: podtopienia, z zalewaniem szosy, domów i piwnic~~ (`v0.5.27`, `js/worldCondition.js`).
 5. **`W2.6`, część 2**: skrytka po opadnięciu wody, śnieg, potem spalona ziemia.
 6. **Szkic mapy podróży** (§4.1) i opisy statusów.
+   - **Rzeźba terenu i wyrwy** (pomysł Arka, 2026-12-31): wzniesienia, skarpy i przepaście jako naturalne blokady, a po anomaliach wyrwy w ziemi i drogach, które trzeba obejść. Najpierw raport `TERRAIN_BARRIERS_SPEC.md`, potem miejsce w kolejce. Warunki: rodzina nigdy nie utknie, wyznaczanie drogi po kliknięciu omija przeszkody, wyrwa zostaje w tym samym miejscu po wczytaniu gry.
 7. **`v0.6.0`**: pierwsze spotkanie turowe z jednym zwierzęciem (wilk, raport `ANIMAL_ENCOUNTER_SPEC.md`), potem ewentualnie ludzie. Od tego kroku można włączyć stałych specjalistów (Świat, Rozgrywka, Silnik; `ARCHITECTURE.md` §4), wcześniej jeden wątek.
 8. **Dźwięk** (raport `AUDIO_SPEC.md` gotowy), reżyser zdarzeń, pojazdy (raport `VEHICLES_SPEC.md` gotowy).
 

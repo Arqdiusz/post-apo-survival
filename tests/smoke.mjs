@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { TERRAIN_SPEED, getTerrainSpeed } from '../js/world.js';
 import { FLOOD, WADING, getFloodLevel, tryStartFlood, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
@@ -1163,6 +1164,17 @@ runTest('Podtopienia: tylko po ulewie przeczekanej pod dachem, opadają same, ra
     }
   }
   assert.ok(wet / count > 0.12 && wet / count < 0.5, `Woda na ${(100 * wet / count).toFixed(0)}% świata`);
+});
+
+runTest('Tempo marszu: szosa, droga boczna, podwórko, pole, las', () => {
+  const y = -3000;
+  const road = getGlobalMainRoadX(y);
+  assert.equal(getTerrainSpeed(road, y), TERRAIN_SPEED.asphalt);
+  assert.equal(getTerrainSpeed(road + 300, y, 5), TERRAIN_SPEED.dirt);
+  assert.equal(getTerrainSpeed(480, 480), 1, 'Podwórko rancza');
+  const offRoad = new Set();
+  for (let x = 200; x < 6000; x += 100) offRoad.add(getTerrainSpeed(road + x, y));
+  assert.deepEqual([...offRoad].sort(), [TERRAIN_SPEED.forest, TERRAIN_SPEED.field], 'Poza drogą tylko pole i las');
 });
 
 runTest('W2.4b: budynki i rekwizyty na farmach i we wsiach nie zachodzą na siebie', () => {

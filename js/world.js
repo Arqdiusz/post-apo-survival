@@ -180,6 +180,19 @@ export const ROAD_CONFIG = Object.freeze({
 // Parametry parcelacji pól w układzie lokalnym względem drogi (u, v)
 // Oś v pochylona o vSlope = -ranchDirtSlope (+0.27), dzięki czemu miedze i bruzdy
 // biegną pod naturalnym skosem zgodnym z drogą gruntową i zabudową rancza (CROSS_ANGLE).
+// Tempo marszu względem podwórka (1): drogą idzie się szybciej niż na przełaj, najwolniej przez las
+export const TERRAIN_SPEED = Object.freeze({ asphalt: 1.15, dirt: 1.08, field: 0.88, forest: 0.76, edge: 4 });
+
+/** Mnożnik tempa marszu w punkcie świata. `sideRoadDist` to odległość od najbliższej drogi bocznej. */
+export function getTerrainSpeed(wx, wy, sideRoadDist = Infinity, seed = WORLD_CONFIG.seed) {
+  const { halfWidth, sideRoadHalfWidth, ranchDirtHalfWidth } = ROAD_CONFIG;
+  if (Math.abs(wx - getGlobalMainRoadX(wy)) <= halfWidth + TERRAIN_SPEED.edge) return TERRAIN_SPEED.asphalt;
+  if (sideRoadDist <= sideRoadHalfWidth + TERRAIN_SPEED.edge) return TERRAIN_SPEED.dirt;
+  if (Math.abs(wy - getRanchDirtRoadY(wx)) <= ranchDirtHalfWidth + TERRAIN_SPEED.edge) return TERRAIN_SPEED.dirt;
+  if (getOutsideRanchFactor(wx, wy) === 0) return 1;
+  return sampleForestStrength(seedToUint32(seed), wx, wy) >= GEO_CONFIG.forestEdgeStart ? TERRAIN_SPEED.forest : TERRAIN_SPEED.field;
+}
+
 export const FIELD_CONFIG = Object.freeze({
   widthU: 320,
   depthV: 220,

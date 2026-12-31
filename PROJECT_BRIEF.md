@@ -33,7 +33,7 @@ To nie horror, strzelanka ani gra o budowaniu bazy. To spokojna, melancholijna p
 - Pixel art 1:1, rozdzielczość `960×540`, skalowanie nearest-neighbor.
 - Bez minimapy z ikonami. Jest mapa, kompas i pamięć.
 
-## Aktualna architektura (`v0.5.27`)
+## Aktualna architektura (`v0.5.28`)
 
 - `index.html` (~100 linii) — minimalistyczny szkielet HTML/CSS + `<script type="module" src="./js/game.js">` (z dyskretnym, zwijanym Panelem Testowym Dev w Menu `☰`).
 - `js/game.js`, `js/hud.js`, `js/interactions.js` — główna pętla `update`/`render` i inicjalizacja świata, kontroler DOM HUD/Menu/Pauzy/skrótów/Dev oraz kontroler interakcji (`[E]` i klikanie bezpośrednio na podświetlone obiekty, przeszukiwanie, mikro-eventy).
