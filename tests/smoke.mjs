@@ -3,6 +3,7 @@
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
 import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
+import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from '../js/testScenario.js';
 import { FOREST_HAZARDS, applyHazard, createWarning, getInjuryLine, hazardChance, rollForestHazard, stepWarning } from '../js/forestHazards.js';
 import { getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
 import { meltSnow } from '../js/familyNeeds.js';
@@ -1500,6 +1501,23 @@ runTest('v0.5.34: zagrożenia w lesie — szanse, limity, ostrzeżenie, urazy i 
   assert.equal(sick.members.child.illness.stage, 'prodrome');
   assert.deepEqual(sick.injuryNews.map((n) => n.change), ['tickRemoved', 'infected']);
   for (const news of sick.injuryNews) assert.ok(getInjuryLine(news).text);
+});
+
+runTest('Scenariusze testowe: numer wyznacza wszystko, miejsce stoi na suchym', () => {
+  assert.equal(parseScenarioNumber('0123'), null);
+  assert.equal(parseScenarioNumber('4821'), 4821);
+  const before = WORLD_CONFIG.seed;
+  const seen = new Set();
+  for (let number = 1000; number < 1040; number++) {
+    setActiveWorldSeed(getScenarioSeed(number));
+    const scenario = createScenario(number);
+    assert.equal(getActiveScenario(), number);
+    assert.deepEqual(createScenario(number), scenario, 'Ten sam numer, ten sam scenariusz');
+    assert.ok(!getWaterAt(WORLD_CONFIG.seed, scenario.x, scenario.y).isWater || scenario.text.startsWith('szosa'), scenario.text);
+    seen.add(scenario.text.split(',')[0]);
+  }
+  setActiveWorldSeed(before);
+  assert.equal(seen.size, 5, `Miejsca: ${[...seen]}`);
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);
