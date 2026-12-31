@@ -1,0 +1,221 @@
+// worldGeo.js — deterministyczna makro-geografia świata („Gra Drogi” — W2.1).
+// Jedno źródło prawdy dla:
+//   - makro-biomów (Prawdziwe Lasy / Pola / Łąki),
+//   - wody (meandrujące rzeki + stawy/jeziorka + brzegi),
+//   - przejść przez wodę (mosty na szosie, płytkie brody na drogach bocznych).
+// Czysta matematyka (zero Canvas, zero DOM, zero Math.random(), zero szwów między chunkami).
+
+export const GEO_CONFIG = Object.freeze({
+  // Bezpieczna strefa rancza startowego (0,0): wewnątrz 0..960 x 0..540 bez wody i bez gęstego lasu
+  ranchMinX: 0,
+  ranchMaxX: 960,
+  ranchMinY: 0,
+  ranchMaxY: 540,
+  ranchFadeDist: 260,
+
+  // Rzeki: pasma powtarzające się co 2200 px (pierwsze ok. 850 px na północ i ok. 1350 px na południe od rancza)
+  riverPeriod: 2200,
+  riverPhaseOffset: 860,
+  riverSlope: 0.20,
+  riverBaseHalfW: 30,
+  riverBankExtra: 20,
+
+  // Stawy / jeziorka w naturalnych obniżeniach terenu
+  pondThreshold: 0.775,
+  pondBankMargin: 0.045,
+
+  // Progi gęstego lasu
+  forestEdgeStart: 0.44,
+  forestCoreStart: 0.54
+});
+
+function clamp(v, min, max) {
+  return v < min ? min : (v > max ? max : v);
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+export function geoSeedToUint32(seed) {
+  if (typeof seed === 'number' && Number.isFinite(seed)) {
+    return (seed >>> 0) || 1;
+  }
+  const str = String(seed ?? 'post-apo-road-trip');
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h || 1;
+}
+
+function gridHash01(seedU32, gx, gy, salt) {
+  let h = (Math.imul(gx | 0, 374761393) + Math.imul(gy | 0, 668265263) + Math.imul(salt | 0, 1442695041) + seedU32) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function valueNoise2D(seedU32, x, y, salt) {
+  const gx = Math.floor(x);
+  const gy = Math.floor(y);
+  const fx = x - gx;
+  const fy = y - gy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const v00 = gridHash01(seedU32, gx, gy, salt);
+  const v10 = gridHash01(seedU32, gx + 1, gy, salt);
+  const v01 = gridHash01(seedU32, gx, gy + 1, salt);
+  const v11 = gridHash01(seedU32, gx + 1, gy + 1, salt);
+  const vx0 = v00 + (v10 - v00) * ux;
+  const vx1 = v01 + (v11 - v01) * ux;
+  return vx0 + (vx1 - vx0) * uy;
+}
+
+/**
+ * Zwraca współczynnik oddalenia od rancza startowego `(0,0)` w zakresie [0, 1]:
+ * `0` wewnątrz prostokąta rancza `0..960 × 0..540`, płynnie rośnie do `1` na dystansie `ranchFadeDist`.
+ * Gwarantuje brak zalania rancza i brak szwów na jego 4 granicach.
+ */
+export function getOutsideRanchFactor(wx, wy) {
+  const dx = wx < GEO_CONFIG.ranchMinX
+    ? GEO_CONFIG.ranchMinX - wx
+    : (wx > GEO_CONFIG.ranchMaxX ? wx - GEO_CONFIG.ranchMaxX : 0);
+  const dy = wy < GEO_CONFIG.ranchMinY
+    ? GEO_CONFIG.ranchMinY - wy
+    : (wy > GEO_CONFIG.ranchMaxY ? wy - GEO_CONFIG.ranchMaxY : 0);
+  if (dx === 0 && dy === 0) return 0;
+  const dist = Math.hypot(dx, dy);
+  return smoothstep(0, GEO_CONFIG.ranchFadeDist, dist);
+}
+
+/**
+ * Szybkie próbkowanie siły biomu leśnego w punkcie `(wx, wy)` w zakresie `[0, 1]`.
+ * Wersja z `seedU32` (bez konwersji stringa) do użycia w pętli pikselowej.
+ */
+export function sampleForestStrength(seedU32, wx, wy) {
+  const outside = getOutsideRanchFactor(wx, wy);
+  if (outside <= 0.001) return 0;
+
+  // Duże kompleksy leśne (skala ~1500 px) + średnie zatoki i polany (~580 px)
+  const macro = valueNoise2D(seedU32, wx * 0.00066, wy * 0.00066, 0x51f1);
+  const mid = valueNoise2D(seedU32, wx * 0.00175, wy * 0.00175, 0x62e3);
+  const clearing = valueNoise2D(seedU32, wx * 0.0042, wy * 0.0042, 0x73d7);
+
+  let raw = macro * 0.68 + mid * 0.32;
+  // Naturalne małe polany wewnątrz dużych lasów
+  if (clearing > 0.76) {
+    raw -= (clearing - 0.76) * 0.85;
+  }
+  return clamp(raw * outside, 0, 1);
+}
+
+/**
+ * Zwraca ciągłe wagi makro-biomów w punkcie `(wx, wy)`:
+ * `{ forest, meadow, field, dominant }`.
+ */
+export function getBiomeAt(seed, wx, wy) {
+  const seedU32 = typeof seed === 'number' ? (seed >>> 0) : geoSeedToUint32(seed);
+  const fRaw = sampleForestStrength(seedU32, wx, wy);
+  const forest = smoothstep(GEO_CONFIG.forestEdgeStart, GEO_CONFIG.forestCoreStart, fRaw);
+  const meadowNoise = valueNoise2D(seedU32, wx * 0.0009, wy * 0.0009, 0x84c9);
+  const meadow = (1 - forest) * smoothstep(0.58, 0.78, meadowNoise);
+  const field = Math.max(0, 1 - forest - meadow);
+  const dominant = forest >= 0.5 ? 'forest' : (meadow >= 0.5 ? 'meadow' : 'field');
+  return { forest, meadow, field, forestRaw: fRaw, dominant };
+}
+
+/**
+ * Szybkie próbkowanie wody (rzeki + stawy/jeziorka) bez alokacji dla pętli pikselowej.
+ * Zwraca wartość `signedDepth`:
+ *   - `> 0`: woda (im większa, tym głębsza; `> 0.16` = głęboka woda nieprzechodnia),
+ *   - `<= 0` i `> -1`: wilgotny brzeg / trzciny (`bankFactor = 1 + signedDepth`),
+ *   - `<= -1`: suchy ląd.
+ */
+export function sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset = 0) {
+  const outside = getOutsideRanchFactor(wx, wy);
+  if (outside <= 0.001) return -2;
+
+  // 1. Ciągła, meandrująca rodzina rzek
+  const meander =
+    Math.sin(wx * 0.00135 + 0.7) * 190 +
+    Math.sin(wx * 0.0034 + 2.1) * 65 +
+    (valueNoise2D(seedU32, wx * 0.0009, wy * 0.0009, 0x91a7) - 0.5) * 130;
+
+  const coord = wy + wx * GEO_CONFIG.riverSlope + meander + GEO_CONFIG.riverPhaseOffset;
+  const period = GEO_CONFIG.riverPeriod;
+  const mod = ((coord % period) + period) % period;
+  const distToRiver = mod > period * 0.5 ? period - mod : mod;
+
+  const widthWave = valueNoise2D(seedU32, wx * 0.0018, wy * 0.0018, 0x92b9);
+  const riverHalfW = (GEO_CONFIG.riverBaseHalfW + (widthWave - 0.5) * 20 + waterLevelOffset * 14) * outside;
+  const bankW = GEO_CONFIG.riverBankExtra;
+
+  let riverVal = -2;
+  if (riverHalfW > 1) {
+    if (distToRiver < riverHalfW) {
+      riverVal = clamp((riverHalfW - distToRiver) / Math.max(12, riverHalfW), 0.02, 1.0);
+    } else if (distToRiver < riverHalfW + bankW) {
+      riverVal = -((distToRiver - riverHalfW) / bankW);
+    }
+  }
+
+  // 2. Stawy / jeziorka w naturalnych obniżeniach terenu (skala ~1050 px)
+  const pMacro = valueNoise2D(seedU32, wx * 0.00095, wy * 0.00095, 0xa3c5);
+  const pDetail = valueNoise2D(seedU32, wx * 0.0029, wy * 0.0029, 0xb4d7);
+  const pondNoise = (pMacro * 0.76 + pDetail * 0.24) * outside;
+  const pondThresh = GEO_CONFIG.pondThreshold - waterLevelOffset * 0.07;
+
+  let pondVal = -2;
+  if (pondNoise > pondThresh) {
+    pondVal = clamp((pondNoise - pondThresh) / 0.11, 0.02, 1.0);
+  } else if (pondNoise > pondThresh - GEO_CONFIG.pondBankMargin) {
+    pondVal = -((pondThresh - pondNoise) / GEO_CONFIG.pondBankMargin);
+  }
+
+  return riverVal > pondVal ? riverVal : pondVal;
+}
+
+/**
+ * Pełna informacja o wodzie w punkcie świata `(wx, wy)` z opcjonalnym sprawdzeniem mostu/brodu.
+ *
+ * @param {string|number} seed
+ * @param {number} wx
+ * @param {number} wy
+ * @param {object} [opts]
+ * @param {number} [opts.waterLevelOffset=0]
+ * @param {number} [opts.distMainRoad=Infinity] odległość od osi głównej szosy (px)
+ * @param {number} [opts.mainRoadHalfW=22]
+ * @param {number} [opts.distDirtRoad=Infinity] odległość od drogi gruntowej/bocznej (px)
+ * @param {number} [opts.dirtRoadHalfW=10]
+ */
+export function getWaterAt(seed, wx, wy, opts = null) {
+  const seedU32 = typeof seed === 'number' ? (seed >>> 0) : geoSeedToUint32(seed);
+  const waterLevelOffset = (opts && Number.isFinite(opts.waterLevelOffset)) ? opts.waterLevelOffset : 0;
+  const signed = sampleWaterSignedDepth(seedU32, wx, wy, waterLevelOffset);
+
+  const isWater = signed > 0;
+  const depth = isWater ? signed : 0;
+  const isBank = !isWater && signed > -1;
+  const bankFactor = isBank ? clamp(1 + signed, 0, 1) : 0;
+
+  const distMain = (opts && Number.isFinite(opts.distMainRoad)) ? opts.distMainRoad : Infinity;
+  const mainHalfW = (opts && Number.isFinite(opts.mainRoadHalfW)) ? opts.mainRoadHalfW : 22;
+  const distDirt = (opts && Number.isFinite(opts.distDirtRoad)) ? opts.distDirtRoad : Infinity;
+  const dirtHalfW = (opts && Number.isFinite(opts.dirtRoadHalfW)) ? opts.dirtRoadHalfW : 10;
+
+  const isBridge = (isWater || (isBank && bankFactor > 0.35)) && distMain <= mainHalfW + 3;
+  const isFord = isWater && !isBridge && distDirt <= dirtHalfW + 3;
+  const isImpassable = isWater && !isBridge && !isFord && depth > 0.14;
+
+  return {
+    isWater,
+    depth,
+    isBank,
+    bankFactor,
+    isBridge,
+    isFord,
+    isImpassable
+  };
+}

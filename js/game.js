@@ -1,6 +1,7 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, buildChunkData, renderChunkCanvas, ChunkManager, updateCamera } from './world.js';
+import { WORLD_CONFIG, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, buildChunkData, renderChunkCanvas, ChunkManager, updateCamera } from './world.js';
+import { sampleWaterSignedDepth, getWaterAt } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding } from './buildings.js';
@@ -22,7 +23,7 @@ import { createInteractionController } from './interactions.js';
   'use strict';
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.2';
+  const GAME_VERSION = 'v0.5.3';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -454,15 +455,42 @@ import { createInteractionController } from './interactions.js';
     }
     return { x, y, w, h };
   }
+  function isPointInDeepWater(x, y) {
+    const w = getWaterAt(WORLD_SEED_U32, x, y, {
+      distMainRoad: Math.abs(x - getGlobalMainRoadX(y)),
+      mainRoadHalfW: ROAD_CONFIG.halfWidth,
+      distDirtRoad: Math.abs(y - getRanchDirtRoadY(x)),
+      dirtRoadHalfW: ROAD_CONFIG.ranchDirtHalfWidth
+    });
+    return w.isImpassable;
+  }
   function isWildlifeBlocked(x, y) {
     if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
     if (x > OX + 270 && x < OX + 500 && y > OY + 20 && y < OY + 215) return true;
+    if (sampleWaterSignedDepth(WORLD_SEED_U32, x, y, 0) > -0.15) return true;
     return false;
   }
   function resolveWorldPos(nx, ny, r) {
     const extra = chunkManager ? chunkManager.getCollidersNear(nx, ny, 48) : [];
     const colliders = extra.length ? COLLIDERS.concat(extra) : COLLIDERS;
-    return resolveCollision(nx, ny, r, colliders);
+    const pos = resolveCollision(nx, ny, r, colliders);
+    if (isPointInDeepWater(pos.x, pos.y)) {
+      let wx = pos.x;
+      let wy = pos.y;
+      for (let step = 0; step < 8 && isPointInDeepWater(wx, wy); step++) {
+        const dx = sampleWaterSignedDepth(WORLD_SEED_U32, wx + 4, wy, 0) - sampleWaterSignedDepth(WORLD_SEED_U32, wx - 4, wy, 0);
+        const dy = sampleWaterSignedDepth(WORLD_SEED_U32, wx, wy + 4, 0) - sampleWaterSignedDepth(WORLD_SEED_U32, wx, wy - 4, 0);
+        const len = Math.hypot(dx, dy);
+        if (len > 1e-5) {
+          wx -= (dx / len) * 3.5;
+          wy -= (dy / len) * 3.5;
+        } else {
+          wy -= 4;
+        }
+      }
+      return { x: wx, y: wy };
+    }
+    return pos;
   }
   function getActiveWorldBuildings(camX, camY) {
     const extra = chunkManager ? chunkManager.getVisibleBuildings(camX, camY) : [];
@@ -570,19 +598,30 @@ import { createInteractionController } from './interactions.js';
       if (input) input.clearMoveTarget();
       let tx = OX + 312;
       let ty = OY + 298;
+      let face = 'down';
       if (val === 'north') {
-        ty = family[0].y - 1500;
+        ty = family[0].y - 1200;
         tx = getGlobalMainRoadX(ty);
+        face = 'up';
       } else if (val === 'south') {
-        ty = family[0].y + 1500;
+        ty = family[0].y + 1200;
         tx = getGlobalMainRoadX(ty);
+        face = 'down';
+      } else if (val === 'west') {
+        tx = family[0].x - 1200;
+        ty = family[0].y;
+        face = 'left';
+      } else if (val === 'east') {
+        tx = family[0].x + 1200;
+        ty = family[0].y;
+        face = 'right';
       }
-      placeFamilyAt(tx, ty, val === 'north' ? 'up' : 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
+      placeFamilyAt(tx, ty, face, resolveWorldPos, [[-6, 4], [6, 4]]);
       hud.closeGameMenu();
       hud.showSearchToast(
         val === 'ranch'
           ? '[Dev] Powrót na Ranczo (0,0).'
-          : `[Dev] Skok szosą (${Math.round(tx)}, ${Math.round(ty)}).`
+          : `[Dev] Skok (${Math.round(tx)}, ${Math.round(ty)}).`
       );
       persistGameState();
     }

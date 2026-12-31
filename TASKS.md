@@ -387,6 +387,18 @@ Zakres:
 - `js/interactions.js` + `js/game.js`: kliknięcie/tap bezpośrednio w podświetlony obiekt (`hitTestActiveTrigger`: drzwi domu, wrak, kontener, sterta opału, drzewo, mebel i wyjście we wnętrzu) od razu uruchamia interakcję bez sięgania po `[E]`; subtelne pikselowe narożniki podświetlenia (`renderActiveTriggerHighlight`) wokół aktywnego obiektu na zewnątrz.
 - `index.html` + `js/hud.js` + `js/weather.js` + `js/game.js`: zwijana sekcja `Tryb testowy (Dev)` wewnątrz Menu pauzy `☰` (pora dnia: Świt/Dzień/Noc, pogoda: Czysto/Mżawka/MEGA Ulewa/Rampa mgły/Mleczna mgła, zasoby `+5`/`+20 Opał` oraz szybki skok szosą Północ/Południe/Ranczo). Zweryfikowane w przeglądarce na Desktop (`1280×720`) i Mobile Portrait (`390×844`) z 0 błędów JS.
 
+### W2.1 — Makro-geografia: prawdziwe Lasy, Woda (rzeki, stawy, mosty, brody) + poprawki Panelu Dev
+
+**Status:** ukończone (`v0.5.3`)  
+**Zależności:** W2.0  
+**Pliki:** `js/worldGeo.js`, `js/world.js`, `js/game.js`, `js/weather.js`, `index.html`, `tests/smoke.mjs`, `ARCHITECTURE.md`, `PROJECT_BRIEF.md`
+
+Zakres:
+- Nowy moduł `js/worldGeo.js`: deterministyczne makro-biomy (rozległe prawdziwe lasy ze ściółką, polany, pola/łąki) oraz woda (meandrujące rzeki, stawy w obniżeniach terenu, wilgotne brzegi, mosty na szosie, płytkie brody na drogach bocznych) z płynną ochroną rancza startowego `(0,0)` bez szwów.
+- `js/world.js` + `js/game.js`: renderowanie `Bayer 4×4` dla lasów, rzek, stawów, mostów z barierkami i brodów, wykluczenie drzew/POI/zwierząt z wody oraz płynna kolizja brzegowa głębokiej wody w `resolveWorldPos`.
+- Panel Dev: dodane skoki w 4 kierunkach (**Północ / Południe / Zachód / Wschód**) oraz naprawiona synchronizacja `_cycle` w `setWeatherPresetForDev` / `setTimeOfDayForDev`, dzięki czemu wybrana pogoda utrzymuje się po `advanceWeather()`.
+- Rozszerzony `tests/smoke.mjs` (`11 OK, 0 FAIL`) + weryfikacja wizualna w przeglądarce (rzeka, most, gęste lasy, utrzymująca się MEGA Ulewa, 0 błędów JS).
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

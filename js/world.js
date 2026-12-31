@@ -14,11 +14,37 @@ import {
 } from './trees.js';
 import { makeCircle, makeObb } from './engine.js';
 import {
+  GEO_CONFIG,
+  sampleForestStrength,
+  sampleWaterSignedDepth,
+} from './worldGeo.js';
+import {
   WALL_H_TOP_DOWN,
   drawBuildingShadow,
   getBuildingColliders,
   isBuildingVisible,
 } from './buildings.js';
+
+const FOREST_FLOOR_PALETTE = Object.freeze([
+  [52, 60, 40],
+  [64, 72, 46],
+  [74, 80, 50],
+  [84, 86, 54],
+]);
+
+const WATER_PALETTE = Object.freeze([
+  [32, 46, 50],
+  [42, 60, 64],
+  [54, 74, 76],
+  [72, 92, 90],
+]);
+
+const WATER_BANK_PALETTE = Object.freeze([
+  [60, 62, 44],
+  [74, 74, 50],
+  [88, 84, 56],
+  [64, 72, 46],
+]);
 
 export const WORLD_CONFIG = Object.freeze({
   viewW: 960,
@@ -1298,10 +1324,12 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   const forestBushes = [];
   const colliders = [];
 
+  const seedU32 = seedToUint32(seed);
+
   // Generowanie deterministycznych POI wyłącznie dla chunków poza (0,0) (zero zmian w (0,0))
   if (cx !== 0 || cy !== 0) {
     const housePoi = generateChunkPoiHouse(cx, cy, x0, y0, x1, y1, sideRoads, seed);
-    if (housePoi) {
+    if (housePoi && sampleWaterSignedDepth(seedU32, housePoi.building.x, housePoi.building.y) <= -0.35) {
       buildings.push(housePoi.building);
       poiPads.push(housePoi.pad);
       poiZones.push(housePoi.zone);
@@ -1314,11 +1342,14 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
     const propPoi = generateChunkPoiProps(cx, cy, x0, y0, x1, y1, sideRoads, buildings, seed);
     for (let i = 0; i < propPoi.props.length; i++) {
       const p = propPoi.props[i];
+      if (sampleWaterSignedDepth(seedU32, p.x, p.y) > -0.25) continue;
       props.push(p);
       if (p.collider) colliders.push(p.collider);
     }
     for (let i = 0; i < propPoi.pads.length; i++) {
-      poiPads.push(propPoi.pads[i]);
+      const pad = propPoi.pads[i];
+      if (sampleWaterSignedDepth(seedU32, pad.x, pad.y) > -0.25) continue;
+      poiPads.push(pad);
     }
   }
 
@@ -1326,12 +1357,13 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   for (let i = 0; i < poles.length; i++) {
     const p = poles[i];
     if (p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1) {
+      if (sampleWaterSignedDepth(seedU32, p.x, p.y) > -0.05) continue;
       colliders.push(makeCircle(p.x, p.y, ROAD_CONFIG.poleColliderR));
     }
   }
 
-  // Generowanie drzew w klastrach leśnych na globalnej siatce z jitterem
-  if (clusters.length > 0) {
+  // Generowanie drzew w prawdziwych makro-lasach oraz lokalnych klastrach leśnych (zero drzew w wodzie)
+  if (clusters.length > 0 || cx !== 0 || cy !== 0) {
     const {
       treeSpacing,
       shadowMargin,
@@ -1357,11 +1389,19 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
         if (poiZones.length > 0 && isInsidePoiZones(wx, wy, poiZones)) continue;
         if (props.length > 0 && isNearPoiProps(wx, wy, props, 22)) continue;
 
-        const density = sampleForestDensity(wx, wy, clusters);
+        // Nigdy nie sadź drzew w wodzie ani na mokrym wewnętrznym brzegu
+        if (sampleWaterSignedDepth(seedU32, wx, wy) > -0.25) continue;
+
+        const clusterDensity = clusters.length > 0 ? sampleForestDensity(wx, wy, clusters) : 0;
+        const geoForest = sampleForestStrength(seedU32, wx, wy);
+        const macroDensity = geoForest >= GEO_CONFIG.forestEdgeStart
+          ? Math.min(1, (geoForest - GEO_CONFIG.forestEdgeStart) / (0.76 - GEO_CONFIG.forestEdgeStart))
+          : 0;
+        const density = clusterDensity > macroDensity ? clusterDensity : macroDensity;
         if (density <= 0) continue;
 
         const spawnRoll = rand2D(seed, gx, gy, 303);
-        const spawnProb = 0.12 + density * 0.44;
+        const spawnProb = macroDensity > 0.15 ? (0.18 + density * 0.54) : (0.12 + density * 0.44);
         if (spawnRoll > spawnProb) continue;
 
         // Wykluczenie pasa głównej szosy, rowu i linii słupów
@@ -1377,12 +1417,14 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
           continue;
         }
 
-        // Wykluczenie wnętrza zaoranych pól uprawnych (plowed) w ukośnym układzie (u, v)
-        const v = wy + u * FIELD_CONFIG.vSlope;
-        const field = getFieldInfo(seed, u, v, wx, wy);
-        if (field.type === 'plowed' && !field.isMiedza) continue;
+        // Poza makro-lasem wykluczamy wnętrze zaoranych pól (plowed)
+        if (macroDensity <= 0.15) {
+          const v = wy + u * FIELD_CONFIG.vSlope;
+          const field = getFieldInfo(seed, u, v, wx, wy);
+          if (field.type === 'plowed' && !field.isMiedza) continue;
+        }
 
-        if (density < 0.18 && rand2D(seed, gx, gy, 304) < 0.38) {
+        if (density < 0.20 && rand2D(seed, gx, gy, 304) < 0.40) {
           const br = 3 + Math.floor(rand2D(seed, gx, gy, 305) * 3);
           forestBushes.push({ x: wx, y: wy, r: br });
           continue;
@@ -1655,54 +1697,108 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
       const distDirt = distRanchDirt < distSide ? distRanchDirt : distSide;
       const dirtLimit = distRanchDirt < distSide ? ranchDirtHalfWidth : sideRoadHalfWidth;
 
+      const waterSigned = sampleWaterSignedDepth(seedU32, wx, wy, 0);
+
       let r;
       let g;
       let b;
 
       if (distMain < halfWidth) {
-        // Główna szosa asfaltowa + zakurzone pobocze
-        const edgeW = (n - 0.5) * 3.0;
-        if (distMain + edgeW > asphaltHalfWidth) {
-          if (bayer > 0.45) {
-            r = 124; g = 112; b = 82;
+        if (waterSigned > -0.35) {
+          // Most drogowy nad rzeką / rozlewiskiem (solidna nawierzchnia z barierkami)
+          if (distMain > halfWidth - 3.2) {
+            const post = posMod(wy, 12) < 3;
+            r = post ? 58 : 78;
+            g = post ? 54 : 72;
+            b = post ? 46 : 60;
           } else {
-            r = 94; g = 86; b = 62;
+            const plank = posMod(wy, 10) < 1.2 ? -10 : 0;
+            const deck = 96 + plank + Math.floor((n - 0.5) * 14 + (bayer - 0.5) * 8);
+            r = deck;
+            g = deck - 3;
+            b = deck - 9;
+            const dash = posMod(wy + wx * 0.35, 24) < 12;
+            if (distMain < 1.3 && dash) {
+              r = 166; g = 146; b = 86;
+            }
           }
         } else {
-          const grain = (gridHash01(seedU32, wx, wy, 0x81a1) - 0.5) * 8;
-          const asp = 104 + Math.floor((n - 0.5) * 24 + (bayer - 0.5) * 12 + grain);
-          r = asp;
-          g = asp - 2;
-          b = asp - 8;
+          // Główna szosa asfaltowa + zakurzone pobocze
+          const edgeW = (n - 0.5) * 3.0;
+          if (distMain + edgeW > asphaltHalfWidth) {
+            if (bayer > 0.45) {
+              r = 124; g = 112; b = 82;
+            } else {
+              r = 94; g = 86; b = 62;
+            }
+          } else {
+            const grain = (gridHash01(seedU32, wx, wy, 0x81a1) - 0.5) * 8;
+            const asp = 104 + Math.floor((n - 0.5) * 24 + (bayer - 0.5) * 12 + grain);
+            r = asp;
+            g = asp - 2;
+            b = asp - 8;
 
-          const dash = posMod(wy + wx * 0.35, 24) < 12;
-          if (distMain < 1.3 && dash) {
-            r = 174; g = 152; b = 88;
-          }
-          if (Math.abs(distMain - 7.5) < 2.2) {
-            r -= 8; g -= 8; b -= 7;
+            const dash = posMod(wy + wx * 0.35, 24) < 12;
+            if (distMain < 1.3 && dash) {
+              r = 174; g = 152; b = 88;
+            }
+            if (Math.abs(distMain - 7.5) < 2.2) {
+              r -= 8; g -= 8; b -= 7;
+            }
           }
         }
       } else if (distDirt < dirtLimit) {
-        // Ciągła droga gruntowa rancza oraz drogi boczne ze śladami kół
-        const edgeW = (n - 0.5) * 2.4;
-        if (distDirt + edgeW > 7.8) {
-          if (bayer > 0.5) {
-            r = 116; g = 104; b = 72;
+        if (waterSigned > 0) {
+          // Płytki, kamienisty bród na drodze gruntowej/bocznej (przechodni)
+          const stone = gridHash01(seedU32, wx, wy, 0x99d1);
+          if (stone > 0.62 && bayer > 0.35) {
+            r = 96; g = 94; b = 78;
           } else {
-            r = 86; g = 78; b = 54;
+            const ripple = Math.sin(wx * 0.22 + wy * 0.35 + n2 * 4) * 0.5 + 0.5;
+            const wc = ripple > 0.68 ? WATER_PALETTE[3] : WATER_PALETTE[2];
+            r = wc[0] + 8; g = wc[1] + 6; b = wc[2] - 2;
           }
         } else {
-          const rut = Math.abs(distDirt - 3.2) < 1.1 ? -12 : 0;
-          if (bayer > 0.5) {
-            r = 136 + rut; g = 118 + rut; b = 86 + rut;
+          // Ciągła droga gruntowa rancza oraz drogi boczne ze śladami kół
+          const edgeW = (n - 0.5) * 2.4;
+          if (distDirt + edgeW > 7.8) {
+            if (bayer > 0.5) {
+              r = 116; g = 104; b = 72;
+            } else {
+              r = 86; g = 78; b = 54;
+            }
           } else {
-            r = 110 + rut; g = 96 + rut; b = 68 + rut;
+            const rut = Math.abs(distDirt - 3.2) < 1.1 ? -12 : 0;
+            if (bayer > 0.5) {
+              r = 136 + rut; g = 118 + rut; b = 86 + rut;
+            } else {
+              r = 110 + rut; g = 96 + rut; b = 68 + rut;
+            }
           }
         }
+      } else if (waterSigned > 0) {
+        // Rzeka lub staw: zgaszona tafla wody z pikselowymi falkami i płytszym brzegiem
+        const ripple = Math.sin(wx * 0.14 + wy * 0.26 + n2 * 5.2) * 0.5 + 0.5;
+        const depthNorm = Math.max(0, Math.min(1, waterSigned));
+        const shoreGlow = depthNorm < 0.14 ? 0.35 : 0;
+        const wt = Math.max(0, Math.min(1, (1 - depthNorm * 0.85) * 0.68 + ripple * 0.26 + shoreGlow - 0.12));
+        const wIdx = Math.min(3, Math.floor(wt * 3 + bayer));
+        const wc = WATER_PALETTE[wIdx];
+        r = wc[0]; g = wc[1]; b = wc[2];
+      } else if (waterSigned > -1 && (1 + waterSigned) > (bayer * 0.85 + 0.08)) {
+        // Wilgotny brzeg rzeki/stawu: ciemniejsza ziemia, błoto i pas trzcin
+        const bankF = 1 + waterSigned;
+        const bt = Math.max(0, Math.min(1, (1 - bankF) * 0.65 + n * 0.35));
+        const bIdx = Math.min(3, Math.floor(bt * 3 + bayer));
+        const bc = WATER_BANK_PALETTE[bIdx];
+        r = bc[0]; g = bc[1]; b = bc[2];
       } else {
         // Rów melioracyjny po zachodniej stronie szosy (przerywany przy zjazdach i drodze gruntowej)
         const distDitch = Math.abs(u - ditchOffset);
+        const forestStrength = sampleForestStrength(seedU32, wx, wy);
+        const inMacroForest = forestStrength >= GEO_CONFIG.forestEdgeStart &&
+          ((forestStrength - GEO_CONFIG.forestEdgeStart) / (GEO_CONFIG.forestCoreStart - GEO_CONFIG.forestEdgeStart)) > (bayer * 0.85 + 0.06);
+
         if (distDitch < ditchHalfWidth && distDirt > dirtLimit + 3) {
           if (distDitch < 1.6) {
             r = 52; g = 54; b = 36;
@@ -1711,6 +1807,13 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
           } else {
             r = 68; g = 70; b = 44;
           }
+        } else if (inMacroForest) {
+          // Prawdziwy las: ciemna, bogata ściółka leśna (mech, igliwie, ziemia) w Bayer 4x4
+          const grain = gridHash01(seedU32, wx, wy, 0x55a9) - 0.5;
+          const ft = Math.max(0, Math.min(1, n * 0.72 + grain * 0.24 + 0.06));
+          const fIdx = Math.min(3, Math.floor(ft * 3 + bayer));
+          const fc = FOREST_FLOOR_PALETTE[fIdx];
+          r = fc[0]; g = fc[1]; b = fc[2];
         } else {
           // Organicznie zniekształcone, ukośne współrzędne parcelacji pól (zgodne z CROSS_ANGLE)
           const v = wy + u * vSlope;

@@ -19,11 +19,17 @@ import {
 
 import {
   WORLD_CONFIG,
+  ROAD_CONFIG,
   buildChunkData,
   fillTerrainPixels,
   getGlobalMainRoadX,
   getRanchDirtRoadY
 } from '../js/world.js';
+
+import {
+  getBiomeAt,
+  getWaterAt
+} from '../js/worldGeo.js';
 
 import {
   INTERIOR_VARIANT_COUNT,
@@ -55,7 +61,9 @@ import {
   createWeatherState,
   advanceWeather,
   getWeatherSeverityInfo,
-  computeVisibilityLightParams
+  computeVisibilityLightParams,
+  setWeatherPresetForDev,
+  setTimeOfDayForDev
 } from '../js/weather.js';
 
 import {
@@ -369,6 +377,56 @@ runTest('Save: round-trip serializacji + kompatybilność ze starym zapisem (bez
   assert.equal(migrated.inventory.wood, 2);
   assert.equal(migrated.survivalState.flashlight.charge, 65);
   assert.equal(migrated.survivalState.torch.active, false);
+});
+
+// 8. Makro-geografia W2.1 (Lasy, Woda, Mosty, ochrona rancza (0,0))
+runTest('WorldGeo (W2.1): ochrona rancza (0,0), prawdziwe lasy, rzeki/stawy i most na szosie', () => {
+  // Wewnątrz rancza (0,0) nie może być wody ani głębokiego lasu
+  const ranchWater = getWaterAt(WORLD_CONFIG.seed, 480, 270);
+  assert.equal(ranchWater.isWater, false, 'Ranczo (0,0) nie może być zalane wodą');
+  const ranchBiome = getBiomeAt(WORLD_CONFIG.seed, 480, 270);
+  assert.equal(ranchBiome.dominant, 'field');
+
+  // Skan szerszego świata: muszą istnieć prawdziwe lasy, głęboka woda i co najmniej jeden most na szosie
+  let forestHits = 0;
+  let waterHits = 0;
+  let bridgeHits = 0;
+  for (let y = -2800; y <= 2800; y += 80) {
+    const rx = getGlobalMainRoadX(y);
+    const rw = getWaterAt(WORLD_CONFIG.seed, rx, y, {
+      distMainRoad: 0,
+      mainRoadHalfW: ROAD_CONFIG.halfWidth
+    });
+    if (rw.isBridge && !rw.isImpassable) bridgeHits++;
+
+    for (let x = -2400; x <= 2400; x += 240) {
+      const b = getBiomeAt(WORLD_CONFIG.seed, x, y);
+      if (b.forest >= 0.5) forestHits++;
+      const w = getWaterAt(WORLD_CONFIG.seed, x, y);
+      if (w.isImpassable) waterHits++;
+    }
+  }
+  assert.ok(forestHits >= 20, `Oczekiwano rozległych lasów w świecie, trafień: ${forestHits}`);
+  assert.ok(waterHits >= 8, `Oczekiwano rzek/stawów w świecie, trafień: ${waterHits}`);
+  assert.ok(bridgeHits >= 1, `Oczekiwano co najmniej 1 mostu na szosie nad rzeką, trafień: ${bridgeHits}`);
+});
+
+// 9. Panel Dev: pogoda utrzymuje się po advanceWeather()
+runTest('Weather Dev: presety Mleczna mgła i MEGA Ulewa utrzymują się po advanceWeather()', () => {
+  const w = createWeatherState(1337);
+  setWeatherPresetForDev(w, 'fog_milk');
+  advanceWeather(w, 2.0, 0.75);
+  const sevFog = getWeatherSeverityInfo(w);
+  assert.equal(sevFog.isHeavyFog, true, 'Mleczna mgła z Dev musi utrzymywać się po advanceWeather');
+
+  setWeatherPresetForDev(w, 'downpour');
+  advanceWeather(w, 2.0, 0.75);
+  const sevRain = getWeatherSeverityInfo(w);
+  assert.equal(sevRain.isDownpour, true, 'MEGA Ulewa z Dev musi utrzymywać się po advanceWeather');
+
+  setTimeOfDayForDev(w, 23);
+  advanceWeather(w, 1.0, 0.75);
+  assert.equal(getWeatherSeverityInfo(w).isDownpour, true, 'Zmiana godziny w Dev nie może kasować aktywnej pogody');
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

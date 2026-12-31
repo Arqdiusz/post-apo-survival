@@ -2076,17 +2076,30 @@ export function renderDarknessSensoryCues(ctx, focusPos, cues, timeSec, viewW = 
 }
 
 /**
- * [Dev / Panel Testowy] Przestawia porę dnia (0–23) w ramach bieżącego dnia gry.
+ * [Dev / Panel Testowy] Przestawia porę dnia (0–23) w ramach bieżącego dnia gry,
+ * przesuwając także bieżący cykl pogodowy, żeby nie nadpisać aktualnej pogody.
  */
 export function setTimeOfDayForDev(state, targetHour = 11) {
   if (!state || !Number.isFinite(targetHour)) return;
   const h = ((targetHour % 24) + 24) % 24;
-  const dayStart = Math.floor((state.gameHours || 0) / 24) * 24;
-  state.gameHours = dayStart + h;
+  const prev = Number.isFinite(state.gameHours) ? state.gameHours : 9;
+  const dayStart = Math.floor(prev / 24) * 24;
+  const next = dayStart + h;
+  const delta = next - prev;
+  state.gameHours = next;
+  if (state._cycle && Number.isFinite(delta) && delta !== 0) {
+    state._cycle.cycleStartHours += delta;
+    state._cycle.approachStartHours += delta;
+    state._cycle.frontStartHours += delta;
+    state._cycle.frontEndHours += delta;
+    state._cycle.cycleEndHours += delta;
+  }
+  syncDerivedFields(state);
 }
 
 /**
- * [Dev / Panel Testowy] Natychmiast ustawia stan pogody do szybkiego testowania widoczności i światła.
+ * [Dev / Panel Testowy] Natychmiast ustawia stan pogody i synchronizuje `_cycle`,
+ * dzięki czemu wybrana pogoda utrzymuje się w kolejnych klatkach `advanceWeather()`.
  *
  * @param {object} state
  * @param {'clear'|'drizzle'|'downpour'|'fog_rising'|'fog_milk'} preset
@@ -2095,61 +2108,81 @@ export function setWeatherPresetForDev(state, preset = 'clear') {
   if (!state) return;
   const now = Number.isFinite(state.gameHours) ? state.gameHours : 9;
   state.frontIndex = (state.frontIndex || 0) + 1;
-  state.startedAt = now;
+  state.forecast = null;
+
+  const baseCycle = state._cycle || buildCycle(state.weatherSeed || 1337, state.frontIndex, now, 'clear', false, 0);
+  const c = {
+    ...baseCycle,
+    windowType: 'clear',
+    windowIntensity: 0.12,
+    windowBarometer: 0.85,
+    windowWindDir: 0.4,
+    windowWindSpeed: 10,
+    windowHours: 8,
+    approachHours: 3,
+    frontType: 'rain',
+    frontIntensity: 0.65,
+    frontBarometer: 0.35,
+    frontWindDir: 0.9,
+    frontWindSpeed: 28,
+    frontHours: 10,
+    decayType: 'clear',
+    decayHours: 2,
+    nextHeavyStreak: 0
+  };
 
   if (preset === 'clear') {
-    state.phase = 'WINDOW';
-    state.type = 'clear';
-    state.intensity = 0.1;
-    state.rain = 0;
-    state.snow = 0;
-    state.fogDensity = 0;
-    state.approachProgress = 0;
-    state.endsAt = now + 8;
-    return;
+    c.cycleStartHours = now - 0.5;
+    c.approachStartHours = now + 6;
+    c.frontStartHours = now + 9;
+    c.frontEndHours = now + 17;
+    c.cycleEndHours = now + 19;
+  } else if (preset === 'drizzle') {
+    // Późny FRONT_APPROACH przed deszczem => lekki deszczyk (drizzle)
+    c.frontType = 'rain';
+    c.frontIntensity = 0.72;
+    c.approachHours = 3;
+    c.cycleStartHours = now - 6;
+    c.approachStartHours = now - 2.3;
+    c.frontStartHours = now + 0.7;
+    c.frontEndHours = now + 10;
+    c.cycleEndHours = now + 12;
+  } else if (preset === 'downpour') {
+    // Aktywny środek MEGA ulewy / burzy
+    c.frontType = 'storm';
+    c.frontIntensity = 0.95;
+    c.frontBarometer = 0.12;
+    c.frontWindSpeed = 48;
+    c.frontHours = 12;
+    c.cycleStartHours = now - 8;
+    c.approachStartHours = now - 5;
+    c.frontStartHours = now - 2;
+    c.frontEndHours = now + 10;
+    c.cycleEndHours = now + 12;
+  } else if (preset === 'fog_rising') {
+    // Płynna rampa narastającej mgły (przed mlekiem)
+    c.frontType = 'fog';
+    c.frontIntensity = 0.95;
+    c.frontHours = 12;
+    c.approachHours = 3;
+    c.cycleStartHours = now - 6;
+    c.approachStartHours = now - 1.6;
+    c.frontStartHours = now + 1.4;
+    c.frontEndHours = now + 13.4;
+    c.cycleEndHours = now + 15.4;
+  } else if (preset === 'fog_milk') {
+    // Gęste mleko (po przejściu początkowej rampy 2.5h frontu mgły)
+    c.frontType = 'fog';
+    c.frontIntensity = 0.98;
+    c.frontHours = 14;
+    c.cycleStartHours = now - 10;
+    c.approachStartHours = now - 7;
+    c.frontStartHours = now - 4.0;
+    c.frontEndHours = now + 10;
+    c.cycleEndHours = now + 12;
   }
-  if (preset === 'drizzle') {
-    state.phase = 'FRONT_ACTIVE';
-    state.type = 'drizzle';
-    state.intensity = 0.35;
-    state.rain = 0.22;
-    state.snow = 0;
-    state.fogDensity = 0;
-    state.approachProgress = 0.4;
-    state.endsAt = now + 4;
-    return;
-  }
-  if (preset === 'downpour') {
-    state.phase = 'FRONT_ACTIVE';
-    state.type = 'storm';
-    state.intensity = 0.92;
-    state.rain = 0.90;
-    state.snow = 0;
-    state.fogDensity = 0.18;
-    state.approachProgress = 1;
-    state.endsAt = now + 5;
-    return;
-  }
-  if (preset === 'fog_rising') {
-    state.phase = 'FRONT_APPROACH';
-    state.type = 'fog';
-    state.intensity = 0.42;
-    state.rain = 0;
-    state.snow = 0;
-    state.fogDensity = 0.34;
-    state.approachProgress = 0.55;
-    state.endsAt = now + 3;
-    return;
-  }
-  if (preset === 'fog_milk') {
-    state.phase = 'FRONT_ACTIVE';
-    state.type = 'fog';
-    state.intensity = 0.96;
-    state.rain = 0;
-    state.snow = 0;
-    state.fogDensity = 0.96;
-    state.approachProgress = 1;
-    state.endsAt = now + 5;
-  }
+
+  state._cycle = c;
+  syncDerivedFields(state);
 }
 
