@@ -71,6 +71,47 @@ const START_SHELTER_CHUNKS = 5;
 const ZERO_ROAD_PHASES = Object.freeze({ s1: 0, s2: 0, n1: 0, n2: 0, n3: 0, e1: 0, e2: 0, w1: 0, w2: 0 });
 let roadPhases = ZERO_ROAD_PHASES;
 
+// Pamięć świata: „Zły sen” zmienia zawartość miejsc, których rodzina nie znała w chwili odpoczynku.
+// Drogi, rzeki i lasy zostają; nowe są domy, wraki i łup. Epoka 0 = świat sprzed pierwszego snu.
+let worldEpoch = 0;
+let knownChunks = new Map(); // "cx,cy" -> epoka, w której rodzina poznała to miejsce
+
+function getChunkEpoch(cx, cy) {
+  return knownChunks.get(`${cx},${cy}`) ?? worldEpoch;
+}
+
+/** Zapamiętuje chunki widoczne w kadrze jako znane. */
+export function rememberVisibleChunks(camX, camY, { viewW, viewH, chunkW, chunkH } = WORLD_CONFIG) {
+  for (let cy = Math.floor(camY / chunkH); cy <= Math.floor((camY + viewH) / chunkH); cy++) {
+    for (let cx = Math.floor(camX / chunkW); cx <= Math.floor((camX + viewW) / chunkW); cx++) {
+      const key = `${cx},${cy}`;
+      if (!knownChunks.has(key)) knownChunks.set(key, worldEpoch);
+    }
+  }
+}
+
+export function getWorldMemory() {
+  return { epoch: worldEpoch, known: [...knownChunks] };
+}
+
+/** Odtwarza pamięć świata z zapisu; brak danych = nic jeszcze nie poznano. */
+export function setWorldMemory(memory) {
+  worldEpoch = Number.isInteger(memory?.epoch) && memory.epoch >= 0 ? memory.epoch : 0;
+  const valid = ([key, epoch]) => /^-?\d+,-?\d+$/.test(key) && Number.isInteger(epoch);
+  knownChunks = new Map((Array.isArray(memory?.known) ? memory.known : []).filter((e) => Array.isArray(e) && valid(e)));
+}
+
+/** „Zły sen”: zostaje to, co znano przy odpoczynku (`memory`), a reszta świata dostaje nową zawartość. */
+export function dreamWorldAnew(memory, maxAttempts = 24) {
+  const dreamt = worldEpoch;
+  setWorldMemory(memory);
+  worldEpoch = Math.max(dreamt, worldEpoch);
+  for (let i = 0; i < maxAttempts; i++) {
+    worldEpoch++;
+    if (hasRoadShelter(-1) && hasRoadShelter(1)) break;
+  }
+}
+
 /**
  * Ustawia seed bieżącej rozgrywki. Wywołaj raz, przed zbudowaniem świata.
  * Domyślny seed zachowuje dawny przebieg dróg, dzięki czemu stare zapisy trafiają na tę samą mapę.
@@ -1369,7 +1410,8 @@ function buildCausalPois(cx, cy, config, sideRoads) {
     y0: cy * chunkH,
     x1: (cx + 1) * chunkW,
     y1: (cy + 1) * chunkH,
-    seedU32: seedToUint32(seed),
+    seedU32: getChunkEpoch(cx, cy) ? hash2D(seed, getChunkEpoch(cx, cy), 0, 0xd4ea) : seedToUint32(seed),
+    geoSeed: seedToUint32(seed),
     sideRoads,
     getGlobalMainRoadX,
     getGlobalMainRoadSlope,
@@ -1437,6 +1479,9 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
   // Generowanie deterministycznych, przyczynowych POI wyłącznie dla chunków poza (0,0) (W2.3a)
   if (cx !== 0 || cy !== 0) {
     const causal = buildCausalPois(cx, cy, config, sideRoads);
+    // Po „Złym śnie” to inny dom i inny wrak, więc ma też własny identyfikator (wnętrze, łup, przeszukanie)
+    const epoch = getChunkEpoch(cx, cy);
+    if (epoch) for (const o of [...causal.buildings, ...causal.props]) o.id += `~${epoch}`;
 
     for (let i = 0; i < causal.buildings.length; i++) {
       buildings.push(causal.buildings[i]);
@@ -2372,6 +2417,12 @@ export class ChunkManager {
     this.getOverlay = getOverlay;
     this.cache = new Map(); // key: "cx,cy" -> { canvas, cx, cy, trees, colliders, ... }
     this.pending = new Map(); // key -> zadanie renderowania przygotowywane przed wejściem w kadr
+  }
+
+  /** Zapomina zbudowany teren; kolejny odczyt tworzy go od nowa. */
+  reset() {
+    this.cache.clear();
+    this.pending.clear();
   }
 
   getChunkKey(cx, cy) {

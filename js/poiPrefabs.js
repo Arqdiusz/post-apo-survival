@@ -516,7 +516,7 @@ function isDrySite(seedU32, x, y, getGlobalMainRoadX, maxWater = -0.45) {
  * silos, szczapy przy ścianie i wrak/skrzynie na podjeździe.
  */
 function tryPlaceFullFarm(out, ctx) {
-  const { cx, cy, x0, y0, x1, y1, seedU32, sideRoads, getGlobalMainRoadX, getGlobalMainRoadSlope, getRanchDirtRoadY, distToSideRoads } = ctx;
+  const { cx, cy, x0, y0, x1, y1, seedU32, geoSeed, sideRoads, getGlobalMainRoadX, getGlobalMainRoadSlope, getRanchDirtRoadY, distToSideRoads } = ctx;
 
   let hx = 0;
   let hy = 0;
@@ -539,7 +539,7 @@ function tryPlaceFullFarm(out, ctx) {
       hy = py;
       if (hx < x0 + 72 || hx > x1 - 72) continue;
       if (getOutsideRanchFactor(hx, hy) < 0.65) continue;
-      if (!isDrySite(seedU32, hx, hy, getGlobalMainRoadX, -0.40)) continue;
+      if (!isDrySite(geoSeed, hx, hy, getGlobalMainRoadX, -0.40)) continue;
       if (Math.abs(hy - getRanchDirtRoadY(hx)) < 48) continue;
       if (sideRoads.length > 0 && distToSideRoads(hx, hy, sideRoads) < 34) continue;
       ok = true;
@@ -572,7 +572,7 @@ function tryPlaceFullFarm(out, ctx) {
     if (
       bx > x0 + 64 && bx < x1 - 64 && by > y0 + 54 && by < y1 - 54 &&
       Math.abs(bx - getGlobalMainRoadX(by)) > 64 &&
-      isDrySite(seedU32, bx, by, getGlobalMainRoadX, -0.45) &&
+      isDrySite(geoSeed, bx, by, getGlobalMainRoadX, -0.45) &&
       Math.abs(by - getRanchDirtRoadY(bx)) > 36
     ) {
       barn = createCompositionalBarn(`poi_farm_barn_${cx}_${cy}`, bx, by, bAngle, seedU32, 980, 'full_farm', 'Stodoła');
@@ -586,7 +586,7 @@ function tryPlaceFullFarm(out, ctx) {
   if (barn && rand2D(seedU32, cx, cy, 985) < 0.36) {
     const sx = Math.round(barn.x + side * (barn.w * 0.5 + 16));
     const sy = Math.round(barn.y - 4);
-    if (sx > x0 + 40 && sx < x1 - 40 && isDrySite(seedU32, sx, sy, getGlobalMainRoadX, -0.40)) {
+    if (sx > x0 + 40 && sx < x1 - 40 && isDrySite(geoSeed, sx, sy, getGlobalMainRoadX, -0.40)) {
       out.buildings.push(createCompositionalSilo(`poi_farm_silo_${cx}_${cy}`, sx, sy, 'full_farm'));
       out.zones.push({ x: sx, y: sy, r: 22 });
     }
@@ -597,7 +597,7 @@ function tryPlaceFullFarm(out, ctx) {
     const anchor = barn && rand2D(seedU32, cx, cy, 989) < 0.5 ? barn : house;
     const wx = Math.round(anchor.x - side * (anchor.w * 0.5 + 10));
     const wy = Math.round(anchor.y + 4);
-    if (Math.abs(wx - getGlobalMainRoadX(wy)) > 34 && isDrySite(seedU32, wx, wy, getGlobalMainRoadX, -0.35)) {
+    if (Math.abs(wx - getGlobalMainRoadX(wy)) > 34 && isDrySite(geoSeed, wx, wy, getGlobalMainRoadX, -0.35)) {
       out.props.push(createShedWoodpileProp(`poi_farm_wood_${cx}_${cy}`, wx, wy, anchor.angle));
     }
   }
@@ -607,7 +607,7 @@ function tryPlaceFullFarm(out, ctx) {
   if (yardRoll < 0.50) {
     const px = Math.round(hx - side * 26);
     const py2 = Math.round(hy + 28);
-    if (Math.abs(px - getGlobalMainRoadX(py2)) > 34 && isDrySite(seedU32, px, py2, getGlobalMainRoadX, -0.35)) {
+    if (Math.abs(px - getGlobalMainRoadX(py2)) > 34 && isDrySite(geoSeed, px, py2, getGlobalMainRoadX, -0.35)) {
       if (yardRoll < 0.25) {
         out.props.push(createCrateStackProp(`poi_farm_crates_${cx}_${cy}`, px, py2, bAngle + 0.12, 'full_farm', 'farm_yard'));
       } else {
@@ -624,7 +624,7 @@ function tryPlaceFullFarm(out, ctx) {
  * (2–3 domy z wejściem [E] + 1–2 warsztaty/stodoły, żwirowe place, kontener/wrak na placu).
  */
 function tryPlaceOutbackVillage(out, ctx) {
-  const { cx, cy, x0, y0, x1, y1, seedU32, getGlobalMainRoadX, getGlobalMainRoadSlope, getRanchDirtRoadY } = ctx;
+  const { cx, cy, x0, y0, x1, y1, seedU32, geoSeed, getGlobalMainRoadX, getGlobalMainRoadSlope, getRanchDirtRoadY } = ctx;
   const midY = Math.round((y0 + y1) * 0.5);
   const rxMid = getGlobalMainRoadX(midY);
   if (rxMid < x0 + 185 || rxMid > x1 - 185) return false;
@@ -652,7 +652,7 @@ function tryPlaceOutbackVillage(out, ctx) {
     const dist = 78 + Math.round(rand2D(seedU32, cx, cy, 1021 + i * 3) * 30);
     const bx = Math.round(rx + sl.side * dist);
     if (bx < x0 + 64 || bx > x1 - 64) continue;
-    if (!isDrySite(seedU32, bx, by, getGlobalMainRoadX, -0.45)) continue;
+    if (!isDrySite(geoSeed, bx, by, getGlobalMainRoadX, -0.45)) continue;
     if (Math.abs(by - getRanchDirtRoadY(bx)) < 44) continue;
 
     // Zapobiegaj nakładaniu się z już postawionymi budynkami wioski
@@ -692,7 +692,7 @@ function tryPlaceOutbackVillage(out, ctx) {
     if (i === 0) {
       const wx = Math.round(pb.x - side * (pb.w * 0.5 + 10));
       const wy = Math.round(pb.y + 3);
-      if (Math.abs(wx - getGlobalMainRoadX(wy)) > 34 && isDrySite(seedU32, wx, wy, getGlobalMainRoadX, -0.35)) {
+      if (Math.abs(wx - getGlobalMainRoadX(wy)) > 34 && isDrySite(geoSeed, wx, wy, getGlobalMainRoadX, -0.35)) {
         out.props.push(createShedWoodpileProp(`poi_village_wood_${cx}_${cy}`, wx, wy, pb.angle));
       }
     }
@@ -702,7 +702,7 @@ function tryPlaceOutbackVillage(out, ctx) {
   const anchorB = placedBuildings[placedBuildings.length - 1];
   const px = Math.round(anchorB.x);
   const py = Math.round(anchorB.y + 34);
-  if (py < y1 - 36 && Math.abs(px - getGlobalMainRoadX(py)) > 36 && isDrySite(seedU32, px, py, getGlobalMainRoadX, -0.35)) {
+  if (py < y1 - 36 && Math.abs(px - getGlobalMainRoadX(py)) > 36 && isDrySite(geoSeed, px, py, getGlobalMainRoadX, -0.35)) {
     if (rand2D(seedU32, cx, cy, 1091) < 0.5) {
       out.props.push(createYardContainerProp(`poi_village_cont_${cx}_${cy}`, px, py, anchorB.angle, Math.floor(rand2D(seedU32, cx, cy, 1092) * 6)));
     } else {
@@ -734,6 +734,7 @@ export function generateChunkCausalPois(params) {
     x1,
     y1,
     seedU32,
+    geoSeed,
     sideRoads,
     getGlobalMainRoadX,
     getGlobalMainRoadSlope,
@@ -807,7 +808,7 @@ export function generateChunkCausalPois(params) {
       if (
         tx > x0 + 50 && tx < x1 - 50 &&
         getOutsideRanchFactor(tx, py) > 0.65 &&
-        isDrySite(seedU32, tx, py, getGlobalMainRoadX, -0.45) &&
+        isDrySite(geoSeed, tx, py, getGlobalMainRoadX, -0.45) &&
         Math.abs(py - getRanchDirtRoadY(tx)) > 36
       ) {
         const jitterA = (rand2D(seedU32, cx, cy, 915) - 0.5) * 0.16;
@@ -817,7 +818,7 @@ export function generateChunkCausalPois(params) {
         zones.push({ x: tx, y: py, r: 42 });
         const bx = Math.round(tx - Math.cos(a) * 26 + side * 6);
         const by = Math.round(py - Math.sin(a) * 26);
-        if (isDrySite(seedU32, bx, by, getGlobalMainRoadX, -0.35)) {
+        if (isDrySite(geoSeed, bx, by, getGlobalMainRoadX, -0.35)) {
           props.push(createCrateStackProp(`poi_truck_crate_${cx}_${cy}`, bx, by, a + 0.25, 'roadside_truck', 'highway_shoulder'));
         }
       }
@@ -827,7 +828,7 @@ export function generateChunkCausalPois(params) {
       if (
         tx > x0 + 50 && tx < x1 - 50 &&
         getOutsideRanchFactor(tx, py) > 0.65 &&
-        isDrySite(seedU32, tx, py, getGlobalMainRoadX, -0.45) &&
+        isDrySite(geoSeed, tx, py, getGlobalMainRoadX, -0.45) &&
         Math.abs(py - getRanchDirtRoadY(tx)) > 36
       ) {
         const a = roadAngle + (rand2D(seedU32, cx, cy, 916) - 0.5) * 0.18;
@@ -841,7 +842,7 @@ export function generateChunkCausalPois(params) {
       if (
         tx > x0 + 64 && tx < x1 - 64 &&
         getOutsideRanchFactor(tx, py) > 0.65 &&
-        isDrySite(seedU32, tx, py, getGlobalMainRoadX, -0.50) &&
+        isDrySite(geoSeed, tx, py, getGlobalMainRoadX, -0.50) &&
         Math.abs(py - getRanchDirtRoadY(tx)) > 44
       ) {
         const yardAngle = roadAngle + Math.PI * 0.5;
@@ -860,8 +861,8 @@ export function generateChunkCausalPois(params) {
       const sx = Math.round(x0 + 84 + rand2D(seedU32, cx * 13 + attempt, cy, 921) * (x1 - x0 - 168));
       const sy = Math.round(y0 + 74 + rand2D(seedU32, cx, cy * 17 + attempt, 922) * (y1 - y0 - 148));
       if (getOutsideRanchFactor(sx, sy) < 0.7) continue;
-      if (!isDrySite(seedU32, sx, sy, getGlobalMainRoadX, -0.55)) continue;
-      const fStr = sampleForestStrength(seedU32, sx, sy);
+      if (!isDrySite(geoSeed, sx, sy, getGlobalMainRoadX, -0.55)) continue;
+      const fStr = sampleForestStrength(geoSeed, sx, sy);
       const nearSideRoad = sideRoads.length > 0 && distToSideRoads(sx, sy, sideRoads) < 70;
       const isForestEdge = fStr >= GEO_CONFIG.forestEdgeStart - 0.06 && fStr <= GEO_CONFIG.forestCoreStart + 0.08;
       if (!isForestEdge && !nearSideRoad) continue;
@@ -874,7 +875,7 @@ export function generateChunkCausalPois(params) {
       props.push(createLoneShedProp(`poi_shed_${cx}_${cy}`, sx, sy, angle, variant));
       const wx = Math.round(sx + Math.cos(angle) * 20);
       const wy = Math.round(sy + Math.sin(angle) * 20 + 2);
-      if (isDrySite(seedU32, wx, wy, getGlobalMainRoadX, -0.35)) {
+      if (isDrySite(geoSeed, wx, wy, getGlobalMainRoadX, -0.35)) {
         props.push(createShedWoodpileProp(`poi_shed_wood_${cx}_${cy}`, wx, wy, angle));
       }
       zones.push({ x: sx, y: sy, r: 42 });
@@ -889,8 +890,8 @@ export function generateChunkCausalPois(params) {
       const lx = Math.round(x0 + 54 + rand2D(seedU32, cx * 19 + slot, cy * 5 + attempt, 943) * (x1 - x0 - 108));
       const ly = Math.round(y0 + 48 + rand2D(seedU32, cx * 5 + attempt, cy * 19 + slot, 947) * (y1 - y0 - 96));
       if (getOutsideRanchFactor(lx, ly) < 0.6) continue;
-      if (sampleForestStrength(seedU32, lx, ly) < GEO_CONFIG.forestEdgeStart) continue;
-      if (!isDrySite(seedU32, lx, ly, getGlobalMainRoadX, -0.40)) continue;
+      if (sampleForestStrength(geoSeed, lx, ly) < GEO_CONFIG.forestEdgeStart) continue;
+      if (!isDrySite(geoSeed, lx, ly, getGlobalMainRoadX, -0.40)) continue;
       if (Math.abs(lx - getGlobalMainRoadX(ly)) < 46) continue;
       if (Math.abs(ly - getRanchDirtRoadY(lx)) < 26) continue;
       if (sideRoads.length > 0 && distToSideRoads(lx, ly, sideRoads) < 26) continue;

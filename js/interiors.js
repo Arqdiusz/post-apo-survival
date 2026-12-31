@@ -12,10 +12,11 @@
 //               getInteriorInteractionTrigger(), searchInteriorFurniture()
 // - Renderer:   renderInterior()
 
-import { drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
+import { drawChildGap, drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
 import { cutWallsByDoors, generateInteriorPlan, getInteriorShape, getLevelShape } from './interiorPlan.js';
 import { makeObb, resolveCollision } from './engine.js';
 import { addResource, rollFurnitureLoot } from './inventory.js';
+import { createGap, GAP_RULES } from './verticalAccess.js';
 
 export const INTERIOR_VIEW_W = 960;
 export const INTERIOR_VIEW_H = 540;
@@ -282,6 +283,8 @@ function makeFurniture(id, roomId, kind, label, x, y, w, h, faceH, searchable, s
 /** Tyle schowków na kondygnacji zostało nieruszonych; resztę dawno ktoś opróżnił. */
 const UNTOUCHED_SHARE = 0.3;
 const MIN_UNTOUCHED = 2;
+// Woda pod zlewem uchodziła uwadze częściej: bez tego na dobę brakowało picia (bilans w TASKS.md, v0.5.13)
+const SINK_OVERLOOKED = 0.35;
 
 /**
  * Domy splądrowano przed przyjściem rodziny: większość mebli od razu stoi otwarta i pusta,
@@ -290,7 +293,10 @@ const MIN_UNTOUCHED = 2;
 function ransackFurniture(furniture, locationId, worldSeed) {
   const order = furniture
     .filter((f) => f.searchable)
-    .map((f) => ({ f, roll: hashLocationSeed(`${locationId}:${f.id}:untouched`, worldSeed) }))
+    .map((f) => ({
+      f,
+      roll: hashLocationSeed(`${locationId}:${f.id}:untouched`, worldSeed) * (f.kind === 'sink' && f.loot ? SINK_OVERLOOKED : 1)
+    }))
     .sort((a, b) => a.roll - b.roll);
   const keep = Math.max(MIN_UNTOUCHED, Math.round(order.length * UNTOUCHED_SHARE));
   for (const { f } of order.slice(keep)) Object.assign(f, { searchable: false, ransacked: true, searched: false, loot: null });
@@ -667,7 +673,7 @@ const LINK_TO_LEVEL = { 1: 'stairs_up', 2: 'ladder_up', '-1': 'cellar_hatch' };
 const LINK_TO_GROUND = { 1: 'stairs_down', 2: 'hatch_down', '-1': 'stairs_up' };
 
 /** Kondygnacje z generatora: kształt wynika z bryły domu na mapie, układ z seeda lokacji. */
-function buildGeneratedFloors(record, worldSeed, building) {
+function buildGeneratedFloors(record, worldSeed, building, skipped = []) {
   const searchedSet = new Set(record.searched || []);
   const theme = buildInteriorTheme(record.seed % 3, record.seed);
   const build = (shape, links) => {
@@ -689,24 +695,84 @@ function buildGeneratedFloors(record, worldSeed, building) {
   };
 
   const levels = (building && building.levels) || {};
-  const openFloors = (floors) => {
-    for (const floor of Object.values(floors)) ransackFurniture(floor.furniture, record.locationId, worldSeed);
-    return floors;
-  };
-  const present = [1, 2, -1].filter((level) => levels[LEVEL_NAMES[level]]);
+  const present = [1, 2, -1].filter((level) => levels[LEVEL_NAMES[level]] && !skipped.includes(level));
   const isOpen = (level) => levels[LEVEL_NAMES[level]] === 'open';
   const ground = getInteriorShape(building);
-  const linksUp = present.map((level) => ({ to: level, kind: LINK_TO_LEVEL[level], blocked: !isOpen(level) }));
+  const linksUp = present.map((level) => ({ to: level, kind: LINK_TO_LEVEL[level], blocked: !isOpen(level) && !(record.opened || []).includes(level) }));
   const floor0 = build({ ...ground, bedroomsUpstairs: isOpen(1) }, linksUp);
   if (!floor0) return null;
   const floors = { 0: floor0 };
-  for (const level of present.filter(isOpen)) {
+  for (const level of present) {
     const link = floor0.links.find((l) => l.to === level);
     const floor = build(getLevelShape(ground, level, link.x), [{ to: 0, kind: LINK_TO_GROUND[level], blocked: false }]);
-    if (floor) floors[level] = floor;
-    else link.blocked = true;
+    // Kondygnacja się nie mieści: dom powstaje bez niej, żeby nie zostało przejście donikąd
+    if (!floor) return buildGeneratedFloors(record, worldSeed, building, [...skipped, level]);
+    floors[level] = floor;
   }
-  return openFloors(floors);
+  for (const [level, floor] of Object.entries(floors)) {
+    // Za zamkniętym wejściem nikogo nie było, więc łup został nietknięty
+    if (level === '0' || isOpen(level)) ransackFurniture(floor.furniture, record.locationId, worldSeed);
+    if (level === '2' || level === '-1') floor.gap = placeGap(floor, record, worldSeed, searchedSet);
+  }
+  return floors;
+}
+
+const GAP_W = 14;
+
+/** Szuka wolnego kawałka północnej ściany na ciasną szczelinę dla Dziecka. Zwraca `null`, gdy jej tu nie ma. */
+function placeGap(floor, record, worldSeed, searchedSet) {
+  const id = `gap_${floor.level}`;
+  const rnd = mulberry32(hashLocationSeed(`${record.locationId}:${id}`, worldSeed));
+  if (rnd() >= GAP_RULES.chance) return null;
+  const traits = createGap(rnd);
+  const spots = [];
+  for (const room of floor.rooms) {
+    if (room.northFaceH !== 0) continue;
+    const top = room.y;
+    for (let x = room.x + 4; x + GAP_W <= room.x + room.w - 4; x += 2) {
+      const hits = (o, h) => o.x < x + GAP_W + 2 && o.x + o.w > x - 2 && o.y < top + h && o.y + o.h > top - 10;
+      if ([...floor.furniture, ...floor.links].some((o) => hits(o, 18))) continue;
+      if ([...floor.windows, ...floor.wallDecors].some((o) => o.x < x + GAP_W + 1 && o.x + o.w > x - 1)) continue;
+      spots.push({ x, y: top });
+    }
+  }
+  if (!spots.length) return null;
+  const spot = spots[Math.floor(rnd() * spots.length)];
+  return { id, ...spot, w: GAP_W, h: 1, done: searchedSet.has(id), ...traits };
+}
+
+/** Zapamiętuje na stałe, że Dziecko już było w szczelinie. */
+export function markGapDone(locationState, gap) {
+  gap.done = true;
+  const record = locationState.visited[locationState.locationId];
+  if (record && !record.searched.includes(gap.id)) record.searched.push(gap.id);
+}
+
+/** Losowość kolejnej próby otwarcia przejścia: zależy od miejsca i numeru próby, nie od chwili. */
+export function nextBlockerRoll(locationState, link) {
+  const record = locationState.visited[locationState.locationId];
+  record.attempts = (record.attempts || 0) + 1;
+  return mulberry32(hashLocationSeed(`${record.locationId}:${link.id}:${record.attempts}`, locationState.worldSeed));
+}
+
+/** Otwiera zablokowane przejście na stałe. */
+export function openInteriorLink(locationState, link) {
+  link.blocked = false;
+  const record = locationState.visited[locationState.locationId];
+  record.opened = [...(record.opened || []), link.to];
+}
+
+/** Oczyszcza zapis domu; wspólne dla zapisu i odczytu. */
+export function cleanVisitedRecord(rec, locationId, fallbackSeed = 0) {
+  const strings = (list) => (Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []);
+  return {
+    locationId: typeof rec.locationId === 'string' ? rec.locationId : locationId,
+    seed: Number.isFinite(rec.seed) ? rec.seed >>> 0 : fallbackSeed,
+    variantId: Number.isFinite(rec.variantId) ? Math.floor(rec.variantId) : 0,
+    searched: strings(rec.searched),
+    opened: Array.isArray(rec.opened) ? rec.opened.filter((n) => [1, 2, -1].includes(n)) : [],
+    attempts: Number.isFinite(rec.attempts) ? Math.max(0, Math.floor(rec.attempts)) : 0
+  };
 }
 
 /**
@@ -913,13 +979,6 @@ const LINK_LABELS = {
   '0': ['Wróć na parter', '']
 };
 
-/** Opis zablokowanego przejścia, pokazywany po próbie wejścia. */
-export const BLOCKED_LINK_TEXT = {
-  '1': 'Schody na piętro runęły. Tędy nie wejdziecie.',
-  '2': 'Klapa na poddasze jest zabita deskami. Gołymi rękami jej nie ruszycie.',
-  '-1': 'Właz do piwnicy jest zamknięty na kłódkę i sztaby. Bez łomu i siły nikt go nie ruszył.'
-};
-
 /** Zwraca przejście na inną kondygnację w zasięgu ręki i jego odległość. */
 function getNearestLink(floor, px, py, maxDist = LINK_RANGE) {
   let best = null;
@@ -964,6 +1023,10 @@ export function getInteriorTapTarget(interior, x, y) {
     if (dist <= LINK_TAP_PAD && (!link || dist < link.dist)) link = { l, dist };
   }
   const item = floor.furniture.find((f) => f.searchable && !f.searched && distTo(f, x, y) <= FURNITURE_TAP_PAD);
+  const gap = floor.gap;
+  if (gap && !gap.done && distTo({ x: gap.x, y: gap.y - 10, w: gap.w, h: 12 }, x, y) <= LINK_TAP_PAD - 2) {
+    return make(gap, { action: 'gap', gap }, LINK_RANGE);
+  }
   if (link && !(item && link.dist > 0)) return make(link.l, { action: 'floor', link: link.l }, LINK_RANGE);
   return item ? make(item, { action: 'search', furniture: item }, FURNITURE_SEARCH_RANGE) : null;
 }
@@ -984,6 +1047,10 @@ export function getInteriorInteractionTrigger(interior, px, py) {
       const { link } = near;
       return { action: 'floor', link, label: `[E] ${LINK_LABELS[link.to][link.blocked ? 1 : 0]}` };
     }
+  }
+  const { gap } = floor;
+  if (gap && !gap.done && Math.hypot(px - gap.x - gap.w / 2, py - gap.y) <= LINK_RANGE) {
+    return { action: 'gap', gap, label: '[E] Ciasna szczelina' };
   }
   if (!item) return null;
   return {
@@ -1773,6 +1840,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   drawFloorProps(ctx, floor);
   for (const link of floor.links) if (link.flat) drawFloorLink(ctx, link);
   drawNorthBackWallAndPartitions(ctx, floor);
+  if (floor.gap) drawChildGap(ctx, floor.gap);
   drawWindowLightBeams(ctx, floor);
 
   // Y-sorting brył mebli razem z 3 członkami rodziny w ludzkiej skali CHAR_INTERIOR_SCALE (1.32×)

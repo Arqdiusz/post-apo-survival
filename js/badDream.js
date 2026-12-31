@@ -1,5 +1,6 @@
 // badDream.js — „Zły sen”: przebieg sekwencji i jej obraz. Nie zna DOM ani zapisu gry.
 // Zamiast ekranu przegranej: odbarwienie -> błysk -> pobudka w ostatnim bezpiecznym odpoczynku.
+// Świat znany w chwili odpoczynku zostaje, a to, co odkryto dopiero we śnie, powstaje na nowo (world.js: pamięć świata).
 
 export const BAD_DREAM_TIMING = Object.freeze({
   fadeSec: 0.9,  // świat traci kolor i ciemnieje
@@ -8,8 +9,8 @@ export const BAD_DREAM_TIMING = Object.freeze({
 });
 
 export const BAD_DREAM_LINES = Object.freeze({
-  father: 'Ojciec budzi się gwałtownie. To był tylko sen.',
-  mother: 'Matka budzi się gwałtownie. To był tylko sen.'
+  father: 'To był tylko sen. Co naprawdę czeka na drodze, dopiero zobaczymy.',
+  mother: 'To był tylko sen. Jesteście tu oboje. Dalej wszystko może wyglądać inaczej.'
 });
 
 export function createBadDreamState() {

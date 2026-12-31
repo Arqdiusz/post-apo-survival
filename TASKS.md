@@ -509,6 +509,16 @@ Zakres:
 - Jedno stuknięcie w schody, właz albo szafkę: rodzina podchodzi i od razu wchodzi lub przeszukuje.
 - Przejścia trafiają w miarę możliwości do różnych pokoi.
 
+### W2.4d — Trudne wejścia, ryzyko Dziecka i zapis przy odpoczynku (`v0.5.13`)
+
+**Status:** ukończone  
+**Pliki:** `js/verticalAccess.js`, `js/interactions.js`, `js/interiors.js`, `js/world.js`, `js/poiPrefabs.js`, `js/save.js`, `js/hud.js`, `js/game.js`
+
+- Zablokowane schody, klapy i włazy otwiera się łomem: koszt to czas i zmęczenie, porażkę można powtórzyć, otwarcie jest trwałe. Za blokadą nikt wcześniej nie był, więc łup jest pełny.
+- Szczelina na poddaszu lub w piwnicy: wejdzie tylko Dziecko. Zadrapania leczą Leki. Śmierć możliwa jest wyłącznie po przestrodze Matki i drugim potwierdzeniu, kończy się „Złym snem”.
+- Zapis tylko przy odpoczynku pod dachem. „Zły sen” zostawia miejsca znane przed odpoczynkiem, reszta świata dostaje nowe domy, wraki i łup.
+- Bilans (symulacja marszu szosą, 12 światów, przeszukane wszystko po drodze, na 16 godzin aktywności): Jedzenie 16,3 → 7,2, Woda 11,9 → 7,0. Potrzeba na dobę: 3,3 Jedzenia i 5 Wody z gotowaniem albo 4,7 i 4 bez. W najgorszym świecie było 3,8 Jedzenia i 4,3 Wody.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

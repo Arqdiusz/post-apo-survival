@@ -1237,6 +1237,24 @@ export function drawFurnitureItem(ctx, f, floor, isHighlighted) {
   }
 }
 
+/** Rysuje ciasną szczelinę w północnej ścianie: wyłamane deski i odsłonięta pusta przestrzeń. */
+export function drawChildGap(ctx, gap) {
+  const { x, y, w, done } = gap;
+  const box = (color, bx, by, bw, bh) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(bx, by, bw, bh);
+  };
+  box('#241c15', x + 1, y - 9, w - 2, 9);
+  box('#3a2f24', x + 2, y - 4, w - 4, 4);
+  box('#8d7354', x, y - 10, 2, 10);
+  box('#6d5943', x + w - 2, y - 8, 2, 8);
+  box('#8d7354', x + 1, y - 11, w - 4, 2);
+  box('#5c4733', x + 5, y - 9, 2, 3); // złamana deska
+  // Odłamane deski na podłodze; po wizycie Dziecka odsunięte na bok
+  box('#7d6449', done ? x + w : x + 1, y + 1, 7, 2);
+  box('#94785a', done ? x + w : x + 1, y + 1, 7, 1);
+}
+
 /** Rysuje przejście na inną kondygnację: schody, drabinę albo właz; zablokowane jest zabite deskami. */
 export function drawFloorLink(ctx, link) {
   const { x, y, w, h, kind, blocked } = link;

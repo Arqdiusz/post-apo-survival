@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.12`
+- **Wersja:** `v0.5.13`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -36,9 +36,10 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 - Wnętrza domów z przeszukiwaniem mebli, 6 ogólnych zasobów i udźwig.
 - Potrzeby rodziny, choroby, gotowanie, odpoczynek, latarka, pochodnia i siekiera.
 - Pogoda, noc, mgła, ulewy, ptaki i jelenie.
-- **„Zły sen”:** gdy czyjeś zdrowie spadnie do zera, rodzina budzi się w miejscu ostatniego noclegu (na początku gry: na ranczu). Świat, czas i zapasy cofają się do tamtej chwili, a rodzina traci trochę morale.
+- **„Zły sen”:** gdy czyjeś zdrowie spadnie do zera, rodzina budzi się w miejscu ostatniego noclegu (na początku gry: na ranczu). Czas i zapasy cofają się do tamtej chwili, a rodzina traci trochę morale. Znane wcześniej miejsca zostają, a domy, wraki i łup odkryte dopiero we śnie powstają na nowo.
 - Przeszukane wraki, kontenery, skrzynie, szopy i meble zostają otwarte i puste, a zebrane drewno znika.
-- Autozapis w przeglądarce.
+- Zablokowane schody, klapy i włazy otwierane łomem oraz ciasne szczeliny, w które może wejść tylko Dziecko (ryzykownie).
+- Gra zapisuje się tylko podczas odpoczynku pod dachem. Zamknięcie karty cofa do ostatniego odpoczynku.
 
 ### Czego jeszcze nie ma
 

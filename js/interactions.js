@@ -9,7 +9,9 @@ import {
   enterInterior,
   exitInterior,
   switchInteriorFloor,
-  BLOCKED_LINK_TEXT,
+  markGapDone,
+  nextBlockerRoll,
+  openInteriorLink,
   getInteriorInteractionTrigger,
   searchInteriorFurniture,
   INTERIOR_TARGET_ANGLE,
@@ -18,12 +20,14 @@ import {
 import {
   RESOURCE_LABELS,
   addResource,
+  spendResource,
   rollExteriorSearch,
   applySearchOption
 } from './inventory.js';
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
-import { chopWoodByFather } from './familyNeeds.js';
+import { AXE_STATE, chopWoodByFather, useMedsOnFamily } from './familyNeeds.js';
+import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, resolveBlocker, resolveGap } from './verticalAccess.js';
 
 /**
  * Tworzy kontroler interakcji świata i wnętrz (wyzwalacze [E], przejścia, loot, mikro-eventy).
@@ -58,8 +62,7 @@ export function createInteractionController(ctx) {
     getTreeKey,
     clearNavPath,
     maybeTriggerFirstResourceProlog,
-    persistGameState,
-    resetAutosaveTimer,
+    passTime,
     hud
   } = ctx;
 
@@ -79,6 +82,11 @@ export function createInteractionController(ctx) {
     if (!active || !active.event || !Array.isArray(active.event.options)) return;
     const option = active.event.options[index];
     if (!option) return;
+    if (option.onChoose) {
+      closeMicroEventCard();
+      option.onChoose();
+      return;
+    }
     const applied = applySearchOption(option, active.budget, active.resource, familyByRole);
     addResource(inventory, applied.resource, applied.amount);
     hud.syncInventoryHud();
@@ -104,8 +112,6 @@ export function createInteractionController(ctx) {
       text: `${option.label}: +${applied.amount} ${RESOURCE_LABELS[applied.resource] || applied.resource}.`
     });
     maybeTriggerFirstResourceProlog();
-    persistGameState();
-    resetAutosaveTimer();
   }
 
   function openMicroEventCard(searchRes, prop = null) {
@@ -126,6 +132,103 @@ export function createInteractionController(ctx) {
       microEventOptionsEl.appendChild(btn);
     });
     microEventBackdropEl.classList.remove('hidden');
+  }
+
+  /** Karta wyboru z własnymi skutkami; ostatnia opcja zawsze pozwala zrezygnować za darmo. */
+  function openChoiceCard(title, text, options) {
+    openMicroEventCard({ event: { title, text, options } });
+  }
+
+  function strain(role, fatigue, warmth = 0) {
+    const m = survivalState.members[role];
+    m.fatigue = Math.min(100, m.fatigue + fatigue);
+    m.warmth = Math.max(0, m.warmth + warmth);
+  }
+
+  function openBlockerCard(link) {
+    const blocker = BLOCKERS[link.to];
+    const { axe } = survivalState;
+    const options = getBlockerOptions(link.to, { axeUsable: axe.state !== AXE_STATE.BROKEN, parts: inventory.parts });
+    openChoiceCard(blocker.title, blocker.text, [
+      ...options.map((option) => ({ label: option.label, onChoose: () => tryBlocker(link, option) })),
+      { label: 'Zostawiamy to', onChoose: () => {} }
+    ]);
+  }
+
+  function tryBlocker(link, option) {
+    const res = resolveBlocker(link.to, option, nextBlockerRoll(locationState, link));
+    if (option.parts) spendResource(inventory, 'parts', option.parts);
+    if (res.dullAxe && survivalState.axe.state === AXE_STATE.SHARP) survivalState.axe.state = AXE_STATE.DULL;
+    strain(option.role, res.fatigue);
+    passTime(res.minutes);
+    if (res.ok) openInteriorLink(locationState, link);
+    locationState.activeInterior.switchFade = 1;
+    hud.syncInventoryHud();
+    hud.showSearchToast(res.dullAxe ? `${res.message} Siekiera się stępiła.` : res.message);
+    recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: res.message });
+    entryState.activeTrigger = null;
+    hud.syncEntryPrompt();
+  }
+
+  function openGapCard(gap) {
+    const refuse = { label: 'Nie, szkoda ryzyka', onChoose: () => {} };
+    openChoiceCard(GAP_TEXT.title, GAP_TEXT.text, [
+      {
+        label: `Dziecko spróbuje (${GAP_RULES.minutes} min)`,
+        onChoose: () => {
+          if (!gap.worry) return sendChild(gap);
+          // Przeczucie Matki: drugie, osobne potwierdzenie
+          openChoiceCard(GAP_TEXT.worryTitle, GAP_TEXT.worry, [refuse, { label: 'Mimo to wysyłamy Dziecko', onChoose: () => sendChild(gap) }]);
+        }
+      },
+      refuse
+    ]);
+  }
+
+  function sendChild(gap) {
+    const { child } = survivalState.members;
+    const outcome = resolveGap(gap, child);
+    markGapDone(locationState, gap);
+    entryState.activeTrigger = null;
+    hud.syncEntryPrompt();
+    locationState.activeInterior.switchFade = 1;
+    if (outcome === 'death') {
+      hud.showSearchToast(GAP_TEXT.death);
+      child.health = 0; // dalej prowadzi „Zły sen”
+      return;
+    }
+    strain('child', GAP_RULES.fatigue, GAP_RULES.warmth);
+    passTime(GAP_RULES.minutes);
+    addResource(inventory, gap.resource, gap.amount);
+    hud.syncInventoryHud();
+    const found = `+${gap.amount} ${RESOURCE_LABELS[gap.resource]}`;
+    spawnFloatingText(floatingTextState, { x: gap.x + gap.w / 2, y: gap.y - 6, text: found, color: getResourceFloatColor(gap.resource), space: 'interior' });
+    recordChronicle(dialogueState, { kind: 'event', speakerRole: 'child', text: `${GAP_TEXT[outcome]} ${found}.` });
+    maybeTriggerFirstResourceProlog();
+    if (outcome === 'safe') {
+      child.morale = Math.min(100, child.morale + GAP_RULES.findMorale);
+      hud.showSearchToast(`${GAP_TEXT.safe} ${found}`);
+      return;
+    }
+    child.health = Math.max(1, child.health + GAP_RULES.scratchHealth);
+    child.morale = Math.max(0, child.morale + GAP_RULES.scratchMorale);
+    hud.syncCampAlertDot();
+    if (inventory.meds < 1) {
+      hud.showSearchToast(`${GAP_TEXT.scratch} ${found}. Nie mamy leków.`);
+      return;
+    }
+    openChoiceCard('Zadrapania', `${GAP_TEXT.scratch} ${found}.`, [
+      {
+        label: 'Opatrzeć od razu (1 Leki)',
+        onChoose: () => {
+          const res = useMedsOnFamily(survivalState, inventory, 'child', survivalRng);
+          hud.syncInventoryHud();
+          hud.syncCampAlertDot();
+          hud.showSearchToast(res.ok ? 'Zadrapania opatrzone.' : res.message);
+        }
+      },
+      { label: 'Samo się zagoi', onChoose: () => {} }
+    ]);
   }
 
   function getNearestExteriorSearchable(px, py) {
@@ -214,8 +317,6 @@ export function createInteractionController(ctx) {
           recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'father', text: `Znaleziono ${lootLabel} (${item.label || 'schowek'}).` });
           maybeTriggerFirstResourceProlog();
         }
-        persistGameState();
-        resetAutosaveTimer();
       }
       entryState.activeTrigger = locationState.mode === 'interior'
         ? getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y)
@@ -244,8 +345,6 @@ export function createInteractionController(ctx) {
       });
       maybeTriggerFirstResourceProlog();
       entryState.activeTrigger = null;
-      persistGameState();
-      resetAutosaveTimer();
       hud.syncEntryPrompt();
       return;
     }
@@ -272,8 +371,6 @@ export function createInteractionController(ctx) {
         });
         maybeTriggerFirstResourceProlog();
         entryState.activeTrigger = null;
-        persistGameState();
-        resetAutosaveTimer();
       } else {
         const brokenMsg = survivalState.axe && survivalState.axe.state === 'broken'
           ? 'Siekiera jest zniszczona — potrzebuję 1 Części w panelu [Tab], żeby ją naprawić.'
@@ -322,16 +419,19 @@ export function createInteractionController(ctx) {
       } else if (res.outcome === 'event' && res.event) {
         openMicroEventCard(res, prop);
       }
-      persistGameState();
-      resetAutosaveTimer();
       hud.syncEntryPrompt();
+      return;
+    }
+
+    if (trigger.action === 'gap' && trigger.gap) {
+      openGapCard(trigger.gap);
       return;
     }
 
     if (trigger.action === 'floor' && trigger.link) {
       const { link } = trigger;
       if (link.blocked) {
-        hud.showSearchToast(BLOCKED_LINK_TEXT[link.to]);
+        openBlockerCard(link);
         return;
       }
       const interior = locationState.activeInterior;
@@ -339,8 +439,6 @@ export function createInteractionController(ctx) {
       if (!spot) return;
       interior.switchFade = 1;
       placeFamilyAt(spot.x, spot.y, 'down', resolveActivePos, [[-6, 4], [6, 4]]);
-      persistGameState();
-      resetAutosaveTimer();
       entryState.activeTrigger = null;
       hud.syncEntryPrompt();
       return;
@@ -381,8 +479,6 @@ export function createInteractionController(ctx) {
             duration: 5.5
           });
         }
-        persistGameState();
-        resetAutosaveTimer();
       }
       return;
     }
@@ -393,8 +489,6 @@ export function createInteractionController(ctx) {
         if (returnPos) placeFamilyAt(returnPos.x, returnPos.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
         entryState.transition = 'idle';
         entryState.targetBuilding = null;
-        persistGameState();
-        resetAutosaveTimer();
       }
       return;
     }

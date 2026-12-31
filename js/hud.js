@@ -54,10 +54,7 @@ export function createHudController(ctx) {
     getInput,
     getCurrentLayout,
     clearNavPath,
-    persistGameState,
-    persistCheckpoint,
-    resetAutosaveTimer,
-    setSaveDisabledForReset,
+    saveRest,
     onResizeRequested,
     onDevAction
   } = ctx;
@@ -277,7 +274,8 @@ export function createHudController(ctx) {
           enter: 'Wejdź',
           exit: 'Wyjdź',
           collect_wood: 'Opał',
-          chop_tree: 'Porąb'
+          chop_tree: 'Porąb',
+          gap: 'Szczelina'
         };
         const shortLabel = actionLabels[activeTrigger.action]
           || String(activeTrigger.label || 'Akcja').replace(/^\[E\]\s*/i, '').split(':')[0].trim();
@@ -323,10 +321,6 @@ export function createHudController(ctx) {
       }
     }
     refreshCampPanel();
-    if (res && res.ok) {
-      persistGameState();
-      resetAutosaveTimer();
-    }
     return res;
   }
 
@@ -375,18 +369,10 @@ export function createHudController(ctx) {
         const hours = Number.isFinite(res.hours) ? res.hours : 2;
         advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
         syncClockAndStatusHud();
-        if (res.savedCheckpoint) {
-          recordChronicle(dialogueState, {
-            kind: 'rest',
-            speakerRole: 'mother',
-            text: res.message || 'Rodzina przespała noc w kryjówce. Zapisano stan.'
-          });
-          persistGameState();
-          persistCheckpoint();
-          resetAutosaveTimer();
-        }
+        recordChronicle(dialogueState, { kind: 'rest', speakerRole: 'mother', text: res.message });
+        saveRest(); // jedyny zapis gry: odpoczynek pod dachem
       }
-      return applyCampActionFeedback(res, res.ok && !res.savedCheckpoint ? 'mother' : null, 'rest');
+      return applyCampActionFeedback(res, null, 'rest');
     },
     onDropResource(key) {
       if (!spendResource(inventory, key, 1)) return { ok: false };
@@ -396,8 +382,6 @@ export function createHudController(ctx) {
       if (campPanelUI) campPanelUI.setFeedback(msg);
       refreshCampPanel();
       showSearchToast(msg);
-      persistGameState();
-      resetAutosaveTimer();
       return { ok: true, message: msg };
     },
     onClose() {
@@ -481,8 +465,6 @@ export function createHudController(ctx) {
           refreshCampPanel();
         }
         syncClockAndStatusHud();
-        persistGameState();
-        resetAutosaveTimer();
       }
       return;
     }
@@ -521,9 +503,8 @@ export function createHudController(ctx) {
   if (els.menuSaveBtn) {
     els.menuSaveBtn.addEventListener('click', () => {
       els.menuSaveBtn.blur();
-      persistGameState();
-      resetAutosaveTimer();
-      showSearchToast('Stan gry zapisany.');
+      saveRest();
+      showSearchToast('[Dev] Stan gry zapisany.');
     });
   }
   if (els.gameMenuBackdropEl) {
@@ -546,7 +527,6 @@ export function createHudController(ctx) {
         return;
       }
       disarmResetBtn();
-      setSaveDisabledForReset(true);
       clearSave();
       window.location.reload();
     });

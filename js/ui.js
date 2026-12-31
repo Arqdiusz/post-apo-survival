@@ -1141,7 +1141,7 @@ export function createCampPanelUI(callbacks = {}) {
       );
     }
 
-    const shortRestBtn = el('button', 'cp-btn', 'Krótki odpoczynek 2 h (-1 Woda)');
+    const shortRestBtn = el('button', 'cp-btn', 'Krótki odpoczynek i zapis 2 h (-1 Woda)');
     shortRestBtn.type = 'button';
     shortRestBtn.setAttribute('data-ui-hit', 'true');
     shortRestBtn.disabled = !isInterior || (inv.water ?? 0) < 1;

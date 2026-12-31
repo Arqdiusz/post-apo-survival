@@ -652,7 +652,8 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       healthDelta += 0.35 * dtHours;
     }
 
-    member.health = clamp(member.health + healthDelta, 0, 100);
+    // Kto spadł do zera, ten się już nie leczy sam: czeka go „Zły sen”
+    member.health = member.health <= 0 ? 0 : clamp(member.health + healthDelta, 0, 100);
 
     // Choroba 4-etapowa
     tickMemberIllness(member, role, dtHours, safeEnv, rngFn);
@@ -1426,7 +1427,7 @@ export function restInShelter(survivalState, inventory, mode = 'short') {
     mode: 'short',
     hours,
     timeMin: hours * 60,
-    savedCheckpoint: false,
-    message: 'Krótki odpoczynek w kryjówce (2 h, -1 Woda).'
+    savedCheckpoint: true,
+    message: 'Krótki odpoczynek w kryjówce (2 h, -1 Woda). Zapisano stan.'
   };
 }

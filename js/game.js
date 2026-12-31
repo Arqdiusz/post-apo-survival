@@ -1,6 +1,6 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera } from './world.js';
+import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
 import { sampleWaterSignedDepth, getWaterAt } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
@@ -8,12 +8,12 @@ import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuil
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
-import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
+import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue } from './dialogue.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
-import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, applyBadDreamWake, BAD_DREAM_CONFIG, LIGHT_CONFIG } from './familyNeeds.js';
+import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
@@ -25,11 +25,14 @@ import { createInteractionController } from './interactions.js';
   'use strict';
   // Zapis gry wraca na swoją mapę; nowa gra dostaje nowy seed. Musi być przed budową świata.
   const initialSave = loadGame();
-  if (initialSave && initialSave.worldSeed) setActiveWorldSeed(initialSave.worldSeed);
+  if (initialSave && initialSave.worldSeed) {
+    setActiveWorldSeed(initialSave.worldSeed);
+    setWorldMemory(initialSave.worldMemory);
+  }
   else activateNewWorld(createNewWorldSeed);
   const W = WORLD_CONFIG.viewW;
   const H = WORLD_CONFIG.viewH;
-  const GAME_VERSION = 'v0.5.12';
+  const GAME_VERSION = 'v0.5.13';
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   const VERSION_COLOR = '#7d756b';
   const VERSION_FONT = '10px monospace';
@@ -266,13 +269,11 @@ import { createInteractionController } from './interactions.js';
   let currentInteriorAngle = INTERIOR_TARGET_ANGLE;
   let currentInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
   let gameElapsedSec = 0;
-  const AUTOSAVE_INTERVAL_SEC = 5;
-  let autosaveTimer = 0;
-  let saveDisabledForReset = false;
   const VALID_FACINGS = new Set(['up', 'down', 'left', 'right']);
   function getSavePayload() {
     return {
       worldSeed: WORLD_CONFIG.seed,
+      worldMemory: getWorldMemory(),
       family,
       locationState,
       inventory,
@@ -288,12 +289,20 @@ import { createInteractionController } from './interactions.js';
       }
     };
   }
-  function persistGameState() {
-    if (saveDisabledForReset) return;
+  /** Zapisuje grę. Wywoływane tylko przy odpoczynku pod dachem (i z Panelu Testowego). */
+  function saveRest() {
+    // Okolica odpoczynku zawsze należy do znanego świata, także po wczytaniu gry wewnątrz domu
+    const outside = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos : family[0];
+    rememberVisibleChunks(outside.x - W / 2, outside.y - H / 2);
     saveGame(getSavePayload());
-  }
-  function persistCheckpoint() {
     saveCheckpoint(getSavePayload());
+  }
+  /** Upływ czasu przy dłuższej czynności w domu: idzie pogoda i rosną potrzeby. */
+  function passTime(minutes) {
+    advanceWeather(weatherState, minutes / GAME_TIME_SCALE, GAME_TIME_SCALE);
+    tickSurvivalNeeds(survivalState, minutes / 60, { isInterior: true, inventory }, survivalRng);
+    syncClockAndStatusHud();
+    syncCampAlertDot();
   }
   function applySavedFamilyPositions(savedFamily, resolvePos) {
     if (!Array.isArray(savedFamily) || savedFamily.length === 0) return;
@@ -342,12 +351,7 @@ import { createInteractionController } from './interactions.js';
         const nextVisited = {};
         for (const [locId, rec] of Object.entries(saved.location.visited)) {
           if (!rec || typeof rec !== 'object') continue;
-          nextVisited[locId] = {
-            locationId: typeof rec.locationId === 'string' ? rec.locationId : locId,
-            seed: Number.isFinite(rec.seed) ? (rec.seed >>> 0) : hashLocationSeed(locId, locationState.worldSeed),
-            variantId: Number.isFinite(rec.variantId) ? Math.floor(rec.variantId) : 0,
-            searched: Array.isArray(rec.searched) ? rec.searched.filter((id) => typeof id === 'string') : []
-          };
+          nextVisited[locId] = cleanVisitedRecord(rec, locId, hashLocationSeed(locId, locationState.worldSeed));
         }
         locationState.visited = nextVisited;
       }
@@ -444,6 +448,9 @@ import { createInteractionController } from './interactions.js';
     clearNavPath();
     input.clearMoveTarget();
     if (checkpoint) {
+      dreamWorldAnew(checkpoint.worldMemory);
+      chunkManager.reset();
+      choppedTreeKeys.clear();
       exitInterior(locationState);
       // Zegar pogody umie iść tylko do przodu, więc startujemy od zera i przewijamy do chwili odpoczynku
       Object.assign(weatherState, createWeatherState(WORLD_SEED_U32));
@@ -461,8 +468,7 @@ import { createInteractionController } from './interactions.js';
     });
     syncCampAlertDot();
     syncClockAndStatusHud();
-    persistGameState();
-    autosaveTimer = 0;
+    saveRest();
   }
   function getSpeakerScreenPos(role) {
     const ch = familyByRole[role];
@@ -673,7 +679,6 @@ import { createInteractionController } from './interactions.js';
       setTimeOfDayForDev(weatherState, hour);
       hud.syncClockAndStatusHud();
       hud.showSearchToast(`[Dev] Pora dnia: ${String(hour).padStart(2, '0')}:00`);
-      persistGameState();
       return;
     }
     if (group === 'weather') {
@@ -688,7 +693,6 @@ import { createInteractionController } from './interactions.js';
       };
       hud.showSearchToast(`[Dev] Pogoda: ${labels[val] || val}`);
       hud.closeGameMenu();
-      persistGameState();
       return;
     }
     if (group === 'res') {
@@ -703,7 +707,6 @@ import { createInteractionController } from './interactions.js';
         hud.syncClockAndStatusHud();
         hud.showSearchToast('[Dev] Dodano +20 Opał (test przeciążenia).');
       }
-      persistGameState();
       return;
     }
     if (group === 'jump') {
@@ -742,7 +745,6 @@ import { createInteractionController } from './interactions.js';
           ? '[Dev] Powrót na Ranczo (0,0).'
           : `[Dev] Skok (${Math.round(tx)}, ${Math.round(ty)}).`
       );
-      persistGameState();
     }
   }
   const hud = createHudController({
@@ -758,10 +760,7 @@ import { createInteractionController } from './interactions.js';
     getInput: () => input,
     getCurrentLayout: () => currentLayout,
     clearNavPath,
-    persistGameState,
-    persistCheckpoint,
-    resetAutosaveTimer: () => { autosaveTimer = 0; },
-    setSaveDisabledForReset: (val) => { saveDisabledForReset = val; },
+    saveRest,
     onResizeRequested: () => resizeCanvas(),
     onDevAction: handleDevAction
   });
@@ -813,8 +812,7 @@ import { createInteractionController } from './interactions.js';
     getTreeKey,
     clearNavPath,
     maybeTriggerFirstResourceProlog,
-    persistGameState,
-    resetAutosaveTimer: () => { autosaveTimer = 0; },
+    passTime,
     hud
   });
   const { chooseMicroEventOption, startEntryTransition, updateEntryState } = interactions;
@@ -918,13 +916,6 @@ import { createInteractionController } from './interactions.js';
     syncClockAndStatusHud(severity);
     updateDialogue(dialogueState, dt);
     updateFloatingTexts(floatingTextState, dt);
-    if (entryState.transition === 'idle') {
-      autosaveTimer += dt;
-      if (autosaveTimer >= AUTOSAVE_INTERVAL_SEC) {
-        autosaveTimer = 0;
-        persistGameState();
-      }
-    }
     const isFullyInterior = locationState.mode === 'interior' && entryState.interiorBlend >= 1;
     if (!isFullyInterior) {
       const lx = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos.x : family[0].x;
@@ -1164,6 +1155,7 @@ import { createInteractionController } from './interactions.js';
     const { camX, camY } = updateCamera(family[0], WORLD_CONFIG);
     lastCamX = camX;
     lastCamY = camY;
+    if (!badDream.active) rememberVisibleChunks(camX, camY);
     const extraTrees = chunkManager ? chunkManager.getVisibleTrees(camX, camY) : [];
     worldScene.buildings = getActiveWorldBuildings(camX, camY);
     worldScene.props = getActiveWorldProps(camX, camY);
@@ -1389,26 +1381,14 @@ import { createInteractionController } from './interactions.js';
     window.visualViewport.addEventListener('resize', resizeCanvas);
   }
   window.addEventListener('orientationchange', () => { setTimeout(resizeCanvas, 120); });
-  window.addEventListener('beforeunload', () => {
-    persistGameState();
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      persistGameState();
-    }
-  });
   function startGame() {
     resizeCanvas();
     initRanchFlora();
     chunkManager = new ChunkManager(WORLD_CONFIG, (cx, cy) => (cx === 0 && cy === 0 ? ranchOverlay : null));
-    const needsCheckpoint = !loadCheckpoint(WORLD_CONFIG.seed);
-    if (needsCheckpoint) persistCheckpoint(); // początek gry na ranczu jest pierwszym bezpiecznym miejscem
-    const restored = restoreSavedGame(initialSave);
-    // Starszy zapis bez odpoczynku: jeśli rodzina jest w dobrym stanie, wracamy tutaj, a nie do Dnia 1
-    if (restored && needsCheckpoint && Object.values(survivalState.members).every((m) => m.health >= BAD_DREAM_CONFIG.minHealth)) {
-      persistCheckpoint();
-    }
-    persistGameState();
+    restoreSavedGame(initialSave);
+    // Początek gry na ranczu jest pierwszym bezpiecznym miejscem, do którego da się wrócić
+    if (!initialSave) saveRest();
+    else if (!loadCheckpoint(WORLD_CONFIG.seed)) saveCheckpoint(getSavePayload());
     render();
     requestAnimationFrame(loop);
   }
