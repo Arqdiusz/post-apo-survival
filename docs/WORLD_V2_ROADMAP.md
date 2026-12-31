@@ -139,7 +139,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Światło (`W2.5`) i zalewanie piwnic (§4.1) |
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
-| `MANAGEMENT_PANEL_SPEC.md` | Stały przycisk akcji | Całość; czeka na zgodę Arka (§4.6) |
+| `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
 | `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz | Stan przy zamknięciu karty, minimum wody i jedzenia, zdarzenia na postoju; czeka na zgodę Arka (§4.6) |
 
 ### 4.3. Kolejka po zmianach z 2026-12-31
@@ -152,7 +152,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 
 **Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; domy są dawno splądrowane, więc łupu jest mało, za to nieotwarta piwnica może być nietknięta; dom służy głównie jako schronienie; bez czarnych otworów na traktorze i silosie; po kliknięciu rodzina sama znajduje drogę; zapis tylko przy odpoczynku pod dachem; po „Złym śnie” znany świat zostaje, a odkryty we śnie znika; łom od początku; ma być trudniej, ale da się przeżyć.
 
-**Panel zarządzania (życzenie Arka, 2026-12-31; raporty są w `docs/`, wdrożenie czeka na zgodę Arka):** panel zamiast „Plecaka”, wejście obok zasobów lub przy menu, może sama ikona. W Postoju kolejno: odpoczynek, gotowanie Matki, Ojciec z siekierą i latarką. Wszystko bardzo małe. Opis zasobu dopiero po kliknięciu, bez „i”. Ogólny status rodziny, np. morale.
+**Panel zarządzania (życzenie Arka, 2026-12-31, wdrożone w `v0.5.19`):** panel zamiast „Plecaka”, wejście obok zasobów lub przy menu, może sama ikona. W Postoju kolejno: odpoczynek, gotowanie Matki, Ojciec z siekierą i latarką. Wszystko bardzo małe. Opis zasobu dopiero po kliknięciu, bez „i”. Ogólny status rodziny, np. morale.
 
 **Propozycja do decyzji:** losowane scenariusze testowe z numerem widocznym w Panelu Testowym, żeby zgłoszenie dało się odtworzyć.
 

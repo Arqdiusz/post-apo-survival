@@ -563,6 +563,17 @@ Zakres:
 - Przy brzegu działa akcja „Nabierz wody” z dwiema opcjami. Przegotowanie: 20 minut, 1 Opał, +3 Woda, nie w ulewie. Od razu: 5 minut, cała rodzina gasi pragnienie, +3 Woda, każdy może zachorować (Ojciec 10%, Matka 12%, Dziecko 15%).
 - Przy szosie woda jest mniej więcej na co drugim ekranie, najdłuższa przerwa to około 3 ekrany. Dlatego gwarantowane minimum będzie dotyczyć tylko jedzenia.
 
+### UI2 — Panel „Rodzina” zamiast Plecaka (`v0.5.19`)
+
+**Status:** ukończone  
+**Pliki:** `js/ui.js`, `js/hud.js`, `js/familyNeeds.js`, `index.html`
+
+- Panel otwiera dotknięcie paska zapasów z domkiem albo [Tab]. Obok akcji nie ma już drugiego przycisku. Kolor ścian domku podpowiada stan rodziny.
+- Dwie zakładki. Rodzina: ogólny stan z przyczyną (`getFamilyStatus`), trzy osoby, postój, gotowanie Matki, siekiera, latarka, pochodnia. Zasoby: sześć kafelków, opis po dotknięciu, zwinięta Kronika.
+- Jeden wiersz na rzecz i najwyżej jeden przycisk. Szczegóły po dotknięciu wiersza. „Pij”, „Jedz” albo „Leki” pojawia się przy osobie, której to pomoże.
+- W panelu strzałki w górę i w dół chodzą po przyciskach, w lewo i w prawo zmieniają zakładkę.
+- Do poprawy: gotowanie pokazuje czas w minutach, ale zegar gry przy nim nie rusza.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

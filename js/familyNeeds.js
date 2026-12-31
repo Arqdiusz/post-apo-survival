@@ -965,42 +965,40 @@ export function applyBadDreamWake(survivalState, dreamerRole = 'father') {
   }
 }
 
-/** Zwraca ogólny poziom alarmu rodziny (`'calm' | 'tense' | 'alert'`) dla kropki na przycisku Plecak. */
-export function getFamilyAlertLevel(survivalState) {
-  if (!survivalState || !survivalState.members) return 'calm';
+export const FAMILY_STATUS_WORDS = Object.freeze(['Spokój', 'Niepokój', 'Napięcie', 'Kryzys', 'Załamanie']);
 
-  let tense = false;
-  for (let i = 0; i < FAMILY_ROLES.length; i++) {
-    const m = survivalState.members[FAMILY_ROLES[i]];
-    if (!m) continue;
-    const stage = m.illness ? m.illness.stage : 'healthy';
+/** Od tej wartości najsłabszej potrzeby (0–100) zaczyna się kolejny, gorszy poziom. */
+const STATUS_LIMITS = [50, 35, 20, 8];
 
-    if (
-      m.health < 45 ||
-      m.water < 25 ||
-      m.food < 25 ||
-      m.warmth < 25 ||
-      m.fatigue >= 85 ||
-      stage === 'acute'
-    ) {
-      return 'alert';
+/** Przyczyna słowami: [Ojciec, Matka, Dziecko]. */
+const STATUS_CAUSES = Object.freeze({
+  water: ['spragniony', 'spragniona', 'spragnione'],
+  food: ['głodny', 'głodna', 'głodne'],
+  warmth: ['marznie', 'marznie', 'marznie'],
+  rest: ['zmęczony', 'zmęczona', 'zmęczone'],
+  health: ['osłabiony', 'osłabiona', 'osłabione'],
+  morale: ['przygnębiony', 'przygnębiona', 'przestraszone'],
+  illness: ['chory', 'chora', 'chore']
+});
+
+/**
+ * Ogólny stan rodziny: tak dobry jak najsłabsza potrzeba najsłabszej osoby. Tylko podsumowuje, nie dodaje kar.
+ * @returns {{ level: number, word: string, cause: string }} poziom 0–4
+ */
+export function getFamilyStatus(survivalState) {
+  let worst = { level: 0, value: Infinity, cause: '' };
+  FAMILY_ROLES.forEach((role, who) => {
+    const m = survivalState.members[role];
+    const values = { water: m.water, food: m.food, warmth: m.warmth, rest: 100 - m.fatigue, health: m.health, morale: m.morale };
+    const found = Object.entries(values).map(([need, value]) => ({ need, value, level: STATUS_LIMITS.filter((limit) => value < limit).length }));
+    if (m.illness.stage === 'acute') found.push({ need: 'illness', value: 0, level: m.illness.severity >= 2 ? 3 : 2 });
+    for (const f of found) {
+      if (f.level > worst.level || (f.level === worst.level && f.level > 0 && f.value < worst.value)) {
+        worst = { level: f.level, value: f.value, cause: `${ROLE_LABELS[role]} ${STATUS_CAUSES[f.need][who]}` };
+      }
     }
-
-    if (
-      m.health < 75 ||
-      m.water < 50 ||
-      m.food < 50 ||
-      m.warmth < 50 ||
-      m.fatigue >= 65 ||
-      m.morale < 40 ||
-      stage === 'prodrome' ||
-      stage === 'recovery'
-    ) {
-      tense = true;
-    }
-  }
-
-  return tense ? 'tense' : 'calm';
+  });
+  return { level: worst.level, word: FAMILY_STATUS_WORDS[worst.level], cause: worst.cause };
 }
 
 /** Sprawdza, czy ekwipunek pokrywa koszt danego przepisu. */

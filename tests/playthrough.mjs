@@ -206,9 +206,8 @@ const scenarios = {
     await shot(page, 'mebel-po');
 
     const before = await saved(page);
-    await page.click('#camp-panel-btn');
-    await page.locator('.cp-tab', { hasText: 'Postój' }).click();
-    await page.locator('button', { hasText: 'Nocleg i zapis' }).click();
+    await page.click('#inventory-hud');
+    await page.locator('[data-key="rest-night"]').click();
     await page.waitForTimeout(3000);
     const after = await saved(page);
     assert.ok(after.weather.gameHours - before.weather.gameHours >= 6, 'Nocleg trwa 6 h');
@@ -342,10 +341,9 @@ const scenarios = {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
     // Postój w drodze: czas i woda, bez zapisu
     const before = await saved(page);
-    await page.click('#camp-panel-btn');
-    await page.locator('.cp-tab', { hasText: 'Postój' }).click();
+    await page.click('#inventory-hud');
     await shot(page, 'postoj-panel');
-    await page.getByText('Krótki postój 1 h').click();
+    await page.locator('[data-key="rest-short"]').click();
     const stored = await page.evaluate((k) => JSON.parse(localStorage[k]).weather.gameHours, SAVE);
     assert.ok(stored < before.weather.gameHours + 0.5, 'Postój w drodze nie zapisuje gry');
     await page.keyboard.press('Tab');
@@ -404,8 +402,8 @@ const scenarios = {
     await page.reload();
     await page.waitForTimeout(900);
     assert.match(await card.innerText(), /Szopa narzędziowa/, 'Zapis wraca do szopy');
-    await card.getByText('Gotowanie i plecak').click();
-    assert.ok(await page.getByText('Odpoczynek pod dachem').isVisible());
+    await card.getByText('Rodzina i gotowanie').click();
+    assert.ok(await page.locator('[data-key="rest-night"]').isVisible());
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     await card.getByText('Przeszukujemy').click();
@@ -503,9 +501,20 @@ const scenarios = {
       placeFamily(state, 340 + 0.4 * 270, 270);
     });
 
-    await page.tap('#mobile-camp-btn');
-    await page.locator('.cp-tab', { hasText: 'Postój' }).tap();
-    await shot(page, 'telefon-postoj');
+    // Panel „Rodzina”: pasek zapasów, stała kolejność, opis zasobu po dotknięciu
+    await page.tap('#inventory-hud');
+    await shot(page, 'telefon-rodzina');
+    const names = await page.locator('.cp-row-main').allInnerTexts();
+    assert.deepEqual(names.map((t) => t.split('\n')[0]), ['Ojciec', 'Matka', 'Dziecko', 'Postój w drodze', 'Gotowanie Matki', 'Siekiera', 'Latarka', 'Pochodnia']);
+    await page.locator('.cp-tab', { hasText: 'Zasoby' }).tap();
+    assert.equal(await page.locator('.cp-more').count(), 0, 'Opis zasobu jest ukryty');
+    await page.locator('[data-key="res-water"]').tap();
+    await shot(page, 'telefon-zasoby');
+    const water = (await saved(page)).inventory.water;
+    await page.locator('[data-key="drop"]').tap();
+    assert.equal((await saved(page)).inventory.water, water - 1);
+    await page.locator('[data-key="res-water"]').tap();
+    assert.equal(await page.locator('.cp-more').count(), 0, 'Drugie dotknięcie chowa opis');
     await page.keyboard.press('Escape');
 
     await page.tap('#menu-btn');
