@@ -3,7 +3,7 @@
 //
 // Separacja warstw:
 // - Model / State:  WEATHER, createWeatherState()
-// - Systems / Logic: advanceWeather(), getMotherWeatherLine(), getWeatherWindVector()
+// - Systems / Logic: advanceWeather(), getMotherWeatherLine(), getWeatherWindVector(), getWeatherSeverityInfo()
 // - Renderer / View: renderWeatherGroundEffects(), renderWeatherAtmosphere() (wyłącznie odczyt stanu)
 
 export const WEATHER = {
@@ -79,10 +79,14 @@ const BASE_BAROMETER_FRONT = {
 
 const CLOUD_SPRITE_SIZE = 128;
 const CLOUD_BLOB_COUNT = 7;
-const MAX_RAIN_DROPS = 140;
+const MAX_RAIN_DROPS = 240;
+const MAX_RAIN_SPLASHES = 68;
 const MAX_SNOW_FLAKES = 110;
 const MAX_WIND_PARTICLES = 68;
 const MAX_BIRDS = 9;
+
+const DRIZZLE_APPROACH_THRESHOLD = 0.55;
+const DOWNPOUR_RAIN_THRESHOLD = 0.55;
 
 // ---------------------------------------------------------------------------
 // Deterministyczne PRNG (zero Math.random)
@@ -326,10 +330,13 @@ function syncDerivedFields(state) {
     state.wind.dir = lerpAngle(c.windowWindDir, c.frontWindDir, p);
     state.wind.speed = lerp(c.windowWindSpeed, c.frontWindSpeed * 0.72, p);
     state.temperatureC = lerp(winTemp, frontTemp, p * 0.55);
-    // W ostatnich minutach przed frontem mogą pojawić się pojedyncze krople / płatki
-    const prePrecip = p > 0.88 ? (p - 0.88) / 0.12 * 0.18 : 0;
-    state.rain = (c.frontType === 'rain' || c.frontType === 'storm') ? prePrecip : 0;
-    state.snow = c.frontType === 'snow' ? prePrecip : 0;
+    // W późnej fazie FRONT_APPROACH przed rain/storm pojawia się lekki deszczyk (drizzle)
+    const preRain = p > DRIZZLE_APPROACH_THRESHOLD
+      ? clamp(((p - DRIZZLE_APPROACH_THRESHOLD) / (1 - DRIZZLE_APPROACH_THRESHOLD)) * 0.24, 0.04, 0.24)
+      : 0;
+    const preSnow = p > 0.82 ? ((p - 0.82) / 0.18) * 0.18 : 0;
+    state.rain = (c.frontType === 'rain' || c.frontType === 'storm') ? preRain : 0;
+    state.snow = c.frontType === 'snow' ? preSnow : 0;
     state.floodLevel = 0;
     // Krótka cisza przed frontem tuż przed uderzeniem
     state.silence = c.windowType === 'silence'
@@ -512,6 +519,118 @@ export function getWeatherWindVector(state) {
   };
 }
 
+/**
+ * Zwraca ustrukturyzowaną ocenę dotkliwości bieżącej pogody (lekki deszczyk,
+ * ulewa/burza, współczynnik ograniczenia widoczności, mnożnik wychłodzenia i etykieta PL).
+ * Gotowe dla js/familyNeeds.js, js/dialogue.js, prologu i renderera atmosfery.
+ */
+export function getWeatherSeverityInfo(state) {
+  if (!state) {
+    return {
+      isDrizzle: false,
+      isDownpour: false,
+      downpourFactor: 0,
+      coldMultiplier: 1.0,
+      label: 'pogodnie',
+    };
+  }
+
+  const phase = state.phase || 'WINDOW';
+  const type = state.type || 'clear';
+  const intensity = clamp(typeof state.intensity === 'number' ? state.intensity : 0, 0, 1);
+  const rain = clamp(typeof state.rain === 'number' ? state.rain : 0, 0, 1);
+  const approachProgress = clamp(typeof state.approachProgress === 'number' ? state.approachProgress : 0, 0, 1);
+  const nextType = state.nextFront ? state.nextFront.type : null;
+
+  const isStormActive = phase === 'FRONT_ACTIVE' && type === 'storm';
+  const isHeavyRainActive =
+    phase === 'FRONT_ACTIVE' &&
+    type === 'rain' &&
+    (intensity >= DOWNPOUR_RAIN_THRESHOLD || rain >= DOWNPOUR_RAIN_THRESHOLD);
+
+  const isDownpour = isStormActive || isHeavyRainActive;
+
+  let downpourFactor = 0;
+  if (isStormActive) {
+    downpourFactor = clamp(0.65 + intensity * 0.35, 0.65, 1.0);
+  } else if (isHeavyRainActive) {
+    const rainPower = Math.max(intensity, rain);
+    downpourFactor = clamp(
+      0.45 + ((rainPower - DOWNPOUR_RAIN_THRESHOLD) / (1 - DOWNPOUR_RAIN_THRESHOLD)) * 0.55,
+      0.45,
+      1.0
+    );
+  }
+
+  const isApproachDrizzle =
+    phase === 'FRONT_APPROACH' &&
+    (nextType === 'rain' || nextType === 'storm') &&
+    (approachProgress > DRIZZLE_APPROACH_THRESHOLD || rain > 0.02);
+
+  const isLightRainActive =
+    phase === 'FRONT_ACTIVE' &&
+    type === 'rain' &&
+    !isDownpour &&
+    intensity < 0.38;
+
+  const isDecayDrizzle =
+    phase === 'FRONT_DECAY' &&
+    rain > 0.02 &&
+    rain < 0.35;
+
+  const isDrizzle = !isDownpour && (isApproachDrizzle || isLightRainActive || isDecayDrizzle);
+
+  let coldMultiplier = 1.0;
+  if (isStormActive) {
+    coldMultiplier = 2.2 + downpourFactor * 0.6;
+  } else if (isHeavyRainActive) {
+    coldMultiplier = 1.8 + downpourFactor * 0.6;
+  } else if (phase === 'FRONT_ACTIVE' && type === 'snow') {
+    coldMultiplier = 2.1 + intensity * 0.4;
+  } else if (phase === 'FRONT_ACTIVE' && type === 'rain' && !isDrizzle) {
+    coldMultiplier = 1.45 + intensity * 0.25;
+  } else if (isDrizzle) {
+    coldMultiplier = 1.15;
+  } else if (phase === 'FRONT_ACTIVE' && type === 'windstorm') {
+    coldMultiplier = 1.35 + intensity * 0.25;
+  } else if (type === 'flood') {
+    coldMultiplier = 1.25;
+  } else if (type === 'heat') {
+    coldMultiplier = 0.65;
+  }
+
+  coldMultiplier = Math.round(coldMultiplier * 100) / 100;
+
+  let label = 'pogodnie';
+  if (isDownpour) {
+    label = type === 'storm' ? 'burza i ulewa' : 'ulewa';
+  } else if (isDrizzle) {
+    label = 'lekki deszczyk';
+  } else if (phase === 'FRONT_ACTIVE') {
+    if (type === 'rain') label = 'deszcz';
+    else if (type === 'snow') label = 'śnieżyca';
+    else if (type === 'windstorm') label = 'wichura';
+    else if (type === 'storm') label = 'burza';
+  } else if (phase === 'FRONT_DECAY') {
+    label = type === 'flood' ? 'podtopienia' : 'przejaśnia się';
+  } else if (phase === 'FRONT_APPROACH') {
+    label = 'zbiera się na front';
+  } else {
+    if (type === 'heat') label = 'upał';
+    else if (type === 'fog') label = 'mgła';
+    else if (type === 'silence') label = 'cisza';
+    else label = 'pogodnie';
+  }
+
+  return {
+    isDrizzle,
+    isDownpour,
+    downpourFactor,
+    coldMultiplier,
+    label,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Niepewna prognoza Matki (poziomy 0–3, rozkład trójkątny błędu)
 // ---------------------------------------------------------------------------
@@ -541,6 +660,13 @@ function buildApproachEvidence(state) {
   const ev = ['barometer_fall'];
   if (state.approachProgress >= 0.25) ev.push('birds_gather');
   if (state.approachProgress >= 0.45) ev.push('wind_shift');
+  if (
+    state.approachProgress > DRIZZLE_APPROACH_THRESHOLD &&
+    state.nextFront &&
+    (state.nextFront.type === 'rain' || state.nextFront.type === 'storm')
+  ) {
+    ev.push('light_drizzle');
+  }
   if (state.approachProgress >= 0.70) ev.push('birds_depart');
   return ev;
 }
@@ -817,6 +943,20 @@ const PARTICLE_SEEDS = (() => {
   return list;
 })();
 
+const SPLASH_SEEDS = (() => {
+  const rng = mulberry32(hash32(0x60708090));
+  const list = [];
+  for (let i = 0; i < MAX_RAIN_SPLASHES; i++) {
+    list.push({
+      x: rng(),
+      y: rng(),
+      period: 0.28 + rng() * 0.22,
+      offset: rng(),
+    });
+  }
+  return list;
+})();
+
 function posMod(v, m) {
   return ((v % m) + m) % m;
 }
@@ -965,16 +1105,26 @@ function renderDepartingBirds(ctx, state, viewW, viewH) {
 }
 
 /**
- * Rysuje warstwę atmosfery pogody (opady, wiatr, mgła, błyski, tint palety).
- * We wnętrzu (`isInterior = true`) pomija opady/cząsteczki i stosuje wyłącznie subtelny tint nastroju.
+ * Rysuje warstwę atmosfery pogody (opady, wiatr, mgła, zasłona ulewy z kręgiem
+ * widoczności wokół rodziny, błyski, tint palety).
+ * We wnętrzu (`isInterior = true`) jest sucho i czytelnie — pomija opady/cząsteczki
+ * oraz krąg ciemności na podłodze, stosując wyłącznie subtelny tint nastroju.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} state
+ * @param {number} viewW
+ * @param {number} viewH
+ * @param {boolean} [isInterior=false]
+ * @param {{ x: number, y: number } | null} [focusPos=null] pozycja rodziny w px bufora 960×540
  */
-export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = false) {
+export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = false, focusPos = null) {
   if (!ctx || !state) return;
 
   const w = viewW || 960;
   const h = viewH || 540;
   const t = state.visualTime || 0;
   const wind = getWeatherWindVector(state);
+  const severity = getWeatherSeverityInfo(state);
 
   if (!isInterior) {
     // 1. Odlot ptaków jako diegetyczny sygnał przed frontem
@@ -997,15 +1147,75 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
       ctx.restore();
     }
 
-    // 3. Deszcz (rain / storm) — ukośne pikselowe krople
-    if (state.rain > 0.02) {
-      const dropCount = Math.min(MAX_RAIN_DROPS, Math.max(12, Math.round(state.rain * MAX_RAIN_DROPS)));
+    // 3. Deszcz: lekki deszczyk (drizzle), zwykły deszcz oraz MEGA ULEWA (downpour)
+    if (severity.isDownpour) {
+      const df = severity.downpourFactor;
+      const dropCount = Math.min(MAX_RAIN_DROPS, Math.max(180, Math.round(180 + df * 60)));
+      const slopeX = clamp(wind.vx * 0.09, -7, 7);
+      const fallSpeed = 420 + df * 160;
+
+      ctx.save();
+      ctx.fillStyle = state.type === 'storm' ? '#a6bad0' : '#b7cadc';
+      ctx.globalAlpha = clamp(0.50 + df * 0.28, 0.48, 0.78);
+
+      for (let i = 0; i < dropCount; i++) {
+        const p = PARTICLE_SEEDS[i];
+        const px = Math.round(posMod(p.x * w + wind.vx * t * 2.4 * p.speed, w));
+        const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
+        const steps = p.len + 4;
+        for (let s = 0; s < steps; s++) {
+          ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
+        }
+      }
+
+      // Drobne pikselowe rozpryski na ziemi podczas ulewy
+      const splashCount = Math.min(MAX_RAIN_SPLASHES, Math.max(28, Math.round(32 + df * 36)));
+      ctx.fillStyle = '#cad8e6';
+      for (let i = 0; i < splashCount; i++) {
+        const sp = SPLASH_SEEDS[i];
+        const cycle = (t / sp.period + sp.offset) % 1;
+        if (cycle > 0.52) continue;
+        const sx = Math.round(posMod(sp.x * w + Math.floor(t / sp.period + sp.offset) * 37, w));
+        const sy = Math.round(posMod(sp.y * h + Math.floor(t / sp.period + sp.offset) * 53, h));
+        ctx.globalAlpha = (1 - cycle / 0.52) * (0.28 + df * 0.20);
+        if (cycle < 0.22) {
+          ctx.fillRect(sx, sy, 1, 1);
+        } else {
+          ctx.fillRect(sx - 1, sy, 1, 1);
+          ctx.fillRect(sx + 1, sy, 1, 1);
+        }
+      }
+      ctx.restore();
+    } else if (severity.isDrizzle) {
+      // Lekki deszczyk — drobne, rzadkie, wolniejsze krople zwiastujące możliwą ulewę
+      const drizzlePower = clamp(Math.max(state.rain || 0, 0.08) / 0.28, 0.15, 1.0);
+      const dropCount = Math.max(14, Math.min(44, Math.round(14 + drizzlePower * 28)));
+      const slopeX = clamp(wind.vx * 0.04, -2.5, 2.5);
+      const fallSpeed = 175 + drizzlePower * 45;
+
+      ctx.save();
+      ctx.fillStyle = '#c4d1dc';
+      ctx.globalAlpha = clamp(0.22 + drizzlePower * 0.16, 0.20, 0.38);
+
+      for (let i = 0; i < dropCount; i++) {
+        const p = PARTICLE_SEEDS[i];
+        const px = Math.round(posMod(p.x * w + wind.vx * t * 1.2 * p.speed, w));
+        const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
+        const steps = p.size === 2 ? 3 : 2;
+        for (let s = 0; s < steps; s++) {
+          ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
+        }
+      }
+      ctx.restore();
+    } else if (state.rain > 0.02) {
+      // Zwykły deszcz — ukośne pikselowe krople
+      const dropCount = Math.min(140, Math.max(24, Math.round(state.rain * 140)));
       const slopeX = clamp(wind.vx * 0.06, -4, 4);
       const fallSpeed = 240 + state.rain * 140;
 
       ctx.save();
       ctx.fillStyle = state.type === 'storm' ? '#aebfd2' : '#bccad6';
-      ctx.globalAlpha = clamp(0.28 + state.rain * 0.36, 0.22, 0.68);
+      ctx.globalAlpha = clamp(0.28 + state.rain * 0.36, 0.24, 0.66);
 
       for (let i = 0; i < dropCount; i++) {
         const p = PARTICLE_SEEDS[i];
@@ -1077,7 +1287,47 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     ctx.restore();
   }
 
-  // 7. Sporadyczny daleki błysk podczas burzy
+  // 7. Zasłona MEGA ULEWY z delikatnym kręgiem widoczności / poświatą wokół rodziny (tylko na zewnątrz)
+  if (!isInterior && severity.downpourFactor > 0) {
+    const df = severity.downpourFactor;
+    const fx = (focusPos && Number.isFinite(focusPos.x)) ? focusPos.x : w * 0.5;
+    const fy = (focusPos && Number.isFinite(focusPos.y)) ? focusPos.y : h * 0.5;
+    const clearRadius = lerp(82, 58, df);   // 58–82 px wyraźnego kręgu wokół rodziny
+    const outerRadius = lerp(200, 148, df); // poza tym gęsta ulewa i półmrok
+    const darkAlpha = lerp(0.72, 0.82, df);
+
+    ctx.save();
+    if (typeof ctx.createRadialGradient === 'function') {
+      // Ciemna deszczowa zasłona z prześwitem wokół bohaterów
+      const veil = ctx.createRadialGradient(fx, fy, clearRadius * 0.45, fx, fy, outerRadius);
+      veil.addColorStop(0.0, 'rgba(9, 14, 24, 0.000)');
+      veil.addColorStop(0.45, `rgba(9, 14, 24, ${(darkAlpha * 0.22).toFixed(3)})`);
+      veil.addColorStop(0.78, `rgba(9, 14, 24, ${(darkAlpha * 0.78).toFixed(3)})`);
+      veil.addColorStop(1.0, `rgba(9, 14, 24, ${darkAlpha.toFixed(3)})`);
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, w, h);
+
+      // Delikatna ciepła/blada poświata wokół rodziny na kilka kroków
+      const glowRadius = clearRadius * 1.15;
+      const glow = ctx.createRadialGradient(fx, fy, 4, fx, fy, glowRadius);
+      glow.addColorStop(0.0, `rgba(232, 224, 204, ${(0.14 * df).toFixed(3)})`);
+      glow.addColorStop(0.6, `rgba(208, 218, 228, ${(0.06 * df).toFixed(3)})`);
+      glow.addColorStop(1.0, 'rgba(208, 218, 228, 0.000)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(
+        Math.floor(fx - glowRadius),
+        Math.floor(fy - glowRadius),
+        Math.ceil(glowRadius * 2),
+        Math.ceil(glowRadius * 2)
+      );
+    } else {
+      ctx.fillStyle = `rgba(9, 14, 24, ${(darkAlpha * 0.65).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
+  }
+
+  // 8. Sporadyczny daleki błysk podczas burzy
   if (state.lightningFlash > 0.01) {
     const flashAlpha = (isInterior ? 0.06 : 0.16) * clamp(state.lightningFlash, 0, 1);
     ctx.save();

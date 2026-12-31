@@ -290,6 +290,37 @@ Zakres:
 - Responsywny układ ekranu (`100dvh`, `safe-area`): Desktop `contain`, Mobile Portrait `65%` kadr `cover` + `35%` dedykowana strefa sterowania (joystick po lewej, duży przycisk akcji po prawej), Mobile Landscape `cover` z półprzezroczystą nakładką.
 - `js/dialogue.js`: dymki wiszą do ręcznego zamknięcia (`[×]` na pasku, klik/tap w dymek lub `Spacja`/`Esc`), wskaźnik kolejki `+N` oraz automatyczny zapis każdej kwestii do `chronicle` (gotowe pod zakładkę Kronika w panelu `[Tab]`).
 
+### F1 — Pathfinding A* (click-to-move) i MEGA Ulewa z kręgiem widoczności
+
+**Status:** ukończone (v0.4.0)  
+**Zależności:** U1, P1  
+**Pliki:** `js/engine.js`, `js/weather.js`, `index.html`
+
+Zakres:
+- `js/engine.js`: `snapTargetToWalkable` (kliknięcie w przeszkodę ustawia cel tuż przed nią) + lokalny 8-kierunkowy A* (`findPath`) z wygładzaniem linii wzroku i zabezpieczeniem anty-stuck (`0.45 s`) — koniec z bieganiem w miejscu w traktor i budynki.
+- `js/weather.js`: lekki deszczyk (`drizzle`) zapowiadający możliwą ulewę oraz MEGA ulewa/burza (`isDownpour`) z gęstymi strugami, rozpryskami i ciemną zasłoną z delikatnym kręgiem widoczności wokół rodziny (`focusPos`).
+
+### W1.6 — Ukośne pola, podłoże POI, poprawa luk na ranczu i sterty opału
+
+**Status:** ukończone (v0.4.0)  
+**Zależności:** W1.5  
+**Pliki:** `js/world.js`, `js/ranchProps.js`
+
+Zakres:
+- Ukośne pola, miedze i bruzdy w `js/world.js` wyrównane do skosu drogi gruntowej i rancza (`v = wy + u * 0.27`), zgaszona ziemisto-oliwkowa paleta miedz oraz reużywalne helpery podłoża POI (`blendPoiGround`, `drawPoiGroundPad`).
+- Usunięte mylące wąskie luki `< 8 px` przy wiacie i na podwórzu w `js/ranchProps.js` + 3 sterty drewna (`woodpile`, `searchableWood: true`).
+
+### G2 — Opał, Siekiera Ojca, Potrzeby, Gotowanie Matki, Panel `[Tab]` z Kroniką i Prolog
+
+**Status:** ukończone (v0.4.0)  
+**Zależności:** U1, G1, S1  
+**Pliki:** `js/inventory.js`, `js/familyNeeds.js`, `js/ui.js`, `js/save.js`, `index.html`
+
+Zakres:
+- 6. ogólna pula `Opał` (`wood`), zbieranie opału ze stert drewna oraz rąbanie drzew wbudowaną siekierą Ojca (`sharp → dull → broken`, naprawa za `1 Części`).
+- Nowy `js/familyNeeds.js`: ukryte potrzeby `0–100`, 4-etapowa choroba, jakościowy stan bez 18 pasków HP, 4 przepisy gotowania Matki w domu (w tym *Ciepły rosół*) i odpoczynek 2 h.
+- Nowy `js/ui.js`: responsywny panel `Plecak [Tab]` (desktop bok 360 px / mobile dolna szuflada) z 4 zakładkami (**Rodzina**, **Postój**, **Zasoby**, **Kronika**), prolog wprowadzający mechaniki w dymkach `[×]` oraz pełny autozapis w `js/save.js` wstecznie kompatybilny z `v0.3.0`.
+
 ## Kolejność pracy
 
 1. T1 — wejście i wyjście z domu.

@@ -1,12 +1,24 @@
 // save.js — serializacja, walidacja i autozapis stanu gry w localStorage.
 // Separacja warstw: wyłącznie Model / Persistence (zero zależności od Canvas/DOM).
 
+import { createSurvivalState, FAMILY_ROLES, AXE_STATE } from './familyNeeds.js';
+
 export const SAVE_STORAGE_KEY = 'post_apo_road_trip_save_v1';
 export const SAVE_SCHEMA_VERSION = 1;
 
-const RESOURCE_KEYS = Object.freeze(['food', 'water', 'meds', 'fuel', 'parts']);
+const BASE_RESOURCE_KEYS = Object.freeze(['food', 'water', 'meds', 'fuel', 'parts']);
+const RESOURCE_KEYS = Object.freeze(['food', 'water', 'wood', 'meds', 'fuel', 'parts']);
+const DEFAULT_WOOD_FALLBACK = 2;
+const CHRONICLE_MAX_ENTRIES = 60;
 const VALID_MODES = new Set(['exterior', 'interior']);
 const VALID_FACINGS = new Set(['up', 'down', 'left', 'right']);
+const VALID_ROLES = new Set(['father', 'mother', 'child']);
+const VALID_ILLNESS_STAGES = new Set(['healthy', 'incubation', 'prodrome', 'acute', 'recovery']);
+const VALID_AXE_STATES = new Set([AXE_STATE.SHARP, AXE_STATE.DULL, AXE_STATE.BROKEN]);
+
+function clamp(v, min, max) {
+  return v < min ? min : (v > max ? max : v);
+}
 
 function getStorage() {
   try {
@@ -19,6 +31,107 @@ function getStorage() {
   return null;
 }
 
+function sanitizeBuff(rawBuff) {
+  if (!rawBuff || typeof rawBuff !== 'object' || Array.isArray(rawBuff)) return null;
+  const hours = Number(rawBuff.hours);
+  if (!Number.isFinite(hours) || hours <= 0) return null;
+  const out = { hours };
+  if (typeof rawBuff.label === 'string' && rawBuff.label.trim()) out.label = rawBuff.label.trim();
+  if (Number.isFinite(rawBuff.fatigueRecovery)) out.fatigueRecovery = rawBuff.fatigueRecovery;
+  if (Number.isFinite(rawBuff.restEfficiency)) out.restEfficiency = rawBuff.restEfficiency;
+  if (Number.isFinite(rawBuff.illnessRecovery)) out.illnessRecovery = rawBuff.illnessRecovery;
+  return out;
+}
+
+function sanitizeSurvivalState(raw) {
+  const defaults = createSurvivalState();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return defaults;
+  }
+
+  const out = {
+    members: {},
+    axe: {
+      state: VALID_AXE_STATES.has(raw.axe?.state) ? raw.axe.state : defaults.axe.state,
+      usesLeft: Number.isFinite(raw.axe?.usesLeft)
+        ? Math.max(0, Math.floor(raw.axe.usesLeft))
+        : defaults.axe.usesLeft
+    },
+    cookedToday: Boolean(raw.cookedToday),
+    dayNumber: Number.isFinite(raw.dayNumber) ? Math.max(1, Math.floor(raw.dayNumber)) : defaults.dayNumber,
+    signalCooldownHours: Number.isFinite(raw.signalCooldownHours)
+      ? Math.max(0, raw.signalCooldownHours)
+      : 0,
+    lastSignalKey: typeof raw.lastSignalKey === 'string' ? raw.lastSignalKey : null
+  };
+
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const role = FAMILY_ROLES[i];
+    const defM = defaults.members[role];
+    const srcM = raw.members && typeof raw.members === 'object' ? raw.members[role] : null;
+    const srcIl = srcM && srcM.illness && typeof srcM.illness === 'object' ? srcM.illness : null;
+
+    out.members[role] = {
+      id: role,
+      water: Number.isFinite(srcM?.water) ? clamp(srcM.water, 0, 100) : defM.water,
+      food: Number.isFinite(srcM?.food) ? clamp(srcM.food, 0, 100) : defM.food,
+      warmth: Number.isFinite(srcM?.warmth) ? clamp(srcM.warmth, 0, 100) : defM.warmth,
+      fatigue: Number.isFinite(srcM?.fatigue) ? clamp(srcM.fatigue, 0, 100) : defM.fatigue,
+      morale: Number.isFinite(srcM?.morale) ? clamp(srcM.morale, 0, 100) : defM.morale,
+      health: Number.isFinite(srcM?.health) ? clamp(srcM.health, 0, 100) : defM.health,
+      illness: {
+        stage: VALID_ILLNESS_STAGES.has(srcIl?.stage) ? srcIl.stage : 'healthy',
+        t: Number.isFinite(srcIl?.t) ? Math.max(0, srcIl.t) : 0,
+        severity: Number.isFinite(srcIl?.severity) ? clamp(Math.floor(srcIl.severity), 0, 3) : 0
+      },
+      buff: sanitizeBuff(srcM?.buff)
+    };
+  }
+
+  return out;
+}
+
+function sanitizeChronicle(rawChronicle) {
+  if (!Array.isArray(rawChronicle)) return [];
+  const cleaned = [];
+  for (let i = 0; i < rawChronicle.length; i++) {
+    const item = rawChronicle[i];
+    if (!item || typeof item !== 'object') continue;
+    const text = typeof item.text === 'string' ? item.text.trim() : '';
+    if (!text) continue;
+    cleaned.push({
+      kind: typeof item.kind === 'string' && item.kind.trim() ? item.kind.trim() : 'dialogue',
+      speakerRole: VALID_ROLES.has(item.speakerRole) ? item.speakerRole : null,
+      text,
+      ts: Number.isFinite(item.ts) ? item.ts : 0
+    });
+  }
+  return cleaned.length > CHRONICLE_MAX_ENTRIES
+    ? cleaned.slice(cleaned.length - CHRONICLE_MAX_ENTRIES)
+    : cleaned;
+}
+
+function sanitizeChoppedTreeKeys(rawKeys) {
+  if (rawKeys instanceof Set) {
+    return Array.from(rawKeys).filter((k) => typeof k === 'string' && k.length > 0);
+  }
+  if (Array.isArray(rawKeys)) {
+    return Array.from(new Set(rawKeys.filter((k) => typeof k === 'string' && k.length > 0)));
+  }
+  return [];
+}
+
+function sanitizePrologFlags(rawPrologFlags, legacyFlags) {
+  const src = rawPrologFlags && typeof rawPrologFlags === 'object' ? rawPrologFlags : null;
+  const legacy = legacyFlags && typeof legacyFlags === 'object' ? legacyFlags : null;
+  return {
+    intro: src && typeof src.intro === 'boolean' ? src.intro : Boolean(legacy?.introPlayed),
+    firstHouse: src && typeof src.firstHouse === 'boolean' ? src.firstHouse : Boolean(legacy?.enteredHouseOnce),
+    firstResource: Boolean(src?.firstResource),
+    firstRainHint: Boolean(src?.firstRainHint)
+  };
+}
+
 /**
  * Serializuje bieżący stan gry do czystego, bezpiecznego obiektu JSON.
  */
@@ -29,6 +142,10 @@ export function serializeGameState({
   inventory,
   exteriorSearchState,
   weatherState,
+  survivalState,
+  chronicle,
+  choppedTreeKeys,
+  prologFlags,
   flags
 } = {}) {
   const mode = locationState && locationState.mode === 'interior' ? 'interior' : 'exterior';
@@ -76,7 +193,8 @@ export function serializeGameState({
 
   const serializedInventory = {};
   for (const key of RESOURCE_KEYS) {
-    const raw = inventory && Number.isFinite(inventory[key]) ? Math.floor(inventory[key]) : 0;
+    const fallback = key === 'wood' ? DEFAULT_WOOD_FALLBACK : 0;
+    const raw = inventory && Number.isFinite(inventory[key]) ? Math.floor(inventory[key]) : fallback;
     serializedInventory[key] = Math.max(0, raw);
   }
 
@@ -108,9 +226,10 @@ export function serializeGameState({
     intensity: Number.isFinite(weatherState?.intensity) ? weatherState.intensity : 0.2
   };
 
+  const serializedPrologFlags = sanitizePrologFlags(prologFlags, flags);
   const serializedFlags = {
-    introPlayed: Boolean(flags?.introPlayed),
-    enteredHouseOnce: Boolean(flags?.enteredHouseOnce)
+    introPlayed: serializedPrologFlags.intro,
+    enteredHouseOnce: serializedPrologFlags.firstHouse
   };
 
   const resolvedWorldSeed =
@@ -132,12 +251,16 @@ export function serializeGameState({
     inventory: serializedInventory,
     exteriorSearch,
     weather,
+    survivalState: sanitizeSurvivalState(survivalState),
+    chronicle: sanitizeChronicle(chronicle),
+    choppedTreeKeys: sanitizeChoppedTreeKeys(choppedTreeKeys),
+    prologFlags: serializedPrologFlags,
     flags: serializedFlags
   };
 }
 
 /**
- * Waliduje strukturę odczytanego zapisu gry.
+ * Waliduje strukturę odczytanego zapisu gry (kompatybilna wstecznie z v0.3.0).
  */
 export function validateSaveData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
@@ -156,11 +279,17 @@ export function validateSaveData(data) {
   if (!data.inventory || typeof data.inventory !== 'object' || Array.isArray(data.inventory)) {
     return false;
   }
-  for (const key of RESOURCE_KEYS) {
+  for (const key of BASE_RESOURCE_KEYS) {
     const val = data.inventory[key];
     if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
       return false;
     }
+  }
+  if (
+    data.inventory.wood !== undefined &&
+    (typeof data.inventory.wood !== 'number' || !Number.isFinite(data.inventory.wood) || data.inventory.wood < 0)
+  ) {
+    return false;
   }
 
   if (!data.location || typeof data.location !== 'object' || Array.isArray(data.location)) {
@@ -168,6 +297,33 @@ export function validateSaveData(data) {
   }
 
   return true;
+}
+
+/**
+ * Uzupełnia brakujące pola w starszych zapisach (np. v0.3.0) bezpiecznymi wartościami domyślnymi.
+ */
+function normalizeLoadedSave(parsed) {
+  const normalizedInventory = {
+    ...parsed.inventory,
+    wood: Number.isFinite(parsed.inventory.wood)
+      ? Math.max(0, Math.floor(parsed.inventory.wood))
+      : DEFAULT_WOOD_FALLBACK
+  };
+
+  const normalizedPrologFlags = sanitizePrologFlags(parsed.prologFlags, parsed.flags);
+
+  return {
+    ...parsed,
+    inventory: normalizedInventory,
+    survivalState: sanitizeSurvivalState(parsed.survivalState),
+    chronicle: sanitizeChronicle(parsed.chronicle),
+    choppedTreeKeys: sanitizeChoppedTreeKeys(parsed.choppedTreeKeys),
+    prologFlags: normalizedPrologFlags,
+    flags: {
+      introPlayed: normalizedPrologFlags.intro,
+      enteredHouseOnce: normalizedPrologFlags.firstHouse
+    }
+  };
 }
 
 /**
@@ -186,7 +342,7 @@ export function saveGame(payload) {
 }
 
 /**
- * Wczytuje i waliduje stan gry z localStorage. Zwraca obiekt zapisu lub null.
+ * Wczytuje, waliduje i normalizuje stan gry z localStorage. Zwraca obiekt zapisu lub null.
  */
 export function loadGame() {
   const storage = getStorage();
@@ -195,7 +351,7 @@ export function loadGame() {
     const raw = storage.getItem(SAVE_STORAGE_KEY);
     if (!raw || typeof raw !== 'string') return null;
     const parsed = JSON.parse(raw);
-    return validateSaveData(parsed) ? parsed : null;
+    return validateSaveData(parsed) ? normalizeLoadedSave(parsed) : null;
   } catch {
     return null;
   }
@@ -214,3 +370,4 @@ export function clearSave() {
     return false;
   }
 }
+

@@ -51,11 +51,14 @@ export const ROAD_CONFIG = Object.freeze({
 });
 
 // Parametry parcelacji pól w układzie lokalnym względem drogi (u, v)
+// Oś v pochylona o vSlope = -ranchDirtSlope (+0.27), dzięki czemu miedze i bruzdy
+// biegną pod naturalnym skosem zgodnym z drogą gruntową i zabudową rancza (CROSS_ANGLE).
 export const FIELD_CONFIG = Object.freeze({
   widthU: 320,
   depthV: 220,
-  vOffset: 73,      // przesunięcie fazy rzędów, by pozioma miedza nie pokrywała się z krawędzią y=0
-  miedzaHalfW: 4.5, // łączna szerokość miedzy ~9 px (organicznie modulowana)
+  vSlope: -ROAD_CONFIG.ranchDirtSlope, // +0.27 -> linie v = const mają nachylenie dy/dx ≈ -0.27
+  vOffset: 73,      // przesunięcie fazy rzędów, by miedza nie pokrywała się z krawędzią y=0
+  miedzaHalfW: 3.8, // łączna szerokość miedzy ~7.6 px (organicznie postrzępiona ditheringiem)
   miedzaBushStep: 28,
   roadClearanceWest: 42,
   roadClearanceEast: 46,
@@ -113,12 +116,32 @@ const FIELD_PALETTES = Object.freeze({
   ],
 });
 
+// Zgaszona, ziemisto-oliwkowa paleta miedz (ciepłe, przykurzone tony spójne z STYLE_GUIDE.md)
 const MIEDZA_PALETTE = [
-  [54, 58, 35],
-  [66, 70, 43],
-  [82, 84, 51],
-  [98, 94, 58],
+  [64, 60, 39],
+  [78, 73, 47],
+  [93, 86, 55],
+  [109, 99, 64],
 ];
+
+// Palety wydeptanego podłoża POI (klepisko, żwir, spalenizna/gruz)
+const POI_GROUND_PALETTES = Object.freeze({
+  dirt: [
+    [94, 80, 56],
+    [112, 97, 70],
+    [128, 112, 82],
+  ],
+  gravel: [
+    [86, 82, 72],
+    [104, 98, 86],
+    [122, 115, 100],
+  ],
+  ash: [
+    [62, 58, 52],
+    [78, 73, 64],
+    [95, 88, 76],
+  ],
+});
 
 const STONE_COLORS = ['#6d695e', '#555248', '#837d6f'];
 
@@ -666,8 +689,9 @@ export function buildChunkData(cx, cy, config = WORLD_CONFIG) {
           continue;
         }
 
-        // Wykluczenie wnętrza zaoranych pól uprawnych (plowed)
-        const field = getFieldInfo(seed, u, wy, wx, wy);
+        // Wykluczenie wnętrza zaoranych pól uprawnych (plowed) w ukośnym układzie (u, v)
+        const v = wy + u * FIELD_CONFIG.vSlope;
+        const field = getFieldInfo(seed, u, v, wx, wy);
         if (field.type === 'plowed' && !field.isMiedza) continue;
 
         if (density < 0.18 && rand2D(seed, gx, gy, 304) < 0.38) {
@@ -724,14 +748,11 @@ function drawRoadPatches(ctx, seed, x0, y0, chunkW, chunkH) {
   }
 }
 
-/** Rysuje krzaki (drawBush) i kamienie wzdłuż organicznych miedz między polami. */
+/** Rysuje krzaki (drawBush) i kamienie wzdłuż organicznych, ukośnych miedz między polami. */
 function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
   const seedU32 = seedToUint32(seed);
-  const { widthU, depthV, vOffset, miedzaBushStep, roadClearanceWest, roadClearanceEast } = FIELD_CONFIG;
+  const { widthU, depthV, vSlope, vOffset, miedzaBushStep, roadClearanceWest, roadClearanceEast } = FIELD_CONFIG;
   const pad = 20;
-
-  const minRow = Math.floor((y0 + vOffset - pad) / depthV) - 1;
-  const maxRow = Math.ceil((y1 + vOffset + pad) / depthV) + 1;
 
   const roadTop = getGlobalMainRoadX(y0);
   const roadBot = getGlobalMainRoadX(y1);
@@ -740,22 +761,26 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
   const minU = x0 - maxRoadX - 180;
   const maxU = x1 - minRoadX + 180;
 
+  const vSlopeMin = vSlope >= 0 ? minU * vSlope : maxU * vSlope;
+  const vSlopeMax = vSlope >= 0 ? maxU * vSlope : minU * vSlope;
+  const minRow = Math.floor((y0 + vSlopeMin + vOffset - pad - 24) / depthV) - 1;
+  const maxRow = Math.ceil((y1 + vSlopeMax + vOffset + pad + 24) / depthV) + 1;
+
   ctx.save();
   ctx.translate(-x0, -y0);
 
-  // 1. Poziome miedze (wzdłuż stałego wv = row * depthV, z odwrotnym przesunięciem warpV)
+  // 1. Poprzeczne ukośne miedze (wzdłuż stałego wv = row * depthV, tj. y + u * vSlope ≈ const)
+  const startStep = Math.floor(minU / miedzaBushStep);
+  const endStep = Math.ceil(maxU / miedzaBushStep);
   for (let row = minRow; row <= maxRow; row++) {
-    const baseWy = row * depthV - vOffset;
-    if (baseWy < y0 - pad - 12 || baseWy > y1 + pad + 12) continue;
-    const roadX = getGlobalMainRoadX(baseWy);
-    const startStep = Math.floor(minU / miedzaBushStep);
-    const endStep = Math.ceil(maxU / miedzaBushStep);
-
     for (let s = startStep; s <= endStep; s++) {
       const u = s * miedzaBushStep + (rand2D(seed, s, row, 601) - 0.5) * 10;
       if (u > -roadClearanceWest && u < roadClearanceEast) continue;
 
-      const rawWx = roadX + u;
+      const baseWy = row * depthV - vOffset - u * vSlope;
+      if (baseWy < y0 - pad - 24 || baseWy > y1 + pad + 24) continue;
+
+      const rawWx = getGlobalMainRoadX(baseWy) + u;
       const wv = fieldWarp(seedU32, rawWx + 173, baseWy - 97, 0x62e3);
       const wx = Math.round(rawWx);
       const jy = Math.round(baseWy - wv + (rand2D(seed, s, row, 602) - 0.5) * 4);
@@ -778,12 +803,10 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
     }
   }
 
-  // 2. Pionowe miedze (wzdłuż wu + uShift = col * widthU, z odwrotnym przesunięciem warpU)
+  // 2. Podłużne miedze (równoległe do szosy: wu + uShift = col * widthU)
+  const steps = Math.floor(depthV / miedzaBushStep);
   for (let row = minRow; row <= maxRow; row++) {
     const vStart = row * depthV - vOffset;
-    const vEnd = vStart + depthV;
-    if (vEnd < y0 - pad - 12 || vStart > y1 + pad + 12) continue;
-
     const uShift = (rand2D(seed, row, 1, 211) - 0.5) * 140;
     const minCol = Math.floor((minU + uShift) / widthU) - 1;
     const maxCol = Math.ceil((maxU + uShift) / widthU) + 1;
@@ -792,9 +815,13 @@ function drawMiedzaDetails(ctx, seed, x0, y0, x1, y1, sideRoads) {
       const u = col * widthU - uShift;
       if (u > -roadClearanceWest && u < roadClearanceEast) continue;
 
-      const steps = Math.floor(depthV / miedzaBushStep);
+      const segYStart = vStart - u * vSlope;
+      const segYEnd = segYStart + depthV;
+      if (segYEnd < y0 - pad - 24 || segYStart > y1 + pad + 24) continue;
+
       for (let k = 1; k < steps; k++) {
-        const wy = Math.round(vStart + k * miedzaBushStep + (rand2D(seed, col, row * 31 + k, 611) - 0.5) * 10);
+        const vSample = vStart + k * miedzaBushStep + (rand2D(seed, col, row * 31 + k, 611) - 0.5) * 10;
+        const wy = Math.round(vSample - u * vSlope);
         if (wy < y0 - pad || wy > y1 + pad) continue;
 
         const rawWx = getGlobalMainRoadX(wy) + u;
@@ -892,7 +919,7 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
     ranchDirtHalfWidth,
     sideRoadHalfWidth,
   } = ROAD_CONFIG;
-  const { widthU, depthV, vOffset, miedzaHalfW } = FIELD_CONFIG;
+  const { widthU, depthV, vSlope, vOffset, miedzaHalfW } = FIELD_CONFIG;
 
   const palPlowed = FIELD_PALETTES.plowed;
   const palStubble = FIELD_PALETTES.stubble;
@@ -989,11 +1016,12 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
             r = 68; g = 70; b = 44;
           }
         } else {
-          // Organicznie zniekształcone współrzędne parcelacji pól (miedze NIE od linijki)
+          // Organicznie zniekształcone, ukośne współrzędne parcelacji pól (zgodne z CROSS_ANGLE)
+          const v = wy + u * vSlope;
           const warpU = fieldWarp(seedU32, wx, wy, 0x41d1, n2);
           const warpV = fieldWarp(seedU32, wx + 173, wy - 97, 0x62e3, n2);
           const wu = u + warpU;
-          const wv = wy + vOffset + warpV;
+          const wv = v + vOffset + warpV;
 
           const row = Math.floor(wv / depthV);
           if (row !== cachedRow) {
@@ -1009,13 +1037,13 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
           const dU = localU < widthU - localU ? localU : widthU - localU;
           const dV = localV < depthV - localV ? localV : depthV - localV;
           const edgeDist = dU < dV ? dU : dV;
-          const miedzaThresh = miedzaHalfW + (n - 0.5) * 4.2 + (bayer - 0.5) * 2.6;
+          const miedzaThresh = miedzaHalfW + (n - 0.5) * 4.6 + (n3 - 0.5) * 3.0 + (bayer - 0.5) * 3.6;
 
           const grain = gridHash01(seedU32, wx, wy, 0x77e9) - 0.5;
 
           if (edgeDist < miedzaThresh) {
-            // Zarośnięta miedza z chropowatym Bayer 4x4 ditheringiem
-            const mt = Math.max(0, Math.min(1, n * 0.76 + grain * 0.22 + 0.08));
+            // Przykurzona, ziemisto-oliwkowa miedza z naturalnym Bayer 4x4 ditheringiem
+            const mt = Math.max(0, Math.min(1, n * 0.72 + grain * 0.24 + 0.10));
             const mIdx = Math.min(3, Math.floor(mt * 3 + bayer));
             const mc = MIEDZA_PALETTE[mIdx];
             r = mc[0]; g = mc[1]; b = mc[2];
@@ -1043,8 +1071,8 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
 
             let t;
             if (colType === 0) {
-              // Zaorane pole: miękkie, chropowate bruzdy orne z przeplataniem ziemi i wyblakłej oliwki
-              const coord = colFurrowAxis === 0 ? u + warpU * 0.22 : wy + warpV * 0.22;
+              // Zaorane pole: miękkie, chropowate bruzdy orne zgodne z ukośnym układem pól (u, v)
+              const coord = colFurrowAxis === 0 ? u + warpU * 0.22 : v + warpV * 0.22;
               const furrow = Math.sin((coord / colFurrowPeriod) * 6.283185307179586) * 0.5 + 0.5;
               t = n * 0.52 + furrow * 0.36 + grain * 0.18;
             } else if (colType === 1) {
@@ -1075,6 +1103,135 @@ export function fillTerrainPixels(data, chunkData, config = WORLD_CONFIG) {
       data[idx + 2] = b;
       data[idx + 3] = 255;
     }
+  }
+}
+
+const DEFAULT_POI_ANGLE = Math.atan2(ROAD_CONFIG.ranchDirtSlope, 1);
+
+/**
+ * Miękko wtapia wydeptane klepisko, żwir lub spaleniznę POI w bufor RGBA terenu (ImageData.data).
+ * Działa w 100% w globalnych współrzędnych świata (fBm + Bayer 4x4) — zero szwów na granicach chunków
+ * i brak zależności od DOM (gotowe do testów w Node.js i użycia w overlay.onImageData).
+ *
+ * @param {Uint8ClampedArray} data - bufor RGBA o rozmiarze width * height * 4
+ * @param {{ x0: number, y0: number, width?: number, height?: number }} bounds - zasięg bufora w świecie
+ * @param {object | object[]} pads - konfiguracja pada POI lub tablica padów:
+ *   { cx, cy, rx, ry, angle?, style?: 'dirt'|'gravel'|'ash', feather?: number, respectRoads?: boolean }
+ * @param {object} [config=WORLD_CONFIG]
+ */
+export function blendPoiGround(data, bounds, pads, config = WORLD_CONFIG) {
+  const list = Array.isArray(pads) ? pads : pads ? [pads] : [];
+  if (list.length === 0) return;
+
+  const width = bounds.width ?? config.chunkW;
+  const height = bounds.height ?? config.chunkH;
+  const x0 = bounds.x0 ?? 0;
+  const y0 = bounds.y0 ?? 0;
+  const seedU32 = seedToUint32(config.seed);
+
+  for (let p = 0; p < list.length; p++) {
+    const pad = list[p];
+    if (!pad || !(pad.rx > 0) || !(pad.ry > 0)) continue;
+
+    const { cx, cy, rx, ry } = pad;
+    const angle = Number.isFinite(pad.angle) ? pad.angle : DEFAULT_POI_ANGLE;
+    const pal = POI_GROUND_PALETTES[pad.style] || POI_GROUND_PALETTES.dirt;
+    const feather = Math.max(0.15, Math.min(0.95, Number.isFinite(pad.feather) ? pad.feather : 0.45));
+    const respectRoads = pad.respectRoads !== false;
+
+    const cosA = Math.cos(-angle);
+    const sinA = Math.sin(-angle);
+    const ex = Math.abs(rx * cosA) + Math.abs(ry * sinA) + 4;
+    const ey = Math.abs(rx * sinA) + Math.abs(ry * cosA) + 4;
+
+    const lx0 = Math.max(0, Math.floor(cx - ex - x0));
+    const lx1 = Math.min(width - 1, Math.ceil(cx + ex - x0));
+    const ly0 = Math.max(0, Math.floor(cy - ey - y0));
+    const ly1 = Math.min(height - 1, Math.ceil(cy + ey - y0));
+    if (lx0 > lx1 || ly0 > ly1) continue;
+
+    const invRx = 1 / rx;
+    const invRy = 1 / ry;
+    const falloffScale = 1.15 / feather;
+
+    for (let ly = ly0; ly <= ly1; ly++) {
+      const wy = y0 + ly;
+      const roadX = respectRoads ? getGlobalMainRoadX(wy) : NaN;
+      const bayerRow = BAYER4[wy & 3];
+      const rowOff = ly * width;
+
+      for (let lx = lx0; lx <= lx1; lx++) {
+        const wx = x0 + lx;
+        if (respectRoads) {
+          if (Math.abs(wx - roadX) < ROAD_CONFIG.halfWidth) continue;
+          if (Math.abs(wy - getRanchDirtRoadY(wx)) < ROAD_CONFIG.ranchDirtHalfWidth) continue;
+        }
+
+        const relX = wx - cx;
+        const relY = wy - cy;
+        const ryX = (relX * cosA - relY * sinA) * invRx;
+        const ryY = (relX * sinA + relY * cosA) * invRy;
+        const ellSq = ryX * ryX + ryY * ryY;
+        if (ellSq >= 1.0) continue;
+
+        const bayer = bayerRow[wx & 3] * 0.0625;
+        const n = fbmTerrain(seedU32, wx, wy);
+        const edgeScore = (1.0 - ellSq) * falloffScale + (n - 0.5) * 0.42 + (bayer - 0.5) * 0.48;
+        if (edgeScore <= 0.5) continue;
+
+        const grain = (gridHash01(seedU32, wx, wy, 0x55b7) - 0.5) * 0.22;
+        const tone = Math.max(0, Math.min(1, n * 0.7 + (1.0 - ellSq) * 0.22 + grain));
+        const pIdx = Math.min(pal.length - 1, Math.floor(tone * (pal.length - 1) + bayer));
+        const rgb = pal[pIdx];
+
+        const idx = (rowOff + lx) * 4;
+        data[idx] = rgb[0];
+        data[idx + 1] = rgb[1];
+        data[idx + 2] = rgb[2];
+        data[idx + 3] = 255;
+      }
+    }
+  }
+}
+
+/**
+ * Wygodny wrapper Canvas 2D na `blendPoiGround` — wtapia podłoże POI (klepisko/żwir)
+ * w pixel arcie 1:1 bezpośrednio na docelowym kontekście `ctx` (bez rozmytych gradientów).
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object | object[]} pads - pad POI lub tablica padów
+ * @param {{ x0?: number, y0?: number }} [bounds] - początek canvasa w współrzędnych świata (domyślnie 0,0)
+ * @param {object} [config=WORLD_CONFIG]
+ */
+export function drawPoiGroundPad(ctx, pads, bounds = null, config = WORLD_CONFIG) {
+  const list = Array.isArray(pads) ? pads : pads ? [pads] : [];
+  if (list.length === 0 || !ctx || !ctx.canvas) return;
+
+  const baseX0 = bounds && Number.isFinite(bounds.x0) ? bounds.x0 : 0;
+  const baseY0 = bounds && Number.isFinite(bounds.y0) ? bounds.y0 : 0;
+  const cw = ctx.canvas.width;
+  const ch = ctx.canvas.height;
+
+  for (let i = 0; i < list.length; i++) {
+    const pad = list[i];
+    if (!pad || !(pad.rx > 0) || !(pad.ry > 0)) continue;
+    const angle = Number.isFinite(pad.angle) ? pad.angle : DEFAULT_POI_ANGLE;
+    const cosA = Math.cos(-angle);
+    const sinA = Math.sin(-angle);
+    const ex = Math.abs(pad.rx * cosA) + Math.abs(pad.ry * sinA) + 4;
+    const ey = Math.abs(pad.rx * sinA) + Math.abs(pad.ry * cosA) + 4;
+
+    const lx0 = Math.max(0, Math.floor(pad.cx - ex - baseX0));
+    const ly0 = Math.max(0, Math.floor(pad.cy - ey - baseY0));
+    const lx1 = Math.min(cw, Math.ceil(pad.cx + ex - baseX0));
+    const ly1 = Math.min(ch, Math.ceil(pad.cy + ey - baseY0));
+    const bw = lx1 - lx0;
+    const bh = ly1 - ly0;
+    if (bw <= 0 || bh <= 0) continue;
+
+    const img = ctx.getImageData(lx0, ly0, bw, bh);
+    blendPoiGround(img.data, { x0: baseX0 + lx0, y0: baseY0 + ly0, width: bw, height: bh }, pad, config);
+    ctx.putImageData(img, lx0, ly0);
   }
 }
 

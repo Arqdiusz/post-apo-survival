@@ -1,0 +1,824 @@
+// familyNeeds.js — model potrzeb rodziny 0–100, 4-etapowa ukryta choroba, jakościowe tagi bez pasków,
+// wbudowana siekiera Ojca, gotowanie Matki oraz akcje przetrwania zgodne z docs/FAMILY_MODEL_SPEC.md
+// i docs/RESOURCE_ECONOMY_SPEC.md.
+// Separacja warstw: wyłącznie State + Logic (zero DOM, zero Canvas, zero Math.random()).
+
+import {
+  COOK_RECIPES,
+  addResource,
+  spendResource,
+  pickFlavor
+} from './inventory.js';
+
+export const AXE_STATE = Object.freeze({
+  SHARP: 'sharp',
+  DULL: 'dull',
+  BROKEN: 'broken'
+});
+
+export const AXE_STATE_LABELS = Object.freeze({
+  sharp: 'ostra',
+  dull: 'stępiona',
+  broken: 'zniszczona'
+});
+
+export const FAMILY_ROLES = Object.freeze(['father', 'mother', 'child']);
+
+export const ROLE_LABELS = Object.freeze({
+  father: 'Ojciec',
+  mother: 'Matka',
+  child: 'Dziecko'
+});
+
+export const FAMILY_RATES = Object.freeze({
+  father: Object.freeze({
+    water: 3.4,
+    food: 2.3,
+    warmth: 1.0,
+    fatigue: 2.2,
+    morale: 0.3,
+    coldResist: 1.25,
+    illnessRisk: 0.85,
+    hiddenIllness: 1.25,
+    sleepFatigue: 11
+  }),
+  mother: Object.freeze({
+    water: 2.8,
+    food: 1.8,
+    warmth: 1.4,
+    fatigue: 2.8,
+    morale: 0.4,
+    coldResist: 1.00,
+    illnessRisk: 1.00,
+    detectIllness: 1.30,
+    sleepFatigue: 11
+  }),
+  child: Object.freeze({
+    water: 2.3,
+    food: 1.5,
+    warmth: 2.1,
+    fatigue: 3.5,
+    morale: 0.6,
+    coldResist: 0.80,
+    illnessRisk: 1.25,
+    detectIllness: 0.55,
+    sleepFatigue: 13
+  })
+});
+
+const ILLNESS_DURATIONS = Object.freeze({
+  incubation: Object.freeze([12, 36]),
+  prodrome: Object.freeze([6, 18]),
+  acute: Object.freeze([
+    Object.freeze([24, 48]),
+    Object.freeze([48, 96]),
+    Object.freeze([96, 120])
+  ]),
+  recovery: Object.freeze([12, 48])
+});
+
+const AXE_MAX_USES_SHARP = 4;
+const AXE_MAX_USES_DULL = 3;
+const INTERIOR_COMFORT_WARMTH = 86;
+const INTERIOR_WARMTH_RECOVERY_PER_H = 7.5;
+const FIRE_WARMTH_RECOVERY_PER_H = 15.0;
+const SIGNAL_COOLDOWN_HOURS = 0.5;
+
+function clamp(v, min, max) {
+  return v < min ? min : (v > max ? max : v);
+}
+
+/** Deterministyczny odczyt liczby z zakresu [0, 1) z przekazanej funkcji/obiektu PRNG. */
+function sampleRng(rngFn, fallback = 0.5) {
+  let raw = fallback;
+  if (typeof rngFn === 'function') {
+    raw = Number(rngFn());
+  } else if (rngFn && typeof rngFn.next === 'function') {
+    raw = Number(rngFn.next());
+  }
+  if (!Number.isFinite(raw)) return fallback;
+  return clamp(raw - Math.floor(raw), 0, 0.999999);
+}
+
+function randRange(min, max, rngFn) {
+  return min + sampleRng(rngFn, 0.5) * (max - min);
+}
+
+function createMemberState(role) {
+  return {
+    id: role,
+    water: 82,
+    food: 80,
+    warmth: 84,
+    fatigue: 16,
+    morale: 78,
+    health: 100,
+    illness: {
+      stage: 'healthy',
+      t: 0,
+      severity: 0
+    },
+    buff: null
+  };
+}
+
+/** Tworzy początkowy stan przetrwania 3-osobowej rodziny oraz wbudowanej siekiery Ojca. */
+export function createSurvivalState() {
+  return {
+    members: {
+      father: createMemberState('father'),
+      mother: createMemberState('mother'),
+      child: createMemberState('child')
+    },
+    axe: {
+      state: AXE_STATE.SHARP,
+      usesLeft: AXE_MAX_USES_SHARP
+    },
+    cookedToday: false,
+    dayNumber: 1,
+    signalCooldownHours: 0,
+    lastSignalKey: null
+  };
+}
+
+/** Aktualizuje 4-etapową maszynę stanów choroby jednego członka rodziny. */
+function tickMemberIllness(member, role, dtHours, env, rngFn) {
+  const rates = FAMILY_RATES[role];
+  const il = member.illness;
+  if (!il || typeof il !== 'object') return;
+
+  if (il.stage === 'healthy') {
+    let risk = 0;
+    if (member.warmth < 35) risk += (35 - member.warmth) / 35;
+    if (!env.isInterior && env.isDownpour) risk += 0.35;
+    if (member.food < 25) risk += 0.20;
+    if (member.fatigue > 80) risk += 0.20;
+
+    if (risk > 0) {
+      const chance = clamp(dtHours * risk * rates.illnessRisk * 0.08, 0, 0.85);
+      if (sampleRng(rngFn, 0.99) < chance) {
+        il.stage = 'incubation';
+        il.t = randRange(ILLNESS_DURATIONS.incubation[0], ILLNESS_DURATIONS.incubation[1], rngFn);
+        il.severity = 0;
+      }
+    }
+    return;
+  }
+
+  const buffRecoveryMult =
+    member.buff && Number.isFinite(member.buff.illnessRecovery)
+      ? member.buff.illnessRecovery
+      : 1.0;
+  const shelterMult = env.isInterior ? 1.15 : 1.0;
+  const recoverySpeed = il.stage === 'recovery' ? buffRecoveryMult * shelterMult : buffRecoveryMult;
+
+  il.t -= dtHours * recoverySpeed;
+  if (il.t > 0) return;
+
+  if (il.stage === 'incubation') {
+    il.stage = 'prodrome';
+    const base = randRange(ILLNESS_DURATIONS.prodrome[0], ILLNESS_DURATIONS.prodrome[1], rngFn);
+    il.t = role === 'father' ? base * (rates.hiddenIllness || 1.25) : base;
+  } else if (il.stage === 'prodrome') {
+    il.stage = 'acute';
+    const neglected = member.warmth < 40 || member.fatigue > 75;
+    il.severity = role === 'father' && neglected ? 2 : 1;
+    const range = ILLNESS_DURATIONS.acute[clamp(il.severity - 1, 0, 2)];
+    let dur = randRange(range[0], range[1], rngFn);
+    if (role === 'child' && env.isInterior) {
+      dur *= 0.8;
+    }
+    il.t = dur;
+  } else if (il.stage === 'acute') {
+    il.stage = 'recovery';
+    il.t = randRange(ILLNESS_DURATIONS.recovery[0], ILLNESS_DURATIONS.recovery[1], rngFn);
+  } else {
+    il.stage = 'healthy';
+    il.t = 0;
+    il.severity = 0;
+  }
+}
+
+/** Wybiera opcjonalny, dyskretny sygnał dialogowy (z cooldownem, aby nie spamować). */
+function pickDiscreetSignal(survivalState, env) {
+  if ((survivalState.signalCooldownHours || 0) > 0) return null;
+
+  const { father, mother, child } = survivalState.members;
+  const candidates = [];
+
+  if (child.warmth < 42 && !env.isInterior) {
+    candidates.push({
+      key: 'child_cold',
+      speakerRole: 'child',
+      text: 'Tato, ręce mi marzną... Wejdźmy gdzieś pod dach.'
+    });
+  }
+  if (child.illness.stage === 'acute') {
+    candidates.push({
+      key: 'child_fever',
+      speakerRole: 'mother',
+      text: 'Małe ma rozpalone czoło. Musimy się zatrzymać i je ogrzać.'
+    });
+  }
+  if (father.fatigue > 72) {
+    candidates.push({
+      key: 'father_tired',
+      speakerRole: 'father',
+      text: 'Nogi mi już ciągną. Przydałby się krótki postój.'
+    });
+  }
+  if (
+    father.illness.stage === 'prodrome' ||
+    mother.illness.stage === 'prodrome' ||
+    child.illness.stage === 'prodrome'
+  ) {
+    candidates.push({
+      key: 'mother_prodrome',
+      speakerRole: 'mother',
+      text: 'Ktoś z nas łapie przeziębienie. Nie przeciągajmy tej drogi.'
+    });
+  }
+  if (child.food < 34 || mother.food < 30 || father.food < 30) {
+    candidates.push({
+      key: 'family_hungry',
+      speakerRole: 'child',
+      text: 'Burczy mi w brzuchu... Zostało jeszcze coś do zjedzenia?'
+    });
+  }
+  if (child.water < 34 || mother.water < 30 || father.water < 30) {
+    candidates.push({
+      key: 'family_thirsty',
+      speakerRole: 'mother',
+      text: 'Zasycha w gardle. Pora podzielić się wodą.'
+    });
+  }
+
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
+    if (c.key !== survivalState.lastSignalKey) {
+      survivalState.signalCooldownHours = SIGNAL_COOLDOWN_HOURS;
+      survivalState.lastSignalKey = c.key;
+      return { speakerRole: c.speakerRole, text: c.text };
+    }
+  }
+  return null;
+}
+
+/**
+ * Aktualizuje potrzeby całej rodziny (0–100), buffy i 4-etapową chorobę za `dtHours`.
+ * Zwraca opcjonalny dyskretny sygnał dialogowy `{ speakerRole, text }` lub `null`.
+ */
+export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null) {
+  if (!survivalState || !survivalState.members || !Number.isFinite(dtHours) || dtHours <= 0) {
+    return null;
+  }
+
+  const safeEnv = {
+    isInterior: Boolean(env && env.isInterior),
+    coldMultiplier: Number.isFinite(env && env.coldMultiplier) ? env.coldMultiplier : 1.0,
+    isDownpour: Boolean(env && env.isDownpour),
+    moraleMultiplier: Number.isFinite(env && env.moraleMultiplier) ? env.moraleMultiplier : 1.0,
+    sleeping: Boolean(env && env.sleeping),
+    hasFire: Boolean(env && env.hasFire)
+  };
+
+  if (survivalState.signalCooldownHours > 0) {
+    survivalState.signalCooldownHours = Math.max(0, survivalState.signalCooldownHours - dtHours);
+  }
+
+  const childMember = survivalState.members.child;
+  const childCalmFactor =
+    childMember && childMember.morale >= 50 && childMember.illness?.stage !== 'acute'
+      ? 0.8
+      : 1.0;
+
+  const sleepFactor = safeEnv.sleeping ? 0.5 : 1.0;
+
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const role = FAMILY_ROLES[i];
+    const member = survivalState.members[role];
+    const rates = FAMILY_RATES[role];
+    if (!member || !rates) continue;
+
+    // Buffy posiłkowe
+    const fatigueRecMult =
+      member.buff && Number.isFinite(member.buff.fatigueRecovery)
+        ? member.buff.fatigueRecovery
+        : 1.0;
+    const restEffMult =
+      member.buff && Number.isFinite(member.buff.restEfficiency)
+        ? member.buff.restEfficiency
+        : 1.0;
+
+    member.water = clamp(member.water - rates.water * dtHours * sleepFactor, 0, 100);
+    member.food = clamp(member.food - rates.food * dtHours * sleepFactor, 0, 100);
+
+    // Ciepło: we wnętrzu powoli wraca do komfortu, na zewnątrz spada (znacznie szybciej w ulewie)
+    if (safeEnv.isInterior) {
+      const targetWarmth = safeEnv.hasFire ? 95 : INTERIOR_COMFORT_WARMTH;
+      const gainRate = safeEnv.hasFire ? FIRE_WARMTH_RECOVERY_PER_H : INTERIOR_WARMTH_RECOVERY_PER_H;
+      if (member.warmth < targetWarmth) {
+        member.warmth = clamp(member.warmth + gainRate * dtHours, 0, targetWarmth);
+      }
+    } else {
+      const downpourBoost = safeEnv.isDownpour ? 1.8 : 1.0;
+      const effectiveCold = Math.max(0.25, safeEnv.coldMultiplier) * downpourBoost;
+      member.warmth = clamp(
+        member.warmth - (rates.warmth * dtHours * effectiveCold) / rates.coldResist,
+        0,
+        100
+      );
+    }
+
+    // Zmęczenie
+    if (safeEnv.sleeping) {
+      const totalRestMult = fatigueRecMult * restEffMult;
+      member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult, 0, 100);
+    } else {
+      member.fatigue = clamp(member.fatigue + rates.fatigue * dtHours, 0, 100);
+    }
+
+    // Morale
+    member.morale = clamp(
+      member.morale - rates.morale * dtHours * safeEnv.moraleMultiplier * childCalmFactor,
+      0,
+      100
+    );
+
+    // Zdrowie (spada tylko przy krytycznych potrzebach lub ostrej chorobie)
+    let healthDelta = 0;
+    if (member.water < 20) healthDelta -= 1.5 * dtHours;
+    if (member.food < 20) healthDelta -= 0.8 * dtHours;
+    if (member.warmth < 20) healthDelta -= (role === 'child' ? 1.8 : 1.0) * dtHours;
+    if (member.fatigue > 85) healthDelta -= 0.4 * dtHours;
+    if (member.illness && member.illness.stage === 'acute') {
+      healthDelta -= 0.45 * Math.max(1, member.illness.severity || 1) * dtHours;
+    }
+
+    if (
+      member.water > 55 &&
+      member.food > 55 &&
+      member.warmth > 55 &&
+      member.morale > 40 &&
+      (!member.illness || member.illness.stage !== 'acute')
+    ) {
+      healthDelta += 0.35 * dtHours;
+    }
+
+    member.health = clamp(member.health + healthDelta, 0, 100);
+
+    // Choroba 4-etapowa
+    tickMemberIllness(member, role, dtHours, safeEnv, rngFn);
+
+    // Odliczanie czasu buffa
+    if (member.buff && Number.isFinite(member.buff.hours)) {
+      member.buff.hours -= dtHours;
+      if (member.buff.hours <= 0) {
+        member.buff = null;
+      }
+    }
+  }
+
+  return pickDiscreetSignal(survivalState, safeEnv);
+}
+
+/** Zwraca krótkie, jakościowe polskie tagi stanu członka rodziny (BEZ liczb i pasków). */
+export function getMemberQualitativeStatus(survivalState, role) {
+  const member = survivalState && survivalState.members ? survivalState.members[role] : null;
+  if (!member) return [];
+
+  const isFem = role === 'mother';
+  const isNeut = role === 'child';
+  const form = (m, f, n) => (isFem ? f : (isNeut ? n : m));
+
+  const tags = [];
+
+  // Choroba
+  const stage = member.illness ? member.illness.stage : 'healthy';
+  if (stage === 'acute') {
+    tags.push(isNeut ? 'ma gorączkę' : form('chory', 'chora', 'chore'));
+  } else if (stage === 'prodrome') {
+    tags.push(form('podziębiony', 'podziębiona', 'zakatarzone'));
+  } else if (stage === 'recovery') {
+    tags.push('wraca do sił');
+  }
+
+  // Ciepło
+  if (member.warmth < 25) {
+    tags.push(form('wyziębiony', 'wyziębiona', 'wyziębione'));
+  } else if (member.warmth < 50) {
+    tags.push('marznie');
+  }
+
+  // Woda
+  if (member.water < 25) {
+    tags.push(form('odwodniony', 'odwodniona', 'odwodnione'));
+  } else if (member.water < 50) {
+    tags.push(form('spragniony', 'spragniona', 'spragnione'));
+  }
+
+  // Jedzenie
+  if (member.food < 25) {
+    tags.push(form('bardzo głodny', 'bardzo głodna', 'bardzo głodne'));
+  } else if (member.food < 50) {
+    tags.push(form('głodny', 'głodna', 'głodne'));
+  }
+
+  // Zmęczenie
+  if (member.fatigue >= 85) {
+    tags.push(form('wyczerpany', 'wyczerpana', 'wyczerpane'));
+  } else if (member.fatigue >= 65) {
+    tags.push(form('bardzo zmęczony', 'bardzo zmęczona', 'bardzo zmęczone'));
+  } else if (member.fatigue >= 40) {
+    tags.push(form('zmęczony', 'zmęczona', 'zmęczone'));
+  }
+
+  // Morale / Zdrowie
+  if (member.health < 40) {
+    tags.push(form('poważnie osłabiony', 'poważnie osłabiona', 'poważnie osłabione'));
+  } else if (member.health < 75 && tags.length < 3) {
+    tags.push(form('osłabiony', 'osłabiona', 'osłabione'));
+  }
+
+  if (member.morale < 35) {
+    tags.push(isNeut ? 'przestraszone' : form('przygnębiony', 'przygnębiona', 'przygnębione'));
+  }
+
+  if (!tags.length) {
+    tags.push('w formie');
+  }
+
+  if (member.buff && member.buff.label) {
+    tags.push(member.buff.label.toLowerCase());
+  }
+
+  // Dla Ojca zawsze dołączamy jakościowy stan wbudowanej siekiery
+  if (role === 'father' && survivalState.axe) {
+    const axeLabel = AXE_STATE_LABELS[survivalState.axe.state] || AXE_STATE_LABELS.sharp;
+    tags.push(`siekiera ${axeLabel}`);
+  }
+
+  return tags;
+}
+
+/** Zwraca ogólny poziom alarmu rodziny (`'calm' | 'tense' | 'alert'`) dla kropki na przycisku Plecak. */
+export function getFamilyAlertLevel(survivalState) {
+  if (!survivalState || !survivalState.members) return 'calm';
+
+  let tense = false;
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const m = survivalState.members[FAMILY_ROLES[i]];
+    if (!m) continue;
+    const stage = m.illness ? m.illness.stage : 'healthy';
+
+    if (
+      m.health < 45 ||
+      m.water < 25 ||
+      m.food < 25 ||
+      m.warmth < 25 ||
+      m.fatigue >= 85 ||
+      stage === 'acute'
+    ) {
+      return 'alert';
+    }
+
+    if (
+      m.health < 75 ||
+      m.water < 50 ||
+      m.food < 50 ||
+      m.warmth < 50 ||
+      m.fatigue >= 65 ||
+      m.morale < 40 ||
+      stage === 'prodrome' ||
+      stage === 'recovery'
+    ) {
+      tense = true;
+    }
+  }
+
+  return tense ? 'tense' : 'calm';
+}
+
+/** Sprawdza, czy ekwipunek pokrywa koszt danego przepisu. */
+export function canAffordRecipe(inventory, recipe) {
+  if (!inventory || !recipe || !recipe.cost) return false;
+  const entries = Object.entries(recipe.cost);
+  for (let i = 0; i < entries.length; i++) {
+    const [key, amount] = entries[i];
+    if ((inventory[key] ?? 0) < amount) return false;
+  }
+  return true;
+}
+
+/** Szybkie podanie 1 porcji Jedzenia najgłodniejszemu członkowi rodziny. */
+export function quickFeedFamily(survivalState, inventory, rngFn = null) {
+  if (!survivalState || !survivalState.members || !inventory) {
+    return { ok: false, message: 'Nie można podać jedzenia.' };
+  }
+  if (!spendResource(inventory, 'food', 1)) {
+    return { ok: false, message: 'Brak jedzenia w zapasach.' };
+  }
+
+  let targetRole = FAMILY_ROLES[0];
+  let lowest = Infinity;
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const role = FAMILY_ROLES[i];
+    const m = survivalState.members[role];
+    if (m && m.food < lowest) {
+      lowest = m.food;
+      targetRole = role;
+    }
+  }
+
+  const target = survivalState.members[targetRole];
+  target.food = clamp(target.food + 30, 0, 100);
+  target.morale = clamp(target.morale + 1, 0, 100);
+
+  const flavor = pickFlavor('food', 'quick', rngFn) || 'suchy baton i krakersy';
+  return {
+    ok: true,
+    role: targetRole,
+    flavor,
+    message: `-1 Jedzenie (${ROLE_LABELS[targetRole]}): ${flavor}.`
+  };
+}
+
+/** Szybkie podanie 1 porcji Wody najbardziej spragnionemu członkowi rodziny. */
+export function quickDrinkFamily(survivalState, inventory, rngFn = null) {
+  if (!survivalState || !survivalState.members || !inventory) {
+    return { ok: false, message: 'Nie można podać wody.' };
+  }
+  if (!spendResource(inventory, 'water', 1)) {
+    return { ok: false, message: 'Brak wody w zapasach.' };
+  }
+
+  let targetRole = FAMILY_ROLES[0];
+  let lowest = Infinity;
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const role = FAMILY_ROLES[i];
+    const m = survivalState.members[role];
+    if (m && m.water < lowest) {
+      lowest = m.water;
+      targetRole = role;
+    }
+  }
+
+  const target = survivalState.members[targetRole];
+  target.water = clamp(target.water + 60, 0, 100);
+
+  const flavor = pickFlavor('water', 'quick', rngFn) || 'letnia woda z metalowym posmakiem';
+  return {
+    ok: true,
+    role: targetRole,
+    flavor,
+    message: `-1 Woda (${ROLE_LABELS[targetRole]}): ${flavor}.`
+  };
+}
+
+/** Podanie 1 dawki Leków najbardziej potrzebującemu członkowi rodziny. */
+export function useMedsOnFamily(survivalState, inventory, rngFn = null) {
+  if (!survivalState || !survivalState.members || !inventory) {
+    return { ok: false, message: 'Nie można użyć leków.' };
+  }
+  if ((inventory.meds ?? 0) < 1) {
+    return { ok: false, message: 'Brak leków w zapasach.' };
+  }
+
+  const stagePriority = { acute: 3, prodrome: 2, recovery: 1, incubation: 0, healthy: 0 };
+  let targetRole = null;
+  let bestScore = -1;
+
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const role = FAMILY_ROLES[i];
+    const m = survivalState.members[role];
+    if (!m) continue;
+    const sp = stagePriority[m.illness?.stage || 'healthy'] || 0;
+    const healthNeed = Math.max(0, 100 - m.health);
+    const score = sp * 100 + healthNeed;
+    if (score > bestScore) {
+      bestScore = score;
+      targetRole = role;
+    }
+  }
+
+  const target = targetRole ? survivalState.members[targetRole] : null;
+  if (!target || bestScore < 5) {
+    return { ok: false, message: 'Nikt nie potrzebuje teraz leków.' };
+  }
+
+  spendResource(inventory, 'meds', 1);
+
+  const il = target.illness;
+  if (il && il.stage === 'acute') {
+    il.t -= 18;
+    if (il.t <= 0) {
+      il.stage = 'recovery';
+      il.t = 12;
+    }
+    target.health = clamp(target.health + 14, 0, 100);
+    target.morale = clamp(target.morale + 4, 0, 100);
+  } else if (il && (il.stage === 'prodrome' || il.stage === 'recovery')) {
+    il.stage = 'healthy';
+    il.t = 0;
+    il.severity = 0;
+    target.health = clamp(target.health + 10, 0, 100);
+    target.morale = clamp(target.morale + 3, 0, 100);
+  } else {
+    target.health = clamp(target.health + 22, 0, 100);
+    target.morale = clamp(target.morale + 2, 0, 100);
+  }
+
+  const flavor = pickFlavor('meds', 'quick', rngFn) || 'gorzka tabletka popita resztką wody';
+  return {
+    ok: true,
+    role: targetRole,
+    flavor,
+    message: `-1 Leki (${ROLE_LABELS[targetRole]}): ${flavor}.`
+  };
+}
+
+/** Gotowanie Matki w schronieniu (nakłada efekty na całą 3-osobową rodzinę). */
+export function cookMealByMother(survivalState, inventory, recipeId, isSheltered) {
+  if (!survivalState || !survivalState.members || !inventory) {
+    return { ok: false, reason: 'invalid_state', message: 'Nie można teraz gotować.' };
+  }
+
+  const recipe = COOK_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) {
+    return { ok: false, reason: 'unknown_recipe', message: 'Nieznany przepis.' };
+  }
+
+  if (!isSheltered) {
+    return { ok: false, reason: 'not_sheltered', message: 'Wejdź do domu, aby gotować.' };
+  }
+
+  const mother = survivalState.members.mother;
+  if (!mother || mother.health < 25 || mother.illness?.stage === 'acute') {
+    return { ok: false, reason: 'mother_unwell', message: 'Matka jest zbyt słaba, by teraz gotować.' };
+  }
+
+  if (!canAffordRecipe(inventory, recipe)) {
+    return { ok: false, reason: 'missing_resources', message: 'Brakuje składników lub opału.' };
+  }
+
+  const costEntries = Object.entries(recipe.cost);
+  for (let i = 0; i < costEntries.length; i++) {
+    spendResource(inventory, costEntries[i][0], costEntries[i][1]);
+  }
+
+  const fx = recipe.effects || {};
+  const allowBuff = Boolean(fx.buff) && !survivalState.cookedToday;
+
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const m = survivalState.members[FAMILY_ROLES[i]];
+    if (!m) continue;
+    if (Number.isFinite(fx.food)) m.food = clamp(m.food + fx.food, 0, 100);
+    if (Number.isFinite(fx.warmth)) m.warmth = clamp(m.warmth + fx.warmth, 0, 100);
+    if (Number.isFinite(fx.fatigue)) m.fatigue = clamp(m.fatigue + fx.fatigue, 0, 100);
+    if (Number.isFinite(fx.morale)) m.morale = clamp(m.morale + fx.morale, 0, 100);
+
+    if (Number.isFinite(fx.illnessRecoveryHours) && m.illness) {
+      if (m.illness.stage === 'recovery') {
+        m.illness.t -= fx.illnessRecoveryHours;
+        if (m.illness.t <= 0) {
+          m.illness.stage = 'healthy';
+          m.illness.t = 0;
+          m.illness.severity = 0;
+        }
+      }
+    }
+
+    if (allowBuff) {
+      m.buff = { ...fx.buff };
+    }
+  }
+
+  survivalState.cookedToday = true;
+
+  return {
+    ok: true,
+    recipe,
+    timeMin: recipe.timeMin,
+    buffApplied: allowBuff,
+    message: `Matka ugotowała: ${recipe.name}.`
+  };
+}
+
+/** Naprawa wbudowanej siekiery Ojca (koszt: 1 Części, podnosi stan o 1 poziom). */
+export function repairFatherAxe(survivalState, inventory) {
+  if (!survivalState || !survivalState.axe || !inventory) {
+    return { ok: false, message: 'Brak danych siekiery.' };
+  }
+
+  const axe = survivalState.axe;
+  if (axe.state === AXE_STATE.SHARP && axe.usesLeft >= AXE_MAX_USES_SHARP) {
+    return { ok: false, message: 'Siekiera Ojca jest już ostra.' };
+  }
+
+  if (!spendResource(inventory, 'parts', 1)) {
+    return { ok: false, message: 'Potrzeba 1 Części do naprawy siekiery.' };
+  }
+
+  if (axe.state === AXE_STATE.BROKEN) {
+    axe.state = AXE_STATE.DULL;
+    axe.usesLeft = AXE_MAX_USES_DULL;
+  } else {
+    axe.state = AXE_STATE.SHARP;
+    axe.usesLeft = AXE_MAX_USES_SHARP;
+  }
+
+  return {
+    ok: true,
+    axeState: axe.state,
+    usesLeft: axe.usesLeft,
+    message: `Ojciec naprawił siekierę (${AXE_STATE_LABELS[axe.state]}).`
+  };
+}
+
+/**
+ * Rąbanie drewna w ostateczności przez Ojca.
+ * Wymaga siekiery !== 'broken', daje +2 Opał (ostra) lub +1 Opał (stępiona),
+ * dodaje +14 zmęczenia Ojcu i zużywa siekierę (sharp → dull → broken).
+ */
+export function chopWoodByFather(survivalState, inventory, rngFn = null) {
+  if (!survivalState || !survivalState.axe || !survivalState.members?.father || !inventory) {
+    return { ok: false, message: 'Nie można teraz rąbać drewna.' };
+  }
+
+  const axe = survivalState.axe;
+  const father = survivalState.members.father;
+
+  if (axe.state === AXE_STATE.BROKEN) {
+    return { ok: false, message: 'Siekiera jest zniszczona — trzeba ją naprawić Częściami.' };
+  }
+
+  if (father.fatigue >= 92) {
+    return { ok: false, message: 'Ojciec jest zbyt wyczerpany, by rąbać drewno.' };
+  }
+
+  const gained = axe.state === AXE_STATE.SHARP ? 2 : 1;
+  addResource(inventory, 'wood', gained);
+  father.fatigue = clamp(father.fatigue + 14, 0, 100);
+  axe.usesLeft = Math.max(0, (axe.usesLeft || 0) - 1);
+
+  let axeNotice = '';
+  if (axe.usesLeft <= 0) {
+    if (axe.state === AXE_STATE.SHARP) {
+      axe.state = AXE_STATE.DULL;
+      axe.usesLeft = AXE_MAX_USES_DULL;
+      axeNotice = 'Siekiera Ojca stępiła się.';
+    } else if (axe.state === AXE_STATE.DULL) {
+      axe.state = AXE_STATE.BROKEN;
+      axe.usesLeft = 0;
+      axeNotice = 'Trzonek pękł — siekiera jest zniszczona.';
+    }
+  }
+
+  const flavor = pickFlavor('wood', 'find', rngFn);
+  const baseMsg = `Ojciec narąbał opału (+${gained} Opał).`;
+  return {
+    ok: true,
+    gained,
+    axeState: axe.state,
+    usesLeft: axe.usesLeft,
+    axeNotice,
+    flavor,
+    message: axeNotice ? `${baseMsg} ${axeNotice}` : baseMsg
+  };
+}
+
+/** Krótki odpoczynek rodziny w schronieniu (regeneruje zmęczenie i ciepło, przesuwa czas). */
+export function restInShelter(survivalState, hours = 2) {
+  if (!survivalState || !survivalState.members) {
+    return { ok: false, hours: 0, timeMin: 0, message: 'Nie można teraz odpocząć.' };
+  }
+
+  const safeHours = clamp(Number.isFinite(hours) ? hours : 2, 0.5, 8);
+  tickSurvivalNeeds(
+    survivalState,
+    safeHours,
+    {
+      isInterior: true,
+      coldMultiplier: 0.4,
+      isDownpour: false,
+      moraleMultiplier: 0.5,
+      sleeping: true,
+      hasFire: false
+    },
+    null
+  );
+
+  for (let i = 0; i < FAMILY_ROLES.length; i++) {
+    const m = survivalState.members[FAMILY_ROLES[i]];
+    if (m) {
+      m.morale = clamp(m.morale + 2 * safeHours, 0, 100);
+    }
+  }
+
+  return {
+    ok: true,
+    hours: safeHours,
+    timeMin: Math.round(safeHours * 60),
+    message: `Rodzina odpoczęła w schronieniu (${safeHours} h).`
+  };
+}

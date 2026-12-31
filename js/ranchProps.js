@@ -7,6 +7,7 @@
 
 const PROP_SOUTH_FOOT_BUFFER = 1; // bufor stóp (px) na południowej krawędzi OBB, by postać nie wchodziła na bryłę
 const ROTATED_PROP_SORT_Y_OFFSET = 3;
+const RANCH_CROSS_ANGLE = Math.atan2(-0.27, 1);
 
 const SHADOW_WRECK = 'rgba(0,0,0,0.48)';
 const SHADOW_TRACTOR = 'rgba(0,0,0,0.45)';
@@ -21,6 +22,14 @@ const TRACTOR_HOOD = '#b0563f';
 const MACHINERY_BASE = '#5c4b3c';
 const MACHINERY_RUST = '#753f2c';
 const CRATE_HIGHLIGHT = 'rgba(255,240,200,0.16)';
+
+const WOODPILE_BASE = '#33261b';
+const WOODPILE_BARK_DARK = '#4d3927';
+const WOODPILE_BARK_MID = '#664c35';
+const WOODPILE_BARK_LIGHT = '#7a5d42';
+const WOODPILE_CUT_END = '#b09164';
+const WOODPILE_CUT_SHADE = '#8c7049';
+const WOODPILE_STAKE = '#3d2e20';
 
 const FENCE_RAIL_COLOR = '#63503b';
 const FENCE_POST_BODY = '#3d3023';
@@ -186,11 +195,71 @@ function createCrateProp(id, x, y, w, h, color) {
   };
 }
 
+/** Tworzy obiekt sterty drewna opałowego gotowy do Y-sortingu i akcji `[E] Zbierz opał`. */
+function createWoodpileProp(id, x, y, angle = RANCH_CROSS_ANGLE) {
+  return {
+    id,
+    kind: 'woodpile',
+    label: 'Sterta drewna',
+    searchableWood: true,
+    x,
+    y,
+    angle,
+    sortY: y + ROTATED_PROP_SORT_Y_OFFSET,
+    collider: makeObb(x, y, angle, -7, -4, 7, 3 + PROP_SOUTH_FOOT_BUFFER),
+    drawShadow(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.fillStyle = SHADOW_PROP;
+      c.fillRect(-8, -2, 16, 7);
+      c.restore();
+    },
+    draw(c) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      // Ciemny podkład pod stosem
+      c.fillStyle = WOODPILE_BASE;
+      c.fillRect(-7, -4, 14, 7);
+      // Dolna warstwa polan (ciemniejsza kora + przerwy)
+      c.fillStyle = WOODPILE_BARK_DARK;
+      c.fillRect(-6, -3, 12, 2);
+      c.fillRect(-6, 0, 12, 2);
+      // Górna warstwa ułożonych szczap (cieplejszy brąz + highlight)
+      c.fillStyle = WOODPILE_BARK_MID;
+      c.fillRect(-5, -3, 10, 1);
+      c.fillRect(-6, -1, 12, 2);
+      c.fillStyle = WOODPILE_BARK_LIGHT;
+      c.fillRect(-4, -2, 8, 1);
+      c.fillRect(-3, 0, 7, 1);
+      // Jasne ścięte czoła kłód po obu stronach stosu
+      c.fillStyle = WOODPILE_CUT_END;
+      c.fillRect(-7, -3, 1, 2);
+      c.fillRect(-7, 0, 1, 2);
+      c.fillRect(6, -3, 1, 2);
+      c.fillRect(6, 0, 1, 2);
+      c.fillStyle = WOODPILE_CUT_SHADE;
+      c.fillRect(-7, -1, 1, 1);
+      c.fillRect(6, -1, 1, 1);
+      // Paliki oporowe po bokach stosu
+      c.fillStyle = WOODPILE_STAKE;
+      c.fillRect(-7, -4, 1, 1);
+      c.fillRect(6, -4, 1, 1);
+      c.fillRect(-7, 2, 1, 1);
+      c.fillRect(6, 2, 1, 1);
+      c.restore();
+    }
+  };
+}
+
 /**
  * Tworzy deterministyczną listę obiektów 3D podwórza i poboczy Rancza:
- * 5 wraków samochodów, traktor, maszynę rolniczą oraz 6 skrzyń/stert.
+ * 5 wraków samochodów, traktor, maszynę rolniczą, 6 skrzyń/stert oraz 3 sterty drewna opałowego.
+ * Wszystkie odległości zapewniają brak mylących wąskich luk (< 8 px): obiekty są albo ciasno dosunięte
+ * do ściany/sąsiedniego obiektu (0 px), albo rozdzielone szerokim, czystym przejściem (>= 10 px).
  */
-export function createRanchProps(ox, oy) {
+export function createRanchProps(ox, oy, crossAngle = RANCH_CROSS_ANGLE) {
   const wrecks = [
     createWreckProp('ranch_wreck_1', ox + 200, oy + 156, -0.25, '#6e3d2b'),
     createWreckProp('ranch_wreck_2', ox + 244, oy + 108, 0.42, '#5a615d'),
@@ -200,21 +269,34 @@ export function createRanchProps(ox, oy) {
   ];
 
   const tractor = createTractorProp('ranch_tractor', ox + 398, oy + 92, 0.35);
-  const machinery = createMachineryProp('ranch_machinery', ox + 456, oy + 86, -0.2);
+  const machinery = createMachineryProp('ranch_machinery', ox + 464, oy + 86, -0.2);
 
+  // Skrzynie ułożone w zwarte klastry (0 px szczeliny) lub z szerokim przejściem (>= 11 px):
+  // - crate_1 + crate_2: zwarty klaster odsunięty na zachód od wieży ciśnień
+  // - crate_3 + crate_4: ciasno dosunięte do narożnika wiaty narzędziowej (zero fałszywej szczeliny)
+  // - crate_5: ciasno przy ścianie stodoły, z szerokim przejściem od traktora
+  // - crate_6: swobodne obejście między wiatą a południowym płotem
   const crateSpecs = [
-    [ox + 344, oy + 156, 7, 5, '#5c4632'],
-    [ox + 352, oy + 158, 5, 4, '#7a5d42'],
+    [ox + 334, oy + 158, 7, 5, '#5c4632'],
+    [ox + 340, oy + 160, 5, 4, '#7a5d42'],
     [ox + 402, oy + 146, 8, 5, '#6b4130'],
-    [ox + 414, oy + 150, 6, 4, '#4f4032'],
-    [ox + 388, oy + 76, 6, 6, '#5c5448'],
-    [ox + 442, oy + 152, 8, 6, '#6e523a']
+    [ox + 397, oy + 148, 6, 4, '#4f4032'],
+    [ox + 388, oy + 69, 6, 6, '#5c5448'],
+    [ox + 442, oy + 154, 8, 6, '#6e523a']
   ];
   const crates = crateSpecs.map(([dx, dy, dw, dh, dc], idx) =>
     createCrateProp(`ranch_crate_${idx + 1}`, dx, dy, dw, dh, dc)
   );
 
-  return [...wrecks, tractor, machinery, ...crates];
+  // 3 sterty drewna opałowego gotowe pod [E] Zbierz opał:
+  // 1) przy stodole, 2) przy wiacie narzędziowej, 3) przy południowym płocie podwórza
+  const woodpiles = [
+    createWoodpileProp('ranch_woodpile_1', ox + 400, oy + 67, crossAngle),
+    createWoodpileProp('ranch_woodpile_2', ox + 447, oy + 122, crossAngle),
+    createWoodpileProp('ranch_woodpile_3', ox + 412, oy + 180, -0.22)
+  ];
+
+  return [...wrecks, tractor, machinery, ...crates, ...woodpiles];
 }
 
 /** Wyznacza punkt przecięcia odcinka AB z linią drogi gruntowej y = getDirtRoadY(x). */

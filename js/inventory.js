@@ -1,33 +1,36 @@
-// inventory.js — model 5 ogólnych pul zasobów rodziny (Jedzenie, Woda, Leki, Paliwo, Części),
-// realistyczny deterministyczny generator lootu dla 5 pokoi wnętrza oraz przeszukiwania
-// obiektów zewnętrznych (`shed`, `silo`, `wreck`, `tractor`) zgodny z docs/RESOURCE_ECONOMY_SPEC.md.
+// inventory.js — model 6 ogólnych pul zasobów rodziny (Jedzenie, Woda, Opał, Leki, Paliwo, Części),
+// przepisy gotowania Matki, realistyczny deterministyczny generator lootu dla 5 pokoi wnętrza oraz
+// przeszukiwania obiektów zewnętrznych (`shed`, `silo`, `wreck`, `tractor`) zgodny z docs/RESOURCE_ECONOMY_SPEC.md.
 // Separacja warstw: wyłącznie State + Logic (brak zależności od DOM / Canvas).
 
-export const RESOURCE_TYPES = Object.freeze(['food', 'water', 'meds', 'fuel', 'parts']);
+export const RESOURCE_TYPES = Object.freeze(['food', 'water', 'wood', 'meds', 'fuel', 'parts']);
 export const RESOURCE_KEYS = RESOURCE_TYPES;
 
 export const RESOURCE_LABELS = Object.freeze({
   food: 'Jedzenie',
   water: 'Woda',
+  wood: 'Opał',
   meds: 'Leki',
   fuel: 'Paliwo',
   parts: 'Części'
 });
 
 export const RESOURCE_META = Object.freeze({
-  food:  Object.freeze({ label: 'Jedzenie', short: 'JEDZ', max: 99, need: 'food',  points: 30 }),
-  water: Object.freeze({ label: 'Woda',     short: 'WODA', max: 99, need: 'water', points: 60 }),
-  meds:  Object.freeze({ label: 'Leki',     short: 'LEKI', max: 12, need: null,    points: 0  }),
-  fuel:  Object.freeze({ label: 'Paliwo',   short: 'PAL',  max: 24, need: null,    points: 0  }),
-  parts: Object.freeze({ label: 'Części',   short: 'CZĘŚ', max: 12, need: null,    points: 0  })
+  food:  Object.freeze({ label: 'Jedzenie', short: 'JEDZ', max: 99, need: 'food',  points: 30, desc: 'Konserwy, suchary i prowiant do szybkiego jedzenia lub gotowania.' }),
+  water: Object.freeze({ label: 'Woda',     short: 'WODA', max: 99, need: 'water', points: 60, desc: 'Czysta woda do picia w drodze i przygotowania ciepłych posiłków.' }),
+  wood:  Object.freeze({ label: 'Opał',     short: 'OPAŁ', max: 24, need: null,    points: 0,  desc: 'Suche szczapy i chrust potrzebne do gotowania w schronieniu.' }),
+  meds:  Object.freeze({ label: 'Leki',     short: 'LEKI', max: 12, need: null,    points: 0,  desc: 'Bandaże, tabletki i wsparcie przy wychłodzeniu lub chorobie.' }),
+  fuel:  Object.freeze({ label: 'Paliwo',   short: 'PAL',  max: 24, need: null,    points: 0,  desc: 'Benzyna i ropa do dalszej jazdy oraz objazdów.' }),
+  parts: Object.freeze({ label: 'Części',   short: 'CZĘŚ', max: 12, need: null,    points: 0,  desc: 'Śruby, narzędzia i materiały do naprawy siekiery i sprzętu.' })
 });
 
 const INITIAL_INVENTORY = Object.freeze({
   food: 4,
   water: 4,
+  wood: 2,
   meds: 1,
   fuel: 2,
-  parts: 1
+  parts: 2
 });
 
 /** Lokalny deterministyczny PRNG (mulberry32) niezależny od Math.random(). */
@@ -139,6 +142,17 @@ export const FLAVOR = Object.freeze({
       'łyk wody z zakurzonego kanistra'
     ])
   }),
+  wood: Object.freeze({
+    find: Object.freeze([
+      'Wiązka suchych szczap schowana pod okapem.',
+      'Połamane deski z płotu — suche i lekkie.',
+      'Naręcze suchego chrustu i kory brzozowej.'
+    ]),
+    quick: Object.freeze([
+      'suche polana dorzucone do paleniska',
+      'garść trzasek podłożona pod garnek'
+    ])
+  }),
   meds: Object.freeze({
     find: Object.freeze([
       'Pudełko po aspirynie. Zostały trzy tabletki.',
@@ -168,6 +182,78 @@ export const FLAVOR = Object.freeze({
   })
 });
 
+/** Przepisy gotowania Matki podczas postoju (każdy wymaga 1 Opału + schronienia). */
+export const COOK_RECIPES = Object.freeze([
+  Object.freeze({
+    id: 'broth',
+    name: 'Ciepły rosół',
+    desc: 'Sytość jak 4 porcje dla rodziny, mocno rozgrzewa i daje buff na 8 h.',
+    cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
+    timeMin: 45,
+    effects: Object.freeze({
+      food: 40,
+      warmth: 14,
+      fatigue: -5,
+      morale: 4,
+      buff: Object.freeze({
+        id: 'warm_meal',
+        label: 'Ciepły posiłek',
+        hours: 8,
+        fatigueRecovery: 1.25,
+        illnessRecovery: 1.10
+      })
+    })
+  }),
+  Object.freeze({
+    id: 'stew',
+    name: 'Zacierka z suszonym mięsem',
+    desc: 'Najsolidniejszy posiłek — mocno syci i zdejmuje zmęczenie z drogi.',
+    cost: Object.freeze({ food: 3, water: 1, wood: 1 }),
+    timeMin: 60,
+    effects: Object.freeze({
+      food: 55,
+      warmth: 10,
+      fatigue: -7,
+      morale: 3
+    })
+  }),
+  Object.freeze({
+    id: 'groats',
+    name: 'Kasza z warzywami',
+    desc: 'Pożywna kolacja z buffem „Syty odpoczynek” na 8 h.',
+    cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
+    timeMin: 40,
+    effects: Object.freeze({
+      food: 35,
+      warmth: 7,
+      fatigue: -2,
+      morale: 2,
+      buff: Object.freeze({
+        id: 'rested_meal',
+        label: 'Syty odpoczynek',
+        hours: 8,
+        restEfficiency: 1.15
+      })
+    })
+  }),
+  Object.freeze({
+    id: 'herbal',
+    name: 'Rozgrzewający wywar z ziołami',
+    desc: 'Szybko rozgrzewa i skraca rekonwalescencję o 2 h.',
+    cost: Object.freeze({ food: 1, water: 1, wood: 1 }),
+    timeMin: 20,
+    effects: Object.freeze({
+      food: 15,
+      warmth: 20,
+      fatigue: -2,
+      morale: 3,
+      illnessRecoveryHours: 2
+    })
+  })
+]);
+
+export const RECIPES = COOK_RECIPES;
+
 /** Deterministycznie wybiera linię flavor text dla danej puli i trybu (`find` / `quick`). */
 export function pickFlavor(key, mode, rng) {
   const list = FLAVOR[key]?.[mode] ?? [];
@@ -194,10 +280,10 @@ export function quickConsume(inventory, member, key, rng) {
   };
 }
 
-/** Formatuje zwięzły pasek stanu 5 pul zasobów do dyskretnego HUD-u. */
+/** Formatuje zwięzły pasek stanu 6 pul zasobów do dyskretnego HUD-u. */
 export function formatInventorySummary(inventory) {
   const val = (k) => (inventory && Number.isFinite(inventory[k]) ? inventory[k] : 0);
-  return `JEDZ ${val('food')} · WODA ${val('water')} · LEKI ${val('meds')} · PAL ${val('fuel')} · CZĘŚ ${val('parts')}`;
+  return `JEDZ ${val('food')} · WODA ${val('water')} · OPAŁ ${val('wood')} · LEKI ${val('meds')} · PAL ${val('fuel')} · CZĘŚ ${val('parts')}`;
 }
 
 // ============================================================================
