@@ -17,11 +17,12 @@ W wersji `v0.5.1` świat poza ranczem `(0,0)` ma cztery fundamentalne problemy:
 
 ---
 
-## 2. Pięć Żelaznych Reguł Świata V2
+## 2. Sześć Żelaznych Reguł Świata V2
 
-### Reguła 1 — Wielka Pustka (~80–85% mapy)
-- Większość podróży to cisza, przestrzeń, droga, wiatr, lasy, rzeka, opuszczone pola i dzika przyroda.
-- **POI są rzadkie** (docelowo średnio **1 dopieszczony punkt na makro-strefę `2×2` lub `3×3` chunków**, czyli co kilkadziesiąt sekund marszu, a nie co kilkanaście metrów).
+### Reguła 1 — Wielka Pustka (~80–85% mapy) i efekt „dzikiej krainy” (jak australijski Outback)
+- Większość podróży to ogromna, pusta przestrzeń: cisza, szosa, wiatr, lasy, rzeka, opuszczone pola i dzika przyroda.
+- **Pojedyncze POI są rzadkie** (średnio **1 dopieszczony punkt na makro-strefę `2×2` lub `3×3` chunków**).
+- **Wioski / małe osady są bardzo rzadkie** (jak miejscowości na australijskim Outbacku — np. **1 mała wioska raz na makro-strefę `6×6`–`8×8` chunków** na dużym skrzyżowaniu szosy). Składają się z 3–6 budynków (np. sklepik/stacja, warsztat, 2–3 domy z wejściem `[E]`, parking z porzuconymi autami, latarnie, ogrodzenia) i stanowią prawdziwe punkty orientacyjne podróży.
 - Ranczo startowe `(0,0)` pozostaje punktem odniesienia i zachowuje swój obecny, sprawdzony układ.
 
 ### Reguła 2 — Ciąg przyczynowy (tabela kotwic i zakazów)
@@ -34,6 +35,7 @@ W wersji `v0.5.1` świat poza ranczem `(0,0)` ma cztery fundamentalne problemy:
 | **Powalone drzewo (opał)** | Wewnątrz lasu, na skraju lasu lub przy dukcie leśnym | Nigdy na środku zaoranego pola |
 | **Ułożona sterta szczap (opał)** | Wyłącznie przy ścianie domu, stodoły lub szopy | Nigdy w otwartym terenie bez budynku |
 | **Duża farma / gospodarstwo** | Zjazd boczną drogą gruntową z szosy, płot z wyrwami, podłoże `blendPoiGround` | Nigdy bez drogi dojazdowej |
+| **Mała wioska (3–6 budynków)** | Duże skrzyżowanie szosy z drogą boczną, utwardzony placyk/parking | Nigdy w gęstym lesie ani bez skrzyżowania |
 | **Samotna szopa / chatka** | Skraj lasu, brzeg rzeki/stawu lub koniec krótkiej ścieżki gruntowej | Nigdy w pasie szosy |
 | **Ogrodzenia pól / pastwisk** | Wzdłuż granic działek rolnych i miedz — z **celowymi wyrwami / powalonymi przęsłami** umożliwiającymi przejście | Nigdy jako nieprzerywalne klatki blokujące marsz |
 
@@ -48,7 +50,7 @@ Zamiast samych pól, globalne ciągłe pola szumu (`fbm` niskiej częstotliwośc
 
 ### Reguła 4 — Hierarchia dróg („Gra Drogi”)
 - **Szosa główna (asfaltowa):** ciągły kręgosłup podróży (spękany asfalt, wyblakłe pasy, pobocza, słupy).
-- **Drogi boczne / szutrowe:** częstsze, logiczne odnogi prowadzące przez lasy, nad wodę lub w stronę dalekich farm.
+- **Drogi boczne / szutrowe:** częstsze, logiczne odnogi prowadzące przez lasy, nad wodę lub w stronę dalekich farm i wiosek.
 - **Zjazdy i dukty:** krótkie dojazdy łączące drogę z każdym prefabem POI (dlatego gracz od razu widzi: *„o, zjazd w bok — tam coś może być”*).
 
 ### Reguła 5 — Dwa stany obiektów (Przed / Po) + Znaczniki zmysłowe także za dnia
@@ -59,6 +61,15 @@ Zamiast samych pól, globalne ciągłe pola szumu (`fbm` niskiej częstotliwośc
   - W nocy i gęstej mgle działają mocno (jak dziś: *skrzypi*, *blacha*, *błysk*, *szelest*).
   - **W normalny dzień** pojawiają się również w **subtelniejszej, lżejszej formie** (mniejsza przezroczystość, krótki puls na krawędzi kadru) jako naturalna wskazówka kierunku bez minimapy: np. *szum wody* (rzeka/staw w pobliżu), *skrzypi blacha* (farma/szopa za lasem), *szelest* (zwierzyna/las). Gracz sam decyduje, czy zejść z drogi.
 
+### Reguła 6 — „Odmiana Świata” po przeczekaniu anomalii w schronieniu (`worldCondition`)
+Zamiast sztucznego kontynentu z góry podzielonego na sztywne krainy („śnieg na północy, pustynia na wschodzie”), świat ma **swobodną geografię i nieprzewidywalny klimat po Sprawdzeniu**:
+- Rzadko i nieprzewidywalnie — **wyłącznie wtedy, gdy rodzina przeczeka silną anomalię pogodową w schronieniu (nocleg / długi postój w domu)** — stan krajobrazu na zewnątrz może ulec nagłej **Odmianie Świata (`worldCondition`)**:
+  - `normal` — bazowa preria / zgaszona zieleń i brązy,
+  - `snow` — **Śnieg / Mroźna biel** (po zamieci / mroźnym froncie: zasypane pola i dachy, białe korony drzew, zimno szybciej zbija ciepło),
+  - `flooded` — **Podtopienia / Mokradła** (po MEGA ulewie: podniesiony poziom wód, rozlane rzeki i obniżenia terenu, błoto spowalniające marsz),
+  - `scorched` — **Spalona ziemia / Popiół** (po burzy / fali gorąca: czarno-szary popiół, sczerniałe kikuty drzew, latający popiół, większe pragnienie).
+- **Kluczowa zaleta:** geografia (dom, z którego wychodzisz, droga, rzeka, sąsiedni las) zostaje **ta sama** — gracz naprawdę widzi znajome miejsce, które przez noc zmieniło się nie do poznania! Odmiana nie zachodzi co chwilę (rzadkie, zapadające w pamięć przeżycie) i po kolejnych dniach/frontach może ustąpić lub przejść w inny stan.
+
 ---
 
 ## 3. Architektura techniczna (jak to poukładać w kodzie)
@@ -67,39 +78,37 @@ Zamiast ładować wszystko do jednego gigantycznego pliku `js/world.js`, rozdzie
 
 1. **`js/worldGeo.js` (nowy, czysty moduł matematyki geografii — zero Canvas):**
    - `getBiomeAt(seed, wx, wy)` → wagi `{ field, forest, meadow, wetland }` (płynne, deterministyczne, zero szwów).
-   - `getWaterAt(seed, wx, wy)` → `{ isWater, depth, isBank, isFord, isBridge, riverCenterX/Y }`.
+   - `getWaterAt(seed, wx, wy, waterLevelOffset)` → `{ isWater, depth, isBank, isFord, isBridge, riverCenterX/Y }` (parametr `waterLevelOffset` podnosi poziom wody w stanie `flooded`!).
    - `getRoadNetworkAt(seed, wx, wy)` → szosa główna + rozbudowana sieć dróg bocznych, skrzyżowań i zjazdów.
    - Dzięki temu **każdy moduł** (`world.js`, `poiPrefabs.js`, `wildlife.js`, `tests/smoke.mjs`) pyta jedno źródło prawdy o to, co jest w punkcie `(wx, wy)`.
-2. **`js/poiPrefabs.js` (nowy, katalog dopieszczonych szablonów POI — zero generatora terenu):**
-   - Makro-alokator na siatce `2×2` / `3×3` chunków (gwarantuje wielką pustkę i minimalny dystans między POI).
-   - Ręcznie skomponowane prefaby z twardym sprawdzaniem kotwicy z `worldGeo.js`:
-     - `roadside_truck` (porzucona ciężarówka / truck z naczepą na poboczu szosy + skrzynie przy rampie),
-     - `car_trailer` (auto z przyczepą na zjeździe / poboczu),
-     - `roadside_yard` (utwardzona zatoczka z kontenerem i wrakiem — jedyne miejsce na kontener przy drodze!),
-     - `lone_shed` (samotna szopa na skraju lasu lub nad wodą + sterta drewna pod ścianą),
-     - `full_farm` (duże gospodarstwo z domem-schronieniem do wejścia `[E]`, stodołą/szopą, płotem z wyrwami i podjazdem),
-     - `fallen_log` (powalone drzewo wyłącznie w lesie / na skraju lasu).
+2. **`js/poiPrefabs.js` (nowy, kompozycyjny generator niepowtarzalnych POI — zero generatora terenu):**
+   - **Nie sztywne klocki, lecz system kompozycyjny (gramatyka slotów):** każdy archetyp POI (Farma, Wioska, Zatoczka, Szopa, Zdarzenie drogowe) składa się z **modułowych slotów**, które deterministycznie dobierają wariant budynku (kolor dachu, rozmiar, orientacja/odbicie względem drogi), opcjonalne przybudówki (stodoła / silos / wiata / garaż), unikalny wzór wyrw w ogrodzeniu oraz 0–3 rekwizyty kontekstowe. Dzięki temu **dwie farmy ani dwie wioski nie wyglądają tak samo**.
+   - **Dwupoziomowy makro-alokator:**
+     - poziom `2×2` / `3×3` chunków: rzadkie pojedyncze POI (`roadside_truck`, `car_trailer`, `roadside_yard`, `lone_shed`, `full_farm`, `fallen_log` w lesie),
+     - poziom `6×6` / `8×8` chunków: bardzo rzadka **mała wioska (`outback_village`)** przy dużym skrzyżowaniu (3–6 budynków, w tym 2–3 z wejściem `[E]`, parking z wrakami, latarnie).
    - Każdy obiekt przeszukiwalny ma flagę/renderer dla stanu `searched = false` vs `searched = true` (oraz `hideWhenSearched` dla drobnych punktów).
-3. **`js/world.js` (rendering terenu, lasów, wody, płotów i cache chunków):**
-   - Rysuje pixel art `Bayer 4×4` korzystając z `js/worldGeo.js` (pola z płotami i wyrwami, ciemna ściółka prawdziwych lasów, rzeki/stawy/brzegi/mosty) i osadza prefaby z `js/poiPrefabs.js` przez `blendPoiGround`.
+3. **`js/world.js` (rendering terenu, lasów, wody, płotów, warstwa `worldCondition` i cache chunków):**
+   - Rysuje pixel art `Bayer 4×4` korzystając z `js/worldGeo.js` i aktywnej palety `worldCondition` (`normal` / `snow` / `flooded` / `scorched`). Przy zmianie `worldCondition` podczas pobytu w schronieniu `ChunkManager.invalidateAll()` przerysowuje widoczne chunki przed wyjściem rodziny na zewnątrz.
    - Zachowuje pełną kompatybilność chunku startowego `(0,0)` (ranczo).
-4. **`js/weather.js` + `js/game.js`:**
-   - Delikatny tryb dzienny dla `renderDarknessSensoryCues` (np. `mode: 'day' | 'low_vis'`), w tym sygnał *szum wody* przy rzece/stawie.
+4. **`js/weather.js` + `js/game.js` + `js/save.js`:**
+   - Delikatny tryb dzienny dla `renderDarknessSensoryCues` (`mode: 'day' | 'low_vis'`, w tym *szum wody* przy rzece/stawie).
+   - Zapisywanie aktualnego `worldCondition` w `js/save.js`.
 
 ---
 
-## 4. Plan wdrożenia — 6 małych, bezpiecznych etapów (żeby nie oszaleć!)
+## 4. Plan wdrożenia — 7 małych, bezpiecznych etapów (żeby nie oszaleć!)
 
 Każdy etap dotyka **1–2 plików**, kończy się testem `node tests/smoke.mjs` + podglądem w przeglądarce i osobnym commitem na `main`:
 
 | Etap | Nazwa | Główne pliki | Co dokładnie robimy | Jak sprawdzamy („Done”) |
 |---|---|---|---|---|
-| **W2.0** *(opcjonalny przyspieszacz)* | **Klikanie obiektów + Panel Testowy (Dev)** | `js/game.js`, `js/hud.js` | Kliknięcie na podświetlony obiekt uruchamia akcję `[E]`; w Menu `☰` dyskretny tryb testowy (czas dnia, pogoda, szybki skok wzdłuż szosy) | Możesz w 5 s przeskoczyć 3000 px wzdłuż szosy i od razu oglądać nowe biomy, rzeki i POI |
+| **W2.0** *(przyspieszacz testów)* | **Klikanie obiektów + Panel Testowy (Dev)** | `js/game.js`, `js/hud.js` | Kliknięcie na podświetlony obiekt uruchamia akcję `[E]`; w Menu `☰` dyskretny tryb testowy (czas dnia, pogoda, szybki skok wzdłuż szosy) | Możesz w 5 s przeskoczyć 3000 px wzdłuż szosy i od razu oglądać nowe lasy, rzeki, wioski i POI |
 | **W2.1** | **Makro-geografia: prawdziwe Lasy + Woda (rzeki i stawy)** | `js/worldGeo.js` *(nowy)*, `js/world.js` | Ciągłe biomy (pola / prawdziwe gęste lasy ze ściółką / łąki), meandrująca rzeka + stawy, kolizja głębokiej wody, most na szosie, bród na drodze gruntowej; zero szwów z `(0,0)` | `tests/smoke.mjs` (ciągłość pikseli na granicach chunków) + spacer po lesie i przejście przez most w przeglądarce |
 | **W2.2** | **Więcej dróg + zniszczone ogrodzenia pól** | `js/worldGeo.js`, `js/world.js` | Rozbudowana sieć dróg bocznych/leśnych oraz ogrodzenia wokół pól z losowymi, przechodnimi wyrwami/rozwalonymi przęsłami | Spacer wzdłuż szosy i odbicie w boczną drogę; wyrwy w płotach są wyraźnie widoczne i przechodnie |
-| **W2.3** | **Wielka Pustka + nowe Prefaby POI z ciągiem przyczynowym** | `js/poiPrefabs.js` *(nowy)*, `js/world.js` | Usunięcie losowego spamu POI z pól; makro-siatka rzadkich lokacji (`2×2`/`3×3` chunki); prefaby: **Truck/Ciężarówka**, **Auto z przyczepą**, **Zatoczka z kontenerem**, **Samotna szopa**, **Duża farma (wejście `[E]`)**, **Powalone drzewa w lesie** | Na 100 losowych chunkach w `tests/smoke.mjs`: `0` wraków/kontenerów na środku pola, `0` powalonych drzew poza lasem; rzadkie, dopieszczone POI na mapie |
+| **W2.3** | **Wielka Pustka + kompozycyjne POI i rzadkie Wioski** | `js/poiPrefabs.js` *(nowy)*, `js/world.js` | Usunięcie losowego spamu POI z pól; niepowtarzalny generator slotowy (`Truck`, `Auto z przyczepą`, `Zatoczka z kontenerem`, `Samotna szopa`, `Duża farma`, `Powalone drzewa w lesie`) + bardzo rzadkie **Wioski Outbackowe** (3–6 budynków na skrzyżowaniu) | Na 100 chunkach w `tests/smoke.mjs`: `0` wraków/kontenerów na środku pola, `0` powalonych drzew poza lasem; brak dwóch identycznych farm |
 | **W2.4** | **Dwa stany wizualne obiektów (Przed / Po przeszukaniu)** | `js/poiPrefabs.js`, `js/ranchProps.js`, `js/interiors.js`, `js/game.js` | Wyraźny wygląd „po przeszukaniu” dla wraków, kontenerów, skrzyń, powalonych drzew i mebli (otwarte/puste/przygaszone lub znikające drobne sterty) — zapisywany w `save.js` | Po kliknięciu/przeszukaniu obiekt natychmiast zmienia wygląd i pamięta stan po `F5` |
 | **W2.5** | **Subtelne znaczniki zmysłowe także za dnia** | `js/weather.js`, `js/game.js` | Delikatne znaczniki kierunkowe na krawędzi ekranu podczas normalnego marszu (*szum wody*, *skrzypi*, *blacha*, *szelest*) — mniej nachalne niż we mgle, prowadzące do rzeki, lasu i rzadkich POI | Podczas marszu szosą gracz dostaje subtelny sygnał o pobliskiej rzece lub ukrytej szopie i może zboczyć z drogi |
+| **W2.6** | **Odmiana Świata po schronieniu (`snow` / `flooded` / `scorched`)** | `js/world.js`, `js/worldGeo.js`, `js/weather.js`, `js/save.js` | Rzadka, niespodziewana zmiana `worldCondition` po przeczekaniu silnego frontu w domu (śnieg, podtopienia z wyższym poziomem wody, spalona ziemia z popiołem) + zapis stanu w `save.js` + przełącznik w Panelu Testowym | Wychodzisz rano ze znanego domu — ten sam teren, ale pod śniegiem / pod wodą / w popiele; działa po `F5` |
 
 ---
 
