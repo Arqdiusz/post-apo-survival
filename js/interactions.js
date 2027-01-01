@@ -29,12 +29,12 @@ import {
 } from './inventory.js';
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
-import { AXE_STATE, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
+import { AXE_STATE, CHOPPING, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
 import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { isBowPlace } from './hunting.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
-import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, isShedLocked, resolveBlocker, resolveGap } from './verticalAccess.js';
+import { BLOCKERS, GAP_RULES, GAP_TEXT, createGap, getBlockerOptions, getClearing, hasRubblePassage, isCrowbarBent, isShedHalf, isShedLocked, resolveBlocker, resolveGap, wearCrowbar } from './verticalAccess.js';
 
 const LINK_WALK_SEC = 0.25;
 
@@ -102,6 +102,7 @@ export function createInteractionController(ctx) {
       option.onChoose();
       return;
     }
+    const bentNote = option.id === 'father' && active.event.id === 'wreck_jammed_trunk' ? useCrowbar() : '';
     const applied = applySearchOption(option, active.budget, active.resource, familyByRole);
     addResource(inventory, applied.resource, applied.amount);
     hud.syncClockAndStatusHud();
@@ -119,7 +120,7 @@ export function createInteractionController(ctx) {
     const details = [applied.flavor];
     if (applied.penalty && applied.penalty.fatigue > 0) details.push(`zmęczenie +${applied.penalty.fatigue}`);
     if (applied.penalty && applied.penalty.warmth < 0) details.push(`ciepło ${applied.penalty.warmth}`);
-    hud.showSearchToast(`${option.label}: ${details.join(' · ')}`);
+    hud.showSearchToast(`${option.label}: ${details.join(' · ')}${bentNote && `.${bentNote}`}`);
     recordChronicle(dialogueState, {
       kind: 'event',
       speakerRole: 'father',
@@ -163,16 +164,39 @@ export function createInteractionController(ctx) {
 
   const getCrawledKey = (building) => `${building.id}:crawl`;
   const isJammed = (building) => building.id === survivalState.crawls.shedId
+    || exteriorSearchState.searchedIds.has(getCrawledKey(building))
     || (isShedJammed(building, hashLocationSeed(`jam:${building.id}`, WORLD_CONFIG.seed)) && !isShedKnown(building));
   /** Szopa, do której rodzina już wchodziła, nie zawali się nagle. */
   const isShedKnown = ({ id }) => exteriorSearchState.searchedIds.has(id) || exteriorSearchState.searchedIds.has(`${id}:open`);
 
-  /** Po pierwszym aucie następna szopa w drodze jest zawalona: tu Matka ostrzega pierwszy raz. W ulewie nie, bo daje dach. */
-  function startShedLesson(building) {
-    const { crawls } = survivalState;
-    if (crawls.shedId || !crawls.car || !building.shelterOnly || building.id.startsWith('ranch_') || isShedKnown(building) || isDownpour()) return;
-    crawls.shedId = building.id;
+  /** Szopa, którą widać w połowie leżącą, albo z zapadniętym dachem. Zależy od miejsca, a po wyważeniu drzwi znika rygiel. */
+  function getShedRuin(building) {
+    if (isJammed(building)) return 'caved';
+    if (!isLockedFromStart(building) || !isHalf(building)) return null;
+    return exteriorSearchState.searchedIds.has(getOpenedKey(building)) ? 'halfOpen' : 'half';
   }
+  const isHalf = (building) => isShedHalf(hashLocationSeed(`half:${building.id}`, WORLD_CONFIG.seed));
+
+  const LESSON_REACH = 1400;
+  /**
+   * Po pierwszym aucie najbliższa szopa poza ekranem dostaje zapadnięty dach: tam Matka ostrzega pierwszy raz.
+   * Gdy rodzina ją ominie, wybór przechodzi na następną.
+   */
+  function pickLessonShed() {
+    const { crawls } = survivalState;
+    if (!crawls.car || (crawls.shedId && exteriorSearchState.searchedIds.has(`${crawls.shedId}:crawl`))) return;
+    const { x, y } = family[0];
+    const near = [...getChunkManager().cache.values()].flatMap((rec) => rec.buildings ?? [])
+      .filter((b) => b.shelterOnly && !b.id.startsWith('ranch_') && !isShedKnown(b))
+      .map((b) => ({ id: b.id, dx: Math.abs(b.x - x), dy: Math.abs(b.y - y) }))
+      .filter((b) => Math.hypot(b.dx, b.dy) < LESSON_REACH);
+    if (near.some((b) => b.id === crawls.shedId)) return;
+    const hidden = near.filter((b) => b.dx > WORLD_CONFIG.viewW / 2 + 50 || b.dy > WORLD_CONFIG.viewH / 2 + 50);
+    if (hidden.length) crawls.shedId = hidden.reduce((a, b) => (Math.hypot(a.dx, a.dy) <= Math.hypot(b.dx, b.dy) ? a : b)).id;
+  }
+
+  /** Każde użycie łomu; zwraca dopisek, gdy właśnie się wygiął. */
+  const useCrowbar = () => (wearCrowbar(survivalState.crowbar) ? ' Łom się wygiął.' : '');
 
   function openJammedShedCard(building) {
     const isFirst = building.id === survivalState.crawls.shedId;
@@ -181,7 +205,47 @@ export function createInteractionController(ctx) {
       ...gap,
       ...JAMMED_SHED,
       worry: gap.worry && (isFirst ? JAMMED_SHED.worry : GAP_TEXT.worry),
+      more: [getClearingOption(building, gap)],
       send: () => playCrawl(isFirst ? 'firstShed' : 'shed', building, () => sendChild(gap, { x: building.x, y: building.y - 16, space: 'exterior' }, () => exteriorSearchState.searchedIds.add(getCrawledKey(building))), resolveGap(gap, survivalState.members.child))
+    });
+  }
+
+  /** Rodzice odgruzowują wejście: to samo znalezisko, bez ryzyka, za czas i siły. */
+  function getClearingOption(building, gap) {
+    const { minutes, father, mother, obstacle } = getClearing(survivalState.members, survivalState.crowbar);
+    return {
+      label: `Rodzice odgruzowują wejście (${minutes / 60} h, zmęczenie Ojca +${father}, Matki +${mother})${obstacle ? `, ${obstacle}` : ''}`,
+      disabled: Boolean(obstacle),
+      onChoose: () => {
+        // Kto odgruzuje pierwszą szopę, spotka ostrzeżenie Matki przy następnej
+        if (building.id === survivalState.crawls.shedId) survivalState.crawls.shedId = null;
+        exteriorSearchState.searchedIds.add(getCrawledKey(building));
+        strain('father', father);
+        strain('mother', mother);
+        passTime(minutes);
+        addResource(inventory, gap.resource, gap.amount);
+        const loot = `+${gap.amount} ${RESOURCE_LABELS[gap.resource]}`;
+        const message = `Wejście odgruzowane. ${loot}.${useCrowbar()}`;
+        spawnFloatingText(floatingTextState, { x: building.x, y: building.y - 16, text: loot, color: getResourceFloatColor(gap.resource), space: 'exterior' });
+        hud.showSearchToast(message);
+        recordChronicle(dialogueState, { kind: 'action', speakerRole: 'father', text: message });
+        maybeTriggerFirstResourceProlog();
+      }
+    };
+  }
+
+  const getPassageKey = (building) => `${building.id}:passage`;
+  const hasPassage = (building) => getShedRuin(building) === 'halfOpen' && !exteriorSearchState.searchedIds.has(getPassageKey(building))
+    && hasRubblePassage(hashLocationSeed(`passage:${building.id}`, WORLD_CONFIG.seed));
+  /** W wyważonej szopie czasem widać przejście pod leżącą połową. */
+  function openPassageCard(building) {
+    const gap = createGap(mulberry32(hashLocationSeed(`under:${building.id}`, WORLD_CONFIG.seed)));
+    if (gap.resource === 'meds') gap.resource = 'parts';
+    openChildCard({
+      title: 'Przejście pod gruzem',
+      text: GAP_TEXT.passage,
+      worry: gap.worry && GAP_TEXT.worry,
+      send: () => sendChild(gap, { x: 0, y: 0, space: 'shed' }, () => exteriorSearchState.searchedIds.add(getPassageKey(building)))
     });
   }
 
@@ -212,16 +276,17 @@ export function createInteractionController(ctx) {
 
   function openLockedShedCard(trigger) {
     const { building } = trigger;
-    openChoiceCard(BLOCKERS.shed.title, BLOCKERS.shed.text, [
-      ...getBlockerOptions('shed').map((option) => ({
+    openChoiceCard(BLOCKERS.shed.title, isHalf(building) ? BLOCKERS.shed.halfText : BLOCKERS.shed.text, [
+      ...getBlockerOptions('shed', { isBent: isCrowbarBent(survivalState.crowbar) }).map((option) => ({
         label: option.label,
         onChoose: () => {
           const res = resolveBlocker('shed', option, survivalRng);
           exteriorSearchState.searchedIds.add(getOpenedKey(building));
           strain(option.role, res.fatigue);
           passTime(res.minutes);
-          hud.showSearchToast(res.message);
-          recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: `${building.name}: ${res.message}` });
+          const message = `${res.message} Zmęczenie +${res.fatigue}.${useCrowbar()}`;
+          hud.showSearchToast(message);
+          recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: `${building.name}: ${message}` });
           startEntryTransition(trigger);
         }
       })),
@@ -242,11 +307,12 @@ export function createInteractionController(ctx) {
       { label: 'Rodzina i posiłki', onChoose: () => hud.toggleCampPanel() },
       { label: 'Wychodzimy', onChoose: () => startEntryTransition({ action: 'exit' }) }
     ];
+    if (hasPassage(shed)) options.unshift({ label: 'Przejście pod gruzem', onChoose: () => openPassageCard(shed) });
     if (!exteriorSearchState.searchedIds.has(shed.id)) {
       const prop = { id: shed.id, kind: 'shed', label: shed.name, x: shed.x, y: shed.y, isIntact: isLockedFromStart(shed) };
       options.unshift({ label: 'Przeszukujemy', onChoose: () => startEntryTransition({ action: 'ext_search', prop }) });
     }
-    openMicroEventCard({ shelter: true, event: { title: shed.name, text: flooded ? 'Woda stoi w środku po kostki. Nie da się tu spać ani gotować.' : 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
+    openMicroEventCard({ shelter: true, event: { title: shed.name, text: flooded ? 'Woda stoi w środku po kostki. Nie da się tu spać ani gotować.' : isHalf(shed) && getShedRuin(shed) ? 'Pół szopy stoi i to wystarczy. Można przeczekać pogodę.' : 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
   }
 
   /** Rzeka albo staw: bezpieczna woda za czas i opał albo szybka z ryzykiem choroby. */
@@ -366,7 +432,7 @@ export function createInteractionController(ctx) {
   function openBlockerCard(link) {
     const blocker = BLOCKERS[link.to];
     const { axe } = survivalState;
-    const options = getBlockerOptions(link.to, { axeUsable: axe.state !== AXE_STATE.BROKEN, parts: inventory.parts });
+    const options = getBlockerOptions(link.to, { axeUsable: axe.state !== AXE_STATE.BROKEN, parts: inventory.parts, isBent: isCrowbarBent(survivalState.crowbar) });
     openChoiceCard(blocker.title, blocker.text, [
       ...options.map((option) => ({ label: option.label, onChoose: () => tryBlocker(link, option) })),
       { label: 'Zostawiamy to', onChoose: () => {} }
@@ -381,8 +447,9 @@ export function createInteractionController(ctx) {
     passTime(res.minutes);
     if (res.ok) openInteriorLink(locationState, link);
     locationState.activeInterior.switchFade = 1;
-    hud.showSearchToast(res.dullAxe ? `${res.message} Siekiera się stępiła.` : res.message);
-    recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: res.message });
+    const message = `${res.message} Zmęczenie +${res.fatigue}.${option.axe ? '' : useCrowbar()}${res.dullAxe ? ' Siekiera się stępiła.' : ''}`;
+    hud.showSearchToast(message);
+    recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: message });
     entryState.activeTrigger = null;
     hud.syncEntryPrompt();
   }
@@ -399,8 +466,8 @@ export function createInteractionController(ctx) {
     });
   }
 
-  /** @param {{ title: string, text: string, worry: string | false, send: () => void }} place `worry`: ostrzeżenie Matki */
-  function openChildCard({ title, text, worry, send }) {
+  /** @param {{ title: string, text: string, worry: string | false, send: () => void, more?: object[] }} place `worry`: ostrzeżenie Matki */
+  function openChildCard({ title, text, worry, send, more = [] }) {
     const refuse = { label: 'Nie, szkoda ryzyka', onChoose: () => {} };
     openChoiceCard(title, text, [
       {
@@ -411,6 +478,7 @@ export function createInteractionController(ctx) {
           openChoiceCard(GAP_TEXT.worryTitle, worry, [refuse, { label: 'Mimo to wysyłamy Dziecko', onChoose: send }]);
         }
       },
+      ...more,
       refuse
     ]);
   }
@@ -586,6 +654,7 @@ export function createInteractionController(ctx) {
       if (res.ok) {
         const woodGained = res.gained ?? 1;
         choppedTreeKeys.add(trigger.treeKey);
+        passTime(CHOPPING.minutes);
         spawnFloatingText(floatingTextState, {
           x: trigger.tree.x,
           y: trigger.tree.y - 10,
@@ -697,7 +766,6 @@ export function createInteractionController(ctx) {
 
     if (trigger.action === 'enter' && trigger.building) {
       const house = trigger.building;
-      startShedLesson(house);
       if (isJammed(house)) {
         openJammedShedCard(house);
         return;
@@ -762,6 +830,10 @@ export function createInteractionController(ctx) {
       if (interior.switchFade > 0) interior.switchFade = Math.max(0, interior.switchFade - dt / 0.35);
       entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
     } else {
+      if ((lessonSec += dt) > 1) {
+        lessonSec = 0;
+        pickLessonShed();
+      }
       const extTrigger = getActiveEntryTrigger(
         getActiveWorldBuildings(family[0].x - WORLD_CONFIG.viewW / 2, family[0].y - WORLD_CONFIG.viewH / 2),
         family[0].x,
@@ -832,6 +904,7 @@ export function createInteractionController(ctx) {
   }
 
   /** Połowa boku kwadratu, który oznacza obiekt gotowy do użycia. */
+  let lessonSec = 1;
   const getMarkerHalf = (center) => Math.max(8, Math.min(18, Math.round(center.r * 0.62)));
 
   /** @param {boolean} isStrict tylko sam obiekt albo jego kwadrat, bez zapasu na niedokładny palec i bez przejść */
@@ -937,6 +1010,7 @@ export function createInteractionController(ctx) {
     startEntryTransition,
     updateEntryState,
     hitTestActiveTrigger,
-    renderActiveTriggerHighlight
+    renderActiveTriggerHighlight,
+    getShedRuin
   };
 }

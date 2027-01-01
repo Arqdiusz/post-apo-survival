@@ -18,6 +18,7 @@ import {
   useMedsOnFamily,
   cookMealByMother,
   repairFatherAxe,
+  straightenCrowbar,
   restInShelter,
   eatSharedMeal,
   getNightKind,
@@ -449,6 +450,10 @@ export function createHudController(ctx) {
       const res = meltSnow(survivalState, inventory, getHousePower());
       if (res.ok) passTime(res.minutes);
       return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'cook');
+    },
+    onStraightenCrowbar() {
+      const res = straightenCrowbar(survivalState, inventory);
+      return applyCampActionFeedback(res, res.ok ? 'father' : null, 'craft');
     },
     onRepairAxe() {
       const res = repairFatherAxe(survivalState, inventory);

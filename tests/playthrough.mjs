@@ -21,7 +21,8 @@ import { WORLD_CONFIG, buildChunkData, getScarpsInBounds, getGlobalMainRoadX, se
 import { getForestDepth, getForestTrailDistance, getForestType, getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
 import { getHuntingSkill, isBowPlace, resolveHunt } from '../js/hunting.js';
-import { isShedLocked } from '../js/verticalAccess.js';
+import { hasRubblePassage, isShedHalf, isShedLocked } from '../js/verticalAccess.js';
+import { isShedJammed } from '../js/childCrawl.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
@@ -1276,8 +1277,14 @@ const scenarios = {
     for (let c = 0; !shed; c++) shed = buildChunkData(c % 20, Math.floor(c / 20), WORLD_CONFIG).buildings.find((b) => b.shelterOnly && sampleFloodDepth(seedToUint32(after.worldSeed), b.x, b.y, 3) <= 0);
     const spots = [];
     for (let y = shed.y - 60; y < shed.y + 60; y += 2) for (let x = shed.x - 60; x < shed.x + 60; x += 2) if (getActiveEntryTrigger([shed], x, y)) spots.push([x, y]);
+    // Pierwsza szopa z ostrzeżeniem wybiera się poza ekranem
+    await loadModified(page, (s) => placeFamily(s, shed.x + 560, shed.y));
+    await page.waitForTimeout(1500);
+    assert.ok((await saved(page)).survivalState.crawls.shedId, 'Szopa na lekcję czeka za krawędzią ekranu');
+
     await loadModified(page, (s) => {
       s.inventory.meds = 1;
+      s.survivalState.crawls.shedId = shed.id;
       placeFamily(s, ...[0, 1].map((i) => spots.reduce((sum, p) => sum + p[i], 0) / spots.length));
     });
     await page.tap('#mobile-action-btn');
@@ -1305,6 +1312,63 @@ const scenarios = {
     assert.equal(end.survivalState.crawls.shedId, shed.id);
     assert.equal(end.inventory.parts - start.inventory.parts, 3);
     assert.equal(await page.locator('#mobile-action-btn').getAttribute('aria-disabled'), 'true', 'Do pustej zawalonej szopy nie ma po co wracać');
+
+    // Ta sama szopa odgruzowana przez rodziców: bez ryzyka, lekcja czeka przy następnej
+    await loadModified(page, (s) => {
+      s.exteriorSearch.searchedIds = s.exteriorSearch.searchedIds.filter((id) => !id.startsWith(shed.id));
+      s.survivalState.members.father.fatigue = s.survivalState.members.mother.fatigue = 10;
+    });
+    await page.tap('#mobile-action-btn');
+    const tired = await saved(page);
+    await options.nth(1).tap();
+    const cleared = await saved(page);
+    assert.ok(cleared.weather.gameHours - tired.weather.gameHours > 1.9 && cleared.survivalState.members.father.fatigue > 34);
+    assert.equal(cleared.inventory.parts - tired.inventory.parts, 3);
+    assert.deepEqual([cleared.survivalState.crowbar.usesLeft, cleared.survivalState.crawls.shedId === shed.id], [7, false]);
+    return page;
+  },
+
+  /** Szopa, której połowa leży: łom męczy i się wygina, w środku schronienie, czasem przejście pod gruzem. */
+  async halfshed(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2 });
+    const seed = (await saved(page)).worldSeed;
+    setActiveWorldSeed(seed);
+    const roll = (kind, b) => hashLocationSeed(`${kind}:${b.id}`, seed);
+    let shed = null;
+    for (let r = 0; r < 3600 && !shed; r++) {
+      shed = buildChunkData((r % 60) - 30, Math.floor(r / 60) - 30, WORLD_CONFIG).buildings.find((b) => isShedLocked(b, roll('lock', b)) && !isShedJammed(b, roll('jam', b)) && isShedHalf(roll('half', b)) && hasRubblePassage(roll('passage', b)) && sampleFloodDepth(seedToUint32(seed), b.x, b.y, 3) <= 0);
+    }
+    const spots = [];
+    for (let y = shed.y - 60; y < shed.y + 60; y += 2) for (let x = shed.x - 60; x < shed.x + 60; x += 2) if (getActiveEntryTrigger([shed], x, y)) spots.push([x, y]);
+    await loadModified(page, (s) => {
+      s.survivalState.hunting.lesson = 'done';
+      s.survivalState.crowbar.usesLeft = 1;
+      placeFamily(s, ...[0, 1].map((i) => spots.reduce((sum, p) => sum + p[i], 0) / spots.length));
+    });
+    await shot(page, 'pol-szopy');
+    const before = await saved(page);
+    await page.keyboard.press('e');
+    const card = page.locator('#micro-event-card');
+    assert.match(await card.innerText(), /Połowa szopy leży/);
+    await page.keyboard.press('1');
+    await page.waitForTimeout(700);
+    const after = await saved(page);
+    assert.equal(after.survivalState.crowbar.usesLeft, 0);
+    assert.ok(after.survivalState.members.father.fatigue - before.survivalState.members.father.fatigue > 9);
+    assert.match(await card.innerText(), /Przeszukujemy[^]*Przejście pod gruzem/);
+    await shot(page, 'pol-szopy-menu');
+    await page.locator('#micro-event-options button', { hasText: 'Przejście' }).click();
+    assert.match(await card.innerText(), /Dziecko spróbuje/);
+    await page.locator('#micro-event-options button').last().click();
+    await page.waitForTimeout(300);
+    await page.locator('#micro-event-options button', { hasText: 'Wychodzimy' }).click();
+    await page.waitForTimeout(900);
+    await shot(page, 'pol-szopy-otwarte');
+    await openPanel(page, 'tools');
+    await page.waitForTimeout(300);
+    await shot(page, 'lom-wygiety');
+    await page.locator('#camp-panel-backdrop button', { hasText: 'Wyprostuj' }).click();
+    assert.equal((await saved(page)).survivalState.crowbar.usesLeft, 8);
     return page;
   },
 

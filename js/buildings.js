@@ -5,6 +5,8 @@
 // - Logic:      getBuildingColliders(), getActiveEntryTrigger(), getBuildingSortY(), isBuildingVisible()
 // - View:       drawBuildingShadow(), drawBuilding(ctx, b, camX, camY) (wyłącznie odczyt danych)
 
+import { drawShedRuin } from './shedRuin.js';
+
 export const WALL_H_TOP_DOWN = 5;        // wysokość rzutu ściany południowej w perspektywie ~80° (px)
 export const BUILDING_CULL_MARGIN = 48;  // zapas poza ekranem przy odrzucaniu budynków (px)
 export const SOUTH_FOOT_BUFFER = 2;      // bufor stóp (px) przed południową ścianą budynków prostokątnych
@@ -662,6 +664,13 @@ const SNOWY_ROOF = Object.freeze({
 });
 const snowyRoofs = new WeakMap();
 let isSnowOnRoofs = false;
+/** @type {(b: object) => import('./shedRuin.js').ShedRuin | null} */
+let getRuin = () => null;
+
+/** Gra podaje, które szopy są zrujnowane (js/childCrawl.js, js/verticalAccess.js). */
+export function setShedRuins(lookup) {
+  getRuin = lookup;
+}
 
 export function setSnowOnRoofs(isOn) {
   isSnowOnRoofs = isOn;
@@ -683,6 +692,10 @@ export function drawBuilding(ctx, building, camX = 0, camY = 0) {
   if (camX !== 0 || camY !== 0) ctx.translate(-camX, -camY);
   if (b.kind === 'silo') drawSilo(ctx, b);
   else if (b.kind === 'water_tower') drawWaterTower(ctx, b);
-  else drawRectBuilding(ctx, b);
+  else {
+    const ruin = b.shelterOnly ? getRuin(b) : null;
+    if (ruin) drawShedRuin(ctx, b, ruin);
+    else drawRectBuilding(ctx, b);
+  }
   ctx.restore();
 }

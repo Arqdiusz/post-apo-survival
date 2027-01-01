@@ -1,14 +1,43 @@
 // verticalAccess.js — zasady trudnych wejść: łom i ciasne szczeliny dla Dziecka. Czysta logika, bez Canvas i DOM.
 // Źródło: docs/VERTICAL_ACCESS_SPEC.md + decyzje Arka z 2026-12-31 (ryzyko dla Dziecka jest prawdziwe).
 
-/** Łom jest wbudowanym narzędziem Ojca od początku gry, jak siekiera. */
+/** Łom jest wbudowanym narzędziem od początku gry. Wygięty działa dalej, tylko wolniej, więc rodzina nigdy nie utknie. */
+const CROWBAR_USES = 8;
+const BENT_EFFORT = 1.5;
 const MOTHER_EFFORT = 1.5;
 
+export const createCrowbar = () => ({ usesLeft: CROWBAR_USES });
+export const sanitizeCrowbar = (raw) => ({ usesLeft: Number.isFinite(raw?.usesLeft) ? Math.max(0, Math.min(CROWBAR_USES, Math.floor(raw.usesLeft))) : CROWBAR_USES });
+export const isCrowbarBent = (crowbar) => crowbar.usesLeft <= 0;
+/** Zwraca `true`, gdy łom wygiął się właśnie teraz. */
+export function wearCrowbar(crowbar) {
+  if (isCrowbarBent(crowbar)) return false;
+  crowbar.usesLeft--;
+  return isCrowbarBent(crowbar);
+}
+
 const LOCKED_SHED_SHARE = 0.4;
+/** Jaka część zaryglowanych szop leży w połowie i jak często pod gruzem jest przejście dla Dziecka. */
+const HALF_SHARE = 0.5;
+const PASSAGE_SHARE = 0.25;
 
 /** Czy budynek gospodarczy jest zaryglowany. Rancho jest otwarte. `hash` zależy od miejsca i numeru świata. */
 export function isShedLocked(building, hash) {
   return building.shelterOnly === true && !building.id.startsWith('ranch_') && (hash % 1000) / 1000 < LOCKED_SHED_SHARE;
+}
+
+/** Zaryglowana szopa, której połowa leży; drzwi i reszta stoją, więc nadal daje schronienie. */
+export const isShedHalf = (hash) => (hash % 1000) / 1000 < HALF_SHARE;
+export const hasRubblePassage = (hash) => (hash % 1000) / 1000 < PASSAGE_SHARE;
+
+/** Odgruzowanie zapadniętej szopy: długo i ciężko, za to bez ryzyka dla Dziecka. */
+export const CLEARING = Object.freeze({ minutes: 120, father: 25, mother: 15 });
+/** Koszt przy tym łomie albo powód, dla którego rodzice nie dadzą rady. */
+export function getClearing({ father, mother }, crowbar) {
+  const effort = isCrowbarBent(crowbar) ? BENT_EFFORT : 1;
+  const cost = { minutes: CLEARING.minutes * effort, father: Math.round(CLEARING.father * effort), mother: Math.round(CLEARING.mother * effort) };
+  const isTired = father.fatigue + cost.father > 100 || mother.fatigue + cost.mother > 100;
+  return { ...cost, obstacle: isTired ? 'rodzice są zbyt zmęczeni' : null };
 }
 
 /** Blokady według kondygnacji, na którą prowadzą, oraz drzwi szopy. */
@@ -16,21 +45,21 @@ export const BLOCKERS = Object.freeze({
   '1': Object.freeze({
     title: 'Zawalone schody',
     text: 'Belki i gruz zagradzają drogę na piętro. Nikt się tędy nie przedzierał, więc na górze mogło coś zostać.',
-    minutes: 30, fatigue: 8, failChance: 0.15, failMinutes: 15, failFatigue: 5,
+    minutes: 30, fatigue: 14, failChance: 0.15, failMinutes: 15, failFatigue: 5,
     done: 'Przejście odgruzowane. Na górę da się wejść.',
     failed: 'Belka drgnęła, ale trzyma. Trzeba spróbować jeszcze raz.'
   }),
   '2': Object.freeze({
     title: 'Klapa zabita deskami',
     text: 'Ktoś zabił klapę na poddasze grubymi deskami i już tu nie wrócił.',
-    minutes: 15, fatigue: 5, failChance: 0.1, failMinutes: 10, failFatigue: 3, axe: true,
+    minutes: 15, fatigue: 10, failChance: 0.1, failMinutes: 10, failFatigue: 3, axe: true,
     done: 'Deski puściły. Droga na poddasze jest wolna.',
     failed: 'Deska trzasnęła, ale trzyma. Trzeba spróbować jeszcze raz.'
   }),
   '-1': Object.freeze({
     title: 'Zamknięty właz',
     text: 'Kłódka i dwie sztaby. Ktoś bardzo nie chciał, żeby zaglądać do tej piwnicy.',
-    minutes: 25, fatigue: 7, failChance: 0.35, failMinutes: 20, failFatigue: 6, parts: true,
+    minutes: 25, fatigue: 13, failChance: 0.35, failMinutes: 20, failFatigue: 6, parts: true,
     done: 'Sztaby puściły. Z dołu ciągnie chłodem.',
     failed: 'Łom się ześlizgnął, sztaba trzyma. Trzeba spróbować jeszcze raz.'
   }),
@@ -38,9 +67,10 @@ export const BLOCKERS = Object.freeze({
   shed: Object.freeze({
     title: 'Zaryglowane drzwi',
     text: 'Rygiel zardzewiał na dobre. Nikt tu nie wchodził, więc w środku wszystko zostało na miejscu.',
-    minutes: 15, fatigue: 5, failChance: 0, failMinutes: 0, failFatigue: 0,
+    minutes: 15, fatigue: 10, failChance: 0, failMinutes: 0, failFatigue: 0,
     done: 'Rygiel puścił. Można wejść.',
-    failed: ''
+    failed: '',
+    halfText: 'Połowa szopy leży. Druga stoi, ale drzwi trzyma zardzewiały rygiel.'
   })
 });
 
@@ -49,15 +79,16 @@ const AXE_MINUTES = 1.3;
 const PARTS_FAIL_CHANCE = 0.05;
 
 /** Sposoby pokonania blokady dostępne w tej chwili. Koszt jest znany przed próbą. */
-export function getBlockerOptions(level, { axeUsable = false, parts = 0 } = {}) {
+export function getBlockerOptions(level, { axeUsable = false, parts = 0, isBent = false } = {}) {
   const b = BLOCKERS[level];
   if (!b) return [];
-  const make = (id, role, verb, effort = 1, extra = {}) => {
+  const make = (id, role, verb, work = 1, extra = {}) => {
+    const effort = isBent && !extra.axe ? work * BENT_EFFORT : work;
     const minutes = Math.round(b.minutes * effort);
     const fatigue = Math.round(b.fatigue * effort);
     return { id, role, minutes, fatigue, failChance: b.failChance, label: `${verb} (${minutes} min, zmęczenie +${fatigue})`, ...extra };
   };
-  const out = [make('father', 'father', 'Ojciec podważa łomem')];
+  const out = [make('father', 'father', isBent ? 'Ojciec podważa wygiętym łomem' : 'Ojciec podważa łomem')];
   if (b.parts && parts >= 1) {
     out.unshift(make('father_parts', 'father', 'Ojciec łomem i klinem z 1 Części, prawie na pewno', 1, { parts: 1, failChance: PARTS_FAIL_CHANCE }));
   }
@@ -101,6 +132,7 @@ export const GAP_RULES = Object.freeze({
 });
 
 export const GAP_TEXT = Object.freeze({
+  passage: 'Pod leżącą połową zostało wąskie przejście. Dorosły się nie zmieści. Dziecko tak.',
   title: 'Ciasna szczelina',
   text: 'Za deskami jest wolna przestrzeń. Dorosły się nie zmieści. Dziecko tak.',
   worryTitle: 'Matka ma złe przeczucie',
