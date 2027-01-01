@@ -26,13 +26,14 @@ import {
   getFlashlightQualitativeLabel,
   getRoadStopObstacle,
   NIGHT_REST,
+  getCookHours,
   getNightWood,
   getMealPlan,
   getDishPlan,
   getPotObstacle,
   getMealObstacle
 } from './familyNeeds.js';
-import { describeMission } from './missions.js';
+import { describeMission, getMissionWood } from './missions.js';
 import { getHuntingSkill } from './hunting.js';
 import { MEALS, QUICK_LUNCH, getBuffHours, getMealWait, getOpenMeal, listBonuses } from './meals.js';
 
@@ -145,6 +146,9 @@ function isWarnTag(tag) {
     lower.includes('skalecz') ||
     lower.includes('podart') ||
     lower.includes('podeszw') ||
+    lower.includes('przeciek') ||
+    lower.includes('urwan') ||
+    lower.includes('zimne ręce') ||
     lower.includes('potłucz') ||
     lower.includes('przemocz') ||
     lower.includes('swędzi') ||
@@ -317,7 +321,7 @@ export function createCampPanelUI(callbacks = {}) {
   function renderOverview(state, inv) {
     const { cause } = getFamilyStatus(state);
     addWeather();
-    const mission = describeMission(state.missions, snapshot.isInterior);
+    const mission = describeMission(state.missions, snapshot.isInterior, inv);
     if (mission) {
       addRow({
         key: 'mission',
@@ -451,7 +455,8 @@ export function createCampPanelUI(callbacks = {}) {
         more: () => moreBox('Kuchenka i farelka zastępują Opał, a latarka się ładuje. Paliwo dolewa się przy agregacie na zewnątrz.')
       });
     }
-    const wood = getNightWood(snapshot.nightKind, snapshot.powerHours);
+    const needed = getNightWood(snapshot.nightKind, snapshot.powerHours);
+    const wood = needed && needed + getMissionWood(state.missions);
     addRow({
       key: 'short',
       name: 'Odpoczynek',
@@ -528,7 +533,7 @@ export function createCampPanelUI(callbacks = {}) {
       addRow({
         key: recipe.id,
         name: recipe.name,
-        details: [`${String(recipe.hours).replace('.', ',')} h`, costNode(cost), !isEnough && 'nie starczy dla wszystkich'],
+        details: [`${String(getCookHours(recipe, state)).replace('.', ',')} h`, costNode(cost), !isEnough && 'nie starczy dla wszystkich'],
         warn: !isEnough,
         action,
         more: () => moreBox(`${recipe.desc} Głodna rodzina zjada i wypija więcej porcji.`)

@@ -13,7 +13,7 @@ import {
 } from './inventory.js';
 
 import { createHuntingState } from './hunting.js';
-import { createMissionState, getClothesFactor, getClothesTag } from './missions.js';
+import { createMissionState, getMissionFactor, getMissionMarch, getMissionTag, getMissionWood } from './missions.js';
 import { getSleepySpeed } from './nightMarch.js';
 import { describeWeatherSlowdown } from './weather.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
@@ -567,7 +567,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
   const plugged = env && env.powerHours > 0 ? Math.min(dtHours, env.powerHours) : 0;
   if (plugged > 0) fl.charge = Math.min(LIGHT_CONFIG.flashlight.maxCharge, fl.charge + GENERATOR.chargePerHour * plugged);
   if (fl.active && plugged < dtHours) {
-    fl.charge = Math.max(0, fl.charge - LIGHT_CONFIG.flashlight.drainPerHour * (dtHours - plugged));
+    fl.charge = Math.max(0, fl.charge - LIGHT_CONFIG.flashlight.drainPerHour * getMissionFactor(survivalState.missions, 'light') * (dtHours - plugged));
     if (fl.charge <= 0) {
       fl.charge = 0;
       fl.active = false;
@@ -616,8 +616,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       ? 0.8
       : 1.0;
 
-  const childCold = getClothesFactor(survivalState.missions, 'warmth');
-  const childEffort = getClothesFactor(survivalState.missions, 'fatigue');
+  const { missions } = survivalState;
 
   const sleepFactor = safeEnv.sleeping ? 0.5 : 1.0;
 
@@ -651,7 +650,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       const downpourBoost = safeEnv.isDownpour ? 1.8 : 1.0;
       const effectiveCold = Math.max(0.25, safeEnv.coldMultiplier) * downpourBoost;
       member.warmth = clamp(
-        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * (member.brew?.warmthLoss ?? 1) * (role === 'child' ? childCold : 1) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
+        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * (member.brew?.warmthLoss ?? 1) * getMissionFactor(missions, 'warmth', role) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
         0,
         100
       );
@@ -665,10 +664,10 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     if (safeEnv.sleeping) {
       // Gorszy dzień to także gorszy sen
       const totalRestMult = fatigueRecMult * restEffMult * (2 - getNeedFactor(member, role, 'fatigue'));
-      member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult, 0, 100);
+      member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult * getMissionFactor(missions, 'sleep', role), 0, 100);
     } else {
       member.fatigue = clamp(
-        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * (role === 'child' ? childEffort : 1) * getNeedFactor(member, role, 'fatigue'),
+        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * getMissionFactor(missions, 'fatigue', role) * getNeedFactor(member, role, 'fatigue'),
         0,
         100
       );
@@ -676,7 +675,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
 
     // Morale
     member.morale = clamp(
-      member.morale - rates.morale * dtHours * safeEnv.moraleMultiplier * childCalmFactor,
+      member.morale - rates.morale * dtHours * safeEnv.moraleMultiplier * childCalmFactor * getMissionFactor(missions, 'morale', role),
       0,
       100
     );
@@ -751,8 +750,8 @@ export function getMemberQualitativeStatus(survivalState, role) {
 
   const injuryTag = getInjuryTag(member, role);
   if (injuryTag) tags.push(injuryTag);
-  const clothesTag = isNeut && getClothesTag(survivalState.missions);
-  if (clothesTag) tags.push(clothesTag);
+  const missionTag = getMissionTag(survivalState.missions, role);
+  if (missionTag) tags.push(missionTag);
 
   // Ciepło
   if (member.warmth < 25) {
@@ -909,7 +908,7 @@ export function getMarchFactors(survivalState, inventory, weatherSeverity = null
   if (freezing.length) add(0.92, `Zimno odbiera siły: ${names(freezing)}.`);
   const hurt = some((m) => m.injury && INJURIES[m.injury.id].speed < 1).sort((a, b) => INJURIES[members[a].injury.id].speed - INJURIES[members[b].injury.id].speed)[0];
   if (hurt) add(getInjurySpeed(members), `${ROLE_LABELS[hurt]}: ${getInjuryTag(members[hurt], hurt)}. Idziecie tempem tej osoby.`);
-  add(getClothesFactor(survivalState.missions, 'speed'), 'Dziecku odpada podeszwa, więc idziecie jego tempem.');
+  add(getMissionFactor(survivalState.missions, 'speed'), getMissionMarch(survivalState.missions));
   if (!isInterior) {
     if (survivalState.isChildSleepy) add(getSleepySpeed(true), 'Dziecko jest senne i ledwo idzie. Potrzebny jest dach i sen.');
     add(father?.buff?.moveSpeed ?? 1, 'Po wspólnym śniadaniu idzie się raźniej.');
@@ -1287,7 +1286,7 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
   // Gdy garnek stoi na ogniu, rodzina odpoczywa; bonus z dania liczy się dopiero od posiłku
   tickSurvivalNeeds(
     survivalState,
-    recipe.hours,
+    getCookHours(recipe, survivalState),
     { isInterior: true, coldMultiplier: 0.4, isDownpour: false, moraleMultiplier: 0.5, sleeping: true, hasFire: true, powerHours },
     null
   );
@@ -1322,7 +1321,7 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
   return {
     ok: true,
     recipe,
-    hours: recipe.hours,
+    hours: getCookHours(recipe, survivalState),
     message: `Matka ugotowała${meal ? ` ${meal.accusative}` : ''}: ${recipe.name}.${isEnough ? '' : ' Zapasów nie starczyło, żeby wszyscy się najedli.'} Rodzina odpoczęła ${powerHours > 0 ? 'w cieple' : 'przy ogniu'}. Zapisano stan.`
   };
 }
@@ -1524,6 +1523,9 @@ export function getNightKind(isSnowy, coldMultiplier) {
 }
 
 /** Opał na ciepłą noc; zero, gdy prądu z agregatu starczy na cały sen. */
+/** Przy dymiącym kominie to samo danie stoi na ogniu dłużej. */
+export const getCookHours = (recipe, survivalState) => Math.round(recipe.hours * getMissionFactor(survivalState.missions, 'cook') * 2) / 2;
+
 export function getNightWood(kind, powerHours = 0) {
   return powerHours >= NIGHT_REST.hours ? 0 : NIGHT_REST.wood[kind];
 }
@@ -1568,7 +1570,8 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
   const isCold = mode === 'cold';
   const isMild = mode === 'mild';
   const { hours, coldFatigueRecovery, coldWarmth } = NIGHT_REST;
-  const wood = isCold || isMild ? 0 : wakeWood ?? getNightWood(kind, powerHours);
+  const needed = wakeWood ?? getNightWood(kind, powerHours);
+  const wood = isCold || isMild || !needed ? 0 : needed + getMissionWood(survivalState.missions);
   if (!spendResource(inventory, 'wood', wood)) {
     return { ok: false, mode: 'night', hours: 0, timeMin: 0, savedCheckpoint: false, message: `Na ciepłą noc potrzeba ${wood} Opału.` };
   }

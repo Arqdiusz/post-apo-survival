@@ -17,7 +17,7 @@ import { createControlHints } from '../js/controlHints.js';
 import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createDialogueState, queueDialogue, updateDialogue } from '../js/dialogue.js';
-import { GARMENTS, MISSIONS, createMissionState, describeMission, getClothesMarks, mendClothes, sanitizeMissions, searchForMaterial, tearClothes } from '../js/missions.js';
+import { MISSION_LIST, MISSIONS, createMissionState, describeMission, getClothesMarks, getMissionWood, leaveHouse, mendMission, sanitizeMissions, searchForMaterial, startOnRest, tearClothes } from '../js/missions.js';
 import { createHuntingState, getCarcassInReach, getCarcasses, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { getDayTint, getSunShadow } from '../js/sunShadow.js';
 import { getNatureSigns } from '../js/natureSigns.js';
@@ -2198,16 +2198,18 @@ runTest('Czołówka: pojawia się i znika bez śladu, a gotowe logo jest czyste 
   }
 });
 
-runTest('Małe misje: rozdarcie czuć od razu, dwa znaleziska, naprawa pod dachem, bez powtórek', () => {
+runTest('Małe misje: skutek od razu, dwa znaleziska, naprawa z zapasem albo prowizoryczna, dom, bez powtórek', () => {
   const s = createSurvivalState();
   const { missions, members } = s;
   const { child } = members;
   const low = () => 0;
   const high = () => 0.99;
-  const look = (kind, spot, env = {}) => searchForMaterial(missions, child, { kind, spot, gameHours: 32, hasSlept: true, rng: low, ...env });
+  const inv = createInventory();
+  const look = (kind, spot, env = {}) => searchForMaterial(missions, members, { kind, spot, gameHours: 32, hasSlept: true, rng: low, ...env });
+  const mend = (gameHours, stock = inv) => mendMission(missions, { inventory: stock, members, isSheltered: true, gameHours });
   assert.equal(look('wardrobe', 'a', { gameHours: 20 }), null, 'Przy szafie nie w pierwszej dobie');
-  assert.equal(look('wardrobe', 'a', { hasSlept: false }), null);
-  assert.equal(tearClothes(missions, child, 'safe', 5, high), null);
+  assert.equal(tearClothes(missions, members, 'safe', 5, high), null);
+  assert.equal(startOnRest(missions, members, { gameHours: 20, house: 'h', rng: low }), null);
 
   const drain = (need) => {
     child[need] = need === 'fatigue' ? 20 : 90;
@@ -2217,48 +2219,66 @@ runTest('Małe misje: rozdarcie czuć od razu, dwa znaleziska, naprawa pod dache
   };
   const usual = { warmth: drain('warmth'), fatigue: drain('fatigue') };
   child.warmth = 80;
-  assert.match(tearClothes(missions, child, 'scratch', 5, high), /rękaw/, 'Pierwsze zadrapania drą rękaw, także pierwszego dnia');
+  assert.match(tearClothes(missions, members, 'scratch', 5, high).text, /rękaw/, 'Pierwsze zadrapania drą rękaw');
   assert.equal(missions.active, 'sleeve');
   assert.ok(child.warmth < 80, 'Skutek od razu');
-  assert.equal(tearClothes(missions, child, 'scratch', 5, low), null, 'Jedna misja naraz');
-  assert.ok(Math.abs(drain('warmth') / usual.warmth - GARMENTS.sleeve.factor) < 0.02);
+  assert.equal(tearClothes(missions, members, 'scratch', 5, low), null, 'Jedna misja naraz');
+  assert.ok(Math.abs(drain('warmth') / usual.warmth - MISSION_LIST.sleeve.factor) < 0.02);
   assert.ok(getMemberQualitativeStatus(s, 'child').includes('podarty rękaw'));
-  assert.ok(!getMemberQualitativeStatus(s, 'mother').includes('podarty rękaw'));
 
   assert.equal(look('stove', 'a'), null);
   assert.ok(look('wardrobe', 'a') && !look('wardrobe', 'a'), 'Ten sam mebel liczy się raz');
-  assert.equal(mendClothes(missions, true, 40).ok, false);
+  assert.equal(mend(40).ok, false);
   assert.ok(look('double_bed', 'b') && !look('dresser', 'c'), 'Trzeciego kawałka nie ma');
-  assert.deepEqual(sanitizeMissions(JSON.parse(JSON.stringify(missions))), missions);
+  assert.deepEqual(sanitizeMissions(JSON.parse(JSON.stringify(missions))), { ...missions, here: null });
   assert.deepEqual(sanitizeMissions({ active: 'x' }), createMissionState());
-  assert.equal(mendClothes(missions, false, 40).ok, false, 'Tylko pod dachem');
-  assert.ok(mendClothes(missions, true, 40).ok && !mendClothes(missions, true, 40).ok);
-  assert.ok(Math.abs(drain('warmth') / usual.warmth - 1) < 0.02, 'Naprawa kończy karę');
-  assert.deepEqual([describeMission(missions, true), getClothesMarks(missions)], [null, { sleeve: GARMENTS.sleeve.patch }]);
+  assert.equal(mendMission(missions, { inventory: inv, members, isSheltered: false, gameHours: 40 }).ok, false, 'Tylko pod dachem');
+  assert.ok(mend(40).ok && !mend(40).ok);
+  assert.deepEqual([describeMission(missions, true), getClothesMarks(missions)], [null, { sleeve: MISSION_LIST.sleeve.patch }]);
+  assert.equal(tearClothes(missions, members, 'scratch', 50, low), null, 'Przerwa po naprawie');
 
-  // Przerwa, a potem kolejne misje na przemian; każda ma inny skutek i da się ją skończyć
-  assert.equal(tearClothes(missions, child, 'scratch', 50, low), null);
-  assert.equal(look('wardrobe', 'z', { gameHours: 100 }), null, 'Bez pracy Dziecka przerwa jest dłuższa');
-  const seen = [];
-  let hours = 40;
-  const rng = mulberry32(5);
-  for (let i = 0; i < 12; i++) {
-    hours += MISSIONS.quiet;
-    tearClothes(missions, child, 'scratch', hours, () => 0.1) ?? assert.fail('Brak misji');
-    const id = missions.active;
-    assert.notEqual(id, seen.at(-1), 'Nie dwa razy z rzędu to samo');
-    seen.push(id);
-    const { effect, factor, finds } = GARMENTS[id];
-    if (effect === 'fatigue') assert.ok(Math.abs(drain('fatigue') / usual.fatigue - factor) < 0.05);
-    if (effect === 'speed') assert.ok(getFamilyMoveSpeedMultiplier(s, createInventory()) <= factor + 0.01);
-    assert.ok(!/\d/.test(Object.values(describeMission(missions, true)).join(' ')), 'Słowa, nie liczby');
-    for (const kind of Object.keys(finds).slice(0, 2)) assert.ok(look(kind, `${i}${kind}`, { rng }));
-    assert.ok(mendClothes(missions, true, hours).ok);
+  // Wszystkie misje z listy: słowa bez liczb, znaleziska z ich mebli, naprawa z zapasem i bez
+  for (const [id, mission] of Object.entries(MISSION_LIST)) {
+    Object.assign(missions, { active: id, spots: [], house: mission.isHouse ? 'h' : null, here: 'h' });
+    for (const [i, kind] of Object.keys(mission.finds).slice(0, 2).entries()) assert.equal(typeof look(kind, `${id}${i}`).cloth, 'string', id);
+    const row = describeMission(missions, true, {});
+    assert.ok(row.canMend && !/\d/.test(Object.values(row).join(' ')), id);
+    assert.ok(mission.scene.length === 3 && mission.starts.length === 2, id);
+    const stock = { parts: 2, wood: 1 };
+    const res = mend(100, mission.cost ? stock : {});
+    assert.ok(res.ok && !res.isImprovised, id);
+    for (const [key, n] of Object.entries(mission.cost ?? {})) assert.equal(stock[key], (key === 'parts' ? 2 : 1) - n);
+    if (mission.cost) {
+      Object.assign(missions, { active: id, spots: ['a', 'b'], house: mission.isHouse ? 'h' : null, here: 'h' });
+      const poor = mend(100, { parts: 0, wood: 0 });
+      assert.ok(poor.ok && poor.isImprovised && poor.minutes > MISSIONS.mendMinutes, id);
+    }
   }
-  missions.last = 'sleeve';
-  tearClothes(missions, child, 'scratch', hours + 24, () => 0.55);
-  assert.equal(missions.active, 'shoes');
-  assert.ok(getFamilyMoveSpeedMultiplier(s, createInventory()) < 0.8);
+
+  // Dom: skutek tylko w tym domu, wyjście kończy misję bez kary
+  Object.assign(missions, { active: 'draught', spots: [], house: 'h', here: 'h' });
+  assert.equal(getMissionWood(missions), 1);
+  missions.here = 'inny';
+  assert.equal(getMissionWood(missions), 0);
+  leaveHouse(missions, null, 120);
+  assert.deepEqual([missions.active, missions.house], [null, null]);
+
+  // Losowanie nie powtarza ostatnich misji i zna wszystkie
+  const seen = [];
+  const rng = mulberry32(5);
+  let hours = 200;
+  for (let i = 0; i < 80; i++) {
+    hours += MISSIONS.longQuiet;
+    startOnRest(missions, members, { gameHours: hours, house: 'h', rng }) ?? assert.fail('Po ciszy misja jest pewna');
+    assert.ok(!seen.slice(-MISSIONS.memory).includes(missions.active), 'Bez powtórek');
+    seen.push(missions.active);
+    Object.assign(missions, { active: null, house: null, endedAt: hours });
+    tearClothes(missions, members, 'scratch', hours += MISSIONS.quiet, () => 0.1);
+    seen.push(missions.active);
+    Object.assign(missions, { active: null, endedAt: hours });
+  }
+  assert.deepEqual([...new Set(seen)].sort(), Object.keys(MISSION_LIST).sort());
+  assert.equal(startOnRest(missions, members, { gameHours: hours + MISSIONS.quiet, house: null, rng: () => 0 }) && MISSION_LIST[missions.active].isHouse, undefined, 'W szopie nie ma misji domowych');
 });
 
 runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {

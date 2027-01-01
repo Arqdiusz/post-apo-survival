@@ -1123,6 +1123,12 @@ Zakres:
 - [x] Nigdy dwa razy z rzędu to samo i doba spokoju po naprawie.
 - [ ] Ocena Arka: częstość i siła skutków. Kolejne rodzaje misji małymi krokami, po pytaniu.
 
+### Reszta misji z raportu (`v0.5.96`)
+- [x] Arek: „według raportu ma być więcej, na razie tylko Dziecko”. Dodane wszystkie pozostałe misje z `docs/QUESTS_SPEC.md`.
+- [x] Koszt z raportu (Części, Opał) i naprawa prowizoryczna, gdy go brak.
+- [x] Misje domowe tylko w swoim budynku, wyjście kończy je bez kary.
+- [ ] Ocena Arka: częstość, siła kar, teksty. Warianty tekstów od pogody i miejsca.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

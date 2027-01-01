@@ -4,7 +4,7 @@
 
 import { drawCharacter } from './family.js';
 import { CHAR_INTERIOR_SCALE } from './interiors.js';
-import { GARMENTS } from './missions.js';
+import { MISSION_LIST } from './missions.js';
 import { createTalkPlayer, getLineSec } from './childTalk.js';
 
 const SCENE_SEC = { stop: 6.5, meal: 7.5, cook: 7.5, mend: 7.5, sleep: 8 };
@@ -71,20 +71,7 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
       pick('Siadają razem, jak kiedyś.', 'Miski są gorące. Nikt się nie spieszy.')
     ];
   }
-  if (kind === 'mend' && garment === 'shoes') {
-    return [
-      pick('Ojciec zdejmuje Dziecku but i ogląda podeszwę.', 'Dziecko siedzi w jednej skarpecie. Ojciec szykuje dratwę.'),
-      pick('Skóra jest twarda. Ojciec przeszywa ją powoli.', 'Ojciec dociska podeszwę i liczy po cichu.'),
-      pick('But trzyma. Dziecko tupie, żeby sprawdzić.', 'Brzydki, ale cały. Można iść.')
-    ];
-  }
-  if (kind === 'mend') {
-    return [
-      pick('Matka nawleka igłę. Dziecko trzyma materiał.', 'Matka wyjmuje igłę z kieszeni kurtki. Ojciec przysuwa się bliżej.'),
-      pick('„Nie wierć się”. Dziecko prawie się nie wierci.', 'Ścieg za ściegiem. Nikt się nie odzywa.'),
-      pick('Łata jest krzywa, ale trzyma.', 'Dziecko ogląda łatę ze wszystkich stron.')
-    ];
-  }
+  if (kind === 'mend') return MISSION_LIST[garment].scene;
   if (kind === 'meal') {
     const word = MEAL_WORDS[meal];
     return [
@@ -122,9 +109,9 @@ function drawSitting(g, ch, dir, holds) {
   rect(g, dir > 0 ? -2 : 2, -h - 4, 1, 3, ch.hair);
   if (!holds) return;
   rect(g, dir > 0 ? 2 : -4, -h + 2, 3, 1, ch.jacket);
-  if (GARMENTS[holds]) {
-    const isShoe = holds === 'shoes';
-    rect(g, dir > 0 ? 4 : -7, -h + (isShoe ? 3 : 2), 4, isShoe ? 2 : 3, GARMENTS[holds].patch);
+  if (MISSION_LIST[holds]) {
+    const isShoe = holds === 'shoes' || holds === 'boots';
+    rect(g, dir > 0 ? 4 : -7, -h + (isShoe ? 3 : 2), 4, isShoe ? 2 : 3, MISSION_LIST[holds].patch);
     return;
   }
   rect(g, dir > 0 ? 4 : -5, -h + (holds === 'bottle' ? 0 : 1), holds === 'bottle' ? 1 : 3, holds === 'bottle' ? 3 : 2, holds === 'bottle' ? '#8ba0a4' : '#c2b593');
@@ -307,7 +294,7 @@ export function createRestScene({ family, getPlace }) {
 
     if (kind === 'mend') {
       const { x, y } = findCampSpot(place);
-      const isFathers = GARMENTS[options.garment].mender === 'father';
+      const isFathers = MISSION_LIST[options.garment].mender === 'father';
       const [mender, other] = isFathers ? [father, mother] : [mother, father];
       return {
         focus: { x, y: y - 4 },
