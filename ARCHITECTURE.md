@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.81`.
+- **Aktualna wersja gry:** `v0.5.82`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -66,6 +66,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/footsteps.js` | ~90 | **Engine** | Kroki rodziny: który moment to krok, głośność osób, brzmienie podłoża (`SURFACES`) z dwóch nagrań: żwir i deski (`assets/sfx/steps-*.ogg`) | `createFootsteps`, `createStepWatch` |
 | `js/music.js` | ~85 | **Engine** | Muzyka co jakiś czas: lista utworów, pora i pogoda, przerwy; plik pobiera się dopiero, gdy ma zagrać (`assets/music/`) | `createMusic`, `pickTrack`, `TRACKS` |
 | `js/rainSound.js` | ~105 | **Engine** | Deszcz robiony w kodzie: szum i krople na ziemi albo na dachu, zależnie od miejsca | `createRain`, `getRainMix` |
+| `js/nightLesson.js` | ~125 | **Gameplay** | Pierwszy wieczór: krótka scena o zmierzchu (dach i opał na noc), zdanie Matki pod dachem | `createNightLesson`, `getShelterLine` |
 | `js/soundEffects.js` | ~45 | **Engine** | Krótkie dźwięki czynności (`EFFECTS`), po kilka wariantów z `assets/sfx/` | `createSoundEffects`, `loadSound` |
 | `js/dialogueView.js` | ~50 | **Gameplay / UI** | Kwestie rodziny jako tekst nad krajobrazem. Style całego interfejsu: `css/ui.css` | `createDialogueView` |
 | `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |

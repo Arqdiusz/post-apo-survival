@@ -77,7 +77,7 @@ Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
 Ustalone z Arkiem 2026-12-31. Testy nie mogą zjadać zasobów bez powodu.
 
 1. **Każda zmiana:** `node tests/smoke.mjs` raz, na końcu pracy (kilka sekund, bez przeglądarki).
-2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `axe` (siekiera w ręku i rąbanie), `floors` (poddasze i piwnica), `risk` (łom, szczelina, śmierć Dziecka i „Zły sen”), `stop` (postój w drodze, menu szopy, pogoda wokół domu), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `lesson`, `lessonkeys`, `lessonpad` (pierwsza lekcja polowania: dotyk, klawiatura, joystick), `crawl` (Dziecko w aucie i zawalonej szopie, odgruzowanie), `hints` (podpowiedzi sterowania), `searchcards` (karty wyboru przy aucie, ciężarówce, skrzyniach i kontenerze), `halfshed` (szopa leżąca w połowie, wygięty łom), `nights` (ciepła noc i załamanie pogody we śnie), `music` (muzyka co jakiś czas), `sound` (wiatr, kroki, drzwi, deszcz, głośność i wyciszenie), `phone` (dotyk i joystick na emulowanym telefonie). Pełna lista: `tests/playthrough.mjs`.
+2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `axe` (siekiera w ręku i rąbanie), `evening` (pierwszy wieczór, pogoda w panelu), `floors` (poddasze i piwnica), `risk` (łom, szczelina, śmierć Dziecka i „Zły sen”), `stop` (postój w drodze, menu szopy, pogoda wokół domu), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `lesson`, `lessonkeys`, `lessonpad` (pierwsza lekcja polowania: dotyk, klawiatura, joystick), `crawl` (Dziecko w aucie i zawalonej szopie, odgruzowanie), `hints` (podpowiedzi sterowania), `searchcards` (karty wyboru przy aucie, ciężarówce, skrzyniach i kontenerze), `halfshed` (szopa leżąca w połowie, wygięty łom), `nights` (ciepła noc i załamanie pogody we śnie), `music` (muzyka co jakiś czas), `sound` (wiatr, kroki, drzwi, deszcz, głośność i wyciszenie), `phone` (dotyk i joystick na emulowanym telefonie). Pełna lista: `tests/playthrough.mjs`.
 3. **Przed większą wersją (np. `v0.6.0`):** całe `node tests/playthrough.mjs` (około minuty), a potem kilka minut gry na prawdziwym telefonie. Emulacja nie zastąpi oceny palcem ani płynności na prawdziwym sprzęcie.
 
 Po nieudanym teście powtarzaj tylko to, co nie przeszło.
@@ -98,7 +98,7 @@ Ustalone z Arkiem 2026-12-31.
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.81`** (`tests/smoke.mjs`: `67 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
+Aktualna wersja gry to **`v0.5.82`** (`tests/smoke.mjs`: `69 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
 
 Zgłoszenie „test 1234” odtworzysz adresem `index.html?test=1234` (kasuje bieżącą grę; `js/testScenario.js`).
 

@@ -3,7 +3,7 @@
 // Zasada układu: jeden wiersz na osobę, czynność i narzędzie; szczegóły dopiero po dotknięciu wiersza.
 // Warstwa View/DOM: brak zależności od fizyki świata i Canvasa; import bezpieczny w Node.js.
 
-import { getEveningLine } from './nightWeather.js';
+import { getEveningLine, getNightForecast } from './nightWeather.js';
 import { withoutWood } from './generator.js';
 import { isCrowbarBent } from './verticalAccess.js';
 import {
@@ -33,7 +33,7 @@ import {
   getMealObstacle
 } from './familyNeeds.js';
 import { getHuntingSkill } from './hunting.js';
-import { MEALS, describeMealBuff, getBuffHours, getMealWait, getOpenMeal } from './meals.js';
+import { MEALS, QUICK_LUNCH, describeMealBuff, getBuffHours, getMealWait, getOpenMeal } from './meals.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
   // Puszka / konserwa
@@ -291,18 +291,28 @@ export function createCampPanelUI(callbacks = {}) {
     };
   }
 
+  /** Jedna cecha i jej stan słowem, bez przycisku. */
+  function addNeed(name, word, isLow) {
+    const line = el('div', 'cp-need');
+    line.append(el('span', 'cp-name', name), el('span', isLow ? 'cp-detail is-warn' : 'cp-detail', word));
+    host.appendChild(line);
+  }
+
+  /** Pogoda na dworze teraz, a od popołudnia także to, jaka będzie noc. */
+  function addWeather() {
+    addNeed('Pogoda', snapshot.weather, /zimno/.test(snapshot.weather));
+    const night = getNightForecast(snapshot.nightMood, snapshot.gameHours, snapshot.powerHours >= NIGHT_REST.hours);
+    if (night) addNeed('Noc', night.text, night.isLow);
+  }
+
   /** Ogólny stan rodziny: słowo z przyczyną, potrzeby słowami i to, co teraz działa na wszystkich. */
   function renderOverview(state, inv) {
     const { cause } = getFamilyStatus(state);
     host.appendChild(el('p', cause ? 'cp-lead is-warn' : 'cp-lead', cause || 'Nikomu nic nie dolega.'));
-    const addNeed = (name, word, isLow) => {
-      const line = el('div', 'cp-need');
-      line.append(el('span', 'cp-name', name), el('span', isLow ? 'cp-detail is-warn' : 'cp-detail', word));
-      host.appendChild(line);
-    };
     for (const { name, word, isLow } of getFamilyOverview(state)) addNeed(name, word, isLow);
     const { tier } = getCarryStatus(state, inv);
     addNeed('Bagaż', tier === 'comfort' ? 'lekki' : CARRY_LABELS[tier], tier === 'overloaded');
+    addWeather();
     const bonus = describeMealBuff(state, snapshot.gameHours);
     if (bonus) addNeed('Premia', bonus, false);
     const meal = getOpenMeal(state.meals, snapshot.gameHours);
@@ -349,7 +359,7 @@ export function createCampPanelUI(callbacks = {}) {
       acts.appendChild(btn);
     }
     const foot = el('div', 'cp-foot');
-    foot.append(stockLine(inv), el('div', '', snapshot.clockLabel));
+    foot.append(stockLine(inv), el('div', '', `${snapshot.clockLabel} · ${snapshot.weather}`));
     around.append(acts, foot);
     panel.appendChild(around);
   }
@@ -392,14 +402,15 @@ export function createCampPanelUI(callbacks = {}) {
       name: meal.name,
       details: [obstacle || `${meal.hours * 60} min, ${isEnough ? 'cała rodzina' : 'nie starczy dla wszystkich'}`, costNode(cost)],
       warn: Boolean(obstacle) || !isEnough,
-      action: actionButton('Jedzcie', 'eat-together', obstacle, cb.onEatTogether, meal.id),
+      action: actionButton('Jedzcie', meal === QUICK_LUNCH ? 'eat-quick' : 'eat-together', obstacle, cb.onEatTogether, meal.id),
       more
     });
   }
 
   function renderRest(state, inv) {
-    const omen = snapshot.isInterior && getEveningLine(snapshot.nightMood, snapshot.gameHours);
-    if (omen) host.appendChild(el('p', 'cp-lead', omen));
+    addWeather();
+    const omen = snapshot.isInterior && snapshot.powerHours < NIGHT_REST.hours && getEveningLine(snapshot.nightMood, snapshot.gameHours);
+    if (omen) host.appendChild(el('p', 'cp-lead cp-omen', omen));
     if (!snapshot.isInterior) {
       const obstacle = getRoadStopObstacle(inv, snapshot.isDownpour);
       addRow({
@@ -461,7 +472,11 @@ export function createCampPanelUI(callbacks = {}) {
     const potObstacle = snapshot.isInterior ? getPotObstacle(state, snapshot.isFlooded) : '';
     const hasPot = snapshot.isInterior && !potObstacle;
     host.appendChild(el('p', potObstacle ? 'cp-lead is-warn' : 'cp-lead', potObstacle || `${hasPot ? 'Pod dachem: obiad z garnka' : 'W terenie: obiad z ogniska'}, premia z posiłku na ${getBuffHours(hasPot)} h.`));
-    for (const meal of MEALS) renderMeal(meal, state, inv, hasPot);
+    const isLunchTime = !getMealWait(QUICK_LUNCH, state.meals, snapshot.gameHours);
+    for (const meal of MEALS) {
+      if (meal.id === 'lunch' && isLunchTime && !snapshot.isInterior) renderMeal(QUICK_LUNCH, state, inv);
+      renderMeal(meal, state, inv, hasPot);
+    }
     if (hasPot) renderPot(state, inv);
     else if (!snapshot.isInterior) host.appendChild(el('p', 'cp-lead', 'Pod dachem Matka ugotuje coś lepszego, a premia potrwa dłużej.'));
   }
