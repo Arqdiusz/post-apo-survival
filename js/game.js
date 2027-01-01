@@ -12,6 +12,7 @@ import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, drawWindowLight, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
 import { createAudio } from './audio.js';
+import { introStarted, markGameReady } from './intro.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
@@ -444,6 +445,8 @@ import { createInteractionController } from './interactions.js';
   }
   /** Przerwany marsz: po zamknięciu karty gra wraca w to samo miejsce, ale „Zły sen” dalej cofa do odpoczynku. */
   function suspendMarch() {
+    // Zanim świat się ułoży, rodzina nie stoi jeszcze tam, gdzie w zapisie
+    if (!chunkManager) return;
     const payload = getSavePayload();
     // Otwarta karta zdarzenia przepadnie razem ze stroną, więc jej obiekt zostaje do przeszukania
     const openProp = exteriorSearchState.activeEvent && exteriorSearchState.activeEvent.prop;
@@ -2400,10 +2403,9 @@ import { createInteractionController } from './interactions.js';
     else if (!loadCheckpoint(WORLD_CONFIG.seed)) saveCheckpoint(getSavePayload());
     renderFrame(0);
     requestAnimationFrame(loop);
+    markGameReady();
   }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', startGame, { once: true });
-  } else {
-    startGame();
-  }
+  // Układanie świata zajmuje główny wątek na sekundy, więc najpierw rusza czołówka (w osobnym wątku).
+  // Moduł wykonuje się po wczytaniu dokumentu, na DOM nie trzeba czekać.
+  introStarted.then(startGame);
 })();

@@ -147,6 +147,11 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 .cp-entry { padding: 5px 0; font-size: var(--fs-s); line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { :is(#camp-panel-backdrop, #gameCanvas) { transition: none; } }
 
+/* ── Czołówka twórcy: nad ekranem startowym, pod prośbą o obrót telefonu ── */
+#intro { position: fixed; left: 0; top: 0; z-index: 85; image-rendering: pixelated; touch-action: none; transition: opacity .25s; }
+#intro[hidden] { display: none; }
+#intro.is-leaving { opacity: 0; pointer-events: none; }
+
 /* ── Ekran startowy ── */
 #start-screen { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(9vh, 26px) 20px max(5vh, 18px); font: 13px/1.5 monospace; color: var(--ink); text-align: center; text-shadow: var(--shadow); background: radial-gradient(ellipse 60vmax 50vmax, rgba(10, 10, 14, .1), rgba(10, 10, 12, .74)); transition: opacity .6s; }
 #start-screen[hidden], #start-screen [hidden] { display: none; }
