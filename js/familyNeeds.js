@@ -13,7 +13,7 @@ import {
 } from './inventory.js';
 
 import { createHuntingState } from './hunting.js';
-import { createMissionState, getSleeveCold, tickMissions } from './missions.js';
+import { createMissionState, getClothesFactor, getClothesTag } from './missions.js';
 import { getSleepySpeed } from './nightMarch.js';
 import { describeWeatherSlowdown } from './weather.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
@@ -610,13 +610,14 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     }
   }
 
-  tickMissions(survivalState.missions, dtHours);
-
   const childMember = survivalState.members.child;
   const childCalmFactor =
     childMember && childMember.morale >= 50 && childMember.illness?.stage !== 'acute'
       ? 0.8
       : 1.0;
+
+  const childCold = getClothesFactor(survivalState.missions, 'warmth');
+  const childEffort = getClothesFactor(survivalState.missions, 'fatigue');
 
   const sleepFactor = safeEnv.sleeping ? 0.5 : 1.0;
 
@@ -650,7 +651,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       const downpourBoost = safeEnv.isDownpour ? 1.8 : 1.0;
       const effectiveCold = Math.max(0.25, safeEnv.coldMultiplier) * downpourBoost;
       member.warmth = clamp(
-        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * (member.brew?.warmthLoss ?? 1) * getSleeveCold(survivalState.missions, role) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
+        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * (member.brew?.warmthLoss ?? 1) * (role === 'child' ? childCold : 1) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
         0,
         100
       );
@@ -667,7 +668,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult, 0, 100);
     } else {
       member.fatigue = clamp(
-        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * getNeedFactor(member, role, 'fatigue'),
+        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * (role === 'child' ? childEffort : 1) * getNeedFactor(member, role, 'fatigue'),
         0,
         100
       );
@@ -750,6 +751,8 @@ export function getMemberQualitativeStatus(survivalState, role) {
 
   const injuryTag = getInjuryTag(member, role);
   if (injuryTag) tags.push(injuryTag);
+  const clothesTag = isNeut && getClothesTag(survivalState.missions);
+  if (clothesTag) tags.push(clothesTag);
 
   // Ciepło
   if (member.warmth < 25) {
@@ -906,6 +909,7 @@ export function getMarchFactors(survivalState, inventory, weatherSeverity = null
   if (freezing.length) add(0.92, `Zimno odbiera siły: ${names(freezing)}.`);
   const hurt = some((m) => m.injury && INJURIES[m.injury.id].speed < 1).sort((a, b) => INJURIES[members[a].injury.id].speed - INJURIES[members[b].injury.id].speed)[0];
   if (hurt) add(getInjurySpeed(members), `${ROLE_LABELS[hurt]}: ${getInjuryTag(members[hurt], hurt)}. Idziecie tempem tej osoby.`);
+  add(getClothesFactor(survivalState.missions, 'speed'), 'Dziecku odpada podeszwa, więc idziecie jego tempem.');
   if (!isInterior) {
     if (survivalState.isChildSleepy) add(getSleepySpeed(true), 'Dziecko jest senne i ledwo idzie. Potrzebny jest dach i sen.');
     add(father?.buff?.moveSpeed ?? 1, 'Po wspólnym śniadaniu idzie się raźniej.');

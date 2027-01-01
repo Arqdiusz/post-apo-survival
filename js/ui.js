@@ -143,6 +143,8 @@ function isWarnTag(tag) {
   return (
     lower.includes('kostka') ||
     lower.includes('skalecz') ||
+    lower.includes('podart') ||
+    lower.includes('podeszw') ||
     lower.includes('potłucz') ||
     lower.includes('przemocz') ||
     lower.includes('swędzi') ||
@@ -321,7 +323,7 @@ export function createCampPanelUI(callbacks = {}) {
         key: 'mission',
         name: mission.name,
         details: [mission.word],
-        warn: mission.isLow,
+        warn: true,
         action: mission.canMend ? actionButton('Napraw', 'mend', false, cb.onMendClothes) : null,
         more: () => moreBox(mission.text)
       });

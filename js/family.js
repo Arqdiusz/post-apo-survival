@@ -812,9 +812,18 @@ export function drawCharacter(c, ch, variant = DEFAULT_FAMILY_VARIANT) {
   else if (variant === 3) drawVariant3(c, ch, px, py, stepL, stepR, bob);
   else drawVariant1(c, ch, px, py, stepL, stepR, bob);
 
-  // Łata na lewym rękawie; z prawej strony jej nie widać
-  if (ch.patch && ch.facing !== 'right') {
-    c.fillStyle = ch.patch;
+  // Dziura albo łata: lewy rękaw (z prawej strony go nie widać), prawa nogawka i lewy but
+  const { sleeve, trousers, shoes } = ch.marks ?? {};
+  if (sleeve && ch.facing !== 'right') {
+    c.fillStyle = sleeve;
     c.fillRect(px + ({ up: -2, left: 0 }[ch.facing] ?? 1), py + bob - 3, 1, 1);
+  }
+  if (trousers) {
+    c.fillStyle = trousers;
+    c.fillRect(px + 1, py + bob - 2 + stepR, 1, 1);
+  }
+  if (shoes) {
+    c.fillStyle = shoes;
+    c.fillRect(px - 1, py + bob - 1 + stepL, 1, 1);
   }
 }

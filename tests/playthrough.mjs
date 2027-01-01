@@ -1549,6 +1549,7 @@ const scenarios = {
     const end = await saved(page);
     assert.equal(end.survivalState.crawls.shedId, shed.id);
     assert.equal(end.inventory.parts - start.inventory.parts, 3);
+    assert.equal(end.survivalState.missions.active, 'sleeve', 'Pierwsze zadrapania drą rękaw');
     assert.equal(await page.locator('#mobile-action-btn').getAttribute('aria-disabled'), 'true', 'Do pustej zawalonej szopy nie ma po co wracać');
 
     // Ta sama szopa odgruzowana przez rodziców: bez ryzyka, lekcja czeka przy następnej
@@ -1589,7 +1590,7 @@ const scenarios = {
     return page;
   },
 
-  /** Misja „Ubrania”: materiał z szafy lub komody, zimno przez dziurę, naprawa w domu i łata na rękawie. */
+  /** Małe misje: podarty rękaw i materiał z szafy lub komody, potem but naprawiany w domu. */
   async clothes(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
     // Pierwszy świat, w którym na parterze jest nieprzeszukana szafa albo komoda
@@ -1613,17 +1614,17 @@ const scenarios = {
     await page.waitForFunction(() => /rękaw/.test(document.querySelector('#family-line').textContent), null, { timeout: 15000 });
     await shot(page, 'ubrania-start');
     const found = await saved(page);
-    assert.deepEqual([found.survivalState.missions.clothes, found.survivalState.missions.spots.length], ['torn', 1]);
+    assert.deepEqual([found.survivalState.missions.active, found.survivalState.missions.spots.length], ['sleeve', 1]);
     assert.deepEqual(Object.keys(found.inventory), Object.keys(stock), 'Materiał nie jest zasobem');
     await openPanel(page);
-    assert.match(await page.locator('.cp-side').innerText(), /Ubrania\s+przetarty rękaw/);
+    assert.match(await page.locator('.cp-side').innerText(), /Kurtka\s+podarty rękaw, Dziecko marznie/);
     assert.equal(await page.locator('[data-key="mend"]').count(), 0);
 
-    await loadModified(page, (s) => { Object.assign(s.survivalState.missions, { spots: ['a', 'b'], hours: 50 }); });
+    await loadModified(page, (s) => { Object.assign(s.survivalState.missions, { active: 'shoes', spots: ['a', 'b'] }); });
     await openPanel(page);
     await page.tap('[data-key="mission"]');
     await shot(page, 'ubrania-panel');
-    assert.match(await page.locator('.cp-side').innerText(), /Dziecko szybciej marznie[\s\S]*szybciej traci ciepło/);
+    assert.match(await page.locator('.cp-side').innerText(), /Buty\s+odpada podeszwa[\s\S]*jego tempem/);
     await page.tap('[data-key="mend"]');
     await page.waitForTimeout(3300);
     await shot(page, 'ubrania-szycie');
@@ -1632,7 +1633,8 @@ const scenarios = {
     await page.keyboard.press('Tab');
     await page.waitForTimeout(700);
     await shot(page, 'ubrania-lata');
-    assert.equal((await saved(page)).survivalState.missions.clothes, 'patched');
+    const mended = (await saved(page)).survivalState.missions;
+    assert.deepEqual([mended.active, mended.patches], [null, ['shoes']]);
     return page;
   },
 
