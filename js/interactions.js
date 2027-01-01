@@ -29,7 +29,7 @@ import {
 } from './inventory.js';
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
-import { AXE_STATE, NIGHT_WOOD, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
+import { AXE_STATE, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
 import { GENERATOR, canFuelGenerator, fixGenerator, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, resolveBlocker, resolveGap } from './verticalAccess.js';
@@ -73,7 +73,6 @@ export function createInteractionController(ctx) {
     passTime,
     getShorePoint,
     getFloodAtShelter,
-    isSnowy,
     isDownpour,
     hud
   } = ctx;
@@ -160,19 +159,20 @@ export function createInteractionController(ctx) {
   function openShelterMenu() {
     const shed = entryState.targetBuilding;
     const flooded = getFloodAtShelter();
-    const night = getNightWood(inventory, 0, isSnowy());
+    const wood = getNightWood(hud.getCurrentNightKind());
     const enough = (needs) => !flooded && Object.entries(needs).every(([key, n]) => inventory[key] >= n);
     const options = [
       { label: 'Krótki odpoczynek i zapis 2 h (-1 Woda)', disabled: !enough({ water: 1 }), onChoose: () => hud.rest('short') },
-      { label: `Nocleg i zapis 6 h (-1 Jedz, -1 Woda, -${night.wood} Opał)${night.isShort ? ', zmarzniecie' : ''}`, disabled: !enough({ food: 1, water: 1, wood: night.wood }), onChoose: () => hud.rest('night') },
-      { label: 'Rodzina i gotowanie', onChoose: () => hud.toggleCampPanel() },
+      { label: `Ciepła noc i zapis 6 h (-${wood} Opał)`, disabled: !enough({ wood }), onChoose: () => hud.rest('night') },
+      { label: 'Zimna noc i zapis 6 h, zmarzniecie', disabled: flooded, onChoose: () => hud.rest('cold') },
+      { label: 'Rodzina i posiłki', onChoose: () => hud.toggleCampPanel() },
       { label: 'Wychodzimy', onChoose: () => startEntryTransition({ action: 'exit' }) }
     ];
     if (!exteriorSearchState.searchedIds.has(shed.id)) {
       const prop = { id: shed.id, kind: 'shed', label: shed.name, x: shed.x, y: shed.y };
       options.unshift({ label: 'Przeszukujemy', onChoose: () => startEntryTransition({ action: 'ext_search', prop }) });
     }
-    openMicroEventCard({ shelter: true, event: { title: shed.name, text: flooded ? 'Woda stoi w środku po kostki. Nie da się tu spać ani gotować.' : isSnowy() ? `Cztery ściany i dach. Przy śniegu noc grzeje dopiero ${NIGHT_WOOD.snowy} Opału.` : 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
+    openMicroEventCard({ shelter: true, event: { title: shed.name, text: flooded ? 'Woda stoi w środku po kostki. Nie da się tu spać ani gotować.' : 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
   }
 
   /** Rzeka albo staw: bezpieczna woda za czas i opał albo szybka z ryzykiem choroby. */

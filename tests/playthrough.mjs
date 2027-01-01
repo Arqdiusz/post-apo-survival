@@ -218,17 +218,20 @@ const scenarios = {
 
     const before = await saved(page);
     await page.click('#inventory-hud');
-    // Rosół: 2,5 h przy ogniu, posiłek i zapis
+    // Wspólne śniadanie, potem rosół: 2,5 h przy ogniu, posiłek i zapis
+    await page.click('[data-key="eat-together"]');
+    await shot(page, 'posilek');
     await page.click('[data-key="cook-toggle"]');
     await page.click('[data-key="cook-broth"]');
     const cooked = await stored(page);
     assert.ok(cooked.weather.gameHours - before.weather.gameHours >= 2.5, 'Gotowanie zabiera czas');
-    assert.equal(cooked.inventory.food, before.inventory.food - 2);
+    assert.equal(cooked.inventory.food, before.inventory.food - 3, 'Śniadanie i rosół');
     await page.locator('[data-key="rest-night"]').click();
     await page.waitForTimeout(3000);
     const after = await saved(page);
     assert.ok(after.weather.gameHours - before.weather.gameHours >= 6, 'Nocleg trwa 6 h');
-    assert.equal(after.inventory.wood, before.inventory.wood - 2);
+    assert.equal(after.inventory.wood, before.inventory.wood - 3);
+    assert.equal(after.inventory.water, before.inventory.water - 2, 'Nocleg nie zabiera Wody');
     assert.ok((await stored(page, CHECKPOINT)).weather.gameHours > before.weather.gameHours, 'Nocleg tworzy punkt powrotu');
 
     await reload(page);
@@ -547,7 +550,7 @@ const scenarios = {
     await reload(page);
     await page.waitForTimeout(900);
     assert.match(await card.innerText(), /Szopa narzędziowa/, 'Zapis wraca do szopy');
-    await card.getByText('Rodzina i gotowanie').click();
+    await card.getByText('Rodzina i posiłki').click();
     assert.ok(await page.locator('[data-key="rest-night"]').isVisible());
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
@@ -685,8 +688,8 @@ const scenarios = {
     const after = (await saved(page)).inventory;
     assert.deepEqual([after.water, after.wood], [before.water + 2, before.wood - 1]);
 
-    // Nocleg przy śniegu z jednym Opałem: zapis jest, ale rodzina marznie; z dwoma schodzą oba
-    for (const wood of [1, 3]) {
+    // Nocleg przy śniegu z jednym Opałem: zostaje zimna noc z zapisem; z pięcioma schodzą cztery
+    for (const wood of [1, 5]) {
       await loadModified(page, (s) => {
         snowy(48)(s);
         s.mode = 'interior';
@@ -696,10 +699,10 @@ const scenarios = {
       });
       await page.click('#inventory-hud');
       await shot(page, `snieg-nocleg-${wood}`);
-      await page.locator('[data-key="rest-night"]').click();
+      await page.locator(`[data-key="${wood === 1 ? 'rest-cold' : 'rest-night'}"]`).click();
       await page.waitForTimeout(500);
       const slept = await stored(page, CHECKPOINT);
-      assert.equal(slept.inventory.wood, wood === 1 ? 0 : 1);
+      assert.equal(slept.inventory.wood, 1);
       assert.equal(slept.survivalState.members.child.warmth < 50, wood === 1);
     }
 
@@ -951,7 +954,7 @@ const scenarios = {
     await page.tap('#inventory-hud');
     await shot(page, 'telefon-rodzina');
     const names = await page.locator('.cp-row-main').allInnerTexts();
-    assert.deepEqual(names.map((t) => t.split('\n')[0]), ['Ojciec', 'Matka', 'Dziecko', 'Postój w drodze', 'Gotowanie Matki', 'Siekiera', 'Latarka', 'Pochodnia Matki']);
+    assert.deepEqual(names.map((t) => t.split('\n')[0]), ['Ojciec', 'Matka', 'Dziecko', 'Śniadanie', 'Postój w drodze', 'Gotowanie Matki', 'Siekiera', 'Latarka', 'Pochodnia Matki']);
     await page.locator('.cp-tab', { hasText: 'Zasoby' }).tap();
     assert.equal(await page.locator('.cp-more').count(), 0, 'Opis zasobu jest ukryty');
     await page.locator('[data-key="res-water"]').tap();

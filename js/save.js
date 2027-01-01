@@ -3,6 +3,7 @@
 
 import { sanitizeWorldCondition } from './worldCondition.js';
 import { cleanVisitedRecord } from './interiors.js';
+import { sanitizeMealState } from './meals.js';
 import { sanitizeInjury } from './injuries.js';
 import { sanitizeHazardMemory } from './forestHazards.js';
 import { createSurvivalState, FAMILY_ROLES, AXE_STATE } from './familyNeeds.js';
@@ -47,15 +48,16 @@ export function createNewWorldSeed() {
   return `droga-${n.toString(36)}`;
 }
 
+const BUFF_EFFECTS = ['fatigueRecovery', 'restEfficiency', 'illnessRecovery', 'moveSpeed', 'fatigueRate', 'warmthLoss', 'sleepHealing', 'healthRegen'];
+
 function sanitizeBuff(rawBuff) {
   if (!rawBuff || typeof rawBuff !== 'object' || Array.isArray(rawBuff)) return null;
   const hours = Number(rawBuff.hours);
   if (!Number.isFinite(hours) || hours <= 0) return null;
   const out = { hours };
   if (typeof rawBuff.label === 'string' && rawBuff.label.trim()) out.label = rawBuff.label.trim();
-  if (Number.isFinite(rawBuff.fatigueRecovery)) out.fatigueRecovery = rawBuff.fatigueRecovery;
-  if (Number.isFinite(rawBuff.restEfficiency)) out.restEfficiency = rawBuff.restEfficiency;
-  if (Number.isFinite(rawBuff.illnessRecovery)) out.illnessRecovery = rawBuff.illnessRecovery;
+  if (typeof rawBuff.id === 'string') out.id = rawBuff.id;
+  for (const key of BUFF_EFFECTS) if (Number.isFinite(rawBuff[key])) out[key] = rawBuff[key];
   return out;
 }
 
@@ -97,7 +99,7 @@ function sanitizeSurvivalState(raw) {
         : 0
     },
     generators: sanitizeGenerators(raw.generators),
-    cookedToday: Boolean(raw.cookedToday),
+    meals: sanitizeMealState(raw.meals),
     dayNumber: Number.isFinite(raw.dayNumber) ? Math.max(1, Math.floor(raw.dayNumber)) : defaults.dayNumber,
     signalCooldownHours: Number.isFinite(raw.signalCooldownHours)
       ? Math.max(0, raw.signalCooldownHours)

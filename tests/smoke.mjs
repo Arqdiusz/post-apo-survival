@@ -94,6 +94,8 @@ import {
   cookMealByMother,
   restOnRoad,
   restInShelter,
+  eatSharedMeal,
+  getNightKind,
   takeShoreWater,
   getFamilyStatus,
   applyBadDreamWake
@@ -1079,7 +1081,7 @@ runTest('W2.5: agregat zamienia Paliwo w prąd, a prąd zastępuje Opał i ładu
   assert.deepEqual([inv.fuel, inv.parts], [0, 0]);
   assert.equal(getPowerHours(s, 'gen_test', 12), GENERATOR.hoursPerFuel - 2);
   assert.equal(getPowerHours(s, 'gen_test', 99), 0);
-  assert.equal(restInShelter(s, inv, 'night').ok, false, 'Bez prądu nocleg wymaga Opału');
+  assert.equal(restInShelter(s, inv, 'night', 3).ok, false, 'Prąd na pół nocy nie zastąpi Opału');
   const before = s.flashlight.charge;
   assert.equal(restInShelter(s, inv, 'night', 6).ok, true);
   assert.ok(s.flashlight.charge > before);
@@ -1323,20 +1325,24 @@ runTest('Skarpy: jednakowe w sąsiednich chunkach, z dala od dróg, każdą da s
   console.log(`   skarp: ${count}, najdłuższe obejście ${Math.round(worstDetour)} px`);
 });
 
-runTest('Koszty śniegu: nocleg za 2 Opału, z jednym zmarznięci, głód szybszy tylko na dworze', () => {
-  const night = (wood, power, snowy) => {
+runTest('Nocleg: sam Opał zależnie od pogody, zimna noc za darmo, głód na śniegu szybszy tylko na dworze', () => {
+  const night = (mode, kind, { wood = 5, power = 0, buff = null } = {}) => {
     const s = createSurvivalState();
+    for (const m of Object.values(s.members)) Object.assign(m, { fatigue: 90, health: 50, warmth: 60, buff });
     const inv = createInventory({ food: 5, water: 5, wood, meds: 0, fuel: 0, parts: 0 });
-    const res = restInShelter(s, inv, 'night', power, snowy);
-    return { ok: res.ok, saved: res.savedCheckpoint, burned: wood - inv.wood, warmth: s.members.child.warmth };
+    const res = restInShelter(s, inv, mode, power, kind, 22);
+    assert.deepEqual([inv.food, inv.water], [5, 5], 'Nocleg nie zabiera Jedzenia ani Wody');
+    return { ok: res.ok, saved: res.savedCheckpoint, burned: wood - inv.wood, ...s.members.child };
   };
-  assert.equal(night(5, 0, false).burned, 1);
-  assert.equal(night(5, 0, true).burned, 2);
-  assert.equal(night(5, 6, true).burned, 0, 'Z prądem bez Opału');
-  assert.equal(night(0, 0, true).ok, false);
-  const short = night(1, 0, true);
-  assert.deepEqual([short.ok, short.saved, short.burned], [true, true, 1], 'Jeden Opał wystarcza na zapis');
-  assert.ok(short.warmth <= 45 && short.warmth > 40 && night(5, 0, true).warmth > 80, `Zmarznięci: ${short.warmth}`);
+  assert.deepEqual([getNightKind(false, 1.15), getNightKind(false, 1.5), getNightKind(true, 1)], ['usual', 'cold', 'snowy']);
+  assert.deepEqual(['usual', 'cold', 'snowy'].map((kind) => night('night', kind).burned), [2, 3, 4]);
+  assert.equal(night('night', 'snowy', { power: 6 }).burned, 0, 'Z prądem bez Opału');
+  assert.equal(night('night', 'snowy', { wood: 3 }).ok, false);
+  const warm = night('night', 'usual');
+  const cold = night('cold', 'snowy', { wood: 0 });
+  assert.deepEqual([cold.ok, cold.saved, cold.burned, cold.warmth], [true, true, 0, 35], 'Bez Opału da się spać i zapisać');
+  assert.ok(cold.fatigue > warm.fatigue + 30 && cold.health < 54 && warm.health >= 62, JSON.stringify({ cold, warm }));
+  assert.ok(night('night', 'usual', { buff: { id: 'dinner', hours: 8, sleepHealing: 1.5 } }).health >= warm.health + 5);
 
   const hunger = (env) => {
     const s = createSurvivalState();
@@ -1347,6 +1353,35 @@ runTest('Koszty śniegu: nocleg za 2 Opału, z jednym zmarznięci, głód szybsz
   const usual = hunger({ isInterior: false });
   assert.ok(Math.abs(hunger({ isInterior: false, hungerMultiplier: 1.2 }) / usual - 1.2) < 1e-6);
   assert.equal(hunger({ isInterior: true, hungerMultiplier: 1.2 }), hunger({ isInterior: true }), 'Pod dachem bez zmian');
+});
+
+runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dnia', () => {
+  const s = createSurvivalState();
+  const inv = createInventory({ food: 12, water: 12, wood: 6, meds: 0, fuel: 0, parts: 0 });
+  const father = s.members.father;
+  const eat = (at, env = { isInterior: true }) => eatSharedMeal(s, inv, at, env);
+  for (const m of Object.values(s.members)) Object.assign(m, { food: 50, water: 50 });
+  assert.equal(eat(5).ok, false, 'O piątej jeszcze nie pora');
+  assert.equal(eat(7, { isInterior: false, isDownpour: true }).ok, false, 'Nie w ulewie');
+  assert.equal(eat(7).ok, true);
+  assert.deepEqual([inv.food, inv.water], [11, 11]);
+  assert.ok(father.food > 58 && father.water > 68, 'Posiłek syci i poi');
+  assert.equal(getFamilyMoveSpeedMultiplier(s, inv, null, false), 1.05);
+  assert.equal(eat(9).ok, false, 'Jedno śniadanie na dobę');
+  tickSurvivalNeeds(s, 4, { isInterior: true }, null);
+  assert.equal(eat(12).ok, true);
+  assert.equal(father.buff.id, 'lunch');
+  assert.ok(father.buff.hours > 10 && father.buff.hours <= 16, 'Posiłek przedłuża śniadanie');
+  assert.equal(cookMealByMother(s, inv, 'broth', true).ok, true);
+  assert.deepEqual([father.buff.id, father.buff.hours], ['warm_meal', 8], 'Drugi raz już nie przedłuża');
+  assert.equal(eat(18).ok, true);
+  assert.equal(father.buff.id, 'warm_meal', 'Kolacja nie kasuje premii rosołu');
+  assert.match(restInShelter(s, inv, 'night', 0, 'usual', 21).message, /spokojny dzień/);
+  assert.equal(eat(27.5).ok, true, 'Po pobudce śniadanie o każdej porze');
+  assert.doesNotMatch(restInShelter(s, inv, 'night', 0, 'usual', 28).message, /spokojny dzień/, 'Nagroda raz na dobę');
+  const poor = createInventory({ food: 5, water: 0, wood: 0, meds: 0, fuel: 0, parts: 0 });
+  assert.equal(eatSharedMeal(s, poor, 43, { isInterior: true }).ok, false);
+  assert.equal(poor.food, 5, 'Bez Wody nie znika Jedzenie');
 });
 
 runTest('Śnieg: po śnieżycy przeczekanej pod dachem, woda z topienia kosztuje opał', () => {

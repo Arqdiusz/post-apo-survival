@@ -147,6 +147,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
+| `MEALS_SPEC.md` | Całość (`v0.5.40`). Świadome różnice: posiłki też poją (w raporcie Woda znikała), kolacja leczy we śnie, nagroda za rytm to samo morale, Popas i kolacja nie kasują premii dania, okna przed snem nie ma, bo gra nie zna pory snu | Nic pilnego |
 | `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
 
 ### 4.3. Plan od `v0.5.35`
