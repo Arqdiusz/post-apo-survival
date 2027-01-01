@@ -490,7 +490,8 @@ export function createHudController(ctx) {
   /** Karta wyboru zatrzymuje grę; menu szopy nie, więc przy nim działa panel rodziny i menu gry. */
   const isCardBlocking = () => Boolean(exteriorSearchState.activeEvent && !exteriorSearchState.activeEvent.shelter);
 
-  function toggleCampPanel() {
+  /** `module`: widok, od którego panel się zaczyna i na którym × go zamyka (szopa otwiera od razu „Postój”). */
+  function toggleCampPanel(module = 'family') {
     if (!campPanelUI) return;
     if (campPanelUI.isOpen()) {
       campPanelUI.close();
@@ -501,7 +502,7 @@ export function createHudController(ctx) {
     const input = getInput ? getInput() : null;
     if (input) input.clearMoveTarget();
     campPanelUI.render(buildCampPanelSnapshot());
-    campPanelUI.open();
+    campPanelUI.open(module);
   }
 
   function openGameMenu() {
@@ -708,8 +709,6 @@ export function createHudController(ctx) {
     isCampOpen: () => Boolean(campPanelUI && campPanelUI.isOpen()),
     closeCampPanel: () => { if (campPanelUI) campPanelUI.close(); },
     toggleCampPanel,
-    rest,
-    getCurrentNightKind,
     toggleFullscreen,
     goLandscape,
     openGameMenu,

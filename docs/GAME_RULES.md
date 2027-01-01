@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.64`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.65`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -40,7 +40,7 @@ Zmienia je tylko Arek.
 | Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
 | Nocleg | Zużywa tylko Opał, więcej niż 1. Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
 | Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią na 8 h. |
-| Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, gotowanie, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. Nic na siebie nie nachodzi. |
+| Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, gotowanie, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie „Postój” otwiera od razu widok postoju, a × wraca do menu szopy. Nic na siebie nie nachodzi. |
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Zostajemy przy własnym stylu, bez zewnętrznych narzędzi do rysowania. |
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
@@ -185,6 +185,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.62` | Domy układane jak prawdziwe: strefa dzienna i nocna, korytarz, małe łazienki, cztery układy |
 | `v0.5.63` | Statusy zamiast liczb skutków, zmienny los zmęczenia, głodu, pragnienia i chłodu |
 | `v0.5.64` | Sklepik ma wnętrze sklepu: regały, lada, lodówka na napoje i zaplecze |
+| `v0.5.65` | Menu szopy ma jeden „Postój”; odpoczynek, noce i posiłki są w środku |
 
 ## 5. Znane braki
 
