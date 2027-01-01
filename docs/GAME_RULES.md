@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.67`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.68`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -50,7 +50,7 @@ Zmienia je tylko Arek.
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
 | Dotknięcia | Jedno prowadzi rodzinę i nigdy niczego nie przeszukuje. Dwa szybkie w kwadrat obiektu działają jak przycisk akcji, dwa w rodzinę otwierają jej panel (to samo robi przycisk „rodzina” i Tab). Gdy kwadrat i rodzina się nakładają, pierwszeństwo ma kwadrat. |
 | Przycisk akcji | Mówi, co się robi („Przeszukaj”), nigdy nie zdradza, co tam leży. |
-| Schody, drabiny, włazy | Przechodzi się nimi w obie strony: marszem, stuknięciem albo przyciskiem. |
+| Schody, drabiny, włazy | Tylko po kliknięciu (decyzja Arka z 2027-01-01): dotknięcie schodów albo przycisk. Sam marsz nigdy nie zmienia kondygnacji. |
 | Zalany dom | Można spać na suchym piętrze lub poddaszu, bez gotowania. |
 | Wyrwy w drogach (jeszcze nie w grze) | Zostają do końca gry, zawsze z obejściem. |
 | Stare zapisy | Nie trzeba ich utrzymywać. |
@@ -196,6 +196,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.65` | Menu szopy ma jeden „Postój”; odpoczynek, noce i posiłki są w środku |
 | `v0.5.66` | Meble, dachy domów i skarpy narysowane od nowa; gazety i ubrania leżą przy przeszukanych meblach |
 | `v0.5.67` | Rodzina wyczuwa, jaka będzie noc; ciepłe noce bez Opału i rzadkie załamania pogody w trakcie snu |
+| `v0.5.68` | Schody, drabiny i włazy tylko po kliknięciu, nigdy samym marszem |
 
 ## 5. Znane braki
 

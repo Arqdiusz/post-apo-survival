@@ -73,7 +73,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.67';
+  const GAME_VERSION = 'v0.5.68';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1663,9 +1663,6 @@ import { createInteractionController } from './interactions.js';
       }
     }
     const isInterior = locationState.mode === 'interior';
-    if (isInterior && interactions.walkIntoLink(usingTarget ? 0 : mx, usingTarget ? 0 : my, dt)) {
-      return updateFamily(family, 0, 0, dt, resolveActivePos);
-    }
     if (Math.hypot(mx, my) > 0.05) {
       lastAimAngle = Math.atan2(my, mx);
     }
