@@ -1073,6 +1073,12 @@ Zakres:
 - [ ] Ocena Arka na telefonie: czy noc wystarczająco pcha pod dach.
 - [ ] Zwierzęta nocą: razem z wilkiem, v0.6.0.
 
+### „Ciepły posiłek” rozwijany (`v0.5.87`)
+- [x] Wybór Arka: wersja B bez słowa „Matki”, rozwijana. „Ugotuj” przy nagłówku rozwija listę, potem „ugotuj” stoi przy każdym daniu.
+- [x] Muzyka troszkę częściej (Arek): pierwszy utwór po 2–3,5 min, następne co 7–12 min.
+- [x] Obiad zostaje na swoim miejscu, z porą 11–17, jako tańsza opcja: 1 Jedzenie zamiast 2, sytość +18 zamiast +25.
+- [ ] Ocena Arka na telefonie.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

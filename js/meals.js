@@ -24,8 +24,8 @@ export const MEALS = Object.freeze([
   }),
   Object.freeze({
     id: 'lunch', name: 'Obiad', accusative: 'obiad', hours: 1.5, from: 11, to: 17,
-    cost: Object.freeze({ food: 2, water: 1, wood: 1 }), food: 25, water: 20, warmth: 7,
-    desc: 'Ciepły posiłek z ogniska, także w drodze. Z prądem nie trzeba Opału. Przez {h} h marsz mniej męczy i wolniej marzniecie.',
+    cost: Object.freeze({ food: 1, water: 1, wood: 1 }), food: 18, water: 20, warmth: 7,
+    desc: 'Prosty obiad przy ogniu, także w drodze. Tańszy niż danie z garnka, ale słabszy. Z prądem nie trzeba Opału. Przez {h} h marsz mniej męczy i wolniej marzniecie.',
     buff: Object.freeze({ id: 'lunch', label: 'Ciepły obiad', fatigueRate: 0.9, warmthLoss: 0.95 })
   }),
   Object.freeze({
