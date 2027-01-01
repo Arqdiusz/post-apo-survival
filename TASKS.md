@@ -896,6 +896,12 @@ Zakres:
 - Zgłoszenie Arka ze zrzutem: po powrocie do przeglądarki teren bywał czarny. Telefon kasuje w tle zapamiętane obrazki. Po powrocie gra rysuje je od nowa i przez 10 s sprawdza, czy teren nie zniknął (`js/canvasLoss.js`).
 - Decyzja Arka: gra działa tylko w poziomie. W pionie stoi i prosi o obrót telefonu (`#rotate-screen`). Osobny układ pionowy usunięty.
 
+### Łuk i znaleziska w sensownych miejscach (`v0.5.58`)
+
+- Zgłoszenie Arka: łuk wypadał w pierwszym przeszukanym meblu, choćby w szafce w łazience. Teraz wisi w piwnicy przy warsztacie, a kto ominie piwnicę na ranczu, znajdzie go w szopie albo stodole po drodze.
+- Przegląd znalezisk: leki nie leżą już w sofie, zabawkach, łóżku dziecka ani na poddaszu (częściej są w łazience i sypialni), a w silosie nie ma wody. Piwnica, poddasze i spiżarnia mają własne opisy.
+- Zasada na przyszłość: przedmiot leży tam, gdzie ktoś naprawdę by go trzymał.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

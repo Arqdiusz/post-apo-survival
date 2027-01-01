@@ -31,6 +31,7 @@ import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { AXE_STATE, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
 import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
+import { isBowFurniture, isBowShed } from './hunting.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, isShedLocked, resolveBlocker, resolveGap } from './verticalAccess.js';
 
 const LINK_WALK_SEC = 0.25;
@@ -449,12 +450,11 @@ export function createInteractionController(ctx) {
     return bestTree ? { tree: bestTree, treeKey: bestKey } : null;
   }
 
-  /** Łuk to jeden przedmiot fabularny: leży w pierwszym meblu, który rodzina przeszuka w domu. */
-  function findBow(item) {
-    const { hunting } = survivalState;
-    if (hunting.hasBow) return;
-    hunting.hasBow = true;
-    spawnFloatingText(floatingTextState, { x: item.x + item.w / 2, y: item.y - 14, text: 'Łuk', color: getResourceFloatColor('wood'), space: 'interior' });
+  /** Łuk to jeden przedmiot fabularny; jego miejsca wyznaczają `isBowFurniture` i `isBowShed`. */
+  function findBow(x, y, space, place) {
+    survivalState.hunting.hasBow = true;
+    spawnFloatingText(floatingTextState, { x, y, text: 'Łuk', color: getResourceFloatColor('wood'), space });
+    recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'father', text: `Znaleziono łuk (${place}).` });
     queueDialogue(dialogueState, { speakerRole: 'father', text: 'Stary łuk. Cięciwa jeszcze trzyma. Jak zobaczymy sarnę, spróbuję.', duration: 6 });
   }
 
@@ -467,25 +467,29 @@ export function createInteractionController(ctx) {
     if (trigger.action === 'search' && trigger.furniture) {
       const result = searchInteriorFurniture(locationState, trigger.furniture.id, inventory);
       if (result) {
-        hud.showSearchToast(result.message);
         const item = result.item;
         const loot = result.loot;
+        const { currentFloor, floors } = locationState.activeInterior;
+        const isBow = !survivalState.hunting.hasBow && isBowFurniture(item, currentFloor, floors[currentFloor].furniture);
+        hud.showSearchToast(isBow && loot.empty ? `${item.label}: obok, na gwoździu, wisi stary łuk.` : result.message);
         const resKey = (!loot || loot.empty) ? 'empty' : loot.resource;
         const lootLabel = (!loot || loot.empty)
           ? 'Pusto'
           : `+${loot.amount} ${RESOURCE_LABELS[loot.resource] || loot.resource}`;
-        spawnFloatingText(floatingTextState, {
-          x: item.x + item.w / 2,
-          y: item.y - 2,
-          text: lootLabel,
-          color: getResourceFloatColor(resKey),
-          space: 'interior'
-        });
+        if (!isBow || !loot.empty) {
+          spawnFloatingText(floatingTextState, {
+            x: item.x + item.w / 2,
+            y: item.y - 2,
+            text: lootLabel,
+            color: getResourceFloatColor(resKey),
+            space: 'interior'
+          });
+        }
         if (loot && !loot.empty) {
           recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'father', text: `Znaleziono ${lootLabel} (${item.label || 'schowek'}).` });
           maybeTriggerFirstResourceProlog();
         }
-        findBow(item);
+        if (isBow) findBow(item.x + item.w / 2, item.y - 14, 'interior', item.label);
       }
       entryState.activeTrigger = locationState.mode === 'interior'
         ? getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y)
@@ -559,7 +563,10 @@ export function createInteractionController(ctx) {
       exteriorSearchState.dryStreak = res.nextDryStreak;
       exteriorSearchState.lastWasEvent = res.nextLastWasEvent;
       entryState.activeTrigger = null;
-      if (res.outcome === 'empty') {
+      const isBow = !survivalState.hunting.hasBow && isBowShed(prop);
+      if (isBow) findBow(prop.x, prop.y - 22, 'exterior', prop.label);
+      if (res.outcome === 'empty' && isBow) hud.showSearchToast('Na belce pod dachem wisi stary łuk.');
+      else if (res.outcome === 'empty') {
         hud.showSearchToast(res.flavor);
         spawnFloatingText(floatingTextState, {
           x: prop.x,

@@ -13,7 +13,7 @@ import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.j
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
-import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, resolveHunt, sanitizeHunting } from '../js/hunting.js';
+import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, isBowFurniture, isBowShed, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { getDayTint, getSunShadow } from '../js/sunShadow.js';
 import { getNatureSigns } from '../js/natureSigns.js';
 import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
@@ -1680,6 +1680,12 @@ runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () =
   assert.equal(getHuntObstacle(hunting, father, 34, 0), null);
   assert.deepEqual(sanitizeHunting(JSON.parse(JSON.stringify(hunting))), hunting);
   assert.deepEqual(sanitizeHunting(undefined), createHuntingState());
+  // Łuk: warsztat w piwnicy, bez niego skrzynie; w pokojach nigdy. Szopy dopiero poza ranczem
+  const [bench, crate, bath] = ['workbench', 'crate', 'bath_sink'].map((kind) => ({ kind, searchable: true }));
+  assert.ok(isBowFurniture(crate, -1, [{ kind: 'workbench', searchable: false }, crate]), 'Splądrowany warsztat się nie liczy');
+  assert.ok(isBowFurniture(bench, -1, [crate, bench]) && !isBowFurniture(crate, -1, [crate, bench]) && isBowFurniture(crate, -1, [crate]));
+  assert.ok(!isBowFurniture(bath, 0, [bath]) && !isBowFurniture(crate, 2, [crate]));
+  assert.ok(isBowShed({ kind: 'shed', id: 'poi_1' }) && !isBowShed({ kind: 'shed', id: 'ranch_barn' }) && !isBowShed({ kind: 'wreck', id: 'poi_1' }));
 });
 
 runTest('Zaryglowane szopy: część otwiera łom, rancho otwarte, w środku nigdy pusto', () => {

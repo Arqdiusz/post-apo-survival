@@ -36,7 +36,24 @@ export const MISS_LINES = [
   ['mother', 'Chodźcie. Nie stójmy tu.']
 ];
 
+const BOW_KINDS = ['workbench', 'crate', 'bookshelf'];
+
 export const createHuntingState = () => ({ hasBow: false, tries: 0, lastAt: null });
+
+/**
+ * Łuk leży tam, gdzie ktoś trzymałby go latami: w piwnicy przy warsztacie, potem przy skrzyniach albo półce.
+ * Część mebli jest splądrowana (`searchable: false`), więc liczą się tylko te do przeszukania.
+ * @param {number} level kondygnacja (-1: piwnica)
+ */
+export function isBowFurniture(item, level, furniture) {
+  if (level !== -1) return false;
+  const rest = furniture.filter((f) => f.searchable);
+  const spot = BOW_KINDS.map((kind) => rest.find((f) => f.kind === kind)).find(Boolean) ?? rest[0];
+  return item === spot;
+}
+
+/** Kto ominął piwnicę na ranczu, znajdzie go w pierwszej przeszukanej szopie albo stodole po drodze. */
+export const isBowShed = (prop) => prop.kind === 'shed' && !prop.id.startsWith('ranch_');
 
 export function sanitizeHunting(raw) {
   return {
