@@ -1091,6 +1091,11 @@ Zakres:
 - [x] „Pogoda” na samej górze, z rozwinięciem; „Marsz” pod nią; premia z posiłku i wywar na dole, na bursztynowo, z wyjaśnieniem. Bez liczb.
 - [x] Premie w marszu: śniadanie tempo +10%, obiad 20%, dania 35% i 30%, zacierka 50%.
 
+### Muzyka idzie za rodziną (`v0.5.90`)
+- [x] Uwaga Arka: w domu ma coś grać, przy wyruszeniu na eksplorację ma polecieć utwór, przy akcji może cichnąć.
+- [x] Osobne odliczanie dla domu i drogi (`createMusicClock`), utwory przypisane do miejsca, ściszenie w czasie akcji.
+- [ ] Ocena Arka: czy nie za często i czy utwory pasują do miejsc.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

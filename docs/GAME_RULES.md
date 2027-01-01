@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.89`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.90`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -55,7 +55,7 @@ Zmienia je tylko Arek.
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
 | Bałagan na podłodze | Gazety, książki i ubrania to ślad po kimś, kto szukał tu przed rodziną. Leżą od początku przy części splądrowanych mebli. Rodzina niczego nie wyrzuca na podłogę. |
 | Ustawienie mebli | Front zawsze w stronę pokoju. Mebel pod ścianą na dole obrazu widać od tyłu (blat i plecy), pod boczną stoi bokiem. |
-| Dźwięk | Podstawą są cisza, wiatr i natura. Muzyka tylko co jakiś czas, nigdy bez przerwy w tle: pierwszy utwór po 2–3,5 min gry, następne co 7–12 min (Arek: troszkę częściej). Nie zaczyna się, gdy ktoś mówi albo gracz wybiera. Sześć utworów wybrał Arek: „Lonely Night” tylko w nocy i ciężkiej pogodzie, gitara tylko w spokojny dzień, „Desolation” wraca częściej. Wiatr robi sama gra: słaby to pojedyncze podmuchy i cisza, w wichurze dochodzi świst, pod dachem jest ciszej, w piwnicy prawie nic. Na dworze słychać kroki: Ojca co krok, Matkę i Dziecko co drugi, ciszej; inaczej na żwirze, asfalcie, trawie i śniegu. W domu kroki stukają o deski, ciszej i inaczej na linoleum, kafelkach i betonie. Drzwi skrzypią przy wejściu i wyjściu (zawalona szopa drzwi nie ma). Przy przeszukaniu komody, biurka, kredensu i stolika nocnego słychać szufladę. Deszcz szumi i kapie na dworze, na strychu i w szopie dudni o dach, na parterze jest cichy, w piwnicy prawie go nie ma. W menu są wyciszenie i suwak głośności, ustawienie zostaje na stałe. W tle gra milknie. |
+| Dźwięk | Podstawą są cisza, wiatr i natura. Muzyka idzie za tym, co robi rodzina (Arek): w domu utwór wchodzi 3–7 s po wejściu, następne po 40–90 s ciszy; w drodze po 12–20 s marszu, następne po 3–5 min marszu. Po każdym utworze jest co najmniej 45 s ciszy. W domu i w drodze grają inne utwory. W czasie akcji (ostrzeżenie, strzał, karta zdarzenia, czołganie) muzyka schodzi w tło. Nie zaczyna się, gdy ktoś mówi albo gracz wybiera. Sześć utworów wybrał Arek: „Lonely Night” tylko w nocy i ciężkiej pogodzie, gitara tylko w spokojny dzień, „Desolation” wraca częściej. Wiatr robi sama gra: słaby to pojedyncze podmuchy i cisza, w wichurze dochodzi świst, pod dachem jest ciszej, w piwnicy prawie nic. Na dworze słychać kroki: Ojca co krok, Matkę i Dziecko co drugi, ciszej; inaczej na żwirze, asfalcie, trawie i śniegu. W domu kroki stukają o deski, ciszej i inaczej na linoleum, kafelkach i betonie. Drzwi skrzypią przy wejściu i wyjściu (zawalona szopa drzwi nie ma). Przy przeszukaniu komody, biurka, kredensu i stolika nocnego słychać szufladę. Deszcz szumi i kapie na dworze, na strychu i w szopie dudni o dach, na parterze jest cichy, w piwnicy prawie go nie ma. W menu są wyciszenie i suwak głośności, ustawienie zostaje na stałe. W tle gra milknie. |
 | Gdzie leżą rzeczy | Przedmiot leży tam, gdzie ktoś naprawdę by go trzymał. |
 | Rozmiar gry | Jakość jak w dużym studiu, ale w wydaniu indie. Nie dokładamy setek mechanik i przedmiotów. Bez samouczków i opisów zasad. |
 | Noc na dworze | Arek wybrał „Zimno i senność”: nocą na dworze szybciej się marznie i męczy, a Dziecko zasypia i idzie się wolniej, więc opłaca się szukać dachu. Pochodnia łagodzi zimno. Nikt nie umiera nagle i zawsze można iść dalej. |
@@ -235,6 +235,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.87` | „Ciepły posiłek” rozwijany, z wyraźnym „ugotuj” przy daniach; obiad wraca pod dach jako tańsza opcja, 1 Jedzenie zamiast 2; muzyka troszkę częściej |
 | `v0.5.88` | Leczą dania z garnka, nie kolacja; sama noc leczy o połowę słabiej; wywar przed snem działa obok premii z posiłku |
 | `v0.5.89` | Stan rodziny: pogoda na górze, przyczyny wolnego marszu, premia z wyjaśnieniem na dole; mocniejsze premie z posiłków |
+| `v0.5.90` | Muzyka w domu i przy wyruszeniu w drogę, cichnie w czasie akcji |
 
 ## 5. Znane braki
 

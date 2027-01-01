@@ -79,7 +79,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.89';
+  const GAME_VERSION = 'v0.5.90';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -368,7 +368,10 @@ import { createInteractionController } from './interactions.js';
       rain: weatherState.rain,
       place,
       isHeavy: severity.nightFactor > 0.5 || severity.isDownpour || ['storm', 'windstorm', 'snow'].includes(weatherState.type),
-      canStart: !startScreen.isOpen() && !hud.isMenuOpen() && !hud.isCampOpen() && !restScene.isActive() && !badDream.active && !exteriorSearchState.activeEvent && !dialogueState.active
+      isMoving: family[0].isMoving,
+      // Muzyka schodzi w tło, gdy dzieje się coś ważnego
+      isAction: Boolean(exteriorSearchState.activeEvent || hazardWatch.warning) || badDream.active || hunt.isShooting() || huntLesson.isActive() || childCrawl.isActive(),
+      canStart: !startScreen.isOpen() && !hud.isMenuOpen() && !restScene.isActive() && !dialogueState.active
     };
   }
   /** Po czym idzie rodzina: podłoże na dworze albo podłoga pokoju. */
