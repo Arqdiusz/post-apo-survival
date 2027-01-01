@@ -13,6 +13,7 @@ import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.j
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
+import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
 import { GENERATOR, fixGenerator, fuelGenerator, getPowerHours } from '../js/generator.js';
 import assert from 'node:assert/strict';
@@ -82,6 +83,7 @@ import {
   RESOURCE_TYPES,
   createInventory,
   addResource,
+  rollExteriorSearch,
   spendResource
 } from '../js/inventory.js';
 
@@ -121,7 +123,7 @@ import {
   loadCheckpoint,
   clearSave
 } from '../js/save.js';
-import { createGap, getBlockerOptions, resolveBlocker, resolveGap } from '../js/verticalAccess.js';
+import { createGap, getBlockerOptions, isShedLocked, resolveBlocker, resolveGap } from '../js/verticalAccess.js';
 import { createBadDreamState, startBadDream, updateBadDream } from '../js/badDream.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1617,6 +1619,37 @@ runTest('Pytania Dziecka: teksty, rytm i kolejność tajemnicy', () => {
   }
   assert.deepEqual(mysteries, Array.from({ length: 10 }, (_, i) => `mystery${i + 1}`));
   assert.ok(new Set(ids.slice(0, 15)).size === 15, 'Bez powtórek na początku');
+});
+
+runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () => {
+  const clear = { isRain: false, isMurky: false };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} zamiast ${b}`);
+  near(getHitChance(0, 120, clear), 0.4);
+  near(getHitChance(0, 400, { isRain: false, isMurky: true }), 0.1);
+  near(getHitChance(20, 120, clear), 0.55);
+  assert.equal(getHuntingSkill(6).food, 3);
+  const shot = { seed: 9, tries: 4, distance: 200, weather: clear };
+  assert.deepEqual(resolveHunt(shot), resolveHunt(shot), 'Wczytanie gry nie zmienia losu');
+  let hits = 0;
+  for (let seed = 1; seed <= 2000; seed++) hits += resolveHunt({ ...shot, seed: seed * 7919 }).isHit ? 1 : 0;
+  assert.ok(Math.abs(hits / 2000 - 0.35) < 0.04, `trafień: ${hits}`);
+  const father = { health: 80, fatigue: 20, illness: { stage: 'none' } };
+  const hunting = { ...createHuntingState(), hasBow: true, tries: 1, lastAt: 10 };
+  assert.ok(getHuntObstacle(hunting, father, 30, 0) && getHuntObstacle(hunting, father, 40, 1));
+  assert.equal(getHuntObstacle(hunting, father, 34, 0), null);
+  assert.deepEqual(sanitizeHunting(JSON.parse(JSON.stringify(hunting))), hunting);
+  assert.deepEqual(sanitizeHunting(undefined), createHuntingState());
+});
+
+runTest('Zaryglowane szopy: część otwiera łom, rancho otwarte, w środku nigdy pusto', () => {
+  const shed = { id: 'poi_shed_1_1', shelterOnly: true };
+  assert.ok(isShedLocked(shed, 399) && !isShedLocked(shed, 400));
+  assert.ok(!isShedLocked({ ...shed, id: 'ranch_barn' }, 0) && !isShedLocked({ id: 'poi_house' }, 0));
+  for (const option of getBlockerOptions('shed')) assert.ok(resolveBlocker('shed', option, () => 0).ok);
+  for (let i = 0; i < 200; i++) {
+    const res = rollExteriorSearch('shed', `s${i}`, i, null, true);
+    assert.ok(res.outcome === 'event' || res.amount === 2 || res.resource === 'fuel');
+  }
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

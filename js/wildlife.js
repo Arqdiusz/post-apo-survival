@@ -507,6 +507,13 @@ function trySpawnDeer(state, leaderX, leaderY, isBlockedFn) {
   return null;
 }
 
+/** Płoszy sarnę: ucieka w przeciwną stronę niż punkt (x, y). */
+export function scareDeer(deer, x, y) {
+  deer.state = 'flee';
+  deer.headDown = false;
+  deer.fleeAngle = normalizeAngle(Math.atan2(deer.y - y, deer.x - x) + deer.fleeBias);
+}
+
 function tryMoveDeer(deer, dx, dy, isBlockedFn) {
   const nx = deer.x + dx;
   const ny = deer.y + dy;
@@ -728,7 +735,9 @@ function drawDeerPixelArt(ctx, deer) {
   if (deer.state === 'flee') {
     px(-3, -4 + bobY, 1, 2, PALETTE.deerRump);
   } else {
-    px(-3, -3 + bobY, 1, 1, PALETTE.deerRump);
+    // Co jakiś czas machnie ogonem: po tym najłatwiej wypatrzyć ją w trawie
+    const isTailUp = deer.state === 'graze' && deer.grazeTimer % 1.7 < 0.14;
+    px(-3, (isTailUp ? -4 : -3) + bobY, 1, 1, PALETTE.deerRump);
   }
 
   // Szyja, głowa i uszy/poroże zależnie od stanu

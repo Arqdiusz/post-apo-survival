@@ -31,7 +31,7 @@ import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { AXE_STATE, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
 import { GENERATOR, canFuelGenerator, fixGenerator, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
-import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, resolveBlocker, resolveGap } from './verticalAccess.js';
+import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, isShedLocked, resolveBlocker, resolveGap } from './verticalAccess.js';
 
 const LINK_WALK_SEC = 0.25;
 
@@ -153,6 +153,28 @@ export function createInteractionController(ctx) {
     openMicroEventCard({ event: { title, text, options } });
   }
 
+  const isLockedFromStart = (building) => isShedLocked(building, hashLocationSeed(`lock:${building.id}`, WORLD_CONFIG.seed));
+  const getOpenedKey = (building) => `${building.id}:open`;
+
+  function openLockedShedCard(trigger) {
+    const { building } = trigger;
+    openChoiceCard(BLOCKERS.shed.title, BLOCKERS.shed.text, [
+      ...getBlockerOptions('shed').map((option) => ({
+        label: option.label,
+        onChoose: () => {
+          const res = resolveBlocker('shed', option, survivalRng);
+          exteriorSearchState.searchedIds.add(getOpenedKey(building));
+          strain(option.role, res.fatigue);
+          passTime(res.minutes);
+          hud.showSearchToast(res.message);
+          recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: `${building.name}: ${res.message}` });
+          startEntryTransition(trigger);
+        }
+      })),
+      { label: 'Zostawiamy to', onChoose: () => {} }
+    ]);
+  }
+
   /** Menu szopy zamiast wnętrza. Czas płynie dalej, więc można tu też przeczekać pogodę. */
   function openShelterMenu() {
     const shed = entryState.targetBuilding;
@@ -167,7 +189,7 @@ export function createInteractionController(ctx) {
       { label: 'Wychodzimy', onChoose: () => startEntryTransition({ action: 'exit' }) }
     ];
     if (!exteriorSearchState.searchedIds.has(shed.id)) {
-      const prop = { id: shed.id, kind: 'shed', label: shed.name, x: shed.x, y: shed.y };
+      const prop = { id: shed.id, kind: 'shed', label: shed.name, x: shed.x, y: shed.y, isIntact: isLockedFromStart(shed) };
       options.unshift({ label: 'Przeszukujemy', onChoose: () => startEntryTransition({ action: 'ext_search', prop }) });
     }
     openMicroEventCard({ shelter: true, event: { title: shed.name, text: flooded ? 'Woda stoi w środku po kostki. Nie da się tu spać ani gotować.' : 'Cztery ściany i dach. Można przeczekać pogodę.', options } });
@@ -423,6 +445,15 @@ export function createInteractionController(ctx) {
     return bestTree ? { tree: bestTree, treeKey: bestKey } : null;
   }
 
+  /** Łuk to jeden przedmiot fabularny: leży w pierwszym meblu, który rodzina przeszuka w domu. */
+  function findBow(item) {
+    const { hunting } = survivalState;
+    if (hunting.hasBow) return;
+    hunting.hasBow = true;
+    spawnFloatingText(floatingTextState, { x: item.x + item.w / 2, y: item.y - 14, text: 'Łuk', color: getResourceFloatColor('wood'), space: 'interior' });
+    queueDialogue(dialogueState, { speakerRole: 'father', text: 'Stary łuk. Cięciwa jeszcze trzyma. Jak zobaczymy sarnę, spróbuję.', duration: 6 });
+  }
+
   function startEntryTransition(trigger) {
     if (!trigger || hud.isMenuOpen() || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
     clearNavPath();
@@ -450,6 +481,7 @@ export function createInteractionController(ctx) {
           recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'father', text: `Znaleziono ${lootLabel} (${item.label || 'schowek'}).` });
           maybeTriggerFirstResourceProlog();
         }
+        findBow(item);
       }
       entryState.activeTrigger = locationState.mode === 'interior'
         ? getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y)
@@ -519,7 +551,7 @@ export function createInteractionController(ctx) {
     if (trigger.action === 'ext_search' && trigger.prop) {
       const prop = trigger.prop;
       exteriorSearchState.searchedIds.add(prop.id);
-      const res = rollExteriorSearch(prop.kind, prop.id, hashLocationSeed('ext:' + prop.id, WORLD_CONFIG.seed), exteriorSearchState);
+      const res = rollExteriorSearch(prop.kind, prop.id, hashLocationSeed('ext:' + prop.id, WORLD_CONFIG.seed), exteriorSearchState, prop.isIntact);
       exteriorSearchState.dryStreak = res.nextDryStreak;
       exteriorSearchState.lastWasEvent = res.nextLastWasEvent;
       entryState.activeTrigger = null;
@@ -590,6 +622,10 @@ export function createInteractionController(ctx) {
 
     if (trigger.action === 'enter' && trigger.building) {
       const house = trigger.building;
+      if (isLockedFromStart(house) && !exteriorSearchState.searchedIds.has(getOpenedKey(house))) {
+        openLockedShedCard(trigger);
+        return;
+      }
       const baseCam = updateCamera(family[0], WORLD_CONFIG);
       entryState.baseCamCenterX = baseCam.camX + WORLD_CONFIG.viewW / 2;
       entryState.baseCamCenterY = baseCam.camY + WORLD_CONFIG.viewH / 2;

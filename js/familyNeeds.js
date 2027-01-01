@@ -12,6 +12,7 @@ import {
   pickFlavor
 } from './inventory.js';
 
+import { createHuntingState } from './hunting.js';
 import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
@@ -239,6 +240,8 @@ export function createSurvivalState() {
     roadEventsSeen: [],
     /** Kiedy rodzina ostatnio jadła razem i wstała (patrz js/meals.js). */
     meals: createMealState(),
+    /** Łuk i wprawa (patrz js/hunting.js). */
+    hunting: createHuntingState(),
     /** Licznik zagrożeń w lesie (patrz js/forestHazards.js) i świeże wieści o urazach do wypowiedzenia. */
     forestHazards: { day: -1, injuries: 0, severe: 0, calmUntil: 0, lostUntil: 0 },
     injuryNews: [],

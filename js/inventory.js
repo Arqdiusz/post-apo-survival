@@ -900,9 +900,10 @@ function normalizeExteriorKind(propKind) {
  * @param {string} propId
  * @param {number} seed
  * @param {{ dryStreak?: number, lastWasEvent?: boolean }} [state]
+ * @param {boolean} [isIntact] miejsce nietknięte od początku: nigdy puste, zwykłe znalezisko to 2 sztuki (Paliwo 1)
  * @returns {{ outcome: 'empty'|'quick'|'event', propKind: string, propId: string, resource?: string, amount?: number, budget?: number, flavor?: string, event?: object, nextDryStreak: number, nextLastWasEvent: boolean }}
  */
-export function rollExteriorSearch(propKind, propId, seed, state = null) {
+export function rollExteriorSearch(propKind, propId, seed, state = null, isIntact = false) {
   const kind = normalizeExteriorKind(propKind);
   const table = SEARCH_TABLE[kind];
   const dryStreak = state && Number.isFinite(state.dryStreak) ? state.dryStreak : 0;
@@ -910,7 +911,7 @@ export function rollExteriorSearch(propKind, propId, seed, state = null) {
   const rnd = mulberry32(hashSeed(seed, `${kind}:${propId}`));
 
   // Gwarancja znaleziska po 3 kolejnych pustych wynikach
-  if (dryStreak >= 3) {
+  if (dryStreak >= 3 && !isIntact) {
     const resource = pickWeighted(table.weights, rnd);
     const amount = 1;
     const desc = pickFlavor(resource, 'find', rnd);
@@ -928,7 +929,7 @@ export function rollExteriorSearch(propKind, propId, seed, state = null) {
 
   const roll = rnd();
 
-  if (roll < table.empty) {
+  if (roll < table.empty && !isIntact) {
     return {
       outcome: 'empty',
       propKind: kind,
@@ -943,7 +944,8 @@ export function rollExteriorSearch(propKind, propId, seed, state = null) {
   const resource = pickWeighted(table.weights, rnd);
 
   if (!isEvent) {
-    const amount = rnd() < 0.28 && resource !== 'fuel' ? 2 : 1;
+    const isDouble = rnd() < 0.28 || isIntact;
+    const amount = isDouble && resource !== 'fuel' ? 2 : 1;
     const desc = pickFlavor(resource, 'find', rnd);
     return {
       outcome: 'quick',

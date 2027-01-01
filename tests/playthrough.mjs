@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, stairs, scenario, risk, stop, scene, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, hunt, power, floors, stairs, scenario, risk, stop, scene, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -16,10 +16,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js';
-import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
+import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, hashLocationSeed, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
 import { WORLD_CONFIG, buildChunkData, getScarpsInBounds, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
 import { getForestDepth, getForestTrailDistance, getForestType, getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
+import { getHuntingSkill, resolveHunt } from '../js/hunting.js';
+import { isShedLocked } from '../js/verticalAccess.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
@@ -221,6 +223,7 @@ const scenarios = {
     await page.waitForTimeout(400);
     const searched = (s) => s.location.visited[`interior:${HOUSE}`].searched;
     assert.equal(searched(await saved(page)).length, 1);
+    assert.ok((await saved(page)).survivalState.hunting.hasBow, 'W pierwszym meblu leży łuk');
     await shot(page, 'mebel-po');
 
     const before = await saved(page);
@@ -987,6 +990,81 @@ const scenarios = {
     await openPanel(page);
     assert.ok(await page.getByText('skaleczona ręka').first().isVisible());
     await shot(page, 'uraz-panel');
+    return page;
+  },
+
+  async hunt(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2 });
+    // Podgląd stanu zwierząt: gra go nie zapisuje
+    await page.route('**/js/wildlife.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('function updateDeers(state, dt, leaderX, leaderY, weather, isBlockedFn) {', '$& globalThis.__deers = { list: state.deers, x: leaderX, y: leaderY };');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    let tries = 6;
+    await loadModified(page, (s) => {
+      placeFamily(s, 340 + 0.4 * 270, 270);
+      // Próba, która trafia nawet w najgorszych warunkach
+      while (!resolveHunt({ seed: seedToUint32(s.worldSeed), tries, distance: 999, weather: { isMurky: true } }).isHit) tries++;
+      s.survivalState.hunting = { hasBow: true, tries, lastAt: null };
+    });
+    const putDeer = () => page.evaluate(() => {
+      const { list, x, y } = globalThis.__deers;
+      list.length = 0;
+      list.push({ id: 1, x: x - 135, y: y + 40, state: 'graze', facing: 1, headDown: true, grazeTimer: 99, walkTimer: 0, animPhase: 0, alertTimer: 0, fleeAngle: 0, fleeBias: 0, fleeSpeed: 40 });
+    });
+    const k = (await page.locator('#gameCanvas').boundingBox()).width / 960;
+    await putDeer();
+    const before = await saved(page);
+    await page.mouse.click(...(await canvasPoint(page, -135 * k, 38 * k)));
+    await page.locator('#hunt-btn').waitFor();
+    assert.match(await page.locator('#hunt-btn').innerText(), /poluj · blisko/);
+    await shot(page, 'poluj');
+    await page.click('#hunt-btn');
+    await page.waitForTimeout(250);
+    await shot(page, 'strzala');
+    await page.waitForTimeout(2200);
+    const after = await saved(page);
+    const hours = after.weather.gameHours - before.weather.gameHours;
+    assert.ok(Math.abs(father(after).x - father(before).x) < 2, 'Dotknięcie sarny nie prowadzi do niej');
+    assert.equal(after.survivalState.hunting.tries, tries + 1);
+    assert.equal(after.inventory.food - before.inventory.food, 3);
+    assert.ok(hours > 0.8 && hours < 1, `Polowanie trwało ${hours.toFixed(2)} h`);
+    await shot(page, 'po-polowaniu');
+    await putDeer();
+    await page.mouse.click(...(await canvasPoint(page, -135 * k, 38 * k)));
+    await page.click('#hunt-btn');
+    await page.waitForTimeout(700);
+    assert.equal((await saved(page)).survivalState.hunting.tries, tries + 1, 'Jedna próba na dobę');
+    await openPanel(page, 'tools');
+    await shot(page, 'sprzet');
+    assert.match(await page.locator('#camp-panel-backdrop').innerText(), new RegExp(`Łom[^]*Nóż[^]*Łuk[^]*${getHuntingSkill(tries + 1).label} · ${tries + 1}`));
+    await page.keyboard.press('Tab');
+
+    // Najbliższa zaryglowana szopa: łom, wejście, przeszukanie bez pustego wyniku
+    const seedU32 = seedToUint32(after.worldSeed);
+    setActiveWorldSeed(after.worldSeed);
+    let shed = null;
+    for (let r = 1; r < 12 && !shed; r++) {
+      for (let cx = -r; cx <= r && !shed; cx++) {
+        for (const cy of [-r, r]) {
+          shed = shed || buildChunkData(cx, cy, WORLD_CONFIG).buildings.find((b) => isShedLocked(b, hashLocationSeed(`lock:${b.id}`, after.worldSeed)) && sampleFloodDepth(seedU32, b.x, b.y, 3) <= 0) || null;
+        }
+      }
+    }
+    const spots = [];
+    for (let y = shed.y - 60; y < shed.y + 60; y += 2) for (let x = shed.x - 60; x < shed.x + 60; x += 2) if (getActiveEntryTrigger([shed], x, y)) spots.push([x, y]);
+    await loadModified(page, (s) => placeFamily(s, ...[0, 1].map((i) => spots.reduce((sum, p) => sum + p[i], 0) / spots.length)));
+    await shot(page, 'szopa');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(300);
+    assert.match(await page.locator('#micro-event-backdrop').innerText(), /Zaryglowane drzwi[\s\S]*łomem \(15 min/);
+    await shot(page, 'rygiel');
+    await page.click('#micro-event-options button');
+    await page.locator('#micro-event-options button', { hasText: 'Przeszukujemy' }).click();
+    await page.waitForTimeout(500);
+    const opened = await saved(page);
+    assert.equal(opened.mode, 'interior');
+    assert.ok(opened.exteriorSearch.searchedIds.includes(`${shed.id}:open`));
     return page;
   },
 
