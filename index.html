@@ -24,8 +24,6 @@
     #joystick-wrap.hidden { display: none; }
     /* Stały rozmiar: przycisk nie skacze, gdy zmienia się napis */
     #mobile-action-btn { width: 112px; height: 60px; padding: 0 8px; flex: none; }
-    #mobile-light-btn { width: 64px; height: 60px; flex: none; }
-    #mobile-light-btn[aria-pressed="true"] { background: #4a3d1c; border-color: #e0ba4c; }
   </style>
   <link rel="stylesheet" href="./css/tailwind.css" />
   <link rel="stylesheet" href="./css/ui.css" />
@@ -42,10 +40,10 @@
       </div>
     </div>
     <div class="ml-auto flex items-center gap-2 pointer-events-auto">
-      <button id="mobile-light-btn" type="button" data-ui-hit aria-label="Latarka" aria-pressed="false" class="hidden rounded-sm text-center text-[11px] leading-tight font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 cursor-pointer active:scale-95">Latarka</button>
       <button id="mobile-action-btn" type="button" data-ui-hit aria-label="Akcja kontekstowa" class="rounded-sm flex items-center justify-center text-center text-[11px] leading-tight font-mono tracking-wide text-[#9c9278] bg-[#14120e]/80 border border-[#c4b284]/30 opacity-45 cursor-pointer active:scale-95">Akcja</button>
     </div>
   </div>
+  <button id="mobile-light-btn" type="button" data-ui-hit aria-pressed="false" class="hidden"></button>
   <button id="entry-prompt" type="button" data-ui-hit class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/55 rounded-sm cursor-pointer active:scale-95">[E] Wejdź do domu</button>
   <div id="search-toast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 z-[70] px-3 py-1 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#14120e]/90 border border-[#c4b284]/45 rounded-sm pointer-events-none max-w-[90vw] truncate"></div>
   <div id="micro-event-backdrop" data-ui-hit class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 bg-[#0b0b09]/45">

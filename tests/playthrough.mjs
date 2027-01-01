@@ -289,6 +289,7 @@ const scenarios = {
     assert.match(await page.locator('#micro-event-options button').first().textContent(), /naprawia/, 'Dotknięcie przycisku akcji nie wybiera od razu opcji karty');
     await page.locator('#micro-event-options button').first().tap(); // naprawa
     await page.locator('#micro-event-options button').first().tap(); // paliwo
+    await shot(page, 'latarka');
     await page.locator('#mobile-light-btn').tap();
     await page.waitForTimeout(400);
     const fueled = await saved(page);

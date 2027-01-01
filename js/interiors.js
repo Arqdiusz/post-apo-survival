@@ -299,6 +299,29 @@ function ransackFurniture(furniture, locationId, worldSeed) {
   for (const { f } of order.slice(keep)) Object.assign(f, { searchable: false, ransacked: true, searched: false, loot: null });
 }
 
+const CABINET_SHARE = 0.35;
+const CABINET_REACH_H = 16;
+
+/**
+ * Szafki nad blatem na parterze: część można przeszukać, reszta wisi otwarta i pusta.
+ * Obszar do podejścia leży na podłodze pod szafką, sama szafka (`decor`) wisi na ścianie.
+ */
+function createWallCabinets(floor, searchedSet, locationId, worldSeed) {
+  return floor.wallDecors.filter((d) => d.kind === 'kitchen_cabinet').map((decor, i) => {
+    const id = `wall_cabinet_${i}`;
+    const item = makeFurniture(id, decor.roomId, decor.kind, 'Szafka ścienna', decor.x, floor.innerY, decor.w, CABINET_REACH_H, 0, true, searchedSet, locationId, worldSeed, decor.roomId, 'wall_cabinet');
+    const isLeft = mulberry32(hashLocationSeed(`${locationId}:${id}:untouched`, worldSeed))() < CABINET_SHARE
+      && validateInteriorReachability({ ...floor, furniture: [item] }).ok;
+    if (!isLeft) Object.assign(item, { searchable: false, ransacked: true, searched: false, loot: null });
+    item.decor = decor;
+    decor.cabinet = item;
+    return item;
+  });
+}
+
+/** Wszystko, co można przeszukać na kondygnacji: meble i szafki ścienne. */
+const getSearchables = (floor) => floor.furniture.concat(floor.wallCabinets || []);
+
 /** Po tylu kolejnych domach bez jedzenia w następnym na pewno zostało coś pominięte (bilans w TASKS.md, v0.5.21). */
 export const FOODLESS_HOUSES_MAX = 2;
 
@@ -726,6 +749,7 @@ function buildGeneratedFloors(record, worldSeed, building, skipped = []) {
     if (level === '2' || level === '-1') floor.gap = placeGap(floor, record, worldSeed, searchedSet);
   }
   if (record.pantry) leaveFood(floor0, record);
+  floor0.wallCabinets = createWallCabinets(floor0, searchedSet, record.locationId, worldSeed);
   return floors;
 }
 
@@ -989,8 +1013,7 @@ export function getNearestSearchableFurniture(floor, px, py, maxDist = FURNITURE
   if (!floor || !floor.furniture) return null;
   let best = null;
   let bestDist = maxDist;
-  for (let i = 0; i < floor.furniture.length; i++) {
-    const f = floor.furniture[i];
+  for (const f of getSearchables(floor)) {
     if (!f.searchable || f.searched) continue;
     const clampedX = Math.max(f.x, Math.min(px, f.x + f.w));
     const clampedY = Math.max(f.y, Math.min(py, f.y + f.h));
@@ -1064,7 +1087,8 @@ export function getInteriorTapTarget(interior, x, y) {
     const dist = distTo({ x: l.x, y: l.y - rise, w: l.w, h: l.h + rise }, x, y);
     if (dist <= LINK_TAP_PAD && (!link || dist < link.dist)) link = { l, dist };
   }
-  const item = floor.furniture.find((f) => f.searchable && !f.searched && distTo(f, x, y) <= FURNITURE_TAP_PAD);
+  // Szafkę wskazuje się na ścianie, nie na podłodze pod nią
+  const item = getSearchables(floor).find((f) => f.searchable && !f.searched && distTo(f.decor || f, x, y) <= FURNITURE_TAP_PAD);
   const gap = floor.gap;
   if (gap && !gap.done && distTo({ x: gap.x, y: gap.y - 10, w: gap.w, h: 12 }, x, y) <= LINK_TAP_PAD - 2) {
     return make(gap, { action: 'gap', gap }, LINK_RANGE);
@@ -1112,13 +1136,7 @@ export function searchInteriorFurniture(locationState, furnitureId, inventory) {
   const floor = getActiveFloor(interior);
   if (!floor || !floor.furniture) return null;
 
-  let item = null;
-  for (let i = 0; i < floor.furniture.length; i++) {
-    if (floor.furniture[i].id === furnitureId) {
-      item = floor.furniture[i];
-      break;
-    }
-  }
+  const item = getSearchables(floor).find((f) => f.id === furnitureId);
   if (!item || !item.searchable || item.searched) return null;
 
   item.searched = true;
@@ -1462,6 +1480,19 @@ function drawNorthBackWallAndPartitions(ctx, floor) {
       ctx.fillStyle = '#3d3124';
       ctx.fillRect(d.x, d.y + d.h - 2, d.w, 2);
       const mid = d.x + Math.floor(d.w / 2);
+      const { cabinet } = d;
+      if (cabinet && (cabinet.searched || cabinet.ransacked)) {
+        // Jedno skrzydło otwarte: ciemne wnętrze z pustą półką i drzwiczki widziane z boku
+        ctx.fillStyle = '#1b1510';
+        ctx.fillRect(mid + 1, d.y + 1, d.w - (mid - d.x) - 2, d.h - 3);
+        ctx.fillStyle = '#4a3c2d';
+        ctx.fillRect(mid + 1, d.y + 5, d.w - (mid - d.x) - 2, 1);
+        ctx.fillStyle = '#8a745a';
+        ctx.fillRect(d.x + d.w, d.y + 1, 2, d.h - 1);
+        ctx.fillStyle = '#c9b892';
+        ctx.fillRect(mid - 3, d.y + d.h - 5, 1, 2);
+        continue;
+      }
       ctx.fillStyle = '#3a2e22';
       ctx.fillRect(mid, d.y + 1, 1, d.h - 3);
       ctx.fillStyle = '#c9b892';
@@ -1916,6 +1947,13 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   for (const link of floor.links) if (link.flat) drawFloorLink(ctx, link);
   if (opts.flooded && interior.currentFloor === 0) drawFloodedFloor(ctx, floor);
   drawNorthBackWallAndPartitions(ctx, floor);
+  const target = highlightedFurnitureId && floor.wallCabinets?.find((c) => c.id === highlightedFurnitureId);
+  if (target) {
+    const { x, y, w, h } = target.decor;
+    ctx.strokeStyle = 'rgba(212,195,154,0.75)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+  }
   if (floor.gap) drawChildGap(ctx, floor.gap);
   if (opts.sunlight) drawWindowLight(ctx, floor, opts.sunlight);
 

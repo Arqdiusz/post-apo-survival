@@ -492,6 +492,10 @@ const EMPTY_FLAVORS = {
     'wyszczerbione talerze i puste słoiki.',
     'same przyprawy sprzed lat, nic do jedzenia.'
   ],
+  wall_cabinet: [
+    'tylko wyszczerbione kubki.',
+    'pusta torebka po mące i martwa ćma.'
+  ],
   kitchen_table: [
     'tylko stare rachunki i ołówek w szufladzie.',
     'pusta szuflada pod ceratą.'
@@ -590,6 +594,8 @@ const FURNITURE_LOOT_TABLE = {
   cellar_bench:     { findChance: 0.50, doubleChance: 0.12, weights: [{ type: 'parts', weight: 1.00 }] },
   cellar_crates:    { findChance: 0.42, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.45 }, { type: 'parts', weight: 0.55 }] },
   cellar_barrel:    { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'water', weight: 1.00 }] },
+
+  wall_cabinet:     { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.70 }, { type: 'water', weight: 0.30 }] },
 
   // Pokoje spotykane tylko w części domów (generator układów)
   pantry_shelf:     { findChance: 0.55, doubleChance: 0.16, weights: [{ type: 'food', weight: 0.70 }, { type: 'water', weight: 0.30 }] },

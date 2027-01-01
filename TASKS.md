@@ -856,6 +856,14 @@ Zakres:
 - Łom i nóż to opis w Sprzęcie, bez zużycia. Część szop jest zaryglowana: łom otwiera je zawsze, bo to też schronienie przed burzą.
 - Różnice od raportu: sarny są zawsze w okolicy (raport: 75% dni), wspólny limit liczony co 24 h, teksty bez rodzaju gramatycznego Dziecka. Testy: smoke i scenariusz `hunt`.
 
+### Szafki ścienne i latarka pod ręką (`v0.5.52`)
+
+**Status:** ukończone  
+**Pliki:** `js/interiors.js`, `js/inventory.js`, `js/hud.js`, `js/game.js`, `index.html`, `css/ui.css`
+
+- Szafki nad blatem w kuchni: część do przeszukania, reszta otwarta i pusta. Po przeszukaniu skrzydło zostaje otwarte.
+- „Zapal latarkę” pojawia się po lewej stronie rodziny, gdy jest ciemno, także na komputerze. Zapalona ma w tym miejscu przygaszone „zgaś latarkę”.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
