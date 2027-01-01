@@ -63,7 +63,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/skyLight.js` | ~45 | **World** | Słońce i księżyc według godziny, światło z okien | `getWindowLight` |
 | `js/intro.js` | ~130 | **Gameplay / UI** | Czołówka twórcy na czas wczytywania: uruchamia ją, pomija po dotknięciu, `introStarted` i `markGameReady` dla `game.js` | `introStarted`, `markGameReady` |
 | `js/introLogo.js` | ~600 | **Gameplay / UI** | Rysunek czołówki ARQDIUSZ klatka po klatce: czysta funkcja czasu, bez DOM | `createIntroLogo` |
-| `js/introPlayer.js` | ~80 | **Gameplay / UI** | Zegar czołówki: pauza w pionie, czekanie na grę, koniec | `createIntroPlayer` |
+| `js/introPlayer.js` | ~80 | **Gameplay / UI** | Zegar czołówki: czekanie na grę, koniec | `createIntroPlayer` |
 | `js/introWorker.js` | ~15 | **Gameplay / UI** | Czołówka w osobnym wątku, płynna mimo układania świata | (wątek roboczy) |
 | `js/startScreen.js` | ~80 | **Gameplay / UI** | Ekran startowy: dalej, nowa droga, zachęta do poziomu | `createStartScreen` |
 | `js/audio.js` | ~195 | **Engine** | Dźwięk: jeden `AudioContext` po pierwszym dotknięciu, wiatr z szumu zależny od pogody i miejsca, głośność i wyciszenie w `localStorage` | `createAudio`, `getWindMix`, `createWind` |

@@ -7,5 +7,5 @@ let player = null;
 self.onmessage = ({ data }) => {
   if (data.canvas) player = createIntroPlayer({ canvas: data.canvas, isStill: data.isStill, onStart: () => self.postMessage('start'), onEnd: () => self.postMessage('end') });
   if (data.size) player.resize(...data.size);
-  if (data.state) player.setState(data.state);
+  if (data.isReady) player.setReady();
 };

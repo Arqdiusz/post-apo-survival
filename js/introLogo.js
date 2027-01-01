@@ -1,8 +1,10 @@
 // introLogo.js — rysunek czołówki twórcy (ARQDIUSZ, pad stoi za literę U). Czysta matematyka, bez DOM:
 // ten sam czas daje zawsze tę samą klatkę, więc klatki da się oglądać w Node. Odtwarza ją js/intro.js.
 //
-// Pad spada na drogę, grunt pęka, odpryski zawisają i składają się w litery, a pad odwraca się i wpada
-// na swoje miejsce. Guziki wracają ostatnie, potem wiatr rozwiewa całość i odsłania ekran startowy.
+// Wszystko dzieje się na białym tle, więc czołówka pasuje do każdej gry, w pionie i w poziomie.
+// Pad uderza w białe podłoże, które pęka. Czarne odpryski zawisają i składają się w tabliczkę: litery to
+// miejsca, przez które prześwituje tło, tak jak w logo. Pad odwraca się i wpada na swoje miejsce jako U.
+// Guziki wracają ostatnie, potem wiatr rozwiewa całość i odsłania ekran startowy.
 // Współrzędne logo są w „pikselach znaku”: tabliczka ma 166×136, lewy górny róg to (0, 0).
 
 const LOGO_W = 166;
@@ -14,9 +16,10 @@ const FALL_AT = 0.3;
 const HIT_AT = 0.86;
 /** Zatrzymany kadr przy uderzeniu. */
 const HIT_STOP = 0.07;
-const PLATE_AT = 1.5;
-const LETTERS_AT = 1.86;
-const LETTER_STEP = 0.085;
+const LETTERS_AT = 1.72;
+const LETTER_STEP = 0.095;
+/** Pęknięcia zasklepiają się i zostaje czyste logo. */
+const HEAL_AT = 2.7;
 const LAND_AT = 2.62;
 const BUTTONS_AT = 2.86;
 const BUTTON_STEP = 0.11;
@@ -27,20 +30,15 @@ export const INTRO_SEC = 5.5;
 export const INTRO_STILL_SEC = 4.2;
 
 const rgb = (r, g, b) => [r, g, b];
-const CREAM = rgb(233, 231, 216);
-const WHITE = rgb(255, 255, 250);
+const PAPER = rgb(250, 249, 245);
 const PLATE = rgb(5, 5, 6);
+const PLATE_LIGHT = rgb(74, 66, 88);
 const PAD = rgb(165, 122, 212);
 const PAD_LIGHT = rgb(206, 174, 240);
 const SOCKET = rgb(88, 62, 122);
-const STONE = rgb(126, 115, 94);
-const DUST = [rgb(54, 48, 39), rgb(84, 75, 60), rgb(122, 110, 88)];
-const SKY = [rgb(16, 16, 18), rgb(27, 26, 26), rgb(42, 38, 34), rgb(62, 54, 44)];
-const FAR = rgb(15, 14, 13);
-/** Tło jest szersze od kadru, żeby wstrząs nie odsłaniał brzegu. */
-const EDGE = 8;
+const SHADE = [rgb(229, 226, 222), rgb(205, 201, 199), rgb(173, 168, 170)];
 
-/** Kształty liter: prostokąty [x0, y0, x1, y1] zdjęte z logo Arka; `cut` to otwory. Kolejność czytania. */
+/** Kształty liter: prostokąty [x0, y0, x1, y1] zdjęte z logo Arka; `cut` to otwory. */
 const LETTERS = [
   { add: [[12, 6, 34, 15], [6, 15, 40, 59]], cut: [[16, 16, 30, 29], [16, 39, 30, 59]] },
   { add: [[46, 6, 74, 15], [46, 15, 80, 34], [46, 34, 67, 40], [46, 40, 56, 59], [62, 40, 74, 49], [70, 49, 80, 59]], cut: [[56, 16, 70, 29]] },
@@ -50,6 +48,8 @@ const LETTERS = [
   { add: [[93, 76, 120, 86], [88, 81, 98, 98], [88, 98, 115, 103], [93, 103, 120, 108], [110, 108, 120, 120], [88, 120, 120, 130]], cut: [] },
   { add: [[125, 76, 160, 86], [149, 86, 160, 92], [143, 92, 160, 97], [137, 97, 154, 103], [131, 103, 149, 108], [125, 108, 143, 114], [125, 114, 137, 120], [125, 120, 160, 130]], cut: [] }
 ];
+/** Pola tabliczki w kolejności czytania; szóste jest dla pada. */
+const CELLS = [[0, 0, 43, 73], [43, 0, 83, 73], [83, 0, 123, 73], [123, 0, 166, 73], [0, 73, 21, 136], [21, 73, 86, 136], [86, 73, 122, 136], [122, 73, 166, 136]];
 const PLATE_RECTS = [[12, 0, 155, 6], [0, 5, 166, 136]];
 
 /** Pad w układzie własnym, środek w (0, 0), uchwytami do góry, czyli tak, jak czyta się go jako U. */
@@ -69,6 +69,8 @@ const PAD_START_TURN = 75 * Math.PI / 180;
 /** Ile pad obraca się w odbiciu: półtora obrotu kończy się dokładnie w pozie z logo. */
 const PAD_FLIP = PAD_HOME.turn + 4 * Math.PI - PAD_HIT.turn;
 const HIT_X = 62;
+
+const SPARKS = [PAD, ...BUTTONS.map((b) => b.color)];
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
@@ -93,15 +95,17 @@ function hash(a, b) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Dzieli literę na nieregularne odpryski: każdy piksel należy do najbliższego z rozrzuconych punktów. */
-function breakLetter(letter, index) {
+const isLetter = (x, y) => LETTERS.some((letter) => isInside(letter.add, x, y) && !isInside(letter.cut, x, y));
+
+/** Dzieli czarne pole wokół litery na nieregularne odpryski: każdy piksel należy do najbliższego z rozrzuconych punktów. */
+function breakCell(cell, index) {
   const pixels = [];
-  for (let y = 0; y < LOGO_H; y++) {
-    for (let x = 0; x < LOGO_W; x++) {
-      if (isInside(letter.add, x, y) && !isInside(letter.cut, x, y)) pixels.push([x, y]);
+  for (let y = cell[1]; y < cell[3]; y++) {
+    for (let x = cell[0]; x < cell[2]; x++) {
+      if (isInside(PLATE_RECTS, x, y) && !isLetter(x, y)) pixels.push([x, y]);
     }
   }
-  const count = Math.round(pixels.length / 58);
+  const count = Math.round(pixels.length / 82);
   const seeds = Array.from({ length: count }, (_, i) => pixels[Math.floor((i + hash(i, index * 31 + 7)) / count * pixels.length)]);
   const groups = seeds.map(() => []);
   for (const p of pixels) {
@@ -114,7 +118,6 @@ function breakLetter(letter, index) {
     groups[best].push(p);
   }
   const lockAt = LETTERS_AT + index * LETTER_STEP;
-  const center = pixels.reduce((sum, p) => [sum[0] + p[0] / pixels.length, sum[1] + p[1] / pixels.length], [0, 0]);
   const shards = groups.filter((g) => g.length).map((group, i) => {
     const x = Math.round(group.reduce((s, p) => s + p[0], 0) / group.length);
     const y = Math.round(group.reduce((s, p) => s + p[1], 0) / group.length);
@@ -131,102 +134,41 @@ function breakLetter(letter, index) {
       // Zawisają w chmurze nad miejscem uderzenia, trochę już po swojej stronie
       hangX: lerp(HIT_X + Math.cos(angle) * reach * 1.25, x, 0.3),
       hangY: Math.min(GROUND_Y - 5, lerp(GROUND_Y + Math.sin(angle) * reach, y, 0.25)),
+      shade: hash(key, 6),
       spin: (hash(key, 4) - 0.5) * 15,
       lockAt: lockAt - hash(key, 5) * 0.07
     };
   });
-  return { shards, lockAt, x: center[0], y: center[1] };
+  return { shards, lockAt, x: (cell[0] + cell[2]) / 2, y: (cell[1] + cell[3]) / 2 };
 }
 
-/** Tabliczka pod literami składa się z kafli 8×8, od miejsca uderzenia na zewnątrz. */
-function buildPlate() {
-  const tiles = new Map();
-  for (let y = 0; y < LOGO_H; y++) {
-    for (let x = 0; x < LOGO_W; x++) {
-      if (!isInside(PLATE_RECTS, x, y)) continue;
-      const bx = x >> 3;
-      const by = y >> 3;
-      const key = by * 100 + bx;
-      if (!tiles.has(key)) tiles.set(key, { at: PLATE_AT + Math.hypot(bx * 8 - HIT_X, by * 8 - GROUND_Y) / 520 + hash(bx, by + 70) * 0.06, pixels: [] });
-      tiles.get(key).pixels.push([x, y]);
-    }
-  }
-  return [...tiles.values()];
-}
-
-/** Pęknięcia rozchodzące się w gruncie od miejsca uderzenia: [x, y, odległość od początku]. */
+/** Pęknięcia rozchodzą się po podłożu od miejsca uderzenia, w skrócie perspektywy: [x, y, odległość, grubość]. */
 function buildCracks() {
   const cracks = [];
-  for (let i = 0; i < 9; i++) {
-    const side = i % 2 ? 1 : -1;
-    let x = HIT_X + side * i * 1.5;
-    let y = GROUND_Y + 1;
-    const steep = 0.12 + hash(i, 51) * 0.5;
-    const length = 50 + hash(i, 52) * 110;
+  const grow = (x, y, angle, length, from, key) => {
+    let turn = angle;
     for (let step = 0; step < length; step++) {
-      cracks.push([Math.round(x), Math.round(y), step]);
-      x += side;
-      if (hash(i * 400 + step, 53) < steep) y += hash(step, i + 54) < 0.82 ? 1 : -1;
-      y = Math.max(GROUND_Y + 1, y);
+      cracks.push([Math.round(x), Math.round(GROUND_Y + 1 + y * 0.34), from + step, step < length * 0.35 && !from ? 2 : 1]);
+      if (step % 7 === 6) turn = angle + (hash(key, step) - 0.5) * 1.3;
+      x += Math.cos(turn);
+      y += Math.sin(turn);
+      if (step % 19 === 13 && !from) grow(x, y, turn + (hash(key, step + 1) > 0.5 ? 0.8 : -0.8), 10 + hash(key, step + 2) * 26, step + 1, key + step);
     }
+  };
+  for (let i = 0; i < 11; i++) {
+    // Od -10° do 190°, czyli głównie ku widzowi; za punktem uderzenia zasłania je tabliczka
+    const angle = (-10 + i * 20 + (hash(i, 51) - 0.5) * 12) * Math.PI / 180;
+    grow(HIT_X, 0, angle, 42 + hash(i, 52) * 62, 0, i * 1000);
   }
   return cracks;
-}
-
-/** Nieruchome tło: brudne niebo, słupy na horyzoncie i droga w przekroju. */
-function paintBackdrop(w, h, oy) {
-  const out = new Uint32Array(w * h);
-  const ground = oy + GROUND_Y;
-  const set = (x, y, c) => { if (x >= 0 && x < w && y >= 0 && y < h) out[y * w + x] = pack(c); };
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const dither = BAYER[(y & 3) * 4 + (x & 3)];
-      if (y < ground) {
-        // Najjaśniej nisko, za miejscem upadku
-        const side = Math.abs(x - w / 2) / (w / 2);
-        const level = clamp01((y / ground) ** 1.5 * (1.1 - side * 0.5)) * 3;
-        set(x, y, SKY[Math.min(3, Math.floor(level + dither))]);
-      } else {
-        const depth = (y - ground) / Math.max(1, h - ground);
-        const grain = hash(x, y);
-        const base = mix(rgb(40, 36, 30), rgb(14, 13, 12), clamp01(depth * 1.1 + (dither - 0.5) * 0.22));
-        set(x, y, y === ground ? mix(rgb(78, 70, 56), rgb(50, 45, 37), grain) : mix(base, grain > 0.5 ? STONE : PLATE, grain > 0.96 || grain < 0.05 ? 0.3 : 0));
-      }
-    }
-  }
-  // Rząd słupów: dalej mniejszy, przewody zwisają
-  const poles = [-0.02, 0.1, 0.9, 1.04].map((k, i) => ({ x: Math.round(w * k), tall: [66, 52, 58, 76][i], lean: [0, 2, -1, 0][i] }));
-  for (const { x, tall, lean } of poles) {
-    for (let i = 0; i < tall; i++) set(x + Math.round(lean * i / tall), ground - 1 - i, FAR);
-    for (let i = -6; i <= 6; i++) set(x + lean + i, ground - tall + 4, FAR);
-    for (const i of [-6, 6]) set(x + lean + i, ground - tall + 3, FAR);
-  }
-  for (const [a, b] of [[poles[0], poles[1]], [poles[2], poles[3]]]) {
-    for (const off of [-6, 6]) {
-      for (let x = a.x + a.lean + off; x <= b.x + b.lean + off; x++) {
-        const k = (x - a.x - a.lean - off) / (b.x + b.lean - a.x - a.lean);
-        set(x, Math.round(ground + 3 - lerp(a.tall, b.tall, k) + Math.sin(k * Math.PI) * 9), FAR);
-      }
-    }
-  }
-  // Sucha trawa na poboczu, z dala od znaku
-  for (let x = 0; x < w; x++) {
-    const away = Math.abs(x - w / 2) - LOGO_W / 2;
-    if (hash(x, 90) > 0.34 + clamp01(away / 70) * 0.2 - 0.3 * (hash(x >> 4, 91) > 0.6 ? 0 : 1) * 0.5) continue;
-    const tall = 1 + Math.floor(hash(x, 92) * (2 + clamp01(away / 50) * 4));
-    for (let i = 1; i <= tall; i++) set(x + (i > 2 ? 1 : 0), ground - i, mix(rgb(34, 31, 25), rgb(72, 64, 47), i / 7));
-  }
-  return out;
 }
 
 /** Przygotowuje scenę w rozmiarze `w`×`h`. Zwraca funkcję rysującą chwilę `t` do bufora ABGR. */
 export function createIntroLogo(w, h) {
   const ox = Math.round((w - LOGO_W) / 2);
   const oy = Math.round((h - LOGO_H) / 2) - 2;
-  const backdrop = paintBackdrop(w + EDGE * 2, h + EDGE * 2, oy + EDGE);
-  const letters = LETTERS.map(breakLetter);
+  const cells = CELLS.map(breakCell);
   const cracks = buildCracks();
-  const plate = buildPlate();
   const logo = new Uint32Array(w * h);
   let out = null;
   let shakeX = 0;
@@ -245,37 +187,44 @@ export function createIntroLogo(w, h) {
   }
 
   function drawBackdrop(t) {
-    const lit = part(t, 0, 0.3);
+    const lit = part(t, 0, 0.22);
+    const paper = pack(PAPER);
     for (let y = 0; y < h; y++) {
-      const from = (y + EDGE - shakeY) * (w + EDGE * 2) + EDGE - shakeX;
-      for (let x = 0; x < w; x++) {
-        out[y * w + x] = lit === 1 || lit > BAYER[(y & 3) * 4 + (x & 3)] ? backdrop[from + x] : 0xff090a0a;
-      }
+      for (let x = 0; x < w; x++) out[y * w + x] = lit > BAYER[(y & 3) * 4 + (x & 3)] * 0.99 ? paper : 0xff090b0b;
     }
   }
 
   function drawCracks(t) {
-    const reach = Math.max(0, t - HIT_AT) * 620;
-    const deep = pack(rgb(7, 7, 7));
-    const edge = pack(rgb(92, 82, 65));
-    for (const [x, y, at] of cracks) {
-      if (at > reach) continue;
-      put(x, y, deep);
-      if (at % 3 && y > GROUND_Y + 1) put(x, y + 1, edge);
-    }
     if (t < HIT_AT) return;
-    for (let x = -13; x <= 13; x++) {
-      for (let y = 0; y < 4 - Math.abs(x) / 4 + hash(x, 60); y++) put(HIT_X + x, GROUND_Y + y, deep);
+    const reach = (t - HIT_AT) * 520;
+    // Zasklepiają się od końców do środka
+    const left = 1 - part(t, HEAL_AT, 0.7);
+    for (const [x, y, at, size] of cracks) {
+      if (at > reach || at > left * 130) continue;
+      put(x, y, pack(size > 1 ? PLATE : SOCKET));
+      if (size > 1) put(x + 1, y, pack(PLATE));
+      put(x, y + 1, pack(SHADE[1]));
+    }
+    const hole = 11 * Math.min(1, left * 2);
+    for (let y = -3; y <= 4; y++) {
+      for (let x = -hole; x <= hole; x++) {
+        if (Math.hypot(x / hole, y / 4) < 0.75 + hash(Math.round(x), y) * 0.3) put(HIT_X + x, GROUND_Y + 1 + y, pack(PLATE));
+      }
     }
   }
 
-  /** Cień zbiera się pod spadającym padem. */
-  function drawFallShadow(t) {
-    const k = part(t, FALL_AT, HIT_AT - FALL_AT);
-    if (!k || t > HIT_AT + 0.2) return;
-    const half = lerp(46, 24, k);
-    for (let x = -half; x <= half; x++) {
-      for (let y = 0; y < 3; y++) putSoft(HIT_X + x, GROUND_Y + y, 0xff080808, k * k * (1.1 - Math.abs(x) / half));
+  /** Cień na podłożu: im niżej pad, tym mniejszy i ciemniejszy. Bez niego na bieli nie widać, gdzie jest ziemia. */
+  function drawPadShadow(t) {
+    if (t < FALL_AT || t > LAND_AT) return;
+    const pad = getPad(t);
+    const near = clamp01((pad.y + 60) / (PAD_HIT.y + 60));
+    const half = lerp(58, 30, near);
+    const isCovered = part(t, LETTERS_AT, 0.4);
+    for (let y = -6; y <= 6; y++) {
+      for (let x = -half; x <= half; x++) {
+        const d = Math.hypot(x / half, y / 6);
+        if (d < 1) putSoft(pad.x + x, GROUND_Y + 2 + y, pack(SHADE[d < 0.6 * near ? 2 : 1]), (0.25 + near * 0.9) * (1.15 - d) * (1 - isCovered));
+      }
     }
   }
 
@@ -295,16 +244,16 @@ export function createIntroLogo(w, h) {
       for (let dy = -r; dy <= r; dy++) {
         for (let dx = -r; dx <= r; dx++) {
           const d = Math.hypot(dx, dy) / r;
-          if (d > 1 || y + dy >= GROUND_Y + 1) continue;
+          if (d > 1 || y + dy >= GROUND_Y + 4) continue;
           const tone = (dx - dy) / r * 0.7 + (BAYER[(Math.round(y + dy) & 3) * 4 + (Math.round(x + dx) & 3)] - 0.5);
-          putSoft(x + dx, y + dy, pack(DUST[tone > 0.45 ? 2 : tone > -0.35 ? 1 : 0]), alpha * (1.25 - d * d));
+          putSoft(x + dx, y + dy, pack(SHADE[tone > 0.3 ? 0 : tone > -0.45 ? 1 : 2]), alpha * (1.25 - d * d));
         }
       }
     }
   }
 
-  /** Kawałki asfaltu i iskry: zwykły rzut z odbiciem od drogi. */
-  function drawDebris(t, at, x0, count, power, seed, isStaying) {
+  /** Czarne okruchy i kolorowe iskry: zwykły rzut z odbiciem od podłoża. */
+  function drawDebris(t, at, x0, count, power, seed, stay) {
     const age = t - at;
     if (age < 0) return;
     for (let i = 0; i < count; i++) {
@@ -324,27 +273,27 @@ export function createIntroLogo(w, h) {
       }
       if (isSpark) {
         if (age > 0.5) continue;
-        const color = pack(age < 0.12 ? rgb(255, 244, 205) : age < 0.28 ? rgb(244, 190, 96) : rgb(176, 96, 44));
+        const color = pack(SPARKS[(i >> 2) % SPARKS.length]);
         put(x, GROUND_Y - 1 + y, color);
         put(x - vx * 0.012, GROUND_Y - 1 + y - vy * 0.008, color);
         continue;
       }
-      if (!isStaying && age > 0.35 + hash(i, seed + 4) * 0.35) continue;
+      if (age > stay * (0.6 + hash(i, seed + 4) * 0.4)) continue;
       const size = 1 + Math.floor(hash(i, seed + 2) * 3);
-      const color = pack(mix(rgb(38, 34, 28), STONE, hash(i, seed + 3)));
+      const color = pack(mix(PLATE, PLATE_LIGHT, hash(i, seed + 3)));
       for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) put(x + dx, GROUND_Y - size + y + dy, color);
     }
   }
 
-  /** Błysk uderzenia: krótki, rozsiany krąg, bez rozjaśniania całego ekranu. */
+  /** Uderzenie: fioletowy krąg rozchodzi się po podłożu i rzednie. Na bieli jasny błysk byłby niewidoczny. */
   function drawFlash(t, at, x0, y0, radius, length) {
     const k = (t - at) / length;
     if (k < 0 || k >= 1) return;
     const r = radius * (0.45 + 0.55 * Math.sqrt(k));
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
-        const d = Math.hypot(dx, dy * 1.5) / r;
-        if (d < 1 && y0 + dy < GROUND_Y + 3) putSoft(x0 + dx, y0 + dy, pack(d < 0.4 ? WHITE : d < 0.7 ? CREAM : PAD_LIGHT), (1 - k) * (1 - d) * 1.5);
+        const d = Math.hypot(dx, dy * 2.6) / r;
+        if (d < 1) putSoft(x0 + dx, y0 + dy, pack(d > 0.8 ? PAD : PAD_LIGHT), (1 - k) * (0.15 + d * d));
       }
     }
   }
@@ -357,33 +306,25 @@ export function createIntroLogo(w, h) {
     for (const side of [-1, 1]) {
       for (let i = 0; i < 16; i++) {
         const tall = (1 - k) * 7 * power * Math.sin(i / 16 * Math.PI);
-        for (let y = 0; y < tall; y++) put(x0 + side * (r - i), GROUND_Y - y, pack(y > tall - 1.5 ? DUST[2] : DUST[1]));
+        if (tall < 1.5) continue;
+        for (let y = 0; y < tall; y++) put(x0 + side * (r - i), GROUND_Y - y, pack(y > tall - 1.5 ? SHADE[2] : SHADE[0]));
       }
     }
   }
 
-  function drawPlate(t) {
-    if (t < PLATE_AT) return;
-    for (const tile of plate) {
-      if (t <= tile.at) continue;
-      const color = pack(t - tile.at < 0.045 ? SOCKET : PLATE);
-      for (const [x, y] of tile.pixels) put(x, y, color);
-    }
-  }
-
-  /** Po wpadnięciu pada litery podskakują: najpierw te najbliżej. */
+  /** Po wpadnięciu pada pola tabliczki podskakują: najpierw te najbliżej. */
   function getHop(t, x, y) {
     const age = t - LAND_AT - Math.hypot(x - PAD_HOME.x, y - PAD_HOME.y) / 900;
-    return age > 0 && age < 0.26 ? -Math.round(Math.sin(age / 0.26 * Math.PI) * 4) : 0;
+    return age > 0 && age < 0.26 ? -Math.round(Math.sin(age / 0.26 * Math.PI) * 3) : 0;
   }
 
-  function drawLetters(t) {
+  function drawCells(t) {
     if (t < HIT_AT + HIT_STOP) return;
     const age = t - HIT_AT - HIT_STOP;
-    for (const letter of letters) {
-      const since = t - letter.lockAt;
-      const dy = since > 0 && since < 0.07 ? 2 : getHop(t, letter.x, letter.y);
-      for (const shard of letter.shards) {
+    for (const cell of cells) {
+      const since = t - cell.lockAt;
+      const dy = since > 0 && since < 0.07 ? 2 : getHop(t, cell.x, cell.y);
+      for (const shard of cell.shards) {
         const pull = part(t, shard.lockAt - 0.42, 0.42) ** 3;
         const burst = 1 - Math.exp(-5.5 * age);
         const float = Math.sin(age * 2.2 + shard.spin) * 2 + age * age * 5;
@@ -391,21 +332,21 @@ export function createIntroLogo(w, h) {
         const y = lerp(lerp(GROUND_Y + 3, shard.hangY, burst) + float, shard.y, pull) + (pull === 1 ? dy : 0);
         // Obrót zwalnia w zawieszeniu i gaśnie dokładnie na miejscu
         const turn = shard.spin * (0.25 + 0.75 * burst + age * 0.16) * (1 - pull);
-        const color = pack(pull === 1 && since < 0.05 ? WHITE : mix(STONE, CREAM, 0.25 + 0.75 * clamp01(pull * 1.4 + age * 0.3)));
+        const color = pack(pull === 1 ? (since < 0.05 ? SOCKET : PLATE) : mix(PLATE, PLATE_LIGHT, shard.shade * (1 - pull)));
         drawShard(shard, x, y, turn, color, t);
         // Smuga pędu w ostatniej chwili lotu
         if (pull > 0.1 && pull < 1) {
           const back = part(t - 0.03, shard.lockAt - 0.42, 0.42) ** 3;
           const bx = lerp(shard.hangX, shard.x, back);
           const by = lerp(shard.hangY + float, shard.y, back);
-          for (let i = 1; i <= 8; i++) putSoft(lerp(x, bx, i / 8), lerp(y, by, i / 8), pack(CREAM), 0.8 - i * 0.08);
+          for (let i = 1; i <= 8; i++) putSoft(lerp(x, bx, i / 8), lerp(y, by, i / 8), pack(SOCKET), 0.8 - i * 0.08);
         }
       }
     }
   }
 
   function drawShard(shard, x, y, turn, color, t) {
-    const white = pack(WHITE);
+    const light = pack(PLATE_LIGHT);
     const { r, size, mask } = shard;
     const cos = Math.cos(turn);
     const sin = Math.sin(turn);
@@ -413,7 +354,7 @@ export function createIntroLogo(w, h) {
       for (let dx = -r; dx <= r; dx++) {
         const u = Math.round(dx * cos + dy * sin) + r;
         const v = Math.round(dy * cos - dx * sin) + r;
-        if (u >= 0 && u < size && v >= 0 && v < size && mask[v * size + u]) put(x + dx, y + dy, isGlint(t, x + dx, y + dy) ? white : color);
+        if (u >= 0 && u < size && v >= 0 && v < size && mask[v * size + u]) put(x + dx, y + dy, isGlint(t, x + dx, y + dy) ? light : color);
       }
     }
   }
@@ -452,7 +393,7 @@ export function createIntroLogo(w, h) {
     const sin = Math.sin(turn);
     const cx = Math.round(x);
     const cy = Math.round(y);
-    const body = pack(isHit ? WHITE : PAD);
+    const body = pack(isHit ? PAD_LIGHT : PAD);
     const isGhost = alpha < 1;
     for (let dy = -PAD_R; dy <= PAD_R; dy++) {
       for (let dx = -PAD_R; dx <= PAD_R; dx++) {
@@ -492,7 +433,7 @@ export function createIntroLogo(w, h) {
       const r = BUTTON_R + (since > 0 && since < 0.09 ? 1.4 : 0) + (isLoose ? 0.5 : 0);
       const cos = Math.cos(turn);
       const sin = Math.sin(turn);
-      const color = pack(since > 0 && since < 0.045 ? WHITE : button.color);
+      const color = pack(since > 0 && since < 0.045 ? PAD_LIGHT : button.color);
       for (let dy = -6; dy <= 6; dy++) {
         for (let dx = -6; dx <= 6; dx++) {
           const px = Math.round(x) + dx;
@@ -512,17 +453,8 @@ export function createIntroLogo(w, h) {
     });
   }
 
-  function drawMotes(t) {
-    for (let i = 0; i < 26; i++) {
-      const x = ((hash(i, 80) * w + t * (5 + hash(i, 81) * 9)) % w) - ox;
-      const y = hash(i, 82) * (oy + GROUND_Y) - oy + Math.sin(t * 0.9 + i) * 3;
-      putSoft(x, y, pack(DUST[1]), part(t, 0.1, 0.4) * (0.3 + hash(i, 83) * 0.7));
-    }
-  }
-
   function drawMark(t) {
-    drawPlate(t);
-    drawLetters(t);
+    drawCells(t);
     drawPad(t);
   }
 
@@ -565,12 +497,8 @@ export function createIntroLogo(w, h) {
     shakeX = Math.round((hash(tick, 11) - 0.5) * shake * 1.3);
     shakeY = Math.round((hash(tick, 12) - 0.5) * shake * 2);
     drawBackdrop(t);
-    drawMotes(t);
-    drawFallShadow(t);
+    drawPadShadow(t);
     drawCracks(t);
-    // Kawałki drogi lecą przed padem, a gdy stanie tabliczka, leżą za nią
-    const drawChips = () => drawDebris(t, HIT_AT + 0.02, HIT_X, 54, 1, 30, true);
-    if (t >= PLATE_AT) drawChips();
     if (t >= WIND_AT) {
       // Sam znak na pustym tle, żeby wiatr niósł tylko jego piksele
       out = logo;
@@ -581,12 +509,12 @@ export function createIntroLogo(w, h) {
       return;
     }
     drawWave(t, HIT_AT, HIT_X, 1);
-    drawFlash(t, HIT_AT, HIT_X, GROUND_Y, 92, 0.16);
+    drawFlash(t, HIT_AT, HIT_X, GROUND_Y, 104, 0.24);
     drawDust(t, HIT_AT, HIT_X, 1, 20, 1);
     drawMark(t);
-    if (t < PLATE_AT) drawChips();
+    drawDebris(t, HIT_AT + 0.02, HIT_X, 60, 1, 30, 1.5);
     drawWave(t, LAND_AT, PAD_HOME.x, 0.5);
     drawDust(t, LAND_AT, PAD_HOME.x, 0.6, 40, 0.6);
-    drawDebris(t, LAND_AT, PAD_HOME.x, 18, 0.55, 45, false);
+    drawDebris(t, LAND_AT, PAD_HOME.x, 18, 0.55, 45, 0.7);
   };
 }

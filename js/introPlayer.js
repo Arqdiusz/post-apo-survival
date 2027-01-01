@@ -20,7 +20,6 @@ export function createIntroPlayer({ canvas, isStill, onStart, onEnd }) {
   let shownSec = 0;
   let last = 0;
   let isReady = false;
-  let isPaused = false;
   let isOver = false;
 
   function resize(w, h) {
@@ -46,7 +45,7 @@ export function createIntroPlayer({ canvas, isStill, onStart, onEnd }) {
     requestAnimationFrame(frame);
     const dt = last ? Math.min(MAX_STEP_SEC, (now - last) / 1000) : 0;
     last = now;
-    if (isPaused || !draw) return;
+    if (!draw) return;
     if (dt && !shownSec) onStart();
     shownSec += dt;
     const canLeave = isReady || shownSec > MAX_WAIT_SEC;
@@ -63,11 +62,8 @@ export function createIntroPlayer({ canvas, isStill, onStart, onEnd }) {
   requestAnimationFrame(frame);
   return {
     resize,
-    /** Gra jest wczytana albo jeszcze nie, telefon stoi w pionie albo leży. */
-    setState(state) {
-      isReady = state.isReady;
-      isPaused = state.isPaused;
-    },
+    /** Gra jest wczytana, gotowy znak nie musi dłużej czekać. */
+    setReady() { isReady = true; },
     stop() { isOver = true; }
   };
 }

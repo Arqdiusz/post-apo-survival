@@ -5,8 +5,8 @@
 import { createIntroPlayer } from './introPlayer.js';
 
 const SEEN_KEY = 'postapo_intro_seen';
-/** Najmniejsza scena, w której znak ma oddech z każdej strony. */
-const MIN_W = 300;
+/** Najmniejsza scena, w której znak ma oddech z każdej strony: szerokość rządzi w pionie, wysokość w poziomie. */
+const MIN_W = 216;
 const MIN_H = 176;
 const LEAVE_MS = 260;
 /** Gra czeka z układaniem świata na pierwszą klatkę czołówki, ale najwyżej tyle. */
@@ -58,7 +58,6 @@ function playIntro(canvas) {
     markStarted();
     window.removeEventListener('keydown', skip, true);
     window.removeEventListener('resize', onResize);
-    watcher.disconnect();
     canvas.classList.add('is-leaving');
     setTimeout(() => {
       stop();
@@ -71,19 +70,13 @@ function playIntro(canvas) {
     end();
   }
   const onResize = () => send({ size: fit() });
-  // Klasę `is-portrait` ustawia gra, gdy prosi o obrót telefonu
-  const getState = () => ({
-    isReady: isGameReady,
-    isPaused: document.body.classList.contains('is-portrait')
-  });
-  tellReady = () => { if (!isOver) send({ state: getState() }); };
-  const watcher = new MutationObserver(tellReady);
+  tellReady = () => { if (!isOver) send({ isReady: true }); };
 
   function playHere() {
     const player = createIntroPlayer({ canvas, isStill, onStart: markStarted, onEnd: end });
-    send = ({ size, state }) => {
+    send = ({ size, isReady }) => {
       if (size) player.resize(...size);
-      if (state) player.setState(state);
+      if (isReady) player.setReady();
     };
     stop = player.stop;
   }
@@ -103,9 +96,8 @@ function playIntro(canvas) {
 
   if (window.Worker && canvas.transferControlToOffscreen) playInWorker();
   else playHere();
-  send({ size: fit(), state: getState() });
+  send({ size: fit(), isReady: isGameReady });
   canvas.hidden = false;
-  watcher.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', onResize);
   window.addEventListener('keydown', skip, true);
   // Dopiero `click`: po samym naciśnięciu puszczony palec trafiłby w ekran startowy
