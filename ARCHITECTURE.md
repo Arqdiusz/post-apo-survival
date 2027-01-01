@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.73`.
+- **Aktualna wersja gry:** `v0.5.74`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -47,7 +47,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/childTalk.js` | ~230 | **Gameplay** | Pytania Dziecka: teksty, wybór rozmowy, odtwarzanie kwestii | `pickChildTalk`, `createTalkPlayer` |
 | `js/film.js` | ~60 | **Gameplay** | Kadr filmowy scen w świecie: pasy, zbliżenie, podpowiedź | `createFilm` |
 | `js/childCrawl.js` | ~230 | **Gameplay** | Dziecko w aucie i zawalonej szopie: zasady miejsc i scena | `createChildCrawl`, `isShedJammed` |
-| `js/controlHints.js` | ~35 | **Gameplay** | Podpisy o sterowaniu pod kwestiami rodziny, osobno dla komputera, dotyku i joysticka | `getControlHint` |
+| `js/controlHints.js` | ~35 | **Gameplay** | Ciche podpowiedzi sterowania na dole ekranu, zależne od urządzenia | `createControlHints` |
 | `js/shedRuin.js` | ~300 | **Engine** | Wygląd szopy z zapadniętym dachem i szopy, której połowa leży | `drawShedRuin` |
 | `js/huntLesson.js` | ~270 | **Gameplay** | Pierwsza lekcja polowania: ujęcia filmowe, podejście, podpowiedzi, rozmowa | `createHuntLesson` |
 | `js/hunting.js` | ~200 | **Gameplay** | Łuk: szansa, wprawa, wybór sarny, „poluj”, lot strzały | `createHunt`, `resolveHunt` |

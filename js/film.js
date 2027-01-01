@@ -32,9 +32,12 @@ export function createFilm(getStart) {
   return {
     aim,
     /** Pasy i podpowiedź. Zwraca wycinek bufora `{ x, y, zoom }` albo `null`. */
-    present({ isCinematic, text, shakeX = 0 }, { camX, camY, w, h }) {
+    present({ isCinematic, text, isQuiet = false, shakeX = 0 }, { camX, camY, w, h }) {
       document.body.classList.toggle('is-cinematic', isCinematic);
-      if (text && hint.textContent !== text) hint.textContent = text;
+      if (text) {
+        if (hint.textContent !== text) hint.textContent = text;
+        hint.classList.toggle('is-quiet', isQuiet);
+      }
       hint.classList.toggle('is-shown', Boolean(text));
       if (!camera) return null;
       const viewW = w / camera.zoom;

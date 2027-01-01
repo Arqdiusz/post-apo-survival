@@ -38,7 +38,6 @@ function createActiveDialogue(entry) {
     text: entry.text,
     duration: entry.duration,
     autoDismiss: Boolean(entry.autoDismiss),
-    hint: entry.hint,
     elapsed: 0,
     alpha: 0
   };
@@ -112,7 +111,7 @@ export function recordChronicle(state, entry) {
  * poprzednia spada na stos `state.queue`), unikając powtórzeń z ostatnich 5 linii,
  * i automatycznie zapisuje ją w Kronice.
  * @param {object} state
- * @param {{ speakerRole?: 'father'|'mother'|'child'|null, text: string, duration?: number, priority?: boolean, autoDismiss?: boolean, hint?: string }} options `hint`: podpis o sterowaniu (js/controlHints.js)
+ * @param {{ speakerRole?: 'father'|'mother'|'child'|null, text: string, duration?: number, priority?: boolean, autoDismiss?: boolean }} options
  * @returns {boolean} `true`, jeśli kwestia została przyjęta.
  */
 export function queueDialogue(state, options) {
@@ -135,8 +134,7 @@ export function queueDialogue(state, options) {
     speakerRole: normalizeRole(options.speakerRole),
     text: rawText,
     duration,
-    autoDismiss: options.autoDismiss === true,
-    hint: typeof options.hint === 'string' ? options.hint : ''
+    autoDismiss: options.autoDismiss === true
   };
 
   if (state.active) {
