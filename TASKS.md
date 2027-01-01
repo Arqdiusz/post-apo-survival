@@ -891,6 +891,11 @@ Zakres:
 - Życzenie Arka: przy agregacie przycisk mówi „Sprawdź”, a agregaty są zwykle zepsute, raz mniej, raz bardziej.
 - Naprawa kosztuje 1, 2 albo 3 Części i 30, 60 albo 90 minut. Około 15% jest sprawnych. Stan wynika z numeru świata (`GENERATOR_FAULTS` w `js/generator.js`).
 
+### Tylko poziom i powrót z innych aplikacji (`v0.5.57`)
+
+- Zgłoszenie Arka ze zrzutem: po powrocie do przeglądarki teren bywał czarny. Telefon kasuje w tle zapamiętane obrazki. Po powrocie gra rysuje je od nowa i przez 10 s sprawdza, czy teren nie zniknął (`js/canvasLoss.js`).
+- Decyzja Arka: gra działa tylko w poziomie. W pionie stoi i prosi o obrót telefonu (`#rotate-screen`). Osobny układ pionowy usunięty.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

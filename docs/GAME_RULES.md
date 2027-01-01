@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.56`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.57`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -30,7 +30,7 @@ Zmienia je tylko Arek.
 | Lasy | Prawdziwe, zwarte kompleksy. Da się przejść przez każdy, tylko wolniej. |
 | Zagrożenia w lesie | Rzadkie, zawsze z ostrzeżeniem, najwyżej dwa urazy na dobę. Większość leczy odpoczynek, sam uraz nie zabija. |
 | Ekran | Mało i drobno. Opis zasobu dopiero po dotknięciu. |
-| Trzymanie telefonu | Działa pion i poziom, a świat zawsze wypełnia cały ekran. Ekran startowy zaleca poziom, ale niczego nie wymusza. |
+| Trzymanie telefonu | Tylko poziom (decyzja Arka z 2027-01-01, zastępuje wcześniejszą zgodę na pion). W pionie gra stoi, a ekran prosi o obrót; dotknięcie włącza pełny ekran w poziomie. |
 | Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
 | Nocleg | Zużywa tylko Opał, więcej niż 1. Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
 | Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią na 8 h. |
@@ -117,7 +117,7 @@ Odpoczynek leczy dwa razy szybciej niż marsz. Rodzina idzie tempem najsłabszej
 
 ## 3. Zasady budowania gry
 
-- 960×540 (w pionie tyle pikseli, ile mieści ekran), pixel art 1:1, wyblakła paleta, światło według pory dnia na dworze (`js/sunShadow.js`) i z okien (`js/skyLight.js`): cienie rano padają na zachód, w południe krótko na południe, wieczorem na wschód. Chmury je gaszą, w nocy ich nie ma, a księżyc nie rzuca cieni na dworze i nie ma faz. Księżyc rysuje plamę na podłodze, ale pokoju nie rozjaśnia.
+- 960×540, pixel art 1:1, wyblakła paleta, światło według pory dnia na dworze (`js/sunShadow.js`) i z okien (`js/skyLight.js`): cienie rano padają na zachód, w południe krótko na południe, wieczorem na wschód. Chmury je gaszą, w nocy ich nie ma, a księżyc nie rzuca cieni na dworze i nie ma faz. Księżyc rysuje plamę na podłodze, ale pokoju nie rozjaśnia.
 - Świat wynika z numeru świata, bez `Math.random()`. Kolejne warstwy (woda, śnieg, wzniesienia) nie zmieniają geografii.
 - Rodzina nigdy nie może utknąć. Każda przeszkoda ma obejście, każdy uraz leczy się bez zapasów.
 - Zła rzecz nie dzieje się bez ostrzeżenia i bez możliwości wycofania się.
@@ -169,6 +169,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.54` | Drobne znaki natury (sam wygląd): rosa i mgiełka o świcie, wieczorne loty ptaków, świetliki po zmroku |
 | `v0.5.55` | Przy joysticku przycisk czynności pod prawym kciukiem; bliską sarnę można nim upolować |
 | `v0.5.56` | Agregaty: „Sprawdź”, trzy stopnie usterek (1–3 Części), rzadko sprawny |
+| `v0.5.57` | Gra tylko w poziomie; teren wraca po przełączeniu aplikacji |
 
 ## 5. Znane braki
 

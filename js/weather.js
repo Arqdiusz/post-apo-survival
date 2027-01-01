@@ -1086,6 +1086,12 @@ export function getMotherWeatherLine(state, motherSkillLevel = 1) {
 let _cloudSprite = null;
 let _cloudSpriteAttempted = false;
 
+/** Chmura narysuje się od nowa przy następnym użyciu. */
+export function forgetCloudSprite() {
+  _cloudSprite = null;
+  _cloudSpriteAttempted = false;
+}
+
 function getCloudSprite() {
   if (_cloudSpriteAttempted) return _cloudSprite;
   _cloudSpriteAttempted = true;

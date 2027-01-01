@@ -3,7 +3,7 @@
 import { WORLD_CONFIG, setViewSize, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, isNearScarp, getScarpsInBounds, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, drawPropContact, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
 import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './worldCondition.js';
 import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt, FOREST_LAYOUT, getForestDepth, getForestTrailDistance, getForestType, isForestGlade } from './worldGeo.js';
-import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeContact, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, setSnowOnTrees } from './trees.js';
+import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeContact, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, forgetCrownSprites, setSnowOnTrees } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter, setFigureSun } from './family.js';
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, setSnowOnRoofs } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
@@ -13,6 +13,7 @@ import { createLocationState, hashLocationSeed, enterInterior, exitInterior, swi
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
+import { watchCanvasLoss } from './canvasLoss.js';
 import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow } from './sunShadow.js';
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
 import { createHunt, getHuntObstacle, resolveHunt } from './hunting.js';
@@ -20,7 +21,7 @@ import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
-import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
+import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer } from './wildlife.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
@@ -50,7 +51,7 @@ import { createInteractionController } from './interactions.js';
     setWorldMemory(initialSave.worldMemory);
   }
   else activateNewWorld(createNewWorldSeed);
-  // Rozmiar bufora: zmienia go resizeCanvas, gdy telefon stoi pionowo
+  // Rozmiar bufora: zmienia go resizeCanvas na czas widoku z daleka za ekranem startowym
   let W = WORLD_CONFIG.viewW;
   let H = WORLD_CONFIG.viewH;
   const FOOTPRINT = Object.freeze({ step: 5, lifeSec: 10 });
@@ -67,7 +68,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.56';
+  const GAME_VERSION = 'v0.5.57';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1202,8 +1203,7 @@ import { createInteractionController } from './interactions.js';
       clearSave();
       window.location.reload();
     },
-    onLeave: leaveFarView,
-    onRotate: () => hud.toggleFullscreen('landscape')
+    onLeave: leaveFarView
   });
   const dialogueView = createDialogueView(() => dismissDialogue(dialogueState));
   const restScene = createRestScene({
@@ -2015,7 +2015,14 @@ import { createInteractionController } from './interactions.js';
     if (startScreen.isOpen()) renderZoomIn();
     else farView = null;
   }
-  let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
+  let lastTs=0; function loop(ts){
+    if (currentLayout.mode === LayoutMode.MOBILE_PORTRAIT) {
+      // Gra czeka, aż telefon wróci do poziomu
+      lastTs = ts;
+      requestAnimationFrame(loop);
+      return;
+    }
+    if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
     syncDialogueView();
     const canShoot = hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));
     hud.syncPadAction(canShoot);
@@ -2061,8 +2068,6 @@ import { createInteractionController } from './interactions.js';
       canvasContainerEl.style.width = layout.stageW + 'px';
       canvasContainerEl.style.height = layout.stageH + 'px';
     }
-    document.body.classList.toggle('justify-center', layout.mode !== LayoutMode.MOBILE_PORTRAIT);
-    document.body.classList.toggle('justify-start', layout.mode === LayoutMode.MOBILE_PORTRAIT);
     if (mobileControlsDeckEl) {
       if (layout.mode === LayoutMode.DESKTOP) {
         mobileControlsDeckEl.className = 'hidden';
@@ -2080,8 +2085,6 @@ import { createInteractionController } from './interactions.js';
     if (searchToastEl) {
       if (layout.mode === LayoutMode.DESKTOP) {
         searchToastEl.style.bottom = '';
-      } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
-        searchToastEl.style.bottom = '210px';
       } else {
         searchToastEl.style.bottom = 'max(78px, calc(env(safe-area-inset-bottom, 0px) + 78px))';
       }
@@ -2186,6 +2189,20 @@ import { createInteractionController } from './interactions.js';
       syncMobileControlsUi();
     });
   }
+  document.getElementById('rotate-screen').addEventListener('click', hud.goLandscape);
+  watchCanvasLoss(
+    [canvas, buffer],
+    () => chunkManager.cache.get(chunkManager.getChunkKey(Math.floor((lastCamX + W / 2) / WORLD_CONFIG.chunkW), Math.floor((lastCamY + H / 2) / WORLD_CONFIG.chunkH)))?.canvas ?? null,
+    () => {
+      chunkManager.reset();
+      forgetCrownSprites();
+      forgetCloudSprite();
+      sunShadows.forget();
+      restScene.forgetSprites();
+      bctx.imageSmoothingEnabled = false;
+      resizeCanvas();
+    }
+  );
   window.addEventListener('pagehide', suspendMarch);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') suspendMarch();

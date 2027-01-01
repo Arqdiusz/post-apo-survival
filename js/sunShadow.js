@@ -127,6 +127,10 @@ export function createSunShadowLayer() {
   }
 
   return {
+    /** Cienie narysują się od nowa w następnej klatce. */
+    forget() {
+      key = '';
+    },
     /**
      * @param {(x: number, y: number, w: number, h: number) => { key: string, casters: object[] }} getCasters obiekty z przygotowanego terenu
      */
