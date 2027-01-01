@@ -147,6 +147,12 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 .cp-btn.is-strong span { padding: 0; border: 0; }
 /* Nagłówek grupy wierszy */
 .cp-section { margin: 6px 0 2px; padding-top: 8px; border-top: 1px solid var(--hair); font-size: var(--fs-s); color: var(--act); }
+/* Wiersze, które się rozwijają, mają strzałkę */
+.cp-side[data-module="family"] .cp-row-main[aria-expanded]::after { content: '▾'; flex: none; padding: 0 4px; color: var(--act); }
+.cp-side[data-module="family"] .cp-row-main[aria-expanded="true"]::after { content: '▴'; }
+/* Premia z posiłku: na dole stanu rodziny, bursztynowa */
+.cp-bonus { margin-top: 6px; padding: 0 8px; background: rgba(224, 178, 96, .16); border-left: 2px solid #f2c26b; }
+#camp-panel-backdrop .cp-bonus :is(.cp-name, .cp-detail) { color: #f2c26b; }
 .cp-pot + .cp-section { border-top: 0; }
 /* Nazwy dań są długie, więc mają własny wiersz */
 .cp-side[data-module="cook"] .cp-row-main { flex-wrap: wrap; gap: 0; }

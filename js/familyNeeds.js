@@ -13,6 +13,8 @@ import {
 } from './inventory.js';
 
 import { createHuntingState } from './hunting.js';
+import { getSleepySpeed } from './nightMarch.js';
+import { describeWeatherSlowdown } from './weather.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
@@ -870,53 +872,60 @@ export function getCarryStatus(survivalState, inventory) {
 }
 
 /**
- * Łączy wpływ przeciążenia, pogody oraz stanu członków rodziny na prędkość marszu.
- * Wynik ograniczony do przedziału [0.48, 1.05]; ponad 1 tylko po śniadaniu.
+ * Wszystko, co teraz zmienia tempo rodziny: mnożnik i zdanie dla gracza. Z tej jednej listy liczy się marsz
+ * i powstaje wyjaśnienie w panelu, więc status „spowolnieni” zawsze ma podaną przyczynę.
+ * @returns {{ speed: number, text: string }[]}
  */
-export function getFamilyMoveSpeedMultiplier(
-  survivalState,
-  inventory,
-  weatherSeverity = null,
-  isInterior = false
-) {
+export function getMarchFactors(survivalState, inventory, weatherSeverity = null, isInterior = false) {
+  const factors = [];
+  const add = (speed, text) => {
+    if (speed !== 1) factors.push({ speed, text });
+  };
+  const weather = weatherSeverity?.moveSpeedMultiplier;
+  if (!isInterior && Number.isFinite(weather)) add(clamp(weather, 0.5, 1), describeWeatherSlowdown(weatherSeverity));
   const carry = getCarryStatus(survivalState, inventory);
-  let mult = carry.speedMultiplier;
-
-  if (!isInterior && weatherSeverity && Number.isFinite(weatherSeverity.moveSpeedMultiplier)) {
-    mult *= clamp(weatherSeverity.moveSpeedMultiplier, 0.5, 1.0);
-  }
-
+  add(carry.speedMultiplier, carry.tier === 'overloaded' ? 'Niesiecie za dużo. Zostawcie coś, a pójdzie lżej.' : 'Bagaż jest ciężki.');
   const members = survivalState?.members;
-  if (members) {
-    const father = members.father;
-    if (father && (father.food < 50 || father.fatigue >= 75 || father.water < 35)) {
-      mult *= 0.88;
-    }
+  if (!members) return factors;
 
-    let anySick = false;
-    let anyFreezing = false;
-    for (let i = 0; i < FAMILY_ROLES.length; i++) {
-      const m = members[FAMILY_ROLES[i]];
-      if (!m) continue;
-      if (m.illness?.stage === 'acute' || m.health < 45) {
-        anySick = true;
-      }
-      if (m.warmth < 30) {
-        anyFreezing = true;
-      }
-    }
-
-    if (anySick) {
-      mult *= 0.85;
-    }
-    if (anyFreezing) {
-      mult *= 0.92;
-    }
-    mult *= getInjurySpeed(members);
-    if (!isInterior) mult *= father?.buff?.moveSpeed ?? 1;
+  const { father } = members;
+  if (father && (father.food < 50 || father.fatigue >= 75 || father.water < 35)) {
+    const causes = [father.food < 50 && 'głodny', father.water < 35 && 'spragniony', father.fatigue >= 75 && 'bardzo zmęczony'].filter(Boolean);
+    add(0.88, `Ojciec jest ${causes.join(' i ')}, więc prowadzi wolniej.`);
   }
+  const some = (test) => FAMILY_ROLES.filter((role) => members[role] && test(members[role]));
+  const names = (roles) => roles.map((role) => ROLE_LABELS[role]).join(', ');
+  const weak = some((m) => m.illness?.stage === 'acute' || m.health < 45);
+  if (weak.length) add(0.85, `Brakuje zdrowia: ${names(weak)}. Reszta dopasowuje krok.`);
+  const freezing = some((m) => m.warmth < 30);
+  if (freezing.length) add(0.92, `Zimno odbiera siły: ${names(freezing)}.`);
+  const hurt = some((m) => m.injury && INJURIES[m.injury.id].speed < 1).sort((a, b) => INJURIES[members[a].injury.id].speed - INJURIES[members[b].injury.id].speed)[0];
+  if (hurt) add(getInjurySpeed(members), `${ROLE_LABELS[hurt]}: ${getInjuryTag(members[hurt], hurt)}. Idziecie tempem tej osoby.`);
+  if (!isInterior) {
+    if (survivalState.isChildSleepy) add(getSleepySpeed(true), 'Dziecko jest senne i ledwo idzie. Potrzebny jest dach i sen.');
+    add(father?.buff?.moveSpeed ?? 1, 'Po wspólnym śniadaniu idzie się raźniej.');
+  }
+  return factors;
+}
 
-  return clamp(Math.round(mult * 1000) / 1000, 0.48, 1.05);
+/** Tempo rodziny, od 0,48 do 1,1; ponad 1 tylko po śniadaniu. */
+export function getFamilyMoveSpeedMultiplier(survivalState, inventory, weatherSeverity = null, isInterior = false) {
+  const mult = getMarchFactors(survivalState, inventory, weatherSeverity, isInterior).reduce((product, { speed }) => product * speed, 1);
+  return clamp(Math.round(mult * 1000) / 1000, 0.48, 1.1);
+}
+
+/** Poniżej tego tempa na ekranie pojawia się „spowolnieni”. */
+const SLOWED_BELOW = 0.88;
+
+/**
+ * Tempo marszu słowem i z przyczynami, do panelu rodziny.
+ * @param {string} groundNote zdanie o podłożu z js/game.js albo pusty tekst
+ */
+export function describeMarch(survivalState, inventory, weatherSeverity, isInterior, groundNote = '') {
+  const speed = getFamilyMoveSpeedMultiplier(survivalState, inventory, weatherSeverity, isInterior);
+  const word = speed < 0.7 ? 'bardzo spowolnieni' : speed < SLOWED_BELOW ? 'spowolnieni' : speed < 0.98 ? 'trochę wolniej' : speed > 1 ? 'raźnym krokiem' : 'zwykłym krokiem';
+  const reasons = getMarchFactors(survivalState, inventory, weatherSeverity, isInterior).map(({ text }) => text);
+  return { word, isLow: speed < SLOWED_BELOW, text: [...reasons, groundNote].filter(Boolean).join(' ') || 'Nic was nie spowalnia.' };
 }
 
 /**
@@ -961,7 +970,7 @@ export function getGroupActiveStatuses(
   }
 
   const moveMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, weatherSeverity, isInterior);
-  if (moveMult < 0.88) {
+  if (moveMult < SLOWED_BELOW) {
     statuses.push('Spowolnieni');
   }
 

@@ -1198,7 +1198,7 @@ const scenarios = {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
     const walk = async (wokeAt) => {
-      await loadModified(page, (s) => { s.weather.gameHours = 22; s.survivalState.meals.wokeAt = wokeAt; placeFamily(s, 380, 290); });
+      await loadModified(page, (s) => { s.weather.gameHours = 22; s.survivalState.meals.wokeAt = wokeAt; placeFamily(s, 380, 290); for (const m of Object.values(s.survivalState.members)) m.buff = { id: 'stew', label: 'Solidny posiłek', hours: 9, fatigueRate: 0.5, warmthLoss: 0.7, sleepHealing: 2 }; });
       if (wokeAt === null) {
         await page.waitForFunction(() => /zasypia|zamykają|ledwo idzie/.test(document.querySelector('#family-line').textContent), null, { timeout: 15000 });
         await shot(page, 'noc-senne');
@@ -1217,6 +1217,14 @@ const scenarios = {
     await page.locator('.cp-label.is-child', { hasText: 'senne' }).waitFor();
     assert.match(await page.locator('.cp-side').innerText(), /zimno/);
     await shot(page, 'noc-panel');
+    const side = page.locator('.cp-side');
+    assert.match(await side.innerText(), /Pogoda[\s\S]*Marsz\s*(bardzo )?spowolnieni[\s\S]*Premia\s*solidny posiłek/);
+    await page.locator('[data-key="march"]').tap();
+    await side.getByText('Dziecko jest senne').waitFor();
+    await shot(page, 'panel-marsz');
+    await page.locator('[data-key="bonus-stew"]').tap();
+    await side.getByText('marsz męczy dużo mniej').or(side.getByText('Marsz męczy dużo mniej')).waitFor();
+    await shot(page, 'panel-premia');
     return page;
   },
 

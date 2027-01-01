@@ -9,10 +9,12 @@ import {
   advanceWeather,
   getFormattedGameClock,
   getWeatherSeverityInfo,
-  describeWeather
+  describeWeather,
+  describeWeatherEffects
 } from './weather.js';
 import {
   getFamilyStatus,
+  describeMarch,
   getCarryStatus,
   getGroupActiveStatuses,
   quickFeedFamily,
@@ -72,6 +74,7 @@ export function createHudController(ctx) {
     onTimeSkipped,
     getOutdoorCold,
     getGroundHunger,
+    getGroundNote,
     isSnowy,
     passTime,
     gameLog,
@@ -390,6 +393,8 @@ export function createHudController(ctx) {
       nightMood: getNightSign(weatherState, isSnowy()).mood,
       gameHours: weatherState.gameHours,
       weather: describeWeather(severity, getOutdoorCold(severity, false)),
+      weatherEffects: describeWeatherEffects(severity, getOutdoorCold(severity, false), locationState.mode === 'interior'),
+      march: describeMarch(survivalState, inventory, severity, locationState.mode === 'interior', getGroundNote()),
       isDownpour: severity.isDownpour,
       chronicle: dialogueState.chronicle
     };

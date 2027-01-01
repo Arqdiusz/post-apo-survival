@@ -185,8 +185,8 @@ export const FLAVOR = Object.freeze({
 });
 
 /** Przepisy gotowania Matki (każdy wymaga 1 Opału i dachu). Przez `hours` rodzina odpoczywa przy ogniu, a na końcu je. */
-/** Każde danie spod dachu wzmacnia marsz dwa razy mocniej niż obiad z ogniska (js/meals.js); `buff` dania dokłada swoje. */
-const ROOF_MARCH = Object.freeze({ fatigueRate: 0.8, warmthLoss: 0.9 });
+/** Każde danie spod dachu wzmacnia marsz wyraźnie mocniej niż obiad z ogniska (js/meals.js); `buff` dania dokłada swoje. */
+const ROOF_MARCH = Object.freeze({ fatigueRate: 0.65, warmthLoss: 0.7 });
 /** Tylko dania z garnka leczą we śnie (Arek): zdrowie z ciepłej nocy rośnie dwa razy szybciej. */
 const POT_HEALING = Object.freeze({ sleepHealing: 2 });
 
@@ -227,7 +227,7 @@ export const COOK_RECIPES = Object.freeze([
         id: 'stew',
         label: 'Solidny posiłek',
         ...ROOF_MARCH,
-        fatigueRate: 0.7,
+        fatigueRate: 0.5,
         ...POT_HEALING,
         healthRegen: 0.1
       })
