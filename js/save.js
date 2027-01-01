@@ -6,6 +6,7 @@ import { sanitizeWorldCondition } from './worldCondition.js';
 import { cleanVisitedRecord } from './interiors.js';
 import { sanitizeMealState } from './meals.js';
 import { sanitizeHunting } from './hunting.js';
+import { sanitizeMissions } from './missions.js';
 import { sanitizeCrawls } from './childCrawl.js';
 import { sanitizeCrowbar } from './verticalAccess.js';
 import { sanitizeInjury } from './injuries.js';
@@ -105,6 +106,7 @@ function sanitizeSurvivalState(raw) {
     generators: sanitizeGenerators(raw.generators),
     meals: sanitizeMealState(raw.meals),
     hunting: sanitizeHunting(raw.hunting),
+    missions: sanitizeMissions(raw.missions),
     crawls: sanitizeCrawls(raw.crawls),
     crowbar: sanitizeCrowbar(raw.crowbar),
     dayNumber: Number.isFinite(raw.dayNumber) ? Math.max(1, Math.floor(raw.dayNumber)) : defaults.dayNumber,

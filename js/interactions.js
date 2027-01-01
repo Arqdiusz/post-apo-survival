@@ -37,6 +37,7 @@ import { rollRoadEvent } from './roadEvents.js';
 import { DRAWER_KINDS } from './homeFurniture.js';
 import { getCarcassInReach, isBowPlace } from './hunting.js';
 import { addStrain } from './bodyLuck.js';
+import { searchForCloth } from './missions.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, createGap, getBlockerOptions, getClearing, hasRubblePassage, isCrowbarBent, isShedHalf, isShedLocked, resolveBlocker, resolveGap, wearCrowbar } from './verticalAccess.js';
 
@@ -647,10 +648,18 @@ export function createInteractionController(ctx) {
         const item = result.item;
         const loot = result.loot;
         if (DRAWER_KINDS.has(item.kind)) playSound('drawer');
-        hud.showSearchToast(result.message);
+        const find = searchForCloth(survivalState.missions, {
+          kind: item.kind,
+          spot: `${locationState.activeInterior.locationId}:${item.id}`,
+          gameHours: getGameHours(),
+          hasSlept: survivalState.meals.wokeAt !== null
+        });
+        const isOnlyCloth = find && (!loot || loot.empty);
+        hud.showSearchToast(isOnlyCloth ? `${item.label}: ${find.cloth}.` : find ? `${result.message} Jest też ${find.cloth}.` : result.message);
+        if (find) queueDialogue(dialogueState, { speakerRole: 'mother', text: find.text });
         const resKey = (!loot || loot.empty) ? 'empty' : loot.resource;
         const lootLabel = (!loot || loot.empty)
-          ? 'Pusto'
+          ? (find ? 'Materiał' : 'Pusto')
           : `+${loot.amount} ${RESOURCE_LABELS[loot.resource] || loot.resource}`;
         spawnFloatingText(floatingTextState, {
           x: item.x + item.w / 2,

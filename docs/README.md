@@ -1,6 +1,6 @@
 # Spis raportów
 
-Stan na `v0.5.93`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
+Stan na `v0.5.94`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
 
 Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_V2_ROADMAP.md](WORLD_V2_ROADMAP.md) §4.3. Raport jest propozycją, nie zleceniem.
 
@@ -41,7 +41,7 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 | [MEALS_SPEC.md](MEALS_SPEC.md) | Nocleg i wspólne posiłki (`v0.5.40`) | Różnice: posiłki też poją, leczą dania z garnka, nie kolacja (Arek, `v0.5.88`), Obiad zamiast Popasu i za 1 Opał (Arek), nagroda za rytm to morale, nie ma okna przed snem; od `v0.5.81` posiłki mają własny widok „Posiłki”, a pod dachem jest „Ciepły posiłek” z garnka i tańszy obiad |
 | [LIVING_LIGHT_SPEC.md](LIVING_LIGHT_SPEC.md) | Cienie, barwy dnia, znaki natury (`v0.5.53`–`v0.5.54`) | Bez kręgów na kałużach. Czeka na ocenę na telefonie |
 | [HUNTING_SPEC.md](HUNTING_SPEC.md) | Łuk i polowanie (`v0.5.51`, `v0.5.59`) | Płoszenie przez hałas i wiatr tylko, jeśli Arek zechce |
-| [QUESTS_SPEC.md](QUESTS_SPEC.md) | Małe misje rodziny, ubrania na zimę | Nic, czeka na decyzję Arka | Pierwszy krok: jedna misja „Ubrania”; potem kary, misje postojowe i pozostałe dziewięć |
+| [QUESTS_SPEC.md](QUESTS_SPEC.md) | Małe misje rodziny, ubrania na zimę | Misja „Ubrania” z karą (`v0.5.94`) | Misje postojowe i pozostałe dziewięć, po zgodzie Arka |
 | [VERTICAL_ACCESS_SPEC.md](VERTICAL_ACCESS_SPEC.md) | Piętra, poddasza, piwnice, łom | — |
 | [INTERIORS_SPEC.md](../INTERIORS_SPEC.md) | Wnętrza domów | Stałe układy zastąpił generator |
 

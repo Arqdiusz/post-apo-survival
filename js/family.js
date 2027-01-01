@@ -811,4 +811,10 @@ export function drawCharacter(c, ch, variant = DEFAULT_FAMILY_VARIANT) {
   if (variant === 2) drawVariant2(c, ch, px, py, swing, stepL, stepR);
   else if (variant === 3) drawVariant3(c, ch, px, py, stepL, stepR, bob);
   else drawVariant1(c, ch, px, py, stepL, stepR, bob);
+
+  // Łata na lewym rękawie; z prawej strony jej nie widać
+  if (ch.patch && ch.facing !== 'right') {
+    c.fillStyle = ch.patch;
+    c.fillRect(px + ({ up: -2, left: 0 }[ch.facing] ?? 1), py + bob - 3, 1, 1);
+  }
 }
