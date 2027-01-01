@@ -316,6 +316,7 @@ export function createInteractionController(ctx) {
     const flooded = getFloodAtShelter();
     const options = [
       { label: 'Postój', onChoose: () => hud.toggleCampPanel('rest') },
+      { label: 'Posiłki', onChoose: () => hud.toggleCampPanel('cook') },
       { label: 'Wychodzimy', onChoose: () => startEntryTransition({ action: 'exit' }) }
     ];
     if (hasPassage(shed)) options.unshift({ label: 'Przejście pod gruzem', onChoose: () => openPassageCard(shed) });
