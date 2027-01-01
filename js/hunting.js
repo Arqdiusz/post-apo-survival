@@ -1,6 +1,8 @@
 // hunting.js — łuk i polowanie na sarny w najmniejszym zakresie: jeden przedmiot, jedna akcja „Poluj”, jedna liczba wprawy.
 // Liczby: docs/HUNTING_SPEC.md i docs/GAME_RULES.md. Mięso to zwykłe Jedzenie, strzał nikt nie liczy. Wynik zależy od numeru świata.
 
+import { getSearchPlace } from './inventory.js';
+
 const MISS_MINUTES = 30;
 const HIT_EXTRA_MINUTES = 20;
 const MISS_FATIGUE = 6;
@@ -39,7 +41,7 @@ export const MISS_LINES = [
 export const createHuntingState = () => ({ hasBow: false, tries: 0, lastAt: null, lesson: 'waiting' });
 
 /** Łuk leży w pierwszym aucie albo szopie, które rodzina przeszuka w drodze; na ranczu jeszcze go nie ma. */
-export const isBowPlace = (prop) => (prop.kind === 'wreck' || prop.kind === 'shed') && !prop.id.startsWith('ranch_');
+export const isBowPlace = (prop) => ['car', 'truck', 'shed'].includes(getSearchPlace(prop)) && !prop.id.startsWith('ranch_');
 
 export function sanitizeHunting(raw) {
   return {

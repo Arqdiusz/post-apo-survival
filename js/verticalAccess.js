@@ -132,11 +132,11 @@ export const GAP_RULES = Object.freeze({
 });
 
 export const GAP_TEXT = Object.freeze({
-  passage: 'Pod leżącą połową zostało wąskie przejście. Dorosły się nie zmieści. Dziecko tak.',
+  passage: 'Pod leżącą połową widać skrzynkę. Przejście jest na szerokość Dziecka, a gruzu nie wolno ruszyć, bo trzyma się na nim cała reszta.',
   title: 'Ciasna szczelina',
-  text: 'Za deskami jest wolna przestrzeń. Dorosły się nie zmieści. Dziecko tak.',
+  text: 'Za połamanymi deskami widać skrzynkę. Szpara jest na szerokość Dziecka, a poszerzyć jej nie wolno: na tych deskach opiera się belka.',
   worryTitle: 'Matka ma złe przeczucie',
-  worry: 'Matka łapie Dziecko za rękaw. „Nie podoba mi się to miejsce. Słyszysz, jak pracują belki? Jeśli coś się osunie, nie wyciągniemy go.” Dziecko może tego nie przeżyć.',
+  worry: 'Matka łapie Dziecko za rękaw. „Nie podoba mi się to miejsce. Słyszysz, jak pracują belki? Jeśli coś się osunie, nie zdążymy cię wyciągnąć.” Dziecko może tego nie przeżyć.',
   safe: 'Dziecko wraca całe w kurzu.',
   scratch: 'Dziecko wraca z zadrapaniami. Szczypie, ale się nie skarży.',
   death: 'Belki się osunęły. Potem zrobiło się bardzo cicho.'

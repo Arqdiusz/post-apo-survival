@@ -1,4 +1,4 @@
-// childCrawl.js — Dziecko wchodzi tam, gdzie dorosły się nie zmieści: auto z uchyloną szybą, szopa z zawalonym wejściem.
+// childCrawl.js — Dziecko wchodzi tam, gdzie dorosły się nie zmieści: zgniecione auto, szopa z zawalonym wejściem.
 // - Stan zapisany: `survivalState.crawls`; pierwsze dwa wejścia uczą gracza: najpierw bez ryzyka, potem z ostrzeżeniem Matki.
 // - Logika: isShedJammed(), createJammedGap(); karty i skutki ma js/interactions.js, zasady ryzyka js/verticalAccess.js.
 // - Scena: createChildCrawl(): Dziecko podchodzi, znika w środku, coś słychać, wraca.
@@ -29,14 +29,14 @@ export const CAR_CRAWL = Object.freeze({
   morale: 3,
   resource: 'food',
   amount: 2,
-  title: 'Zakleszczone auto',
-  text: 'Drzwi są zgniecione, a szyba opuszczona tylko do połowy. Na tylnym siedzeniu leży plecak. „Ja się zmieszczę!”, mówi Dziecko.',
+  title: 'Zgniecione auto',
+  text: 'Dach siadł prawie na fotele, a drzwi ani drgną, nawet pod łomem. Z tyłu leży plecak, ale przez puste okno wchodzi tylko ręka Ojca. „Ja się zmieszczę!”, mówi Dziecko.',
   found: 'W plecaku były dwie puszki.'
 });
 
 export const JAMMED_SHED = Object.freeze({
   title: 'Zawalone wejście',
-  text: 'Dach siadł na drzwi. Nisko w ścianie brakuje dwóch desek: dorosły się nie zmieści, Dziecko tak. Można też odgruzować wejście, ale to ciężka praca.',
+  text: 'Dach siadł na drzwi. Nisko w ścianie brakuje dwóch desek, a następnej nie wolno ruszyć, bo trzyma resztę dachu. Zmieści się tylko Dziecko. Można też odgruzować drzwi.',
   worry: 'Matka łapie Dziecko za rękaw. „Poczekaj. Te belki ledwo się trzymają, może ci się coś stać.” Jeśli pójdzie, może wrócić z ranami.'
 });
 
@@ -44,7 +44,7 @@ const say = (...lines) => ({ lines: lines.map(([speakerRole, text]) => ({ speake
 /** `inside`: rozmowa przez ścianę, `after`: po powrocie, `hint`: czego to uczy. */
 export const CRAWL_SCENES = Object.freeze({
   car: {
-    inside: say(['father', 'I jak, dosięgniesz?'], ['child', 'Mam! Ale ciężki.']),
+    inside: say(['father', 'I jak, dosięgniesz?'], ['child', 'Mam! Zaczepił się… Już.']),
     after: say(['child', 'Patrzcie, puszki!'], ['mother', 'Bez ciebie byśmy tego nie wyjęli.']),
     hint: 'Dziecko zmieści się tam, gdzie dorośli nie wejdą'
   },

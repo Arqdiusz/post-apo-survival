@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.68`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.69`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -18,7 +18,8 @@ Zmienia je tylko Arek.
 | Pytania Dziecka | Zabawne i takie, które powoli odkrywają, co się stało. Najwyżej 3 rozmowy na dobę, w marszu co najmniej 5 h od poprzedniej, w scenie 3 h. Odsłona tajemnicy raz na 20 h, wieczorem przy ogniu albo pod dachem. Cisza przy chorobie, urazie, morale poniżej 25 i w ulewie. Nie dają morale. |
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
-| Pierwsze wejścia Dziecka | Pierwsze przeszukane auto: plecak za uchyloną szybą, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem ma zapadnięty dach: wejdzie Dziecko na zwykłych zasadach szczeliny albo rodzice odgruzują wejście (2 h, Ojciec +25, Matka +15 zmęczenia, bez ryzyka, to samo znalezisko). Schronienia tam nie ma. |
+| Pierwsze wejścia Dziecka | Pierwsze przeszukane auto (nie ciężarówka ani skrzynie): dach wgnieciony na fotele, przez okno wciśnie się tylko Dziecko, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem ma zapadnięty dach: wejdzie Dziecko na zwykłych zasadach szczeliny albo rodzice odgruzują wejście (2 h, Ojciec +25, Matka +15 zmęczenia, bez ryzyka, to samo znalezisko). Schronienia tam nie ma. |
+| Powód, żeby posłać Dziecko | Tekst zawsze mówi jednym zdaniem, czemu dorosły tam nie wejdzie i czemu łom nie pomoże (uwaga Arka). Gdy Ojciec albo Matka mogą spróbować inaczej, a dostają mniej, komunikat mówi dlaczego. Opis pasuje do rzeczy na mapie: ciężarówka, skrzynie i kontener mają własne teksty. |
 | Szopa, której połowa leży | Połowa zaryglowanych szop (około 20% wszystkich). Łom otwiera drzwi, stojąca część daje schronienie. W co czwartej jest przejście pod gruzem dla Dziecka. |
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
@@ -197,9 +198,11 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.66` | Meble, dachy domów i skarpy narysowane od nowa; gazety i ubrania leżą przy przeszukanych meblach |
 | `v0.5.67` | Rodzina wyczuwa, jaka będzie noc; ciepłe noce bez Opału i rzadkie załamania pogody w trakcie snu |
 | `v0.5.68` | Schody, drabiny i włazy tylko po kliknięciu, nigdy samym marszem |
+| `v0.5.69` | Wiarygodny powód przy każdym wejściu tylko dla Dziecka; osobne teksty dla ciężarówki, skrzyń i kontenera |
 
 ## 5. Znane braki
 
+- Wybór, kto wyciąga rzeczy z bagażnika, naczepy, kąta szopy itp., nie zabiera czasu gry, choć dane go przewidują (10, 12 i 20 min). Zmiana zasad, czeka na Arka.
 - Ścięte drzewo nadal stoi na mapie, a w gęstym lesie podpowiedź „Porąb drzewo” pojawia się prawie bez przerwy.
 - Po kliknięciu rodzina wybiera trasę najkrótszą, nie najszybszą.
 - Sarny nie widzą skarp.

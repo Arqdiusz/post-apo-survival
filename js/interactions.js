@@ -26,7 +26,8 @@ import {
   addResource,
   spendResource,
   rollExteriorSearch,
-  applySearchOption
+  applySearchOption,
+  getSearchPlace
 } from './inventory.js';
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
@@ -38,6 +39,11 @@ import { addStrain } from './bodyLuck.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, createGap, getBlockerOptions, getClearing, hasRubblePassage, isCrowbarBent, isShedHalf, isShedLocked, resolveBlocker, resolveGap, wearCrowbar } from './verticalAccess.js';
 
+const BOW_SPOTS = {
+  car: 'Na tylnej kanapie, pod kocem, leży stary łuk.',
+  truck: 'W kabinie, za siedzeniem kierowcy, leży stary łuk.',
+  shed: 'Na belce pod dachem wisi stary łuk.'
+};
 
 /**
  * Tworzy kontroler interakcji świata i wnętrz (wyzwalacze [E], przejścia, loot, mikro-eventy).
@@ -103,7 +109,7 @@ export function createInteractionController(ctx) {
       option.onChoose();
       return;
     }
-    const bentNote = option.id === 'father' && active.event.id === 'wreck_jammed_trunk' ? useCrowbar() : '';
+    const bentNote = option.usesCrowbar ? useCrowbar() : '';
     const applied = applySearchOption(option, active.budget, active.resource, familyByRole);
     addResource(inventory, applied.resource, applied.amount);
     hud.syncClockAndStatusHud();
@@ -121,7 +127,7 @@ export function createInteractionController(ctx) {
     const details = [`${applied.flavor}.`];
     if (applied.penalty.warmth < 0) details.push('Dziecko zmarzło.');
     if (applied.penalty.note) details.push(applied.penalty.note);
-    hud.showSearchToast(`${option.label}: ${details.join(' ')}${bentNote}`);
+    hud.showSearchToast(`${details.join(' ')}${bentNote}`);
     recordChronicle(dialogueState, {
       kind: 'event',
       speakerRole: 'father',
@@ -255,7 +261,7 @@ export function createInteractionController(ctx) {
     const { title, text, minutes, fatigue, morale, resource, amount, found } = CAR_CRAWL;
     openChoiceCard(title, text, [
       {
-        label: `Dziecko wchodzi przez okno (${minutes} min)`,
+        label: `Dziecko wciska się przez okno (${minutes} min)`,
         onChoose: () => playCrawl('car', prop, () => {
           const { child } = survivalState.members;
           survivalState.crawls.car = true;
@@ -559,7 +565,7 @@ export function createInteractionController(ctx) {
       } else if (p.searchKind) {
         if (d <= 26 && d < bestDist) {
           bestDist = d;
-          bestProp = { id: p.id, kind: p.searchKind, label: p.label || 'Obiekt', x: p.x, y: p.y };
+          bestProp = { id: p.id, kind: p.searchKind, place: getSearchPlace(p), label: p.label || 'Obiekt', x: p.x, y: p.y };
         }
       }
     }
@@ -697,17 +703,18 @@ export function createInteractionController(ctx) {
     if (trigger.action === 'ext_search' && trigger.prop) {
       const prop = trigger.prop;
       const isBow = !survivalState.hunting.hasBow && isBowPlace(prop);
-      if (prop.kind === 'wreck' && !survivalState.crawls.car && !isBow) {
+      const place = getSearchPlace(prop);
+      if (place === 'car' && !survivalState.crawls.car && !isBow) {
         openCarCrawlCard(prop);
         return;
       }
       exteriorSearchState.searchedIds.add(prop.id);
-      const res = rollExteriorSearch(prop.kind, prop.id, hashLocationSeed('ext:' + prop.id, WORLD_CONFIG.seed), exteriorSearchState, prop.isIntact);
+      const res = rollExteriorSearch(prop.kind, prop.id, hashLocationSeed('ext:' + prop.id, WORLD_CONFIG.seed), exteriorSearchState, prop.isIntact, place);
       exteriorSearchState.dryStreak = res.nextDryStreak;
       exteriorSearchState.lastWasEvent = res.nextLastWasEvent;
       entryState.activeTrigger = null;
       if (isBow) findBow(prop);
-      if (res.outcome === 'empty' && isBow) hud.showSearchToast(prop.kind === 'wreck' ? 'Na tylnej kanapie, pod kocem, leży stary łuk.' : 'Na belce pod dachem wisi stary łuk.');
+      if (res.outcome === 'empty' && isBow) hud.showSearchToast(BOW_SPOTS[place]);
       else if (res.outcome === 'empty') {
         hud.showSearchToast(res.flavor);
         spawnFloatingText(floatingTextState, {
