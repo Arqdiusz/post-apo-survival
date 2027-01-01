@@ -263,7 +263,7 @@ export function createHudController(ctx) {
           chop_tree: 'Porąb',
           gap: 'Przeszukaj',
           shore: 'Nabierz',
-          generator: 'Przeszukaj'
+          generator: 'Sprawdź'
         };
         const isShed = activeTrigger.action === 'enter' && activeTrigger.building.shelterOnly;
         const shortLabel = (isShed ? 'Schroń się' : actionLabels[activeTrigger.action])

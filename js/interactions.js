@@ -29,7 +29,7 @@ import {
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { AXE_STATE, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
-import { GENERATOR, canFuelGenerator, fixGenerator, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
+import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, isShedLocked, resolveBlocker, resolveGap } from './verticalAccess.js';
 
@@ -249,13 +249,16 @@ export function createInteractionController(ctx) {
   function openGeneratorCard(generator) {
     const leave = { label: 'Zostawiamy to', onChoose: () => {} };
     if (isGeneratorBroken(survivalState, generator)) {
-      openChoiceCard('Zepsuty agregat', 'Ktoś wymontował mu rozrusznik. Naprawiony i zatankowany da prąd w domu obok.', [
+      const { fault } = generator;
+      const { title, text, minutes } = GENERATOR_FAULTS[fault];
+      const missing = inventory.parts < fault ? ` Części w plecaku: ${inventory.parts}.` : '';
+      openChoiceCard(title, `${text} Naprawiony i zatankowany da prąd w domu obok.${missing}`, [
         {
-          label: `Ojciec naprawia (${GENERATOR.fixMinutes} min, -${GENERATOR.fixParts} Część)`,
-          disabled: inventory.parts < GENERATOR.fixParts,
+          label: `Ojciec naprawia (${minutes} min, -${formatParts(fault)})`,
+          disabled: inventory.parts < fault,
           onChoose: () => {
             const res = fixGenerator(survivalState, inventory, generator);
-            if (res.ok) passTime(GENERATOR.fixMinutes);
+            if (res.ok) passTime(minutes);
             reportGenerator(res);
             openGeneratorCard(generator);
           }
@@ -694,7 +697,7 @@ export function createInteractionController(ctx) {
         const generator = getNearestGenerator(family[0].x, family[0].y);
         const prop = generator ? null : getNearestExteriorSearchable(family[0].x, family[0].y);
         if (generator) {
-          entryState.activeTrigger = { action: 'generator', generator, label: '[E] Agregat' };
+          entryState.activeTrigger = { action: 'generator', generator, label: '[E] Sprawdź agregat' };
         } else if (prop) {
           entryState.activeTrigger = prop.searchableWood
             ? { action: 'collect_wood', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Sterta drewna') }

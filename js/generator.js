@@ -11,26 +11,31 @@ import { spendResource } from './inventory.js';
 export const GENERATOR = Object.freeze({
   hoursPerFuel: 8,
   maxHours: 24,
-  fixParts: 1,
-  fixMinutes: 30,
   chargePerHour: 25, // latarka przy gniazdku
   houseChance: 0.45,
-  brokenChance: 0.5,
   reach: 24
 });
+
+/** Usterki według liczby potrzebnych Części (indeks). `to`: górna granica losu, więc sprawny jest mniej więcej co siódmy. */
+export const GENERATOR_FAULTS = Object.freeze([
+  { to: 0.15 },
+  { to: 0.5, minutes: 30, title: 'Agregat z drobną usterką', text: 'Przewód paliwowy sparciał i pękł. Reszta wygląda dobrze.' },
+  { to: 0.8, minutes: 60, title: 'Zepsuty agregat', text: 'Gaźnik zarósł rdzą, a linka rozrusznika została w dłoni.' },
+  { to: 1, minutes: 90, title: 'Mocno zepsuty agregat', text: 'Woda stała w silniku całą zimę. Trzeba rozebrać go prawie do końca.' }
+]);
 
 const HALF_W = 7;
 const HALF_D = 5;
 const CLEARANCE = 9; // wolne miejsce wokół, żeby rodzina nie klinowała się za agregatem
 
-/** Agregat obok domu. `broken` to stan z przeszłości; naprawę pamięta zapis gry. */
-export function createGeneratorProp(house, x, y, broken) {
+/** Agregat obok domu. `fault` to indeks w `GENERATOR_FAULTS` (0: sprawny); naprawę pamięta zapis gry. */
+export function createGeneratorProp(house, x, y, fault) {
   const { angle } = house;
   return {
     id: `gen_${house.id}`,
     kind: 'generator',
     label: 'Agregat',
-    broken,
+    fault,
     x,
     y,
     angle,
@@ -73,11 +78,14 @@ export function placeHouseGenerators(buildings, props, roll, isFree) {
         return Math.hypot(p.x - x, p.y - y) < 0.1 && isFree(x, y);
       });
     if (!spot) continue;
-    const generator = createGeneratorProp(house, spot.x, spot.y, roll(house, 3) < GENERATOR.brokenChance);
+    const generator = createGeneratorProp(house, spot.x, spot.y, rollFault(roll(house, 3)));
     house.generatorId = generator.id;
     props.push(generator);
   }
 }
+
+/** @param {number} roll 0..1 */
+export const rollFault = (roll) => GENERATOR_FAULTS.findIndex((f) => roll < f.to);
 
 const getRecord = (survivalState, id) => survivalState.generators[id] || null;
 
@@ -89,13 +97,15 @@ export function getPowerHours(survivalState, id, gameHours) {
 
 export function isGeneratorBroken(survivalState, generator) {
   const rec = getRecord(survivalState, generator.id);
-  return generator.broken && !(rec && rec.fixed);
+  return generator.fault > 0 && !(rec && rec.fixed);
 }
 
+export const formatParts = (n) => `${n} ${n === 1 ? 'Część' : 'Części'}`;
+
 export function fixGenerator(survivalState, inventory, generator) {
-  if (!spendResource(inventory, 'parts', GENERATOR.fixParts)) return { ok: false, message: 'Potrzeba 1 Części.' };
+  if (!spendResource(inventory, 'parts', generator.fault)) return { ok: false, message: `Potrzeba ${generator.fault} Części.` };
   survivalState.generators[generator.id] = { fixed: true, until: 0 };
-  return { ok: true, message: 'Ojciec naprawił agregat (-1 Część). Teraz potrzeba paliwa.' };
+  return { ok: true, message: `Ojciec naprawił agregat (-${formatParts(generator.fault)}). Teraz potrzeba paliwa.` };
 }
 
 export function canFuelGenerator(survivalState, inventory, generator, gameHours) {

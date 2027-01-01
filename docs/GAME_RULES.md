@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.55`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.56`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -88,7 +88,7 @@ Udźwig rodziny to 57 kg w pełni sił. Powyżej 70% idzie się na 82% tempa, po
 
 ### Światło i prąd
 
-Latarka zużywa 12,5% na godzinę, 1 Część ładuje 30%. Pochodnia Matki pali się 1,5 h za 1 Opał i gaśnie w ulewie. Agregat stoi przy ok. 40% domów, co drugi jest zepsuty (1 Część, 30 min). 1 Paliwo daje 8 h prądu: światło, ładowanie latarki, gotowanie i nocleg bez Opału.
+Latarka zużywa 12,5% na godzinę, 1 Część ładuje 30%. Pochodnia Matki pali się 1,5 h za 1 Opał i gaśnie w ulewie. Agregat stoi przy ok. 40% domów, prawie każdy zepsuty: lekko (35%: 1 Część, 30 min), średnio (30%: 2 Części, 60 min) albo mocno (20%: 3 Części, 90 min). Mniej więcej co siódmy jest sprawny i wymaga tylko Paliwa. Agregat na ranczu ma zawsze drobną usterkę. Przycisk mówi „Sprawdź” (życzenia Arka). 1 Paliwo daje 8 h prądu: światło, ładowanie latarki, gotowanie i nocleg bez Opału.
 
 ### Odmiany świata
 
@@ -168,6 +168,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.53` | Cienie na dworze idą za słońcem i chmurami, barwy świtu i zmierzchu, pochodnia obok latarki |
 | `v0.5.54` | Drobne znaki natury (sam wygląd): rosa i mgiełka o świcie, wieczorne loty ptaków, świetliki po zmroku |
 | `v0.5.55` | Przy joysticku przycisk czynności pod prawym kciukiem; bliską sarnę można nim upolować |
+| `v0.5.56` | Agregaty: „Sprawdź”, trzy stopnie usterek (1–3 Części), rzadko sprawny |
 
 ## 5. Znane braki
 

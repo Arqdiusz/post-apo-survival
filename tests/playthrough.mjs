@@ -283,9 +283,10 @@ const scenarios = {
       s.weather.gameHours = 23;
     });
     const action = page.locator('#mobile-action-btn');
-    assert.equal(await action.textContent(), 'Przeszukaj');
+    assert.equal(await action.textContent(), 'Sprawdź');
     await action.tap();
     await page.waitForTimeout(300);
+    await shot(page, 'agregat-usterka');
     assert.match(await page.locator('#micro-event-options button').first().textContent(), /naprawia/, 'Dotknięcie przycisku akcji nie wybiera od razu opcji karty');
     await page.locator('#micro-event-options button').first().tap(); // naprawa
     await page.locator('#micro-event-options button').first().tap(); // paliwo
@@ -1017,7 +1018,7 @@ const scenarios = {
       assert.ok(box.x > viewport.width / 2 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, `Przycisk po prawej: ${name}`);
       await shot(page, `pad-${name}`);
     }
-    assert.equal(await button.textContent(), 'Przeszukaj');
+    assert.equal(await button.textContent(), 'Sprawdź');
     await button.tap();
     await page.locator('#micro-event-options button').first().waitFor();
     assert.ok(await button.isHidden(), 'Karta zasłania przycisk');
