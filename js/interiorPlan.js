@@ -213,54 +213,233 @@ function trySplit(room, rnd, shape, walls) {
   return splitVertical(room, x, walls);
 }
 
-function divideHouse(shape, rnd) {
-  const walls = [];
-  let rooms = [{ x: WALL, y: WALL, w: shape.w - WALL * 2, h: shape.h - WALL * 2 }];
-  let hall = null;
+/**
+ * Układy parteru i piętra. Każdy dzieli dom na strefę dzienną i nocną, a role pokoi zna od początku.
+ * Wejście jest po lewej stronie: dom z drzwiami po prawej powstaje jako lustrzane odbicie.
+ * Układ zwraca `null`, gdy nie mieści się w bryle.
+ */
+const HALL_W = 34;         // tu mieszczą się też schody
+const STAIRS_END = 52;     // koniec korytarza bez drzwi, na schody
+const STRIP_H = 36;        // korytarz w poprzek domu
+const BATH_W = [54, 60];
+const BATH_H = [50, 56];
+const SIDE_W = 72;         // najwęższa kolumna pokoi obok korytarza
+const PANTRY_W = 36;
+const SMALL_W = 228;       // chatka
 
-  // Przybudówka ma własną ścianę w tym samym miejscu co na zewnątrz
-  if (shape.annexCut) rooms = splitVertical(rooms[0], shape.annexCut, walls);
+const between = (rnd, [lo, hi]) => lo + Math.floor(rnd() * (hi - lo + 1));
+const give = (room, role) => Object.assign(room, { role });
 
-  const isMain = (r) => r.x <= shape.doorX && r.x + r.w >= shape.doorX + ENTRY_W;
-  const main = rooms.find(isMain);
-  if (main.w >= 230 && rnd() < 0.55) {
-    // Dom z korytarzem od drzwi w głąb
-    const hallW = 40 + Math.floor(rnd() * 5) * 4;
-    const hx = clamp(shape.doorX - Math.round((hallW - ENTRY_W) * (0.25 + rnd() * 0.5)), main.x + MIN_W + WALL, main.x + main.w - MIN_W - WALL - hallW);
-    if (hx <= shape.doorX - 4 && hx + hallW >= shape.doorX + ENTRY_W + 4) {
-      const [left, rest] = splitVertical(main, hx - WALL, walls);
-      const [middle, right] = splitVertical(rest, hx + hallW, walls);
-      rooms = rooms.filter((r) => r !== main).concat(left, right);
-      hall = middle;
-      if (hallW >= MIN_W && rnd() < 0.7) {
-        const [top, bottom] = splitHorizontal(middle, middle.y + MIN_H + Math.floor(rnd() * 5) * 3, walls);
-        rooms.push(top);
-        hall = bottom;
-      }
-      rooms.push(hall);
+/** Pokoje prywatne parteru, od najważniejszego. Przy otwartym piętrze sypialnie są na górze. */
+function getBedrooms(shape, rnd) {
+  if (shape.bedroomsUpstairs) return ['study', 'child_room', 'pantry'];
+  return ['master_bedroom', 'child_room', rnd() < 0.5 ? 'study' : 'child_room'];
+}
+
+/** Łazienka przy korytarzu, a za nią spiżarnia z wejściem z kuchni. Zwraca pas pokoi. */
+function splitWetStrip(strip, hallOnLeft, outerRole, rnd, walls) {
+  const bathW = between(rnd, BATH_W);
+  if (strip.w < bathW + WALL + (outerRole === 'study' ? 56 : PANTRY_W)) return [give(strip, 'bathroom')];
+  const x = hallOnLeft ? strip.x + bathW : strip.x + strip.w - bathW - WALL;
+  const [left, right] = splitVertical(strip, x, walls);
+  return hallOnLeft ? [give(left, 'bathroom'), give(right, outerRole)] : [give(left, outerRole), give(right, 'bathroom')];
+}
+
+/** Korytarz od drzwi w głąb domu, pokoje po obu stronach. */
+function planCentralHall(shape, house, rnd, walls) {
+  const upstairs = shape.level === 1;
+  const hallW = HALL_W + Math.floor(rnd() * 4) * 2;
+  const lo = Math.max(house.x + SIDE_W + WALL, shape.doorX + ENTRY_W + 3 - hallW);
+  const hi = Math.min(house.x + house.w - SIDE_W - WALL - hallW, shape.doorX - 3);
+  // Na piętrze korytarz tylko zbliża się do schodów z parteru
+  if (lo > hi && !upstairs) return null;
+  const hx = lo > hi ? clamp(shape.doorX, house.x + SIDE_W + WALL, house.x + house.w - SIDE_W - WALL - hallW) : between(rnd, [lo, hi]);
+  const [left, rest] = splitVertical(house, hx - WALL, walls);
+  const [hall, right] = splitVertical(rest, hx + hallW, walls);
+  give(hall, 'hall');
+
+  // Salon dostaje szerszą stronę domu
+  const wetRight = left.w === right.w ? rnd() < 0.5 : left.w > right.w;
+  const [dry, wet] = wetRight ? [left, right] : [right, left];
+  const rooms = [hall];
+  const bedrooms = getBedrooms(shape, rnd);
+  const shareTop = 0.38 + rnd() * 0.12;
+  const [top, bottom] = splitHorizontal(dry, Math.round(dry.y + dry.h * shareTop), walls);
+  const salonNorth = !upstairs && rnd() < 0.25;
+  const [big, small] = salonNorth ? [bottom, top] : [top, bottom];
+  if (upstairs) rooms.push(give(top, 'master_bedroom'), give(bottom, rnd() < 0.7 ? 'child_room' : 'study'));
+  // Gdy kuchnia wyszłaby większa od salonu, pokoje zamieniają się stronami
+  const swapped = !upstairs && rnd() < 0.4;
+  if (!upstairs) rooms.push(give(big, bedrooms[0]), give(small, swapped ? 'kitchen' : 'salon'));
+
+  const main = upstairs ? 'child_room' : swapped ? 'salon' : 'kitchen';
+  const bathH = between(rnd, BATH_H);
+  // Północny koniec korytarza zostaje wolny na schody
+  const wetNorth = !upstairs && !shape.bedroomsUpstairs && rnd() < 0.6;
+  const [north, south] = splitHorizontal(wet, wetNorth ? wet.y + bathH : wet.y + wet.h - bathH - WALL, walls);
+  const [strip, room] = wetNorth ? [north, south] : [south, north];
+  rooms.push(give(room, main));
+  // Na piętrze nie ma kuchni, więc za łazienką nie byłoby jak wejść do spiżarni
+  if (upstairs) rooms.push(give(strip, strip.w <= 76 ? 'bathroom' : 'study'));
+  else rooms.push(...splitWetStrip(strip, wetRight, swapped ? 'study' : 'pantry', rnd, walls));
+  return { rooms, hall };
+}
+
+/** Szeroka sień z łazienką na końcu, po jednej stronie pokoje dzienne, po drugiej sypialnie. */
+function planHallWithBath(shape, house, rnd, walls) {
+  const hallW = between(rnd, [54, 58]);
+  const lo = Math.max(house.x + SIDE_W + WALL, shape.doorX + ENTRY_W + 3 - hallW);
+  const hi = Math.min(house.x + house.w - SIDE_W - WALL - hallW, shape.doorX - 3);
+  if (lo > hi) return null;
+  const hx = between(rnd, [lo, hi]);
+  const [left, rest] = splitVertical(house, hx - WALL, walls);
+  const [middle, right] = splitVertical(rest, hx + hallW, walls);
+  const [bath, hall] = splitHorizontal(middle, middle.y + BATH_H[0], walls);
+  // Pokoje północne sięgają poniżej łazienki, żeby mieć drzwi na korytarz
+  const reach = bath.h + WALL + DOOR + 16;
+  const day = left.w === right.w ? rnd() < 0.5 : left.w > right.w;
+  const [dayside, night] = day ? [left, right] : [right, left];
+  const salonH = Math.max(reach, Math.round(dayside.h * (0.54 + rnd() * 0.06)));
+  const nightH = Math.max(reach, Math.round(night.h * (0.46 + rnd() * 0.06)));
+  if (dayside.h - salonH - WALL < MIN_H || night.h - nightH - WALL < MIN_H) return null;
+  const [salon, kitchen] = splitHorizontal(dayside, dayside.y + salonH, walls);
+  const [north, south] = splitHorizontal(night, night.y + nightH, walls);
+  const bedrooms = getBedrooms(shape, rnd);
+  const order = rnd() < 0.5 ? [north, south] : [south, north];
+  const rooms = [give(hall, 'hall'), give(bath, 'bathroom'), give(salon, 'salon'), give(kitchen, 'kitchen'), give(order[0], bedrooms[0]), give(order[1], bedrooms[1])];
+  return { rooms, hall };
+}
+
+/** Dzienna połowa z wejściem do salonu, a za nią krótki korytarz do sypialni i łazienki. */
+function planRanch(shape, house, rnd, walls) {
+  const rooms = [];
+  let main = house;
+  let annex = null;
+  if (shape.annexCut && shape.annexCut < house.x + house.w / 2) [annex, main] = splitVertical(house, shape.annexCut, walls);
+  const needed = shape.doorX + ENTRY_W + 8 - main.x;
+  const dayMin = Math.max(needed, 84, Math.round(main.w * 0.36));
+  const dayMax = Math.min(Math.round(main.w * 0.5), main.w - WALL - BATH_W[1] - WALL - 56);
+  if (dayMin > dayMax || shape.doorX < main.x + 4) return null;
+  const [day, night] = splitVertical(main, main.x + between(rnd, [dayMin, dayMax]), walls);
+
+  const spare = night.h - STRIP_H - WALL * 2;
+  const northH = clamp(Math.round(spare * (0.47 + rnd() * 0.1)), BATH_H[0], Math.max(BATH_H[0], spare - MIN_H));
+  const [north, lower] = splitHorizontal(night, night.y + northH, walls);
+  const [hall, south] = splitHorizontal(lower, lower.y + STRIP_H, walls);
+  if (south.h < MIN_H) return null;
+  give(hall, 'hall');
+  rooms.push(hall);
+
+  const bedrooms = getBedrooms(shape, rnd);
+  const splitSouth = () => {
+    if (south.w < 148) return rooms.push(give(south, bedrooms[1]));
+    const [a, b] = splitVertical(south, south.x + Math.round(south.w * (0.44 + rnd() * 0.12)), walls);
+    return rooms.push(give(a, bedrooms[1]), give(b, bedrooms[2]));
+  };
+
+  const open = day.w * day.h < house.w * house.h * 0.34 && night.w >= 210;
+  if (open) {
+    // Salon na przestrzał, kuchnia za ścianą
+    rooms.push(give(day, 'salon'));
+    const kitchenW = Math.round(between(rnd, [74, 90]));
+    const [kitchen, rest] = splitVertical(north, north.x + kitchenW, walls);
+    const [bath, bedroom] = splitVertical(rest, rest.x + between(rnd, BATH_W), walls);
+    if (bedroom.w < 60) return null;
+    rooms.push(give(kitchen, 'kitchen'), give(bath, 'bathroom'), give(bedroom, bedrooms[0]));
+  } else {
+    // Korytarz musi mieć wspólną ścianę z salonem
+    const kitchenH = Math.min(northH + 2, Math.round(day.h * (0.36 + rnd() * 0.08)));
+    const [kitchen, salon] = splitHorizontal(day, day.y + Math.max(MIN_H, kitchenH), walls);
+    rooms.push(give(kitchen, 'kitchen'), give(salon, 'salon'));
+    const [bath, bedroom] = splitVertical(north, north.x + between(rnd, BATH_W), walls);
+    if (bedroom.w < 56) return null;
+    rooms.push(give(bath, 'bathroom'), give(bedroom, bedrooms[0]));
+    if (annex) {
+      const [pantry, study] = splitHorizontal(annex, clamp(kitchen.y + kitchen.h - Math.floor(rnd() * 12), annex.y + MIN_H, annex.y + annex.h - MIN_H - WALL), walls);
+      rooms.push(give(pantry, 'pantry'), give(study, 'study'));
+      if (shape.bedroomsUpstairs) rooms.find((r) => r !== study && r.role === 'study').role = 'child_room';
+      annex = null;
     }
   }
+  if (annex) return null;
+  splitSouth();
+  return { rooms, hall };
+}
 
-  const area = (shape.w - 8) * (shape.h - 8);
-  const target = shape.level === 2 || shape.level === -1
-    ? 1 + (shape.w > 150 && rnd() < 0.5 ? 1 : 0)
-    : clamp(Math.round(area / 9400 + (rnd() - 0.4) * 2.4), 2, 9);
-  for (let guard = 0; rooms.length < target && guard < 14; guard++) {
-    // Zwykle dzielimy największy pokój; czasem inny, żeby plany się nie powtarzały
-    const order = rooms.filter((r) => r !== hall).sort((a, b) => b.w * b.h - a.w * a.h);
-    const pickIdx = rnd() < 0.75 ? 0 : Math.min(1, order.length - 1);
-    const parts = order[pickIdx] && trySplit(order[pickIdx], rnd, shape, walls);
-    if (parts) rooms = rooms.filter((r) => r !== order[pickIdx]).concat(parts);
+/** Chatka: jedna izba, obok sypialnia i czasem spiżarnia. Wychodek stał na dworze. */
+function planCabin(shape, house, rnd, walls) {
+  const annexRight = shape.annexCut && shape.annexCut > house.x + house.w / 2;
+  const across = !annexRight && rnd() < 0.45;
+  let izba;
+  let side;
+  if (across) {
+    [side, izba] = splitHorizontal(house, house.y + between(rnd, [MIN_H + 4, Math.round(house.h * 0.42)]), walls);
+  } else {
+    const min = Math.max(shape.doorX + ENTRY_W + 8, house.x + Math.round(house.w * 0.56));
+    const max = house.x + house.w - WALL - 58;
+    if (min > max && !annexRight) return null;
+    [izba, side] = splitVertical(house, annexRight ? shape.annexCut : between(rnd, [min, max]), walls);
   }
+  const rooms = [give(izba, 'cabin')];
+  const second = rnd() < 0.7 ? 'pantry' : 'child_room';
+  const bedFirst = rnd() < 0.5;
+  const bedroom = shape.bedroomsUpstairs ? 'study' : 'master_bedroom';
+  if (across ? side.w >= 130 : side.h >= 62 + WALL + MIN_H) {
+    const size = second === 'pantry' ? between(rnd, [PANTRY_W, 56]) : Math.round((across ? side.w : side.h) * 0.45);
+    const total = across ? side.w : side.h;
+    const cut = bedFirst ? total - size - WALL : size;
+    const [a, b] = across ? splitVertical(side, side.x + cut, walls) : splitHorizontal(side, side.y + cut, walls);
+    rooms.push(give(bedFirst ? a : b, bedroom), give(bedFirst ? b : a, second));
+  } else rooms.push(give(side, bedroom));
+  return { rooms, hall: null };
+}
 
-  const entry = rooms.find((r) => isMain(r) && r.y + r.h >= shape.h - WALL);
+const mirrorRect = (r, w) => { r.x = w - r.x - r.w; };
+
+/** Które układy pasują do domu, w kolejności wylosowanej dla tego adresu. */
+function getLayoutTypes(shape, rnd) {
+  if (shape.level === 1) return [planCentralHall];
+  const mainW = shape.w - (shape.annexCut ? Math.min(shape.annexCut, shape.w - shape.annexCut) : 0);
+  if (mainW <= SMALL_W) return [planCabin];
+  // Izba jest wyjściem awaryjnym dla bryły, w której korytarz się nie mieści
+  const types = [planCentralHall, planRanch, planHallWithBath];
+  const order = types.map((t) => [rnd(), t]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+  return [...order, planCabin];
+}
+
+function layOutHouse(shape, layout, rnd) {
+  const centered = Math.abs(shape.doorX + ENTRY_W / 2 - shape.w / 2) < 24;
+  const flip = centered ? rnd() < 0.5 : shape.doorX + ENTRY_W / 2 > shape.w / 2;
+  const view = flip
+    ? { ...shape, doorX: shape.w - shape.doorX - ENTRY_W, annexCut: shape.annexCut ? shape.w - shape.annexCut - WALL : null }
+    : shape;
+  const walls = [];
+  const plan = layout(view, { x: WALL, y: WALL, w: shape.w - WALL * 2, h: shape.h - WALL * 2 }, rnd, walls);
+  if (!plan) return null;
+  if (flip) for (const r of [...plan.rooms, ...walls]) mirrorRect(r, shape.w);
+  return finishRooms({ ...plan, walls }, shape);
+}
+
+/** Wysokości ścian i pokój z wejściem. */
+function finishRooms(plan, shape) {
+  const holdsDoor = (r) => r.x <= shape.doorX && r.x + r.w >= shape.doorX + ENTRY_W && r.y + r.h >= shape.h - WALL;
+  const entry = shape.level === 1 ? plan.hall : plan.rooms.find(holdsDoor);
   if (!entry) return null;
-  for (const r of rooms) {
+  for (const r of plan.rooms) {
     r.level = shape.level || 0;
     r.isTop = r.y === WALL;
     r.northFaceH = r.isTop ? 0 : FACE;
   }
-  return { rooms, walls, hall, entry };
+  return { ...plan, entry };
+}
+
+/** Poddasze i piwnica: jedno lub dwa pomieszczenia. */
+function divideStorage(shape, rnd) {
+  const walls = [];
+  let rooms = [{ x: WALL, y: WALL, w: shape.w - WALL * 2, h: shape.h - WALL * 2 }];
+  if (shape.w > 150 && rnd() < 0.5) rooms = trySplit(rooms[0], rnd, shape, walls) || rooms;
+  for (const r of rooms) r.role = shape.level === 2 ? 'attic' : 'cellar';
+  return finishRooms({ rooms, walls, hall: null }, shape);
 }
 
 /** Wspólne odcinki ścian, w których zmieszczą się drzwi. */
@@ -285,42 +464,6 @@ function findConnections(rooms) {
   return links;
 }
 
-function assignRoles(plan, rnd, shape) {
-  const { rooms, entry, hall } = plan;
-  if (shape.level === 2 || shape.level === -1) {
-    for (const r of rooms) r.role = shape.level === 2 ? 'attic' : 'cellar';
-    nameRooms(rooms);
-    return;
-  }
-  const others = rooms.filter((r) => r !== entry).sort((a, b) => a.w * a.h - b.w * b.h);
-  entry.role = shape.level === 1 || entry === hall || (others.length >= 4 && entry.w * entry.h < 5600) ? 'hall' : others.length <= 2 ? 'cabin' : 'salon';
-
-  const wanted = [];
-  if (shape.level !== 1) {
-    if (entry.role === 'hall') wanted.push('salon');
-    if (entry.role !== 'cabin') wanted.push('kitchen');
-  }
-  // W domu z dostępnym piętrem sypialnie są na górze
-  if (!shape.bedroomsUpstairs) wanted.push('master_bedroom');
-  if (others.length > wanted.length) wanted.push(entry.role === 'cabin' && rnd() < 0.6 ? 'child_room' : 'bathroom'); // w chatce wychodek bywał na dworze
-  const extras = shape.level === 1 ? ['child_room', 'study', 'child_room', 'study'] : shape.bedroomsUpstairs ? ['pantry', 'study', 'study', 'pantry'] : ['child_room', 'pantry', 'study', 'child_room'];
-  if (rnd() < 0.35) extras.splice(0, 2, extras[1], extras[0]);
-  if (rnd() < 0.3) extras.splice(1, 2, extras[2], extras[1]);
-  while (wanted.length < others.length) wanted.push(extras.shift() || 'study');
-  wanted.length = others.length;
-
-  // Najmniejsze pokoje dla łazienki i spiżarni, reszta losowo
-  for (const role of ['bathroom', 'pantry']) {
-    const i = wanted.indexOf(role);
-    if (i < 0) continue;
-    wanted.splice(i, 1);
-    others.shift().role = role;
-  }
-  for (const room of others) room.role = wanted.splice(Math.floor(rnd() * wanted.length), 1)[0];
-
-  nameRooms(rooms);
-}
-
 function nameRooms(rooms) {
   const used = {};
   for (const r of rooms) {
@@ -332,45 +475,69 @@ function nameRooms(rooms) {
   }
 }
 
-/** Łączy pokoje drzwiami tak, żeby jak najrzadziej przechodzić przez sypialnie i łazienkę. */
-function connectRooms(plan, rnd) {
+/** Pary pokoi, między którymi wolno zrobić drzwi. Z korytarza i z izby wchodzi się wszędzie. */
+const DOOR_PAIRS = new Set(['kitchen-salon', 'kitchen-pantry', 'salon-study', 'attic-attic', 'cellar-cellar']);
+const canHaveDoor = (a, b) =>
+  a === 'hall' || b === 'hall' || a === 'cabin' || b === 'cabin' || DOOR_PAIRS.has([a, b].sort().join('-'));
+
+/** Udział pokoju w domu, w procentach: od, do. Spoza zakresu układ dostaje karę. */
+const SHARES = {
+  hall: [6, 15], salon: [18, 31], cabin: [45, 82], kitchen: [11, 20], pantry: [2, 8], cabin_pantry: [2, 14],
+  master_bedroom: [11, 21], child_room: [8, 19], study: [6, 19], bathroom: [4, 10]
+};
+const BATH_MAX = 12;
+
+/** Łączy pokoje drzwiami. Zwraca `null`, gdy do któregoś nie da się wejść tak, jak w prawdziwym domu. */
+function connectRooms(plan, shape, rnd) {
   const { rooms, entry } = plan;
-  const links = findConnections(rooms);
-  const cost = rooms.map((r) => (r === entry ? 0 : Infinity));
-  const via = rooms.map(() => null);
-  const open = new Set(rooms.keys());
-  while (open.size) {
-    let cur = -1;
-    for (const i of open) if (cur < 0 || cost[i] < cost[cur]) cur = i;
-    if (cost[cur] === Infinity) return null;
-    open.delete(cur);
-    const step = 1 + ROLES[rooms[cur].role].pass;
+  const links = findConnections(rooms).filter((l) => canHaveDoor(rooms[l.a].role, rooms[l.b].role));
+  const reached = new Set([rooms.indexOf(entry)]);
+  const chosen = new Set();
+  for (const cur of reached) {
+    // Spiżarnia woli wejście z kuchni, więc korytarz nie zajmuje go pierwszy
     for (const link of links) {
       const next = link.a === cur ? link.b : link.b === cur ? link.a : -1;
-      if (next < 0 || !open.has(next) || cost[cur] + step >= cost[next]) continue;
-      cost[next] = cost[cur] + step;
-      via[next] = link;
+      if (next < 0 || reached.has(next)) continue;
+      const fromKitchen = rooms[next].role === 'pantry' && rooms[cur].role === 'hall'
+        && links.some((l) => (l.a === next && rooms[l.b].role === 'kitchen') || (l.b === next && rooms[l.a].role === 'kitchen'));
+      if (fromKitchen) continue;
+      reached.add(next);
+      chosen.add(link);
     }
   }
-  const chosen = new Set(via.filter(Boolean));
+  if (reached.size < rooms.length) return null;
   const isPublic = (i) => ROLES[rooms[i].role].pass <= 2;
   for (const link of links) if (!chosen.has(link) && isPublic(link.a) && isPublic(link.b) && rnd() < 0.4) chosen.add(link);
 
   const doors = [...chosen].map((link, i) => {
-    const at = link.lo + Math.floor(rnd() * (link.hi - link.lo + 1));
+    const bath = rooms[link.a].role === 'bathroom' || rooms[link.b].role === 'bathroom';
+    // W małej łazience drzwi są nisko, naprzeciw wolnej podłogi, a nie wanny
+    let lo = bath && link.orientation === 'vertical' ? Math.max(link.lo, link.hi - 5) : link.lo;
+    const hall = [link.a, link.b].map((r) => rooms[r]).find((r) => r.role === 'hall');
+    if (hall && hall.h > hall.w && hall.y + STAIRS_END <= link.hi) lo = Math.max(lo, hall.y + STAIRS_END);
+    const at = lo + Math.floor(rnd() * (link.hi - lo + 1));
     const ids = [rooms[link.a].id, rooms[link.b].id];
     return link.orientation === 'vertical'
       ? { id: `D${i + 1}`, orientation: 'vertical', x: link.x, y: at, w: WALL, h: DOOR, rooms: ids }
       : { id: `D${i + 1}`, orientation: 'horizontal', x: at, y: link.y, w: DOOR, h: WALL, rooms: ids };
   });
-  // Kara za przechodnie sypialnie i łazienki oraz za wielką łazienkę, spiżarnię albo pustą salę
-  let penalty = cost.reduce((sum, c) => sum + (c >= 10 ? c : 0), 0);
-  for (const room of rooms) {
-    const area = room.w * room.h;
-    const limit = room.role === 'bathroom' || room.role === 'pantry' ? 5000 : room.role === 'cabin' ? 17000 : 13500;
-    if (area > limit) penalty += (area - limit) / 400;
+  return { doors, penalty: shape.level === 2 || shape.level === -1 ? 0 : rateShares(rooms) };
+}
+
+/** Kara za pokoje za duże albo za małe. Na parterze największy jest salon (w chatce izba). */
+function rateShares(rooms) {
+  const total = rooms.reduce((sum, r) => sum + r.w * r.h, 0);
+  const share = (r) => (r.w * r.h * 100) / total;
+  const small = rooms.some((r) => r.role === 'cabin');
+  let penalty = 0;
+  for (const r of rooms) {
+    const [lo, hi] = SHARES[small && r.role === 'pantry' ? 'cabin_pantry' : r.role];
+    penalty += Math.max(0, lo - share(r), share(r) - hi);
+    if (r.role === 'bathroom') penalty += share(r) > BATH_MAX ? 100 : Math.max(0, share(r) - hi) * 4;
   }
-  return { doors, penalty };
+  const heart = rooms.find((r) => r.role === 'salon' || r.role === 'cabin');
+  if (heart) for (const r of rooms) if (r !== heart && share(r) >= share(heart)) penalty += 20;
+  return penalty;
 }
 
 function placeWindowsAndDecor(rooms, rnd, ladders) {
@@ -460,7 +627,8 @@ function placeLinks(plan, wanted, zones, shape, rnd) {
         const front = { x: x - 1, y: y + h, w: w + 2, h: 17 };
         if (front.y + front.h > bottom || zones.some((z) => overlaps(box, z) || (!flat && overlaps(front, z) && z.solid))) continue;
         const crowded = plan.links.some((l) => Math.hypot(l.x + l.w / 2 - x - w / 2, l.y + l.h / 2 - y - h / 2) < LINK_SPACING);
-        const d = Math.abs(x - preferX) + (crowded ? 1000 : 0);
+        // W wąskim korytarzu schody stoją na końcu, a nie na środku przejścia
+        const d = Math.abs(x - preferX) + (crowded ? 1000 : 0) + (room.w < 60 ? y - top : 0);
         if (!best || d < best.d) best = { box, front, d, room };
       }
       if (best) break;
@@ -614,19 +782,24 @@ if (rnd() < 0.65) {
  * Zwraca `null` tylko wtedy, gdy żadna propozycja nie przeszła (wtedy dom dostaje stały układ).
  */
 export function generateInteriorPlan(shape, createRandom, accept, wantedLinks = []) {
+  const storage = shape.level === 2 || shape.level === -1;
+  const layouts = storage ? [null] : getLayoutTypes(shape, createRandom(PROPOSALS * 9));
   const proposals = [];
-  let good = 0;
-  for (let n = 0; n < PROPOSALS; n++) {
-    const rnd = createRandom(n);
-    const base = divideHouse(shape, rnd);
-    if (!base) continue;
-    assignRoles(base, rnd, shape);
-    const links = connectRooms(base, rnd);
-    if (!links) continue;
-    proposals.push({ base, links, rnd, n });
-    if (links.penalty === 0 && ++good >= 4) break;
+  for (const [order, layout] of layouts.entries()) {
+    let good = 0;
+    for (let n = 0; n < PROPOSALS && good < 4; n++) {
+      const rnd = createRandom(order * PROPOSALS + n);
+      const base = storage ? divideStorage(shape, rnd) : layOutHouse(shape, layout, rnd);
+      if (!base) continue;
+      nameRooms(base.rooms);
+      const links = connectRooms(base, shape, rnd);
+      if (!links) continue;
+      // Drugi typ domu wchodzi dopiero wtedy, gdy pierwszy wyraźnie nie pasuje do bryły
+      proposals.push({ base, links, rnd, n: proposals.length, rank: links.penalty + order * 6 + (layouts.length > 1 && layout === planCabin ? 1000 : 0) });
+      if (links.penalty === 0) good++;
+    }
   }
-  proposals.sort((a, b) => a.links.penalty - b.links.penalty || a.n - b.n);
+  proposals.sort((a, b) => a.rank - b.rank || a.n - b.n);
 
   let spare = null;
   for (const { base, links, rnd } of proposals) {

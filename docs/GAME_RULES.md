@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.61`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.62`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -26,6 +26,7 @@ Zmienia je tylko Arek.
 | Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności obok rodziny stoi „zapal latarkę”, a pod nią pochodnia za 1 Opał. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
 | Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
+| Domy w środku | Układ jak w prawdziwym domu: mała łazienka z wejściem z korytarza, największy salon (w chatce izba), do sypialni nie wchodzi się przez inne pokoje niż korytarz i izba. Domy mogą się powtarzać, ale bez przesady. |
 | Szopy i stodoły | Schronienie bez wnętrz: zbliżenie i menu. |
 | Drogi i teren | Drogą idzie się szybciej niż na przełaj. Wzniesienia i skarpy to naturalne przeszkody, które zawsze da się obejść. |
 | Śnieg | Kosztuje więcej Opału i jedzenia. |
@@ -176,6 +177,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.59` | Łuk w aucie albo szopie po drodze i pierwsza lekcja polowania |
 | `v0.5.60` | Dziecko wchodzi do zakleszczonego auta i zawalonych szop, pierwsze ostrzeżenie Matki |
 | `v0.5.61` | Zrujnowane szopy w dwóch odmianach, odgruzowanie, łom się wygina, rąbanie drzewa trwa 20 min |
+| `v0.5.62` | Domy układane jak prawdziwe: strefa dzienna i nocna, korytarz, małe łazienki, cztery układy |
 
 ## 5. Znane braki
 

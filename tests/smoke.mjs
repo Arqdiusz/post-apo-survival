@@ -892,6 +892,7 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
   const HOUSES = 150;
   const levelCounts = { upper: 0, attic: 0, cellar: 0, blocked: 0 };
   const cabinets = { left: 0, gone: 0 };
+  const oddities = { smallHeart: 0, bigBath: 0 };
   let withoutBed = 0;
   for (let i = 0; i < HOUSES; i++) {
     const shape = createHouseShape((k) => (seedToUint32(`dom-${i}-${k}`) % 9973) / 9973);
@@ -920,6 +921,21 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
         const pos = resolveCollision(spot.x, spot.y, 1.5, interior.colliders);
         assert.ok(Math.hypot(pos.x - spot.x, pos.y - spot.y) < 0.1, `Dom ${i}: przejście na ${to} zastawione`);
         assert.ok(validateInteriorReachability(getActiveFloor(interior)).ok, `Dom ${i}: kondygnacja ${to}`);
+      }
+    }
+    // Dom jak prawdziwy: mała łazienka z wejściem z korytarza, największy jest salon albo izba
+    const sizeOf = (r) => r.w * r.h;
+    const roleOf = (id) => id.replace(/_\d+$/, '');
+    const wholeArea = floor.rooms.reduce((sum, r) => sum + sizeOf(r), 0);
+    const heart = floor.rooms.find((r) => r.id === 'salon' || r.id === 'cabin');
+    if (floor.rooms.some((r) => r !== heart && sizeOf(r) >= sizeOf(heart))) oddities.smallHeart++;
+    for (const r of floor.rooms) if (roleOf(r.id) === 'bathroom' && sizeOf(r) > wholeArea * 0.12) oddities.bigBath++;
+    for (const f of Object.values(interior.floors)) {
+      for (const d of f.doors) {
+        const pair = d.rooms.map(roleOf);
+        const other = (role) => pair.find((r) => r !== role);
+        if (pair.includes('bathroom')) assert.equal(other('bathroom'), 'hall', `Dom ${i}: łazienka z ${other('bathroom')}`);
+        if (pair.includes('master_bedroom')) assert.ok(['hall', 'cabin'].includes(other('master_bedroom')), `Dom ${i}: sypialnia przechodnia`);
       }
     }
     layouts.add(layoutOf(floor));
@@ -954,6 +970,7 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
   assert.ok(cabinetShare > 0.2 && cabinetShare < 0.45, `Szafki ścienne: ${JSON.stringify(cabinets)}`);
   assert.ok(layouts.size > HOUSES * 0.95, `Tylko ${layouts.size} różnych układów`);
   assert.ok(roomCounts.size >= 5, `Liczby pokoi: ${[...roomCounts]}`);
+  assert.ok(oddities.smallHeart + oddities.bigBath <= HOUSES * 0.02, `Dziwne proporcje: ${JSON.stringify(oddities)}`);
   assert.equal(forms.size, 4);
   assert.ok(withoutBed <= HOUSES * 0.02, `Domy bez łóżka: ${withoutBed}`);
   for (const [name, count] of Object.entries(levelCounts)) assert.ok(count >= 5, `Za mało: ${name} ${count}`);
