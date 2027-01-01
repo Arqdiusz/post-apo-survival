@@ -185,6 +185,12 @@ export function setActiveWorldSeed(seed) {
   roadPhases = Object.freeze(phases);
 }
 
+/** Ile świata widać naraz: w poziomie 960×540, w pionie na telefonie wąski i wysoki kadr. */
+export function setViewSize(viewW, viewH) {
+  WORLD_CONFIG = Object.freeze({ ...WORLD_CONFIG, viewW, viewH });
+  return WORLD_CONFIG;
+}
+
 // Parametry głównej szosy, drogi gruntowej rancza i infrastruktury
 export const ROAD_CONFIG = Object.freeze({
   ranchStartY: 0,

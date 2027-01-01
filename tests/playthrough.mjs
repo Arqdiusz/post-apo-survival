@@ -56,7 +56,18 @@ async function openGame(browser, contextOptions) {
   });
   await page.goto(`${ORIGIN}/index.html`);
   await page.waitForFunction((k) => localStorage.getItem(k), SAVE);
+  await start(page);
   return page;
+}
+
+/** Przechodzi przez ekran startowy. */
+async function start(page) {
+  await page.locator('#start-go').click();
+  await page.locator('#start-screen').waitFor({ state: 'hidden' });
+}
+async function reload(page) {
+  await page.reload();
+  await start(page);
 }
 
 const stored = (page, key = SAVE) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
@@ -77,7 +88,7 @@ async function loadModified(page, change, checkpoint = null) {
     localStorage[a] = save;
     if (cp) localStorage[b] = cp;
   }, [JSON.stringify(state), checkpoint && JSON.stringify(checkpoint), SAVE, CHECKPOINT]);
-  await page.reload();
+  await reload(page);
   await page.waitForTimeout(900);
 }
 function placeFamily(state, x, y) {
@@ -220,7 +231,7 @@ const scenarios = {
     assert.equal(after.inventory.wood, before.inventory.wood - 2);
     assert.ok((await stored(page, CHECKPOINT)).weather.gameHours > before.weather.gameHours, 'Nocleg tworzy punkt powrotu');
 
-    await page.reload();
+    await reload(page);
     await page.waitForTimeout(900);
     const reloaded = await saved(page);
     assert.equal(reloaded.mode, 'interior');
@@ -274,7 +285,7 @@ const scenarios = {
       await page.keyboard.press('e');
       await page.waitForTimeout(600);
       assert.equal((await saved(page)).location.floor, level, `Wejście: ${name}`);
-      await page.reload();
+      await reload(page);
       await page.waitForTimeout(900);
       assert.equal((await saved(page)).location.floor, level, `${name} po F5`);
       await shot(page, name);
@@ -369,7 +380,7 @@ const scenarios = {
     assert.ok((await card.innerText()).includes(`Test ${number}`));
     await shot(page, 'scenariusz');
     // Odświeżenie wraca do gry, a „Powtórz” daje dokładnie ten sam start
-    await page.reload();
+    await reload(page);
     await page.waitForTimeout(500);
     assert.equal((await saved(page)).worldSeed, first.worldSeed);
     await page.tap('#menu-btn');
@@ -533,7 +544,7 @@ const scenarios = {
     const rested = await page.evaluate((k) => JSON.parse(localStorage[k]), SAVE);
     assert.ok(rested.mode === 'interior' && rested.location.activeBuildingId === 'ranch_tool_shed' && rested.weather.gameHours > t0 + 2);
     await page.waitForTimeout(200);
-    await page.reload();
+    await reload(page);
     await page.waitForTimeout(900);
     assert.match(await card.innerText(), /Szopa narzędziowa/, 'Zapis wraca do szopy');
     await card.getByText('Rodzina i gotowanie').click();
@@ -849,7 +860,7 @@ const scenarios = {
     await page.keyboard.press('e');
     await page.waitForTimeout(400);
     assert.ok((await saved(page)).exteriorSearch.searchedIds.includes(pile.id), 'Drewno zebrane klawiszem E');
-    await page.reload();
+    await reload(page);
     await page.waitForTimeout(900);
     assert.ok((await saved(page)).exteriorSearch.searchedIds.includes(pile.id), 'Zebrane drewno przetrwało F5');
     await shot(page, 'drewno-po');
@@ -865,7 +876,7 @@ const scenarios = {
     const first = await saved(page);
     // Zamknięta karta: marsz wraca w to samo miejsce, a zapis z odpoczynku zostaje nietknięty
     await holdKey(page, 's', 900);
-    await page.reload();
+    await reload(page);
     await page.waitForTimeout(900);
     assert.equal(father(await stored(page)).y, father(first).y, 'Zamknięcie karty nie jest zapisem');
     assert.ok(father(await saved(page)).y - father(first).y > 20, 'Gra wraca do przerwanego marszu');
@@ -879,7 +890,7 @@ const scenarios = {
       Object.assign(s.survivalState.members.child, { health: 0.0001, water: 0 });
     }, checkpoint);
     await page.waitForTimeout(1500);
-    await page.reload(); // ucieczka przez zamknięcie karty nie cofa śmierci
+    await reload(page); // ucieczka przez zamknięcie karty nie cofa śmierci
     await page.waitForTimeout(7500);
     const woke = await saved(page);
     assert.equal(woke.mode, 'interior', 'Zły sen cofa do ostatniego noclegu');
@@ -897,6 +908,21 @@ const scenarios = {
 
   async phone(browser) {
     const page = await openGame(browser, devices['Pixel 7']);
+    // W pionie świat wypełnia cały ekran, a zachęta do poziomu nie blokuje gry
+    const fills = () => page.evaluate(() => {
+      const r = document.querySelector('#gameCanvas').getBoundingClientRect();
+      return r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight;
+    });
+    assert.ok(await fills(), 'Pion: pełny ekran');
+    const { width, height } = page.viewportSize();
+    await page.reload();
+    assert.ok(await page.locator('#start-rotate').isVisible(), 'Zachęta w pionie');
+    await page.setViewportSize({ width: height, height: width });
+    assert.equal(await page.locator('#start-rotate').isVisible(), false, 'W poziomie bez zachęty');
+    await start(page);
+    assert.ok(await fills(), 'Poziom: pełny ekran');
+    await page.setViewportSize({ width, height });
+
     await loadModified(page, (s) => placeFamily(s, 340 + 0.4 * 270, 270));
     await expectMove(page, 'Dotknięcie terenu', async () => {
       await page.touchscreen.tap(...(await canvasPoint(page, 10, 60)));

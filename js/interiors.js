@@ -138,8 +138,6 @@ const PALETTE = {
   windowSill: '#aba088',
   windowSillShade: '#5d5547',
 
-  labelBg: 'rgba(18,16,13,0.82)',
-  labelBorder: 'rgba(196,178,132,0.38)',
   labelText: '#d4cab0'
 };
 
@@ -1846,29 +1844,20 @@ function drawWallCapsAndEntry(ctx, floor) {
   ctx.fillRect(door.x - 2, foundY + foundationH, door.w + 4, door.shadowH);
 }
 
-/** Rysuje dyskretną etykietę aktywnej lokacji w przestrzeni ekranu 960×540. */
+const HEADER_Y = 22;
+/** Nazwa domu i kondygnacja u góry kadru, bez ramki. */
 function drawInteriorHeader(ctx, interior, alpha) {
   const floorLabel = { '-1': 'PIWNICA', 0: 'PARTER', 1: 'PIĘTRO', 2: 'PODDASZE' }[interior.currentFloor];
   const title = `${interior.label}  •  ${floorLabel}`;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = '10px monospace';
-  const textW = Math.ceil(ctx.measureText(title).width);
-  const boxW = textW + 16;
-  const boxH = 16;
-  const boxX = Math.floor((INTERIOR_VIEW_W - boxW) / 2);
-  const boxY = 10;
-
-  ctx.fillStyle = PALETTE.labelBg;
-  ctx.fillRect(boxX, boxY, boxW, boxH);
-  ctx.strokeStyle = PALETTE.labelBorder;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(boxX + 0.5, boxY + 0.5, boxW - 1, boxH - 1);
-
+  ctx.textAlign = 'center';
+  const x = Math.round(ctx.canvas.width / 2);
+  ctx.fillStyle = 'rgba(11, 11, 9, 0.8)';
+  ctx.fillText(title, x + 1, HEADER_Y + 1);
   ctx.fillStyle = PALETTE.labelText;
-  ctx.textBaseline = 'middle';
-  ctx.fillText(title, boxX + 8, boxY + Math.floor(boxH / 2) + 1);
-  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(title, x, HEADER_Y);
   ctx.restore();
 }
 

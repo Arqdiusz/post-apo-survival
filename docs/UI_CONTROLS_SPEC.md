@@ -110,6 +110,8 @@ export const LayoutMode = Object.freeze({
 | Telefon poziomo | 100% szerokości i wysokości | nakładka na dole, półprzezroczysta | `cover` + lekki zoom kamery |
 | Telefon pionowo | górne 65% dostępnej wysokości | dolne 35%, pełne tło | `cover` z kadrem centralnym |
 
+> Od `v0.5.38` nieaktualne: w pionie świat wypełnia cały ekran, a sterowanie leży na nim (`docs/GAME_RULES.md`).
+
 W pionie nie skalujemy sztywnego 16:9 do 390×844. Canvas wypełnia górne 65% przez `object-fit: cover`; świat jest kadrowany wokół rodziny, a nie ściśnięty do 219 px wysokości.
 
 ### 3.2 Wzory

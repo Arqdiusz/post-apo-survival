@@ -736,6 +736,16 @@ Zakres:
 - Dolny panel w pionie przechodzi w ciemność bez krawędzi. Zasady gry się nie zmieniły.
 - Po wyborze usunąć pozostałe wyglądy i stare kolory z `PANEL_CSS`. Scenariusz Playwright: `phone`.
 
+### Pion na cały ekran i ekran startowy (`v0.5.38`)
+
+**Status:** ukończone  
+**Pliki:** `js/startScreen.js` (nowy), `js/game.js`, `js/input.js`, `js/world.js`, `js/interactions.js`, `js/interiors.js`, `js/hud.js`, `css/looks.css`, `index.html`
+
+- W pionie bufor ma rozmiar ekranu (np. 424×920), więc świat wypełnia całość bez przybliżania. Joystick i przycisk leżą na krajobrazie.
+- Ekran startowy: „idziemy dalej” z datą, „nowa droga” z potwierdzeniem, w pionie zachęta „Najlepiej gra się w poziomie”, której dotknięcie włącza pełny ekran w poziomie. Niczego nie blokuje. Scenariusz testowy go pomija.
+- Pełny ekran z menu zachowuje kierunek, w którym gracz trzyma telefon. Nazwa domu nie ma już ramki.
+- Scenariusz Playwright: `phone`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
