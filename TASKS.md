@@ -967,6 +967,10 @@ Zakres:
 - [x] Polecenie Arka: każda zmiana ma być zapisana w repo, żeby wszyscy wszystko wiedzieli. Reguła jest w `AGENTS.md`, pilnuje jej test w `tests/smoke.mjs`.
 - [x] Przegląd `v0.5.7`–`v0.5.67` i uzupełnione braki w zasadach, roadmapie, `TASKS.md` i `ARCHITECTURE.md`.
 
+### Plan: ciężka kontuzja i dźwięk (bez nowej wersji gry)
+- [x] Zapisane pomysły Arka: ciężka kontuzja z 2–3 dniami w domu i dźwięki z ElevenLabs (roadmapa, kroki 7 i 10a).
+- [ ] Raport Perplexity `docs/SERIOUS_INJURY_SPEC.md`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

@@ -68,7 +68,7 @@ Pełna lista decyzji Arka, zasady w liczbach i historia wersji: **`docs/GAME_RUL
 Nie rozstrzygaj ich samodzielnie. Zapytaj użytkownika, jeśli zadanie zależy od odpowiedzi.
 
 - Czy choroba dziecka rozwija się przez 1–2 dni, czy jest widoczna od razu?
-- Czy rodzinę można rozdzielić na krótko?
+- Czy rodzinę można rozdzielić na krótko? Arek chce tego przy ciężkiej kontuzji (roadmapa, krok 10a); szczegóły po raporcie.
 - Czy istnieje stały cel podróży, czy to czysty sandbox?
 - Pozostałe pytania do najbliższych wersji: `docs/WORLD_V2_ROADMAP.md` §4.3.
 - Czy legenda o odradzającej się cywilizacji pojawi się w kampanii, czy pozostanie plotką?
