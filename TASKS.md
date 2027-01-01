@@ -996,6 +996,12 @@ Zakres:
 - [x] Gazety i ubrania leżą tylko przy meblach splądrowanych przed przyjściem rodziny, przeszukiwanie niczego nie dokłada.
 - [x] Latarka i pochodnia stoją po prawej pod przyciskiem „rodzina”; zapomniane światło przypomina o sobie słowem przy rodzinie. Pochodnię można zgasić i rozpalić ponownie.
 
+### Pierwszy dźwięk: wiatr i głośność (`v0.5.72`)
+- [x] `js/audio.js`: wiatr z szumu robionego w kodzie, bez plików. Siłę bierze z pogody, tłumienie z miejsca (pole, las, szopa, poddasze, parter, piwnica).
+- [x] W menu wyciszenie i suwak głośności. Dźwięk rusza po pierwszym dotknięciu i milknie, gdy gra jest w tle.
+- [x] Sprawdzone licencje ElevenLabs i Pixabay (roadmapa, krok 7).
+- [ ] Arek wybiera utwory. Muzyka ma pojawiać się tylko co jakiś czas.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

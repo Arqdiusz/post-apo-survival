@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.71`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.72`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -150,7 +150,7 @@ Stan na `v0.5.71`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każd
 | **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |
 | **5. Szkic mapy podróży** | Odręczna mapa w panelu: przebyta droga, rzeki, lasy, odwiedzone miejsca. Bez ikon na ekranie gry | Przy obejściach i lasach łatwo się zgubić | — |
 | **6. Ślady po pogodzie** | Skrytka po opadnięciu wody, tropy zwierząt na śniegu | Zła pogoda zostawia też coś dobrego | D3 |
-| **7. Dźwięk, pierwszy krok** | Najpierw wiatr z kodu, głośność i wyciszenie w menu, bez plików. Potem kroki, deszcz i reszta listy z `AUDIO_SPEC.md`. Nagrania może dać ElevenLabs: Arek ma tam około 30 tys. kredytów (40 za sekundę efektu, więc lista z raportu z zapasem prób to około 11 tys.). Przed użyciem sprawdzić plan i licencję: repo jest publiczne, a regulamin zakazuje rozdawania samych plików dźwiękowych. Muzyki raport na początek nie zaleca | Ostrzeżenia w lesie i prognoza zyskują drugi kanał | — |
+| **7. Dźwięk** | Wiatr z kodu, głośność i wyciszenie są w grze (`v0.5.72`). Dalej deszcz (z kodu), kroki, drzwi i przeszukiwanie (nagrania CC0), na końcu muzyka. Licencje sprawdzone 2027-01-01. **ElevenLabs:** Arek ma darmowe konto, a ono nie daje licencji komercyjnej i wymaga podpisu; tego, co powstało przed wykupieniem planu, nie wolno użyć komercyjnie także później. Efektów nie wolno też udostępniać jako osobnych plików, a repo jest publiczne. **Pixabay:** za darmo, także w grze zarobkowej, bez podpisu, ale nie jako osobne pliki; przy każdym utworze sprawdzić znacznik „Content ID” (zgłoszenia na YouTube) i „AI generated”. Dlatego nagrania najpierw CC0 | Muzyka tylko co jakiś czas (Arek), cisza i wiatr są podstawą | utwory wybiera Arek |
 | **8. Wąwozy i przepaście (`T4`)** | Rzadkie, z mostkiem albo obejściem; widok z góry dopisuje mapę | Domyka rzeźbę terenu | — |
 | **9. Spalona ziemia** | Trzecia odmiana świata po suchej burzy | Domyka `W2.6` | — |
 | **10. `v0.6.0` Wilk** | Pierwsze spotkanie turowe z jednym zwierzęciem (`ANIMAL_ENCOUNTER_SPEC.md`) | Nowy rodzaj napięcia | D4 |

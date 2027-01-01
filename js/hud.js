@@ -62,6 +62,7 @@ export function createHudController(ctx) {
     clearNavPath,
     saveRest,
     getHousePower,
+    audio,
     onRoadStop,
     onNightBreak,
     playRestScene,
@@ -99,6 +100,9 @@ export function createHudController(ctx) {
     familyBtn: document.getElementById('family-btn'),
     gameMenuBackdropEl: document.getElementById('game-menu-backdrop'),
     gameMenuClockEl: document.getElementById('game-menu-clock'),
+    soundRow: document.getElementById('sound-row'),
+    soundBtn: document.getElementById('sound-btn'),
+    soundVolume: document.getElementById('sound-volume'),
     menuResumeBtn: document.getElementById('menu-resume-btn'),
     menuSaveBtn: document.getElementById('menu-save-btn'),
     scenarioRandomBtn: document.getElementById('scenario-random-btn'),
@@ -562,6 +566,15 @@ export function createHudController(ctx) {
     campPanelUI.open(module);
   }
 
+  function syncSoundRow() {
+    const { volume, isMuted } = audio.getSettings();
+    const isSilent = isMuted || volume === 0;
+    els.soundRow.classList.toggle('is-muted', isSilent);
+    els.soundBtn.textContent = isSilent ? 'Dźwięk: nie' : 'Dźwięk: tak';
+    els.soundBtn.setAttribute('aria-pressed', String(!isSilent));
+    els.soundVolume.value = volume;
+  }
+
   function openGameMenu() {
     if (menuOpen) return;
     if (campPanelUI && campPanelUI.isOpen()) return;
@@ -575,6 +588,7 @@ export function createHudController(ctx) {
       els.gameMenuClockEl.textContent = getFormattedGameClock(weatherState).label;
     }
     syncFullscreenBtn();
+    syncSoundRow();
     syncMobileControlsUi();
     if (els.gameMenuBackdropEl) {
       els.gameMenuBackdropEl.classList.remove('hidden');
@@ -645,6 +659,17 @@ export function createHudController(ctx) {
       else openGameMenu();
     });
   }
+  els.soundBtn.addEventListener('click', () => {
+    els.soundBtn.blur();
+    audio.toggleMute();
+    syncSoundRow();
+  });
+  els.soundVolume.addEventListener('input', () => {
+    audio.setVolume(Number(els.soundVolume.value));
+    syncSoundRow();
+  });
+  // Suwak nie zatrzymuje klawiatury dla siebie, inaczej Esc nie zamknie menu
+  els.soundVolume.addEventListener('change', () => els.soundVolume.blur());
   els.copyLogBtn.addEventListener('click', async () => {
     els.copyLogBtn.blur();
     gameLog.add('kopia dziennika');
