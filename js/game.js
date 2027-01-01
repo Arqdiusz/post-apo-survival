@@ -7,7 +7,7 @@ import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeConta
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter, setFigureSun } from './family.js';
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, setShedRuins, setSnowOnRoofs } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
-import { createRanchProps, createRanchFence } from './ranchProps.js';
+import { createRanchYard } from './ranchYard.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, drawWindowLight, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
@@ -26,6 +26,7 @@ import { forgetShedRuins } from './shedRuin.js';
 import { createChildCrawl, createCrawlState } from './childCrawl.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
+import { consumeLessonSkip, knowsLessons, rememberLessons, requestLessonSkip, skipLessons } from './lessonMemory.js';
 import { createControlHints } from './controlHints.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
@@ -79,7 +80,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.92';
+  const GAME_VERSION = 'v0.5.93';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -102,10 +103,7 @@ import { createInteractionController } from './interactions.js';
   const OY = 90;
   const CROSS_ANGLE = Math.atan2(-0.27, 1);
   const RANCH_BUILDINGS = createRanchBuildings(OX, OY, CROSS_ANGLE);
-  const RANCH_PROPS = createRanchProps(OX, OY);
-  // Pierwszy agregat stoi na ranczu: z drobną usterką, więc od razu uczy, do czego są Części i Paliwo
-  RANCH_PROPS.push(createGeneratorProp(RANCH_BUILDINGS[0], OX + 375, OY + 95, 1));
-  const RANCH_FENCE = createRanchFence(OX, OY, getGlobalMainRoadX, getRanchDirtRoadY);
+  const { props: RANCH_PROPS, fence: RANCH_FENCE, yard: RANCH_YARD } = createRanchYard(OX, OY, WORLD_CONFIG.seed);
   const COLLIDERS = [
     ...getBuildingColliders(RANCH_BUILDINGS),
     ...RANCH_FENCE.colliders,
@@ -117,7 +115,7 @@ import { createInteractionController } from './interactions.js';
   const dustMotes = [];
   (function initDust() { const rand = makeRng(44921); for (let i = 0; i < 120; i++) dustMotes.push({ x: rand()*W, y: rand()*H, vx: 5 + rand()*10, vy: -0.8 + rand()*2.2, size: rand() < 0.85 ? 1 : 2, alpha: 0.10 + rand()*0.22 }); })();
   function initRanchFlora() {
-    const rand = makeRng(20261230);
+    const rand = makeRng((20261230 ^ seedToUint32(WORLD_CONFIG.seed)) >>> 0);
     for (let i = 0; i < 120; i++) {
       const tx = Math.floor(rand() * WORLD_CONFIG.chunkW);
       const ty = Math.floor(rand() * WORLD_CONFIG.chunkH);
@@ -129,6 +127,7 @@ import { createInteractionController } from './interactions.js';
       // Wykluczenie podwórza rancza i punktu startu rodziny
       if (tx > OX + 296 && tx < OX + 488 && ty > OY + 34 && ty < OY + 204) continue;
       if (Math.hypot(tx - (OX + 312), ty - (OY + 298)) < 24) continue;
+      if (RANCH_PROPS.some((p) => Math.hypot(tx - p.x, ty - p.y) < 26)) continue;
       const tr = 4 + Math.floor(rand() * 7);
       if (tr < TREE_MIN_RADIUS) {
         RANCH_BUSHES.push({ x: tx, y: ty, r: tr });
@@ -162,7 +161,7 @@ import { createInteractionController } from './interactions.js';
           const relY = y - cy;
           const ryX = relX * cosA - relY * sinA;
           const ryY = relX * sinA + relY * cosA;
-          const yardEllipse = (ryX / 112) * (ryX / 112) + (ryY / 82) * (ryY / 82);
+          const yardEllipse = (ryX / RANCH_YARD.rx) ** 2 + (ryY / RANCH_YARD.ry) ** 2;
           if (yardEllipse >= 1.0) continue;
           const bayer = bayerRow[x & 3] * 0.0625;
           const n = fbmTerrain(WORLD_SEED_U32, x, y);
@@ -447,6 +446,7 @@ import { createInteractionController } from './interactions.js';
     // Okolica odpoczynku zawsze należy do znanego świata, także po wczytaniu gry wewnątrz domu
     const outside = locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos : family[0];
     rememberVisibleChunks(outside.x - W / 2, outside.y - H / 2);
+    rememberLessons(prologFlags, survivalState.hunting);
     saveGame(getSavePayload());
     saveCheckpoint(getSavePayload());
   }
@@ -1316,13 +1316,20 @@ import { createInteractionController } from './interactions.js';
       );
     }
   }
+  if (initialSave) rememberLessons(initialSave.prologFlags ?? {}, initialSave.survivalState?.hunting ?? {});
   // Przed HUD-em: jego skróty klawiszowe mają czekać, aż zniknie ekran startowy
   const startScreen = createStartScreen({
     saveLabel: initialSave ? getFormattedGameClock(initialSave.weather).label.toLowerCase() : '',
     isSkipped: Boolean(scenarioNumber),
-    onNewGame: () => {
+    isKnown: knowsLessons(),
+    onNewGame: (hasLessons) => {
+      if (!hasLessons) requestLessonSkip();
       clearSave();
       window.location.reload();
+    },
+    onSkipLessons: () => {
+      skipLessons(prologFlags, survivalState.hunting);
+      saveRest();
     },
     onLeave: leaveFarView
   });
@@ -1639,7 +1646,7 @@ import { createInteractionController } from './interactions.js';
         speakerRole: 'mother',
         text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci.',
       });
-      controlHints.show('walk');
+      if (!prologFlags.firstNight) controlHints.show('walk');
     }
     if (severity.isFogRising && weatherState.frontIndex !== lastFogRiseFrontIndex) {
       lastFogRiseFrontIndex = weatherState.frontIndex;
@@ -2492,6 +2499,7 @@ import { createInteractionController } from './interactions.js';
     if (scenarioNumber) applyScenario(createScenario(scenarioNumber));
     if (suspended) hud.showSearchToast('Wracacie do przerwanego marszu.');
     // Początek gry na ranczu jest pierwszym bezpiecznym miejscem, do którego da się wrócić
+    if (consumeLessonSkip() && !initialSave) skipLessons(prologFlags, survivalState.hunting);
     if (!initialSave) saveRest();
     else if (!loadCheckpoint(WORLD_CONFIG.seed)) saveCheckpoint(getSavePayload());
     renderFrame(0);

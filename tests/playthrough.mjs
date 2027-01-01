@@ -19,7 +19,7 @@ import { createRanchBuildings, getActiveEntryTrigger } from '../js/buildings.js'
 import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, hashLocationSeed, INTERIOR_TARGET_ANGLE } from '../js/interiors.js';
 import { WORLD_CONFIG, buildChunkData, getScarpsInBounds, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
 import { getForestDepth, getForestTrailDistance, getForestType, getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
-import { createRanchProps } from '../js/ranchProps.js';
+import { createRanchYard } from '../js/ranchYard.js';
 import { getHuntingSkill, isBowPlace, resolveHunt } from '../js/hunting.js';
 import { hasRubblePassage, isShedHalf, isShedLocked } from '../js/verticalAccess.js';
 import { advanceWeather, createWeatherState } from '../js/weather.js';
@@ -1488,7 +1488,7 @@ const scenarios = {
     const options = page.locator('#micro-event-options button');
     const card = page.locator('#micro-event-card');
     const waitFilm = (on) => page.waitForFunction((v) => document.body.classList.contains('is-cinematic') === v, on, { timeout: 20000 });
-    const wreck = createRanchProps(...RANCH_ORIGIN).find((p) => p.id === 'ranch_wreck_1');
+    const wreck = createRanchYard(...RANCH_ORIGIN, 'dowolny').props.find((p) => p.id === 'ranch_wreck_1');
     await loadModified(page, (s) => placeFamily(s, wreck.x, wreck.y + 20));
     await page.tap('#mobile-action-btn');
     await options.first().waitFor();
@@ -1563,6 +1563,29 @@ const scenarios = {
     assert.ok(cleared.weather.gameHours - tired.weather.gameHours > 1.9 && cleared.survivalState.members.father.fatigue > 24);
     assert.equal(cleared.inventory.parts - tired.inventory.parts, 3);
     assert.deepEqual([cleared.survivalState.crowbar.usesLeft, cleared.survivalState.crawls.shedId === shed.id], [7, false]);
+    return page;
+  },
+
+  /** „Znam już drogę”: nowa gra bez lekcji, gdy ktoś je już tu widział; podwórze układa się inaczej. */
+  async known(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await shot(page, 'farma-1');
+    await loadModified(page, (s) => { s.prologFlags.firstNight = true; });
+    const before = await saved(page);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await page.locator('#start-new').waitFor({ timeout: 30000 });
+    assert.ok(!(await page.locator('#start-known').isVisible()), 'Najpierw „nowa droga”');
+    await page.tap('#start-new');
+    await shot(page, 'znam-droge');
+    await page.tap('#start-known');
+    await page.waitForFunction(() => !document.body.classList.contains('is-starting') && /Cicho/.test(document.querySelector('#family-line')?.textContent ?? ''), null, { timeout: 40000 });
+    await page.waitForTimeout(2500);
+    await shot(page, 'farma-2');
+    assert.ok(!(await page.locator('#lesson-hint.is-shown').isVisible()), 'Bez podpowiedzi sterowania');
+    const after = await saved(page);
+    assert.notEqual(after.worldSeed, before.worldSeed);
+    assert.deepEqual([after.prologFlags.firstNight, after.survivalState.hunting.lesson], [true, 'done']);
     return page;
   },
 
@@ -1980,7 +2003,7 @@ const scenarios = {
   async searched(browser) {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
     // Stos najdalej na południe stoi z dala od innych obiektów
-    const pile = createRanchProps(...RANCH_ORIGIN).filter((p) => p.searchableWood).sort((a, b) => b.y - a.y)[0];
+    const pile = createRanchYard(...RANCH_ORIGIN, (await saved(page)).worldSeed).props.filter((p) => p.searchableWood).sort((a, b) => b.y - a.y)[0];
     await loadModified(page, (s) => placeFamily(s, pile.x - 17, pile.y));
     await shot(page, 'drewno-przed');
     await page.keyboard.press('e');

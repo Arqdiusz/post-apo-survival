@@ -65,7 +65,8 @@ import { createNightLesson, getShelterLine } from '../js/nightLesson.js';
 import { SURFACES, createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
-import { createRanchProps } from '../js/ranchProps.js';
+import { createRanchYard, getColliderDistance, getOutline, YARD_GAP } from '../js/ranchYard.js';
+import { skipLessons } from '../js/lessonMemory.js';
 import { drawSearchedProp, getPropCollider } from '../js/searchedLook.js';
 
 import {
@@ -881,7 +882,7 @@ runTest('W2.4: każdy przeszukiwalny obiekt ma wygląd po przeszukaniu, a zebran
     draw(new Proxy({}, { get: (_, key) => (key === 'fillRect' ? () => fills++ : () => {}), set: () => true }));
     return fills;
   };
-  const props = createRanchProps(0, 0).filter((p) => ['wreck', 'tractor', 'machinery'].includes(p.kind) || p.searchableWood);
+  const props = createRanchYard(160, 90, 'stare-podworze').props.filter((p) => ['wreck', 'tractor', 'machinery'].includes(p.kind) || p.searchableWood);
   const kinds = new Set();
   for (let cy = -12; cy < 12; cy++) {
     for (let cx = -3; cx < 4; cx++) {
@@ -1483,6 +1484,30 @@ runTest('Pory posiłków zazębiają się, a kolacja trwa do drugiej w nocy', ()
   const meals = createSurvivalState().meals;
   const open = (hour) => MEALS.filter((meal) => !getMealWait(meal, meals, hour)).map((meal) => meal.id).join();
   assert.deepEqual([5, 7, 11.5, 14, 16.5, 22, 25.5, 26].map(open), ['', 'breakfast', 'breakfast,lunch', 'lunch', 'lunch,dinner', 'dinner', 'dinner', '']);
+});
+
+runTest('Startowa farma: inne podwórze w każdym świecie, te same rzeczy i szerokie przejścia', () => {
+  const layouts = new Set();
+  for (let n = 0; n < 60; n++) {
+    const { props } = createRanchYard(160, 90, `farma-${n}`);
+    layouts.add(props.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(' '));
+    const count = (kind) => props.filter((p) => p.kind === kind).length;
+    assert.deepEqual(['wreck', 'woodpile', 'tractor', 'machinery', 'generator'].map(count), [5, 3, 1, 1, 1], `farma-${n}`);
+    for (const p of props) if (p.kind !== 'wreck') assert.ok(p.y - 90 < 206 - ((p.x - 160 - 327) / 177) * 44, `farma-${n}: ${p.id} za płotem`);
+    props.forEach((a, i) => props.slice(i + 1).forEach((b) => {
+      if (a.kind === 'crate' && b.kind === 'crate') return; // para skrzyń stoi bez szczeliny
+      const gap = Math.min(...getOutline(b.collider).map(({ x, y }) => getColliderDistance(a.collider, x, y)));
+      assert.ok(gap >= YARD_GAP - 0.5, `farma-${n}: ${a.id} i ${b.id}: ${gap.toFixed(1)} px`);
+    }));
+  }
+  assert.equal(layouts.size, 60);
+  assert.deepEqual(createRanchYard(160, 90, 'x').props.map((p) => p.x), createRanchYard(160, 90, 'x').props.map((p) => p.x), 'Ten sam świat, to samo podwórze');
+});
+
+runTest('„Znam już drogę”: bez lekcji, a reszta gry bez zmian', () => {
+  const [flags, hunting] = [{ intro: false, firstNight: false, firstLight: false }, createHuntingState()];
+  skipLessons(flags, hunting);
+  assert.deepEqual([flags.intro, flags.firstNight, flags.firstLight, hunting.lesson, hunting.hasBow], [false, true, false, 'done', false]);
 });
 
 runTest('Pierwszy wieczór: scena na dworze, zdanie pod dachem i tylko raz', () => {

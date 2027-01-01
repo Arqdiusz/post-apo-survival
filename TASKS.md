@@ -1101,11 +1101,16 @@ Zakres:
 - [x] Upolowana sarna leży na ziemi i błyska. „Zbierz” działa przy niej na klik, klawisz i przycisk joysticka; wtedy mija czas i przybywa Jedzenia.
 - [x] Lekcja kończy się podpowiedzią „podejdź do sarny i ją zbierz”.
 - [ ] Ocena Arka: czy jedzenia z polowania nie jest za dużo.
-- [ ] Małe misje (ubrania na zimę i inne): czekamy na raport `QUESTS_SPEC.md`.
+- [ ] Małe misje: raport `docs/QUESTS_SPEC.md` zapisany, pierwszy krok („Ubrania”) czeka na zgodę Arka.
 
 ### Teksty z krzyżykiem (`v0.5.92`)
 - [x] Uwaga Arka: gasnące teksty można przegapić. Informacje, podpowiedzi i kwestie rodziny czekają na krzyżyk albo na następny tekst.
 - [x] Kreska rozmowy liczona od czubka głowy (także w zbliżeniu), a przy górnej krawędzi kwestia staje pod postacią.
+
+### Początek gry (`v0.5.93`)
+- [x] Decyzja Arka: ta sama farma, inne szczegóły. Układ liczy `js/ranchYard.js` z seeda świata; między rzeczami zawsze szerokie przejście.
+- [x] „Znam już drogę” na ekranie startowym (`js/lessonMemory.js`).
+- [x] Arek: przed dużymi krokami pytać, czy wdrażać, bo kończą się limity.
 
 ## Kolejność pracy
 
