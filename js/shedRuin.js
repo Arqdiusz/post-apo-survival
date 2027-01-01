@@ -122,7 +122,7 @@ export function drawTreeOnRoof(c, b) {
 export function drawHalfCollapsed(c, b, drawStanding) {
   const hw = Math.floor(b.w / 2);
   const hd = Math.floor(b.d / 2);
-  const cut = Math.round(b.door.offsetX - b.door.w / 2 - 1); // stoi część na lewo od drzwi
+  const cut = Math.min(hw - 8, Math.round(b.door.offsetX + b.door.w / 2 + 3)); // stoi część z drzwiami: da się je wyważyć
   const standing = Math.floor((cut + hw) / 2) * 2;
   const middle = -hw + standing / 2;
   c.save();
@@ -150,7 +150,7 @@ export function drawHalfCollapsed(c, b, drawStanding) {
   c.restore();
   const cos = Math.cos(b.angle);
   const sin = Math.sin(b.angle);
-  drawStanding({ ...b, x: b.x + cos * middle, y: b.y + sin * middle, w: standing, door: null, windows: [], holes: [], rust: [] });
+  drawStanding({ ...b, x: b.x + cos * middle, y: b.y + sin * middle, w: standing, door: { ...b.door, offsetX: b.door.offsetX - middle }, windows: [], holes: [], rust: [] });
   c.save();
   c.translate(b.x, b.y);
   c.rotate(b.angle);
@@ -161,7 +161,6 @@ export function drawHalfCollapsed(c, b, drawStanding) {
     if (y % 5 === 0) dot(SPLINTER, cut - w, y, 3, 1);
   }
   beam(cut - 2, -hd + 3, cut + 12, hd - 4);
-  beam(cut - 2, hd - 7, cut + 11, hd + 2);
-  drawGap(pen, Math.max(-hw + 2, cut - 9), hd);
+  beam(cut + 1, hd - 7, cut + 13, hd + 1);
   c.restore();
 }
