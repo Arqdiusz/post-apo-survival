@@ -16,7 +16,7 @@ import { createHuntingState } from './hunting.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
-import { MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
+import { ROOF_BUFF_HOURS, MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
 const THIRSTY_BELOW = 50;
@@ -150,6 +150,8 @@ function createMemberState(role) {
       severity: 0
     },
     buff: null,
+    /** Wywar z ziół: działa obok premii z posiłku. */
+    brew: null,
     injury: null
   };
 }
@@ -416,10 +418,7 @@ function tickMemberIllness(member, role, dtHours, env, rngFn) {
     return;
   }
 
-  const buffRecoveryMult =
-    member.buff && Number.isFinite(member.buff.illnessRecovery)
-      ? member.buff.illnessRecovery
-      : 1.0;
+  const buffRecoveryMult = (member.buff?.illnessRecovery ?? 1) * (member.brew?.illnessRecovery ?? 1);
   const shelterMult = env.isInterior ? 1.15 : 1.0;
   const recoverySpeed = il.stage === 'recovery' ? buffRecoveryMult * shelterMult : buffRecoveryMult;
 
@@ -644,7 +643,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       const downpourBoost = safeEnv.isDownpour ? 1.8 : 1.0;
       const effectiveCold = Math.max(0.25, safeEnv.coldMultiplier) * downpourBoost;
       member.warmth = clamp(
-        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
+        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * (member.brew?.warmthLoss ?? 1) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
         0,
         100
       );
@@ -710,12 +709,11 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     }
     if (change) survivalState.injuryNews.push({ role, change, injuryId });
 
-    // Odliczanie czasu buffa
-    if (member.buff && Number.isFinite(member.buff.hours)) {
-      member.buff.hours -= dtHours;
-      if (member.buff.hours <= 0) {
-        member.buff = null;
-      }
+    // Odliczanie czasu premii z posiłku i wywaru
+    for (const slot of ['buff', 'brew']) {
+      if (!member[slot]) continue;
+      member[slot].hours -= dtHours;
+      if (member[slot].hours <= 0) member[slot] = null;
     }
   }
 
@@ -1258,7 +1256,7 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
   }
 
   const { cost, gains, isEnough } = getDishPlan(recipe, survivalState, inventory, powerHours);
-  const meal = gameHours === null ? null : getOpenMeal(survivalState.meals, gameHours);
+  const meal = gameHours === null || recipe.effects.brew ? null : getOpenMeal(survivalState.meals, gameHours);
   if (!canAffordRecipe(inventory, { cost })) {
     return { ok: false, reason: 'missing_resources', message: 'Brakuje składników lub opału.' };
   }
@@ -1299,6 +1297,7 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
     }
 
     if (fx.buff) applyMealBuff(m, fx.buff, true);
+    if (fx.brew) m.brew = { ...fx.brew, hours: ROOF_BUFF_HOURS };
   }
   if (meal) survivalState.meals[meal.id] = gameHours;
 
@@ -1492,6 +1491,9 @@ export function takeShoreWater(survivalState, inventory, { boil, isDownpour = fa
 export const NIGHT_REST = Object.freeze({
   hours: 6,
   wood: Object.freeze({ usual: 2, cold: 3, snowy: 4 }),
+  /** Zdrowie z ciepłej nocy; w gorączce połowa. Resztę dają dania z garnka i wywar. */
+  health: 6,
+  healthAcute: 3,
   coldWeatherFrom: 1.35,
   coldFatigueRecovery: 0.5,
   coldWarmth: Object.freeze([15, 35])
@@ -1553,8 +1555,8 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
     return { ok: false, mode: 'night', hours: 0, timeMin: 0, savedCheckpoint: false, message: `Na ciepłą noc potrzeba ${wood} Opału.` };
   }
   const evening = FAMILY_ROLES.map((role) => {
-    const { fatigue, warmth, health, buff } = survivalState.members[role];
-    return { fatigue, warmth, health, healing: buff?.sleepHealing ?? 1 };
+    const { fatigue, warmth, health, buff, brew } = survivalState.members[role];
+    return { fatigue, warmth, health, healing: buff?.sleepHealing ?? 1, extra: brew?.sleepHealth ?? 0 };
   });
   tickSurvivalNeeds(
     survivalState,
@@ -1574,7 +1576,7 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
     } else {
       m.fatigue = clamp(m.fatigue - 10, 0, 100);
       m.warmth = clamp(m.warmth + (isMild || wakeWood ? 0 : 15), 0, 95);
-      m.health = clamp(m.health + (m.illness?.stage === 'acute' ? 6 : 12) * before.healing, 0, 100);
+      m.health = clamp(m.health + (m.illness?.stage === 'acute' ? NIGHT_REST.healthAcute : NIGHT_REST.health) * before.healing + before.extra, 0, 100);
       m.morale = clamp(m.morale + 10, 0, 100);
     }
     if (inRhythm) m.morale = clamp(m.morale + RHYTHM_MORALE, 0, 100);

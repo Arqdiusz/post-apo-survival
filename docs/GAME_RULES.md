@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.87`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.88`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -29,6 +29,7 @@ Zmienia je tylko Arek.
 | Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
 | Siekiera | „Porąb” nie pojawia się samo. Przy drzewie po prawej, pod „rodzina”, stoi żółta „siekiera” (klawisz `Q`); dopiero gdy Ojciec weźmie ją do ręki, można rąbać. Chowa ją ten sam przycisk albo sam Ojciec, 6 s po odejściu od drzew. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
+| Leczenie | Arek: kolacja nie leczy, tę moc mają dania z garnka. Sama ciepła noc leczy mało, po daniu dwa razy więcej. Wywar przed snem to dodatek: dokłada swoje leczenie, nie kasuje premii i nie zajmuje pory posiłku. |
 | Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
 | Liczby | Gracz nie jest niewolnikiem liczb (Arek): gra nie pokazuje „+14 zmęczenia” ani „-8 zdrowia”, tylko statusy słowami. W liczbach zostają czas i zapasy. Nie ma tłumaczenia tych zasad w grze. |
 | Zmienny los | Zmęczenie po pracy, głód, pragnienie i chłód wahają się od–do. Posiłek, sen, ciepło i praca za dnia przesuwają los na korzyść rodziny. |
@@ -78,6 +79,7 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Co daje świat na dobę, gdy przeszuka się wszystko | średnio ok. 6 Jedzenia i 5,6 Wody, najgorszy świat 3,8 Jedzenia | symulacje w `TASKS.md` (S6, W2.5), sprzed śniegu i nowych lasów |
 | Postój w drodze | 1 h, 1 Woda, bez zapisu, nie w ulewie, w 45% zdarzenie | `ROAD_STOP`, `roadEvents.js` |
 | Odpoczynek pod dachem | 2 h, 1 Woda na spółkę (każdy pije), zapis | `restInShelter` |
+| Leczenie w ciepłą noc | +6 zdrowia (w gorączce +3); po rosole, zacierce albo kaszy x2; wywar jeszcze +6. Razem najwyżej 18 (w gorączce 12) | `NIGHT_REST`, `sleepHealing`, `sleepHealth` |
 | Ciepła noc | 6 h, tylko Opał: 2, przy deszczu i wichurze 3, na śniegu 4; 0, gdy prądu starczy na 6 h; zapis | `NIGHT_REST` |
 | Zimna noc | 6 h, za darmo, zapis; połowa odzysku sił, bez leczenia, ciepło najwyżej 35 | `NIGHT_REST` |
 | Ciepła noc bez ognia | spokojne, pogodne okno bez śniegu; 6 h, za darmo, zapis, odpoczynek jak przy ogniu. Wieczorem ktoś z rodziny mówi, na co się zanosi | `nightWeather.js` |
@@ -88,9 +90,9 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Obiad | 11–17, 1,5 h, 1 Jedzenie, 1 Woda i 1 Opał (z prądem bez Opału), w terenie (nie w ulewie) i pod dachem; każdy +18 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
 | Głodna rodzina przy posiłku | dokłada z zapasów tyle porcji, żeby każdy miał ok. 60 jedzenia i wody (1 Jedzenie = 30, 1 Woda = 60, jak „jedz” i „pij”); przy braku zapasów najwięcej dostaje najgłodniejsza osoba | `planMeal` |
 | Premia z jedzenia | jedna naraz, 6 h w terenie, 10 h pod dachem (także dania z garnka); posiłek w czasie premii śniadania dodaje swoje godziny (razem najwyżej 20) i zmienia ją na swoją; obiad i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
-| Siła premii w marszu | obiad z ogniska: 10% mniej zmęczenia i 5% mniej wychłodzenia; każde danie z garnka: 20% i 10%, zacierka 30% i 10%, wywar 20% i 25%. Śniadanie: tempo +5% i 10% mniej zmęczenia. Rosół i kasza wzmacniają też sen | `MEALS`, `COOK_RECIPES` |
+| Siła premii w marszu | obiad z ogniska: 10% mniej zmęczenia i 5% mniej wychłodzenia; każde danie z garnka: 20% i 10%, zacierka 30% i 10%. Wywar działa obok innej premii, 10 h: 15% mniej wychłodzenia, choroba mija 10% szybciej, lepsze leczenie we śnie. Śniadanie: tempo +5% i 10% mniej zmęczenia. Rosół i kasza wzmacniają też sen | `MEALS`, `COOK_RECIPES` |
 | Rytm dnia | śniadanie i kolacja przed noclegiem: +5 morale; za pominięty posiłek nie ma kary | `finishNight` |
-| Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis; tylko pod dachem, o każdej porze. W porze posiłku danie liczy się jako ten posiłek. Każdy +20 wody, a głodna rodzina dokłada porcje jak przy posiłku | `COOK_RECIPES`, `getDishPlan` |
+| Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis; tylko pod dachem, o każdej porze. W porze posiłku danie liczy się jako ten posiłek, oprócz wywaru. Każdy +20 wody, a głodna rodzina dokłada porcje jak przy posiłku | `COOK_RECIPES`, `getDishPlan` |
 | Woda z brzegu | przegotowana 20 min i 1 Opał; surowa 5 min, choroba 10–15% na osobę | `SHORE_WATER` |
 | Polowanie | 30 min i +6 zmęczenia Ojca; po trafieniu jeszcze 20 min na oprawienie nożem i +4. Jedna próba na 24 h, nie po ciemku i nie przy zmęczeniu od 85 | `hunting.js` |
 | Szansa trafienia | 30 / 35 / 40 / 45% od 0 / 3 / 6 / 11 prób; do 160 px +10, powyżej 320 px −15; deszcz −8, mgła i śnieg −12; zawsze 10–70% | `getHitChance` |
@@ -230,6 +232,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.85` | Szybki lunch nie zabiera obiadu w terenie; premia z posiłku w terenie trwa 6 h |
 | `v0.5.86` | Noc na dworze: zimniej, marsz bardziej męczy, Dziecko robi się senne; pochodnia łagodzi zimno |
 | `v0.5.87` | „Ciepły posiłek” rozwijany, z wyraźnym „ugotuj” przy daniach; obiad wraca pod dach jako tańsza opcja, 1 Jedzenie zamiast 2; muzyka troszkę częściej |
+| `v0.5.88` | Leczą dania z garnka, nie kolacja; sama noc leczy o połowę słabiej; wywar przed snem działa obok premii z posiłku |
 
 ## 5. Znane braki
 

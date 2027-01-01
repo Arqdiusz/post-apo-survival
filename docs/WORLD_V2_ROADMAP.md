@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.87`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.88`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -155,10 +155,10 @@ Stan na `v0.5.87`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każd
 | **8. Wąwozy i przepaście (`T4`)** | Rzadkie, z mostkiem albo obejściem; widok z góry dopisuje mapę | Domyka rzeźbę terenu | — |
 | **9. Spalona ziemia** | Trzecia odmiana świata po suchej burzy | Domyka `W2.6` | — |
 | **10. `v0.6.0` Wilk** | Pierwsze spotkanie turowe z jednym zwierzęciem (`ANIMAL_ENCOUNTER_SPEC.md`) | Nowy rodzaj napięcia | D4 |
-| **10a. Ciężka kontuzja** | Pomysł Arka z 2027-01-01: po groźnym zdarzeniu rodzina zostaje 2–3 dni w domu, na poszukiwania wychodzi sam Ojciec, a gdy to on jest ranny, Matka. Postój, opieka i rany są już w raportach (`docs/README.md`), brakuje tylko wyprawy jednej osoby: krótkie zapytanie ma Arek, raport trafi do `SOLO_TRIP_SPEC.md` | Pierwsza duża stawka w grze | czeka na raport |
+| **10a. Ciężka kontuzja** | Pomysł Arka z 2027-01-01: po groźnym zdarzeniu rodzina zostaje 2–3 dni w domu, na poszukiwania wychodzi sam Ojciec, a gdy to on jest ranny, Matka. Postój, opieka i rany są już w raportach (`docs/README.md`), a raport o całości to `SERIOUS_INJURY_SPEC.md`. **Arek 2027-01-01: złamane żebro to za dużo, na początek skręcona noga, słabszy uraz.** W grze jest już lekka „skręcona kostka” z lasu (12–24 h, da się iść), więc propozycja musi powiedzieć, czym ta się różni: trzeba zostać w domu. Do decyzji: scena wyprawy czy chodzenie po mapie, czy ktoś może zginąć, czy dotyczy Dziecka | Pierwsza duża stawka w grze | raport jest, czeka na decyzje |
 | **11. Pojazdy** | Pierwszy sprawny pojazd (`VEHICLES_SPEC.md`), po przeliczeniu Paliwa | Drugi cel dla Paliwa | D5 |
 
-Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bilansem w kroku 3 i przed krokiem 10a (gotowe, u Arka). Pozostałe kroki mają raporty.
+Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bilansem w kroku 3 . Pozostałe kroki mają raporty.
 
 **Czeka na ocenę Arka w grze**
 

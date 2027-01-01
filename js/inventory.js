@@ -187,12 +187,14 @@ export const FLAVOR = Object.freeze({
 /** Przepisy gotowania Matki (każdy wymaga 1 Opału i dachu). Przez `hours` rodzina odpoczywa przy ogniu, a na końcu je. */
 /** Każde danie spod dachu wzmacnia marsz dwa razy mocniej niż obiad z ogniska (js/meals.js); `buff` dania dokłada swoje. */
 const ROOF_MARCH = Object.freeze({ fatigueRate: 0.8, warmthLoss: 0.9 });
+/** Tylko dania z garnka leczą we śnie (Arek): zdrowie z ciepłej nocy rośnie dwa razy szybciej. */
+const POT_HEALING = Object.freeze({ sleepHealing: 2 });
 
 export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'broth',
     name: 'Ciepły rosół',
-    desc: 'Syci jak 4 porcje i mocno grzeje. Bonus na 10 h: marsz mniej męczy, sen daje dużo więcej sił, choroba mija szybciej.',
+    desc: 'Syci jak 4 porcje i mocno grzeje. Bonus na 10 h: marsz mniej męczy, sen daje dużo więcej sił i leczy, choroba mija szybciej.',
     cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
     hours: 2.5,
     effects: Object.freeze({
@@ -204,6 +206,7 @@ export const COOK_RECIPES = Object.freeze([
         id: 'warm_meal',
         label: 'Ciepły posiłek',
         ...ROOF_MARCH,
+        ...POT_HEALING,
         fatigueRecovery: 1.25,
         illnessRecovery: 1.10
       })
@@ -212,7 +215,7 @@ export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'stew',
     name: 'Zacierka z suszonym mięsem',
-    desc: 'Syci najmocniej, jak prawie 6 porcji, i zdejmuje zmęczenie. Bonus na 10 h: marsz męczy najmniej, zdrowie powoli wraca.',
+    desc: 'Syci najmocniej, jak prawie 6 porcji, i zdejmuje zmęczenie. Bonus na 10 h: marsz męczy najmniej, zdrowie powoli wraca, a sen leczy.',
     cost: Object.freeze({ food: 3, water: 1, wood: 1 }),
     hours: 1.5,
     effects: Object.freeze({
@@ -225,6 +228,7 @@ export const COOK_RECIPES = Object.freeze([
         label: 'Solidny posiłek',
         ...ROOF_MARCH,
         fatigueRate: 0.7,
+        ...POT_HEALING,
         healthRegen: 0.1
       })
     })
@@ -232,7 +236,7 @@ export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'groats',
     name: 'Kasza z warzywami',
-    desc: 'Dobra kolacja przed noclegiem. Bonus na 10 h: marsz mniej męczy, sen daje więcej sił.',
+    desc: 'Dobra kolacja przed noclegiem. Bonus na 10 h: marsz mniej męczy, sen daje więcej sił i leczy.',
     cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
     hours: 1,
     effects: Object.freeze({
@@ -244,6 +248,7 @@ export const COOK_RECIPES = Object.freeze([
         id: 'rested_meal',
         label: 'Syty odpoczynek',
         ...ROOF_MARCH,
+        ...POT_HEALING,
         restEfficiency: 1.15
       })
     })
@@ -251,7 +256,7 @@ export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'herbal',
     name: 'Rozgrzewający wywar z ziołami',
-    desc: 'Najmocniej grzeje i skraca powrót do sił po chorobie o 2 h. Bonus na 10 h: marsz mniej męczy, marzniecie najwolniej, choroba mija szybciej.',
+    desc: 'Napój przed snem, dodatek do posiłku: nie zajmuje jego pory i nie zmienia premii. Mocno grzeje, a przez 10 h sen leczy lepiej, choroba mija szybciej i wolniej marzniecie.',
     cost: Object.freeze({ food: 1, water: 1, wood: 1 }),
     hours: 0.5,
     effects: Object.freeze({
@@ -260,12 +265,12 @@ export const COOK_RECIPES = Object.freeze([
       fatigue: -2,
       morale: 3,
       illnessRecoveryHours: 2,
-      buff: Object.freeze({
+      brew: Object.freeze({
         id: 'herbal',
-        label: 'Rozgrzewka',
-        ...ROOF_MARCH,
-        warmthLoss: 0.75,
-        illnessRecovery: 1.10
+        label: 'Wywar',
+        warmthLoss: 0.85,
+        illnessRecovery: 1.10,
+        sleepHealth: 6
       })
     })
   })

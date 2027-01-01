@@ -59,7 +59,7 @@ import { getWindMix } from '../js/audio.js';
 import { TRACKS, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
 import { COOK_RECIPES } from '../js/inventory.js';
-import { MEALS, getMealWait } from '../js/meals.js';
+import { MEALS, getMealWait, describeMealBuff } from '../js/meals.js';
 import { createNightLesson, getShelterLine } from '../js/nightLesson.js';
 import { SURFACES, createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
@@ -1386,9 +1386,9 @@ runTest('Skarpy: jednakowe w sąsiednich chunkach, z dala od dróg, każdą da s
 });
 
 runTest('Nocleg: sam Opał zależnie od pogody, zimna noc za darmo, głód na śniegu szybszy tylko na dworze', () => {
-  const night = (mode, kind, { wood = 5, power = 0, buff = null } = {}) => {
+  const night = (mode, kind, { wood = 5, power = 0, buff = null, brew = null } = {}) => {
     const s = createSurvivalState();
-    for (const m of Object.values(s.members)) Object.assign(m, { fatigue: 90, health: 50, warmth: 60, buff });
+    for (const m of Object.values(s.members)) Object.assign(m, { fatigue: 90, health: 50, warmth: 60, buff, brew });
     const inv = createInventory({ food: 5, water: 5, wood, meds: 0, fuel: 0, parts: 0 });
     const res = restInShelter(s, inv, mode, power, kind, 22);
     assert.deepEqual([inv.food, inv.water], [5, 5], 'Nocleg nie zabiera Jedzenia ani Wody');
@@ -1401,8 +1401,11 @@ runTest('Nocleg: sam Opał zależnie od pogody, zimna noc za darmo, głód na ś
   const warm = night('night', 'usual');
   const cold = night('cold', 'snowy', { wood: 0 });
   assert.deepEqual([cold.ok, cold.saved, cold.burned, cold.warmth], [true, true, 0, 35], 'Bez Opału da się spać i zapisać');
-  assert.ok(cold.fatigue > warm.fatigue + 30 && cold.health < 54 && warm.health >= 62, JSON.stringify({ cold, warm }));
-  assert.ok(night('night', 'usual', { buff: { id: 'dinner', hours: 8, sleepHealing: 1.5 } }).health >= warm.health + 5);
+  assert.ok(cold.fatigue > warm.fatigue + 30 && cold.health < 54 && warm.health >= 56 && warm.health < 60, JSON.stringify({ cold, warm }));
+  const asleep = (buff, brew) => Math.round(night('night', 'usual', { buff: buff && { ...buff, hours: 10 }, brew: brew && { ...brew, hours: 10 } }).health - warm.health);
+  const dish = (id) => COOK_RECIPES.find((recipe) => recipe.id === id).effects;
+  assert.equal(asleep(MEALS.find((meal) => meal.id === 'dinner').buff), 0, 'Kolacja nie leczy');
+  assert.deepEqual([asleep(dish('broth').buff), asleep(dish('groats').buff), asleep(null, dish('herbal').brew), asleep(dish('broth').buff, dish('herbal').brew)], [6, 6, 6, 12], 'Leczą dania, a wywar dokłada swoje');
 
   const hunger = (env) => {
     const s = createSurvivalState();
@@ -1532,9 +1535,12 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
   const s = createSurvivalState();
   const inv = createInventory({ food: 20, water: 12, wood: 6, meds: 0, fuel: 0, parts: 0 });
   for (const m of Object.values(s.members)) Object.assign(m, { food: 5, water: 10 });
-  assert.match(cookMealByMother(s, inv, 'herbal', true, 0, 12).message, /ugotowała obiad/);
+  assert.match(cookMealByMother(s, inv, 'broth', true, 0, 12).message, /ugotowała obiad/);
   assert.ok(Object.values(s.members).every((m) => m.food >= 50 && m.water >= 50), 'Po obiedzie nikt nie jest głodny');
   assert.equal(eatSharedMeal(s, inv, 13, { isInterior: false }).ok, false, 'Jeden obiad na dobę');
+  cookMealByMother(s, inv, 'herbal', true, 0, 17);
+  assert.deepEqual([s.members.child.buff.id, s.members.child.brew.id, s.meals.dinner], ['warm_meal', 'herbal', null], 'Wywar działa obok premii i nie zajmuje pory kolacji');
+  assert.match(describeMealBuff(s, 17.5), /ciepły posiłek do .*, wywar do 3:30/);
   const fed = [true, false].map((isInterior) => {
     const t = createSurvivalState();
     eatSharedMeal(t, { ...inv }, 19, { isInterior });
@@ -1542,7 +1548,7 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
   });
   assert.deepEqual(fed, [10, 6], 'Posiłek pod dachem działa dłużej');
   const campfire = MEALS.find((meal) => meal.id === 'lunch').buff;
-  for (const { id, effects } of COOK_RECIPES) {
+  for (const { id, effects } of COOK_RECIPES.filter((recipe) => recipe.effects.buff)) {
     assert.ok(1 - effects.buff.fatigueRate > 1.9 * (1 - campfire.fatigueRate) && 1 - effects.buff.warmthLoss > 1.9 * (1 - campfire.warmthLoss), `${id} wzmacnia marsz mocniej niż obiad z ogniska`);
   }
   const hiker = createSurvivalState();
