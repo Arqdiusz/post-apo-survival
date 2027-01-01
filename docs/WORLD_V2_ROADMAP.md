@@ -176,13 +176,14 @@ Stan na `v0.5.67`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każd
 | **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |
 | **5. Szkic mapy podróży** | Odręczna mapa w panelu: przebyta droga, rzeki, lasy, odwiedzone miejsca. Bez ikon na ekranie gry | Przy obejściach i lasach łatwo się zgubić | — |
 | **6. Ślady po pogodzie** | Skrytka po opadnięciu wody, tropy zwierząt na śniegu | Zła pogoda zostawia też coś dobrego | D3 |
-| **7. Dźwięk, pierwszy krok** | Wiatr, deszcz, trzask gałęzi i wyciszenie w menu (`AUDIO_SPEC.md`) | Ostrzeżenia w lesie i prognoza zyskują drugi kanał | — |
+| **7. Dźwięk, pierwszy krok** | Najpierw wiatr z kodu, głośność i wyciszenie w menu, bez plików. Potem kroki, deszcz i reszta listy z `AUDIO_SPEC.md`. Nagrania może dać ElevenLabs: Arek ma tam około 30 tys. kredytów (40 za sekundę efektu, więc lista z raportu z zapasem prób to około 11 tys.). Przed użyciem sprawdzić plan i licencję: repo jest publiczne, a regulamin zakazuje rozdawania samych plików dźwiękowych. Muzyki raport na początek nie zaleca | Ostrzeżenia w lesie i prognoza zyskują drugi kanał | — |
 | **8. Wąwozy i przepaście (`T4`)** | Rzadkie, z mostkiem albo obejściem; widok z góry dopisuje mapę | Domyka rzeźbę terenu | — |
 | **9. Spalona ziemia** | Trzecia odmiana świata po suchej burzy | Domyka `W2.6` | — |
 | **10. `v0.6.0` Wilk** | Pierwsze spotkanie turowe z jednym zwierzęciem (`ANIMAL_ENCOUNTER_SPEC.md`) | Nowy rodzaj napięcia | D4 |
+| **10a. Ciężka kontuzja** | Pomysł Arka z 2027-01-01: po pierwszym zagrożeniu rodzina zostaje 2–3 dni w domu, a na poszukiwania wychodzi sam Ojciec; gdy to on jest ranny, przejmuje Matka. Zapytanie do Perplexity jest gotowe, raport trafi do `SERIOUS_INJURY_SPEC.md` i rozstrzygnie kolejność względem wilka | Pierwsza duża stawka w grze | czeka na raport |
 | **11. Pojazdy** | Pierwszy sprawny pojazd (`VEHICLES_SPEC.md`), po przeliczeniu Paliwa | Drugi cel dla Paliwa | D5 |
 
-Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa) i przed bilansem w kroku 3. Pozostałe kroki mają raporty.
+Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bilansem w kroku 3 i przed krokiem 10a (gotowe, u Arka). Pozostałe kroki mają raporty.
 
 **Czeka na ocenę Arka w grze**
 
