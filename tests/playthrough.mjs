@@ -1566,6 +1566,26 @@ const scenarios = {
     return page;
   },
 
+  /** Teksty na ekranie czekają na krzyżyk, a kreska rozmowy kończy się nad głową mówiącej osoby. */
+  async notes(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const isShown = (id) => page.locator(id).isVisible();
+    await page.locator('#lesson-hint.is-shown').waitFor();
+    await saved(page);
+    await page.waitForTimeout(9000);
+    await shot(page, 'teksty-z-krzyzykiem');
+    assert.ok(await isShown('#search-toast') && await isShown('#family-line') && await isShown('#lesson-hint.is-shown'), 'Nic nie gaśnie samo');
+    const [toast, hint] = await Promise.all(['#search-toast', '#lesson-hint'].map((id) => page.locator(id).boundingBox()));
+    assert.ok(toast.y + toast.height <= hint.y, 'Teksty nie zachodzą na siebie');
+    await page.tap('#search-toast .note-x');
+    await page.tap('#family-line .note-x');
+    await page.tap('#lesson-hint .note-x');
+    await page.waitForTimeout(700);
+    assert.deepEqual([await isShown('#search-toast'), await isShown('#family-line'), await isShown('#lesson-hint.is-shown')], [false, false, false]);
+    await shot(page, 'teksty-zamkniete');
+    return page;
+  },
+
   /** Podpowiedzi sterowania: ciche zdanie na dole ekranu, inne na komputerze i na telefonie. */
   async hints(browser) {
     const hint = (page, text) => page.locator('#lesson-hint.is-shown.is-quiet', { hasText: text }).waitFor();

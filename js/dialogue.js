@@ -7,9 +7,7 @@
 const VALID_ROLES = new Set(['father', 'mother', 'child']);
 const RECENT_LINES_LIMIT = 5;
 const CHRONICLE_LIMIT = 60;
-const DEFAULT_DURATION_SEC = 4.2;
 const FADE_IN_SEC = 0.18;
-const FADE_OUT_SEC = 0.3;
 
 /** Ogranicza wartość liczbową do przedziału [min, max]. */
 function clamp(value, min, max) {
@@ -21,23 +19,15 @@ function normalizeRole(role) {
   return VALID_ROLES.has(role) ? role : null;
 }
 
-/** Oblicza aktualną przezroczystość kwestii (domyślnie bez auto-znikania). */
-function computeDialogueAlpha(elapsed, duration, autoDismiss) {
-  const inAlpha = FADE_IN_SEC > 0 ? clamp(elapsed / FADE_IN_SEC, 0, 1) : 1;
-  if (!autoDismiss) return inAlpha;
-  if (duration <= 0) return 0;
-  const remaining = duration - elapsed;
-  const outAlpha = FADE_OUT_SEC > 0 ? clamp(remaining / FADE_OUT_SEC, 0, 1) : 1;
-  return Math.min(inAlpha, outAlpha);
-}
+/** Kwestia pojawia się łagodnie i zostaje, aż ktoś ją zamknie. */
+const getAlpha = (elapsed) => clamp(elapsed / FADE_IN_SEC, 0, 1);
 
 /** Tworzy obiekt aktywnego dymku dialogowego na podstawie wpisu. */
 function createActiveDialogue(entry) {
   return {
     speakerRole: entry.speakerRole,
     text: entry.text,
-    duration: entry.duration,
-    autoDismiss: Boolean(entry.autoDismiss),
+    isBrief: entry.isBrief,
     elapsed: 0,
     alpha: 0
   };
@@ -111,7 +101,7 @@ export function recordChronicle(state, entry) {
  * poprzednia spada na stos `state.queue`), unikając powtórzeń z ostatnich 5 linii,
  * i automatycznie zapisuje ją w Kronice.
  * @param {object} state
- * @param {{ speakerRole?: 'father'|'mother'|'child'|null, text: string, duration?: number, priority?: boolean, autoDismiss?: boolean }} options
+ * @param {{ speakerRole?: 'father'|'mother'|'child'|null, text: string, priority?: boolean, isBrief?: boolean }} options `isBrief`: drobna uwaga, następna kwestia ją zastępuje zamiast odkładać na stos
  * @returns {boolean} `true`, jeśli kwestia została przyjęta.
  */
 export function queueDialogue(state, options) {
@@ -125,19 +115,13 @@ export function queueDialogue(state, options) {
   // Unikaj powtarzania ostatnich 5 linii
   if (state.recentLines.includes(rawText)) return false;
 
-  const rawDuration = Number(options.duration);
-  const duration = Number.isFinite(rawDuration) && rawDuration > 0
-    ? rawDuration
-    : DEFAULT_DURATION_SEC;
-
   const entry = {
     speakerRole: normalizeRole(options.speakerRole),
     text: rawText,
-    duration,
-    autoDismiss: options.autoDismiss === true
+    isBrief: options.isBrief === true
   };
 
-  if (state.active) {
+  if (state.active && !state.active.isBrief) {
     state.queue.unshift(state.active);
   }
   state.active = createActiveDialogue(entry);
@@ -176,7 +160,7 @@ export function dismissDialogue(state) {
 }
 
 /**
- * Aktualizuje płynne pojawianie się aktywnej kwestii (oraz opcjonalne auto-znikanie, jeśli włączone).
+ * Aktualizuje płynne pojawianie się aktywnej kwestii.
  * @param {object} state
  * @param {number} dt Czas klatki w sekundach.
  */
@@ -192,24 +176,5 @@ export function updateDialogue(state, dt) {
   }
 
   state.active.elapsed += step;
-
-  if (state.active.autoDismiss && state.active.elapsed >= state.active.duration) {
-    state.active = null;
-    activateNextDialogue(state);
-    if (!state.active) {
-      return;
-    }
-    state.active.alpha = computeDialogueAlpha(
-      state.active.elapsed,
-      state.active.duration,
-      state.active.autoDismiss
-    );
-    return;
-  }
-
-  state.active.alpha = computeDialogueAlpha(
-    state.active.elapsed,
-    state.active.duration,
-    state.active.autoDismiss
-  );
+  state.active.alpha = getAlpha(state.active.elapsed);
 }

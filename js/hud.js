@@ -40,7 +40,6 @@ import { seedToUint32 } from './world.js';
 import { getActiveScenario } from './testScenario.js';
 import { MobileControlMode, LayoutMode } from './input.js';
 
-const SEARCH_TOAST_SEC = 3.2;
 
 /**
  * Tworzy kontroler HUD, Menu/Pauzy, panelu Rodzina [Tab], toastów i trybu pełnego ekranu.
@@ -123,7 +122,6 @@ export function createHudController(ctx) {
   let resetArmed = false;
   let resetArmTimer = null;
   let lastStatusesKey = '';
-  const toastState = { text: '', timer: 0 };
   let campPanelUI = null;
 
   function disarmResetBtn() {
@@ -135,23 +133,13 @@ export function createHudController(ctx) {
     if (els.resetSaveBtn) els.resetSaveBtn.textContent = 'Nowa gra';
   }
 
+  /** Informacja na dole ekranu. Nie gaśnie sama: zamyka ją krzyżyk albo następna. */
   function showSearchToast(message) {
-    toastState.text = message || '';
     if (message) gameLog.add(message);
-    toastState.timer = message ? SEARCH_TOAST_SEC : 0;
-    if (!els.searchToastEl) return;
-    els.searchToastEl.textContent = toastState.text;
-    els.searchToastEl.classList.toggle('hidden', !toastState.text);
+    els.searchToastEl.querySelector('span').textContent = message || '';
+    els.searchToastEl.classList.toggle('hidden', !message);
   }
-
-  function updateSearchToast(dt) {
-    if (toastState.timer <= 0) return;
-    toastState.timer = Math.max(0, toastState.timer - dt);
-    if (toastState.timer <= 0 && els.searchToastEl) {
-      toastState.text = '';
-      els.searchToastEl.classList.add('hidden');
-    }
-  }
+  els.searchToastEl.querySelector('button').addEventListener('click', () => showSearchToast(''));
 
   function isFullscreenActive() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -837,6 +825,5 @@ export function createHudController(ctx) {
     syncFullscreenBtn,
     refreshCampPanel,
     showSearchToast,
-    updateSearchToast
   };
 }

@@ -104,7 +104,7 @@ const INJURY_LINES = {
 
 export function getInjuryLine({ role, change, injuryId }) {
   const speakerRole = change === 'healed' || change === 'bitten' ? role : 'mother';
-  return { speakerRole, text: INJURY_LINES[change][injuryId], duration: 5, autoDismiss: true };
+  return { speakerRole, text: INJURY_LINES[change][injuryId], isBrief: true };
 }
 
 /** Pamięć zagrożeń w `survivalState.forestHazards`: licznik dobowy i chwile spokoju (w godzinach gry). */

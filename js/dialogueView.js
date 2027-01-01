@@ -1,8 +1,11 @@
 // dialogueView.js — kwestie rodziny pisane nad krajobrazem. Style są w css/ui.css (#family-line).
 
-const LINE_GAP = 14; // od postaci do końca kreski pod kwestią
-const TALK_GAP = 30; // w rozmowie kreska jest widoczna i prowadzi do mówiącej osoby
+const LINE_GAP = 6; // od głowy do kwestii
+const TALK_GAP = 24; // w rozmowie mieści się tu kreska, która prowadzi do mówiącej osoby
+const HEAD_GAP = 4; // kreska kończy się tuż nad głową
 const EDGE = 12;
+const CLOSE_W = 30; // miejsce na krzyżyk
+const TOP_EDGE = 44;
 const LOW_SCREEN_H = 500; // telefon w poziomie: nazwa domu jest poza kadrem, więc kwestia stoi przy samej górze
 
 /** Kwestia rodziny jako tekst przeglądarki: ostry także na gęstym ekranie telefonu. Dotknięcie ją zamyka. */
@@ -13,12 +16,14 @@ export function createDialogueView(onDismiss) {
   box.setAttribute('data-ui-hit', 'true');
   const text = document.createElement('span');
   const count = document.createElement('small');
-  box.append(text, count);
+  const close = document.createElement('i');
+  close.className = 'note-x';
+  box.append(text, count, close);
   box.addEventListener('click', onDismiss);
   document.body.appendChild(box);
 
   return {
-    /** @param {{x: number, y: number}|null} speaker punkt mówiącej postaci w pikselach okna */
+    /** @param {{x: number, y: number, headY?: number}|null} speaker stopy i czubek głowy mówiącej postaci w pikselach okna */
     sync(state, speaker, isHidden, isTalk = false) {
       const { active } = state;
       const isShown = Boolean(active) && !isHidden && active.alpha > 0.005;
@@ -40,12 +45,17 @@ export function createDialogueView(onDismiss) {
       box.style.opacity = active.alpha.toFixed(2);
       const halfW = box.offsetWidth / 2;
       const x = speaker ? speaker.x : window.innerWidth / 2;
-      const left = Math.max(EDGE + halfW, Math.min(window.innerWidth - EDGE - halfW, x));
-      const top = speaker ? Math.max(44, speaker.y - (isTalk ? TALK_GAP : LINE_GAP) - box.offsetHeight) : window.innerHeight < LOW_SCREEN_H ? 10 : 58;
+      const left = Math.max(EDGE + halfW, Math.min(window.innerWidth - (isTalk ? EDGE : CLOSE_W) - halfW, x));
+      const headY = speaker ? speaker.headY ?? speaker.y : 0;
+      const gap = isTalk ? TALK_GAP : LINE_GAP;
+      // Przy górnej krawędzi nie ma miejsca nad głową, więc kwestia stoi pod stopami
+      const isBelow = Boolean(speaker) && headY - gap - box.offsetHeight < TOP_EDGE;
+      const top = speaker ? (isBelow ? speaker.y + gap : headY - gap - box.offsetHeight) : window.innerHeight < LOW_SCREEN_H ? 10 : 58;
       box.style.transform = `translate(${Math.round(left - halfW)}px, ${Math.round(top)}px)`;
-      if (speaker) box.style.setProperty('--tail-h', `${Math.max(0, Math.round(speaker.y - 8 - top - box.offsetHeight))}px`);
+      if (speaker) box.style.setProperty('--tail-h', `${gap - HEAD_GAP}px`);
       box.style.setProperty('--tail-x', `${Math.round(halfW + x - left)}px`);
       box.classList.toggle('has-speaker', Boolean(speaker));
+      box.classList.toggle('is-below', isBelow);
     }
   };
 }
