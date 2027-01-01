@@ -288,13 +288,18 @@ export function createHudController(ctx) {
       btn.style.setProperty('--near-x', `${Math.min(x, window.innerWidth - 130)}px`);
       btn.style.setProperty('--near-y', `${y}px`);
     }
+    const left = Math.min(...points.map((p) => p.x)) - 8;
+    els.mobileLightBtn.style.setProperty('--light-x', `${Math.max(Math.round(left), 130)}px`);
+    els.mobileLightBtn.style.setProperty('--light-y', `${y + 2}px`);
   }
 
-  /** Przycisk latarki na telefonie: tylko gdy jest ciemno albo latarka już świeci. */
+  /** Przycisk latarki obok rodziny: tylko gdy jest ciemno albo latarka już świeci. */
   function syncLightButton(isDark) {
     const { active } = survivalState.flashlight;
     els.mobileLightBtn.classList.toggle('hidden', !isDark && !active);
     els.mobileLightBtn.setAttribute('aria-pressed', String(active));
+    const label = active ? 'zgaś latarkę' : 'zapal latarkę';
+    if (els.mobileLightBtn.textContent !== label) els.mobileLightBtn.textContent = label;
   }
 
   function switchFlashlight() {

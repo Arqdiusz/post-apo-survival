@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.51`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.52`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -21,7 +21,7 @@ Zmienia je tylko Arek.
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
-| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. |
+| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności obok rodziny stoi „zapal latarkę”. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
 | Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
 | Szopy i stodoły | Schronienie bez wnętrz: zbliżenie i menu. |
@@ -70,6 +70,7 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Szansa trafienia | 30 / 35 / 40 / 45% od 0 / 3 / 6 / 11 prób; do 160 px +10, powyżej 320 px −15; deszcz −8, mgła i śnieg −12; zawsze 10–70% | `getHitChance` |
 | Zdobycz | 2 Jedzenia, od 6 prób 3 | `resolveHunt` |
 | Zaryglowane szopy i stodoły | 40% poza ranczem; łom otwiera zawsze: Ojciec 15 min i +5 zmęczenia, Matka 23 min i +8. W środku nigdy pusto | `verticalAccess.js` `isShedLocked` |
+| Szafki ścienne w kuchni | 35% nieruszonych, z tego 40% z Jedzeniem lub Wodą (ok. 0,1 porcji na dom); reszta wisi otwarta | `interiors.js` `createWallCabinets` |
 | Gwarancja jedzenia | po dwóch domach bez jedzenia w trzecim jest 1 porcja | `interiors.js` |
 
 ### Marsz
@@ -163,6 +164,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.49` | Światło z okien wędruje w ciągu dnia, nocą świeci księżyc |
 | `v0.5.50` | Dziecko zadaje pytania w marszu i w scenach upływu czasu, dziesięć odsłon tajemnicy |
 | `v0.5.51` | Łuk i polowanie na sarny, łom i nóż w Sprzęcie, zaryglowane szopy |
+| `v0.5.52` | Część szafek ściennych do przeszukania, „zapal latarkę” przy rodzinie |
 
 ## 5. Znane braki
 

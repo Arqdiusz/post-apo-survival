@@ -65,13 +65,13 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.51';
+  const GAME_VERSION = 'v0.5.52';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
   const VERSION_COLOR = '#b3a98f';
-  const DARK_HINT = 'Nic nie widzę… Tato, zapal latarkę. (Klawisz [F] albo przycisk Latarka)';
+  const DARK_HINT = 'Nic nie widzę… Tato, zapal latarkę. (Klawisz [F] albo „zapal latarkę” obok nas)';
   const VERSION_FONT = '10px monospace';
   const FAMILY_TAP_RADIUS_PX = 26;
   const DOUBLE_TAP = { ms: 450, px: 32 };

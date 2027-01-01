@@ -76,7 +76,8 @@ import {
   mulberry32,
   nextBlockerRoll,
   openInteriorLink,
-  getInteriorInteractionTrigger
+  getInteriorInteractionTrigger,
+  getInteriorTapTarget
 } from '../js/interiors.js';
 
 import {
@@ -887,6 +888,7 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
   const layoutOf = (floor) => JSON.stringify(floor.rooms.map((r) => [r.id, r.x, r.y, r.w, r.h]));
   const HOUSES = 150;
   const levelCounts = { upper: 0, attic: 0, cellar: 0, blocked: 0 };
+  const cabinets = { left: 0, gone: 0 };
   let withoutBed = 0;
   for (let i = 0; i < HOUSES; i++) {
     const shape = createHouseShape((k) => (seedToUint32(`dom-${i}-${k}`) % 9973) / 9973);
@@ -925,6 +927,13 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
     const gone = floor.furniture.filter((f) => f.ransacked).length;
     assert.ok(left >= 1 && (left <= 2 || left < gone), `Dom ${i}: nieruszone ${left}, puste ${gone}`);
 
+    for (const c of floor.wallCabinets) {
+      cabinets[c.searchable ? 'left' : 'gone']++;
+      if (!c.searchable) continue;
+      const { decor } = c;
+      assert.equal(getInteriorTapTarget(interior, decor.x + decor.w / 2, decor.y + 5)?.trigger.furniture, c, `Dom ${i}: szafka ścienna pod palcem`);
+    }
+
     // Drzwi na mapie: da się stanąć w strefie wejścia
     const stand = { x: shape.door.offsetX, y: shape.d / 2 + 6 };
     assert.ok(getActiveEntryTrigger([house], stand.x, stand.y), `Dom ${i}: brak wejścia`);
@@ -938,6 +947,8 @@ runTest('W2.4b: generator domów daje różne, przechodnie i powtarzalne układy
     assert.equal(layoutOf(again), layoutOf(floor));
     assert.equal(again.furniture.find((f) => f.id === item.id).searched, true);
   }
+  const cabinetShare = cabinets.left / (cabinets.left + cabinets.gone);
+  assert.ok(cabinetShare > 0.2 && cabinetShare < 0.45, `Szafki ścienne: ${JSON.stringify(cabinets)}`);
   assert.ok(layouts.size > HOUSES * 0.95, `Tylko ${layouts.size} różnych układów`);
   assert.ok(roomCounts.size >= 5, `Liczby pokoi: ${[...roomCounts]}`);
   assert.equal(forms.size, 4);
