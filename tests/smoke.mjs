@@ -9,7 +9,7 @@ import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillI
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from '../js/testScenario.js';
 import { FOREST_HAZARDS, applyHazard, createWarning, getInjuryLine, hazardChance, rollForestHazard, stepWarning } from '../js/forestHazards.js';
 import { getFamilyOverview, getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
-import { meltSnow } from '../js/familyNeeds.js';
+import { meltSnow, straightenCrowbar } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
@@ -127,7 +127,7 @@ import {
   loadCheckpoint,
   clearSave
 } from '../js/save.js';
-import { createGap, getBlockerOptions, isShedLocked, resolveBlocker, resolveGap } from '../js/verticalAccess.js';
+import { createCrowbar, createGap, getBlockerOptions, getClearing, isCrowbarBent, isShedLocked, resolveBlocker, resolveGap, sanitizeCrowbar, wearCrowbar } from '../js/verticalAccess.js';
 import { createBadDreamState, startBadDream, updateBadDream } from '../js/badDream.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1686,6 +1686,21 @@ runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () =
   // Łuk: auto albo szopa w drodze, nigdy na ranczu
   assert.ok(isBowPlace({ kind: 'shed', id: 'poi_1' }) && isBowPlace({ kind: 'wreck', id: 'poi_2' }));
   assert.ok(!isBowPlace({ kind: 'wreck', id: 'ranch_wreck_1' }) && !isBowPlace({ kind: 'silo', id: 'poi_3' }));
+});
+
+runTest('Łom wygina się po 8 użyciach, ale zawsze działa, a odgruzowanie wymaga sił', () => {
+  const crowbar = createCrowbar();
+  for (let i = 1; i <= 8; i++) assert.equal(wearCrowbar(crowbar), i === 8);
+  assert.ok(isCrowbarBent(crowbar) && !wearCrowbar(crowbar));
+  const [straight, bent] = [false, true].map((isBent) => getBlockerOptions('shed', { isBent })[0]);
+  assert.deepEqual([straight.minutes, straight.fatigue, bent.minutes, bent.fatigue, bent.failChance], [15, 10, 23, 15, 0]);
+  assert.deepEqual(sanitizeCrowbar(undefined), createCrowbar());
+  const members = { father: { fatigue: 75 }, mother: { fatigue: 0 } };
+  assert.equal(getClearing(members, createCrowbar()).obstacle, null);
+  assert.ok(getClearing(members, crowbar).obstacle);
+  const state = createSurvivalState();
+  state.crowbar = crowbar;
+  assert.ok(!straightenCrowbar(state, { parts: 0 }).ok && straightenCrowbar(state, { parts: 1 }).ok && !isCrowbarBent(state.crowbar));
 });
 
 runTest('Szopy tylko dla Dziecka: rancho otwarte, pierwsza uczy bez śmierci, zapis pamięta lekcje', () => {

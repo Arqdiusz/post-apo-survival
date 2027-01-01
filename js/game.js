@@ -5,7 +5,7 @@ import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './world
 import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt, FOREST_LAYOUT, getForestDepth, getForestTrailDistance, getForestType, isForestGlade } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeContact, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, forgetCrownSprites, setSnowOnTrees } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter, setFigureSun } from './family.js';
-import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, setSnowOnRoofs } from './buildings.js';
+import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, setShedRuins, setSnowOnRoofs } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
@@ -19,6 +19,7 @@ import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './
 import { createHunt, createHuntingState, getHuntObstacle, resolveHunt } from './hunting.js';
 import { LESSON_SHOT, createHuntLesson } from './huntLesson.js';
 import { createFilm } from './film.js';
+import { forgetShedRuins } from './shedRuin.js';
 import { createChildCrawl, createCrawlState } from './childCrawl.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
@@ -71,7 +72,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.60';
+  const GAME_VERSION = 'v0.5.61';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1448,6 +1449,7 @@ import { createInteractionController } from './interactions.js';
     playCrawl: childCrawl.play,
     hud
   });
+  setShedRuins(interactions.getShedRuin);
   const { chooseMicroEventOption, startEntryTransition, updateEntryState } = interactions;
   function update(dt){
     const snap = input.consume();
@@ -2316,6 +2318,7 @@ import { createInteractionController } from './interactions.js';
       chunkManager.reset();
       forgetCrownSprites();
       forgetCloudSprite();
+      forgetShedRuins();
       sunShadows.forget();
       restScene.forgetSprites();
       bctx.imageSmoothingEnabled = false;

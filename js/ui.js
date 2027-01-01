@@ -4,6 +4,7 @@
 // Warstwa View/DOM: brak zależności od fizyki świata i Canvasa; import bezpieczny w Node.js.
 
 import { withoutWood } from './generator.js';
+import { isCrowbarBent } from './verticalAccess.js';
 import {
   RESOURCE_TYPES,
   RESOURCE_META,
@@ -477,11 +478,14 @@ export function createCampPanelUI(callbacks = {}) {
       more: () => moreBox('Rąbanie męczy Ojca i tępi ostrze. Naprawa kosztuje 1 Część.')
     });
 
+    const isBent = isCrowbarBent(state.crowbar);
     addRow({
       key: 'crowbar',
       name: 'Łom',
-      details: [],
-      more: () => moreBox('Otwiera zaryglowane piwnice, zabite klapy i zamknięte szopy. Zabiera to czas i siły.')
+      details: [isBent ? 'wygięty' : 'prosty', isBent && costNode({ parts: 1 })],
+      warn: isBent,
+      action: isBent ? actionButton('Wyprostuj', 'crowbar-repair', noParts, cb.onStraightenCrowbar) : null,
+      more: () => moreBox('Otwiera zaryglowane piwnice, zabite klapy i zamknięte szopy. Męczy, a po kilku użyciach się wygina. Wygięty działa dalej, ale praca trwa o połowę dłużej.')
     });
     addRow({
       key: 'knife',

@@ -1,166 +1,265 @@
-// shedRuin.js — wygląd zawalonej szopy (js/childCrawl.js), rysowany na zwykłej szopie w jej układzie współrzędnych.
-// Każda wersja zasłania drzwi i zostawia niską, czarną dziurę w ścianie: tędy wejdzie Dziecko.
+// shedRuin.js — wygląd zrujnowanych szop: zapadnięty dach (wejdzie tylko Dziecko) i szopa, której połowa leży.
+// Układ z próby w wet-pixels wybranej przez Arka (2027-01-01), przeniesiony na kod, więc bierze kolory każdej szopy.
+// Obrazek powstaje raz na szopę w jej układzie współrzędnych, potem obraca się go z uśrednianiem, jak resztę budynków.
 
-const DARK = '#15110d';
-const INSIDE = '#211a14';
-const BEAM = '#7d6344';
-const BEAM_SHADE = '#4f3c29';
-const SPLINTER = '#a58a61';
-const CROWN = ['#2c281c', '#3e3a25', '#554d2f', '#6c603a', '#7e6e44'];
+/** @typedef {'caved' | 'half' | 'halfOpen'} ShedRuin `halfOpen`: drzwi już wyważone */
 
-/** Stały ułamek 0..1 dla numeru, żeby gruz nie drgał między klatkami. */
-const pick = (b, i) => {
-  let h = Math.imul(Math.round(b.x) * 31 + Math.round(b.y) * 17 + i * 101, 2654435761) >>> 0;
-  h ^= h >>> 15;
-  return (Math.imul(h, 2246822519) >>> 0) / 4294967296;
-};
+const OX = 46;
+const OY = 36;
+const W = 92;
+const H = 62;
+const ZOOM = 4;
+const WALL_H = 5;
+const SHADOW = 'rgba(0,0,0,0.34)';
 
-function createPen(c) {
-  const dot = (color, x, y, w = 1, h = 1) => {
-    c.fillStyle = color;
-    c.fillRect(Math.round(x), Math.round(y), w, h);
-  };
+function mix(a, b, t) {
+  const at = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
+  return `rgb(${[1, 3, 5].map((i) => Math.round(at(a, i) * (1 - t) + at(b, i) * t)).join(',')})`;
+}
+
+/** Litery jak w szkicu: wielka to kolor szopy, mała jego światło albo cień, cyfry to drewno od najciemniejszego. */
+function getPalette({ roofTop, roofBot, ridge, wall, wallShade, roofStyle }) {
+  const [light, dark] = ['#c9c2a0', '#15130f'];
   return {
-    dot,
-    /** Belka: prosta gruba linia z ciemnym spodem i jasnym, złamanym końcem. */
-    beam(x0, y0, x1, y1, thick = 2, color = BEAM) {
-      const steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
-      for (const [shift, paint] of [[1, BEAM_SHADE], [0, color]]) {
-        for (let i = 0; i <= steps; i++) dot(paint, x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps + shift, thick, shift ? thick : Math.max(1, thick - 1));
-      }
-      dot(SPLINTER, x1, y1, thick, 1);
-    }
+    T: roofTop, t: mix(roofTop, light, 0.08), u: mix(roofTop, dark, 0.15),
+    B: roofBot, b: mix(roofBot, light, 0.07), v: mix(roofBot, dark, 0.2),
+    R: roofStyle === 'corrugated' ? mix(ridge, roofTop, 0.15) : ridge, r: mix(ridge, dark, 0.35),
+    W: wall, w: wallShade, x: mix(wall, '#d6c8a2', 0.16),
+    0: '#120f0c', 1: '#1d1713', 2: '#2b221a', 3: '#3d2f22', 4: '#5a442f', 5: '#7b603f', 6: '#9b7d55', 7: '#b89a6d',
+    o: '#6b4130', O: '#84533a', g: '#3d4a29', G: '#566437', y: '#77793f', s: SHADOW, d: '#4a3829', e: '#2e241c'
   };
 }
 
-/** Dziura po dwóch deskach, tuż nad ziemią. */
-function drawGap({ dot }, x, hd) {
-  dot(DARK, x, hd - 4, 5, 5);
-  dot(SPLINTER, x - 1, hd - 4, 1, 3);
-  dot(SPLINTER, x + 5, hd - 3, 1, 2);
-  dot(BEAM, x - 2, hd + 2, 6, 1); // wyłamana deska na trawie
-}
+const mod = (n, m) => ((n % m) + m) % m;
 
-const getGapX = (b, hw) => {
-  const door = b.door.offsetX - Math.floor(b.door.w / 2);
-  return Math.max(-hw + 2, door - 10);
-};
+function createPen(ctx, b) {
+  const colors = getPalette(b);
+  const hd = Math.floor(b.d / 2);
 
-/** A: połać zapadła się do środka, blacha i krokwie wiszą nad drzwiami. */
-export function drawCavedRoof(c, b) {
-  const pen = createPen(c);
-  const { dot, beam } = pen;
-  const [hw, hd] = [Math.floor(b.w / 2), Math.floor(b.d / 2)];
-  const { offsetX } = b.door;
-  const top = -b.wallH - Math.floor(hd * 0.55);
-  const eave = hd - b.wallH;
-  const half = Math.min(hw - 3, Math.round(b.w * 0.27));
-  for (let y = top; y < eave + 1; y++) {
-    const t = (y - top) / (eave - top);
-    const l = offsetX - half * (0.45 + 0.55 * t) - pick(b, y) * 3;
-    const r = offsetX + half * (0.45 + 0.55 * t) + pick(b, y + 50) * 3;
-    dot(t < 0.25 ? DARK : INSIDE, l, y, Math.round(r - l), 1);
-    dot(b.roofTop, l - 1, y);
-    dot(DARK, r, y);
+  function dot(color, x, y, w = 1, h = 1) {
+    ctx.fillStyle = colors[color];
+    ctx.fillRect(Math.round(x) + OX, Math.round(y) + OY, Math.round(w), Math.round(h));
   }
-  for (let x = offsetX - half + 2, i = 0; x < offsetX + half; x += 4, i++) {
-    const end = top + 3 + pick(b, i + 90) * (eave - top - 4);
-    beam(x, top + 1, x + (i % 2 ? 1 : -1), end, 1);
-  }
-  // Płaty dachu zsunięte na drzwi
-  for (let i = 0; i < 9; i++) {
-    dot(i % 3 === 2 ? b.ridge : b.roofBot, offsetX - 8 + i, eave - 4 + Math.floor(i * 0.7), 9, 2);
-    dot('rgba(0,0,0,0.35)', offsetX - 7 + i, eave - 2 + Math.floor(i * 0.7), 8, 1);
-  }
-  beam(offsetX - 9, hd - 1, offsetX + 7, hd - 5);
-  beam(offsetX - 4, hd + 3, offsetX + 10, hd);
-  for (let i = 0; i < 9; i++) dot(i % 2 ? BEAM_SHADE : b.roofBot, offsetX - 8 + pick(b, i + 20) * 20, hd + 1 + pick(b, i + 30) * 5, 2, 1);
-  drawGap(pen, getGapX(b, hw) - 2, hd);
-}
 
-/** B: drzewo złamało dach, a jego korona leży na drzwiach. */
-export function drawTreeOnRoof(c, b) {
-  const pen = createPen(c);
-  const { dot } = pen;
-  const [hw, hd] = [Math.floor(b.w / 2), Math.floor(b.d / 2)];
-  const { offsetX } = b.door;
-  const from = { x: offsetX + Math.min(hw - 1, 26), y: -hd - b.wallH - 9 };
-  const to = { x: offsetX + 1, y: hd + 1 };
-  const steps = to.y - from.y;
-  const at = (y) => from.x + ((to.x - from.x) * (y - from.y)) / steps;
-  // Wgnieciony dach pod pniem
-  for (let y = -hd - b.wallH; y < hd - b.wallH + 1; y++) {
-    const l = 2 + pick(b, Math.floor(y / 3)) * 5;
-    const r = 5 + pick(b, Math.floor(y / 4) + 70) * 6;
-    dot(DARK, at(y) - l, y, Math.round(l + r), 1);
-    dot(y < -b.wallH ? b.ridge : b.roofTop, at(y) - l - 1, y);
-    if (y % 6 === 0) dot(BEAM, at(y) + 4, y, Math.round(r - 3), 1);
+  function beam(x0, y0, x1, y1, thick = 2, tones = '643') {
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+    const isFlat = Math.abs(x1 - x0) >= Math.abs(y1 - y0);
+    for (let i = 0; i <= steps; i++) {
+      const x = x0 + ((x1 - x0) * i) / steps;
+      const y = y0 + ((y1 - y0) * i) / steps;
+      for (let k = 0; k <= thick; k++) {
+        const isKnot = k === 0 && (i % 5 === 1 || i % 5 === 2);
+        const tone = k === thick ? 's' : isKnot ? tones[0] : tones[k === 0 ? 1 : 2];
+        dot(tone, isFlat ? x : x + k, isFlat ? y + k : y);
+      }
+    }
+    dot('6', x1, y1, thick);
   }
-  for (let y = from.y; y <= to.y; y++) {
-    dot('#2b2018', at(y) - 1, y, 5, 1);
-    dot('#544030', at(y), y, 3, 1);
-    dot('#69523e', at(y), y, 1, 1);
-  }
-  // Wyrwane korzenie
-  for (const [dx, dy] of [[-4, -1], [-3, -3], [0, -4], [3, -3], [5, -1], [-5, 1], [6, 1]]) dot('#3b2d22', from.x + 1 + dx, from.y + dy, 2, 2);
-  dot('#a38963', from.x + 1, from.y, 2, 1);
-  // Gałęzie rozłożone na trawie przed szopą
-  for (const [dx, dy] of [[-15, 1], [-9, 8], [1, 10], [11, 7], [14, 0]]) pen.beam(offsetX + 1, hd - 1, offsetX + dx, hd + dy, 1, '#544030');
-  // Korona z suchych liści: kępy od ciemnych do jasnych
-  for (let layer = 0; layer < CROWN.length; layer++) {
-    for (let i = 0; i < 15; i++) {
-      const angle = i * 2.4 + layer * 1.3;
-      const reach = Math.sqrt((i + 0.5) / 15);
-      const size = Math.max(1, 5 - layer);
-      dot(CROWN[layer], offsetX + Math.cos(angle) * reach * (13 - layer) - size / 2, hd + 1 + Math.sin(angle) * reach * (7 - layer * 0.6) - layer, size, Math.max(1, size - 1));
+
+  function weeds(points) {
+    for (const [x, y] of points) {
+      dot('g', x, y, 2);
+      dot('G', x, y - 1);
+      if ((x + y) % 3 === 0) dot('y', x + 1, y - 1);
     }
   }
-  drawGap(pen, Math.max(-hw + 1, offsetX - 20), hd);
+
+  /** Dach z arkuszy: światło na lewym brzegu, rdza u góry, nierówny okap. `sag`: ugięcie, `skip`: dziura. */
+  function roof(x0, x1, skip, sag = () => 0) {
+    const mid = -WALL_H;
+    const top = -hd - WALL_H;
+    const ribStep = b.roofStyle === 'corrugated' ? 3 : 5;
+    for (let x = x0; x < x1; x++) {
+      const sheet = Math.floor((x + 200) / 6);
+      const rib = mod(x, ribStep);
+      const drop = sag(x);
+      const eave = hd - WALL_H + (mod(sheet * 53, 4) === 0 ? 1 : 0);
+      for (let y = top; y < eave; y++) {
+        if (skip(x, y)) continue;
+        const isUpper = y < mid;
+        const [base, light, dark] = isUpper ? 'Ttu' : 'Bbv';
+        let tone = rib === 0 ? dark : rib === 1 ? light : base;
+        if (y === top || (rib === 2 && mod(sheet * 37, 5) === 0)) tone = light;
+        if (rib && y === mid + Math.floor(hd / 2) + 2) tone = 'v';
+        if (rib && mod(sheet * 29, 7) === 0 && mod(y - mid, hd) < 4 + mod(x, 3)) tone = mod(x + y, 2) ? 'o' : 'O';
+        dot(tone, x, y + Math.round(drop * Math.min(1, (y - top) / hd)), 1, isUpper && drop ? 2 : 1);
+      }
+      if (!skip(x, mid)) {
+        dot('R', x, mid - 1 + drop);
+        dot('r', x, mid + drop);
+      }
+    }
+  }
+
+  function wall(x0, x1) {
+    for (let x = x0; x < x1; x++) {
+      const board = mod(x, 4);
+      dot(board ? 'W' : 'w', x, hd - 5, 1, 5);
+      dot('w', x, hd - 5);
+      dot('w', x, hd - 1);
+      if (board === 1) dot('x', x, hd - 4, 1, 2);
+      if (mod(x * 13, 7) < 2) dot('g', x, hd - 1);
+    }
+  }
+
+  function door(isBarred) {
+    const { offsetX, w } = b.door;
+    const x = offsetX - Math.floor(w / 2);
+    dot('e', x - 1, hd - 5, w + 2, 5);
+    for (let i = 0; i < w; i++) dot(i % 3 ? 'd' : '3', x + i, hd - 4, 1, 4);
+    dot('0', offsetX, hd - 4, 1, 4);
+    if (isBarred) {
+      dot('6', x - 1, hd - 3, w + 2);
+      dot('3', x - 1, hd - 2, w + 2);
+      dot('O', offsetX - 1, hd - 3, 3, 2);
+    } else dot('0', offsetX - 2, hd - 4, 4, 4); // uchylone
+  }
+
+  /** Dziura po dwóch deskach tuż nad ziemią: tędy wejdzie Dziecko. */
+  function gap(x) {
+    dot('0', x, hd - 4, 5, 4);
+    dot('1', x + 1, hd, 3);
+    dot('7', x - 1, hd - 4, 1, 2);
+    dot('5', x - 1, hd - 2);
+    dot('6', x + 5, hd - 4);
+    dot('7', x + 5, hd - 3);
+    dot('6', x + 1, hd - 4);
+    beam(x - 5, hd + 2, x + 1, hd + 3, 1);
+  }
+
+  const scatter = (x, pieces) => pieces.forEach(([tone, dx, dy]) => dot(tone, x + dx, hd + dy, 2));
+  return { dot, beam, weeds, roof, wall, door, gap, scatter, hd, hw: Math.floor(b.w / 2), over: b.overhang || 1 };
 }
 
-/** C: połowa szopy leży. `drawStanding` rysuje tę, która jeszcze stoi. */
-export function drawHalfCollapsed(c, b, drawStanding) {
-  const hw = Math.floor(b.w / 2);
-  const hd = Math.floor(b.d / 2);
-  const cut = Math.min(hw - 8, Math.round(b.door.offsetX + b.door.w / 2 + 3)); // stoi część z drzwiami: da się je wyważyć
-  const standing = Math.floor((cut + hw) / 2) * 2;
-  const middle = -hw + standing / 2;
-  c.save();
-  c.translate(b.x, b.y);
-  c.rotate(b.angle);
-  const pen = createPen(c);
-  const { dot, beam } = pen;
-  // Dach leży płasko na ziemi, połamany na płaty
-  for (let i = 0; i < 5; i++) {
-    const w = Math.ceil((hw - cut) / 4) + 3;
-    const x = cut + ((hw - cut - w + 3) * i) / 4;
-    const y = -hd + 1 + pick(b, i) * 5;
-    const h = Math.round(b.d * (0.55 + pick(b, i + 9) * 0.2));
-    dot(DARK, x + 1, y + 2, w, h);
-    dot(i % 2 ? b.roofTop : b.roofBot, x, y, w, h);
-    dot(b.ridge, x, y, w, 1);
-    for (let rib = 2; rib < w; rib += 3) dot('rgba(0,0,0,0.2)', x + rib, y + 1, 1, h - 1);
+/** Dach zapadł się nad drzwiami, a jego płat zasunął wejście. */
+function drawCaved(pen, b) {
+  const { dot, beam, hd, hw, over } = pen;
+  const { offsetX } = b.door;
+  const reach = b.w * 0.25;
+  const top = -hd + Math.round(hd * 0.35);
+  const sag = (x) => Math.round(4 * Math.exp(-(((x - offsetX) / (reach * 0.95)) ** 2)));
+  const fray = (y, k) => 1.6 * Math.sin(y * 1.3 + k) + 1.2 * Math.sin(y * 0.55 + k * 2);
+  const isHole = (x, y) => {
+    if (y < top) return false;
+    const half = reach * (0.62 + (0.42 * (y - top)) / (hd - WALL_H - top));
+    return x > offsetX - half + fray(y, 1) && x < offsetX + half + fray(y, 4);
+  };
+
+  pen.wall(-hw, hw);
+  pen.door(false);
+  for (let y = top; y < hd - 3; y++) {
+    for (let x = -hw; x < hw; x++) if (isHole(x, y)) dot(y < top + 4 ? '0' : mod(x + y, 2) || y < top + 8 ? '1' : '2', x, y + 2);
   }
-  for (let i = 0; i < 7; i++) {
-    const x = cut + 2 + pick(b, i + 40) * (hw - cut - 6);
-    const y = -hd + 4 + pick(b, i + 50) * (b.d - 5);
-    beam(x, y, x + 8 - pick(b, i + 60) * 16, y + 5 - pick(b, i + 70) * 7, i % 3 ? 1 : 2);
+  const lengths = [8, 13, 6, 11, 15, 7];
+  for (let i = 0, x = Math.round(offsetX - reach) + 2; x < offsetX + reach; x += 6, i++) {
+    if (isHole(x, top + 3)) beam(x, top + sag(x) + 1, x + (i % 2 ? 1 : -1), Math.min(hd - 6, top + sag(x) + (lengths[i % 6] * hd) / 12), 2, '543');
   }
-  for (let i = 0; i < 14; i++) dot(i % 2 ? BEAM_SHADE : b.wall, cut + pick(b, i + 80) * (hw - cut + 4), hd - 1 + pick(b, i + 100) * 5, 2, 1);
-  c.restore();
-  const cos = Math.cos(b.angle);
-  const sin = Math.sin(b.angle);
-  drawStanding({ ...b, x: b.x + cos * middle, y: b.y + sin * middle, w: standing, door: { ...b.door, offsetX: b.door.offsetX - middle }, windows: [], holes: [], rust: [] });
-  c.save();
-  c.translate(b.x, b.y);
-  c.rotate(b.angle);
-  // Poszarpany brzeg i belki oparte o stojącą część
-  for (let y = -hd - b.wallH; y < hd; y++) {
-    const w = 1 + Math.floor(pick(b, y + 200) * 4);
-    dot(DARK, cut - w, y, w + 1, 1);
-    if (y % 5 === 0) dot(SPLINTER, cut - w, y, 3, 1);
+  for (let i = 0; i < Math.round(reach * 1.1); i++) { // arkusz, który wpadł do środka
+    for (let k = 0; k < 5; k++) dot(k === 4 || i % 3 === 0 ? 'v' : k ? 'B' : 't', offsetX - reach * 0.15 + i, -3 + hd * 0.1 + k + i * 0.35);
   }
-  beam(cut - 2, -hd + 3, cut + 12, hd - 4);
-  beam(cut + 1, hd - 7, cut + 13, hd + 1);
-  c.restore();
+  pen.roof(-hw - over, hw + over, isHole, sag);
+
+  const length = Math.round(b.w * 0.3);
+  const x0 = offsetX - Math.floor(length / 2) + 1;
+  for (let i = 0; i < length; i++) {
+    const y = hd - 7 + Math.round(i * 0.22) + (i % 7 === 0 ? 1 : 0);
+    for (let k = 0; k < 7; k++) dot(k === 6 ? 's' : i % 3 === 0 ? 'v' : i % 3 === 1 && k < 5 ? 't' : 'B', x0 + i, y + k);
+    dot('R', x0 + i, y);
+  }
+  dot('O', x0 + 4, hd - 4, 3, 2);
+  dot('o', x0 + length - 5, hd - 2, 2, 2);
+  beam(x0 - 3, hd + 2, x0 + length - 5, hd - 4);
+  beam(x0 + 5, hd + 4, x0 + length + 4, hd + 1);
+  pen.scatter(x0, [['5', -2, 4], ['B', 3, 5], ['6', length + 5, 3], ['4', length - 6, 5], ['v', length + 3, 5]]);
+  pen.gap(Math.max(-hw + 2, x0 - 9));
+  pen.weeds([[-hw + 1, hd], [hw - 3, hd], [hw - 7, hd + 1], [x0 + length + 1, hd + 4], [x0 + 2, hd + 5]]);
+}
+
+/** Prawa połowa leży płasko na ziemi, lewa z drzwiami stoi. */
+function drawHalf(pen, b, isOpen) {
+  const { dot, beam, hd, hw, over } = pen;
+  const { door } = b;
+  const cut = Math.min(hw - 9, door.offsetX + Math.floor(door.w / 2) + 4);
+  const length = hw - cut;
+
+  dot('2', cut, -hd + 1, length, b.d - 1);
+  for (let y = -hd + 2; y < hd; y += 3) dot('3', cut, y, length);
+  for (let x = cut + 2; x < hw; x += 7) {
+    dot('4', x, -hd - 1, 1, 4);
+    dot('6', x, -hd - 1);
+  }
+  dot('w', cut, -hd, length);
+  dot('w', hw - 1, -hd, 1, b.d);
+
+  const slab = (x, y, h, slope, tones) => {
+    for (let i = 0; i <= length; i++) {
+      const drop = Math.round(i * slope) + (i % 6 === 5 ? 1 : 0);
+      dot('s', x + i + 1, y + drop + h, 1, 2);
+      for (let k = 0; k < h; k++) {
+        const isRust = Math.floor(i / 6) % 3 === 1 && k < 3 + (i % 2);
+        const tone = isRust ? ((i + k) % 2 ? 'O' : 'o') : k === h - 1 ? 'r' : k === 0 ? 't' : tones[i % 3];
+        dot(tone, x + i, y + drop + k);
+      }
+    }
+  };
+  slab(cut + 2, -hd + 1, Math.round(hd * 0.75), 0.18, 'utT');
+  slab(cut + 5, 0, Math.round(hd * 0.8), -0.2, 'vbB');
+  for (let i = 0; i < length; i++) dot(i % 5 ? 'R' : '0', cut + 3 + i, Math.round(-1 + Math.sin(i * 0.5) * 1.2));
+  beam(cut + 5, -hd + 4, hw - 2, -3);
+  if (hw >= 20) beam(cut + 12, 4, hw + 5, hd - 4);
+  for (let i = 0; i < Math.round(length * 0.55); i++) { // ściana szczytowa z desek
+    dot(i % 3 ? 'W' : 'w', hw - length * 0.35 + i, hd - 2 + i * 0.2, 1, 5);
+    dot('x', hw - length * 0.35 + i, hd - 2 + i * 0.2);
+  }
+
+  pen.wall(-hw, cut);
+  pen.door(!isOpen);
+  const tear = (y) => cut + Math.round(1.5 * Math.sin(y * 1.1) + Math.sin(y * 0.47));
+  pen.roof(-hw - over, cut + 3, (x, y) => x >= tear(y));
+  for (let y = -hd - WALL_H; y < hd; y++) {
+    dot('0', tear(y), y, 2);
+    if (mod(y, 5) === 0) dot('5', tear(y), y, 3);
+  }
+  beam(cut + 2, hd - 7, cut + 2 + length * 0.5, hd + 1);
+  pen.scatter(cut, [['5', 2, 3], ['B', length - 3, 5], ['6', length * 0.5, 4], ['4', length + 3, 2], ['W', length * 0.3, 5], ['5', length + 2, -6]]);
+  pen.weeds([[-hw + 1, hd], [cut - 1, hd + 1], [hw, hd + 4], [cut + Math.floor(length / 2), hd + 3], [hw + 2, -hd + 3]]);
+}
+
+const createCanvas = (width, height) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  return { canvas, ctx: canvas.getContext('2d') };
+};
+
+/** Obraca obrazek i zmniejsza go dwa razy o połowę, co daje miękkie brzegi bez prześwitów. */
+function createRotated(b, ruin) {
+  const flat = createCanvas(W, H);
+  const pen = createPen(flat.ctx, b);
+  if (ruin === 'caved') drawCaved(pen, b);
+  else drawHalf(pen, b, ruin === 'halfOpen');
+
+  const size = 2 * Math.ceil(Math.hypot(OX, OY));
+  const big = createCanvas(size * ZOOM, size * ZOOM);
+  big.ctx.imageSmoothingEnabled = false;
+  big.ctx.translate((size * ZOOM) / 2, (size * ZOOM) / 2);
+  big.ctx.rotate(b.angle);
+  big.ctx.drawImage(flat.canvas, -OX * ZOOM, -OY * ZOOM, W * ZOOM, H * ZOOM);
+  let image = big.canvas;
+  for (let scale = ZOOM / 2; scale >= 1; scale /= 2) {
+    const next = createCanvas(size * scale, size * scale);
+    next.ctx.drawImage(image, 0, 0, size * scale, size * scale);
+    image = next.canvas;
+  }
+  return image;
+}
+
+let sprites = new WeakMap();
+/** Po utracie płócien (js/canvasLoss.js). */
+export const forgetShedRuins = () => { sprites = new WeakMap(); };
+
+/** @param {ShedRuin} ruin */
+export function drawShedRuin(ctx, b, ruin) {
+  const made = sprites.get(b) ?? {};
+  if (!made[ruin]) sprites.set(b, { ...made, [ruin]: createRotated(b, ruin) });
+  const image = sprites.get(b)[ruin];
+  ctx.drawImage(image, Math.round(b.x) - image.width / 2, Math.round(b.y) - image.height / 2);
 }

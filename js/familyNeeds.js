@@ -14,6 +14,7 @@ import {
 
 import { createHuntingState } from './hunting.js';
 import { createCrawlState } from './childCrawl.js';
+import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
 import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
@@ -245,6 +246,7 @@ export function createSurvivalState() {
     hunting: createHuntingState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
+    crowbar: createCrowbar(),
     /** Licznik zagrożeń w lesie (patrz js/forestHazards.js) i świeże wieści o urazach do wypowiedzenia. */
     forestHazards: { day: -1, injuries: 0, severe: 0, calmUntil: 0, lostUntil: 0 },
     injuryNews: [],
@@ -1307,6 +1309,16 @@ export function repairFatherAxe(survivalState, inventory) {
   };
 }
 
+/** Prostowanie łomu: 1 Część i znów jest jak nowy. */
+export function straightenCrowbar(survivalState, inventory) {
+  if (!isCrowbarBent(survivalState.crowbar)) return { ok: false, message: 'Łom jest prosty.' };
+  if (!spendResource(inventory, 'parts', 1)) return { ok: false, message: 'Potrzeba 1 Części, żeby wyprostować łom.' };
+  survivalState.crowbar = createCrowbar();
+  return { ok: true, message: 'Ojciec wyprostował łom.' };
+}
+
+export const CHOPPING = Object.freeze({ minutes: 20, fatigue: 14 });
+
 /**
  * Rąbanie drewna w ostateczności przez Ojca.
  * Wymaga siekiery !== 'broken', daje +2 Opał (ostra) lub +1 Opał (stępiona),
@@ -1330,7 +1342,7 @@ export function chopWoodByFather(survivalState, inventory, rngFn = null) {
 
   const gained = axe.state === AXE_STATE.SHARP ? 2 : 1;
   addResource(inventory, 'wood', gained);
-  father.fatigue = clamp(father.fatigue + 14, 0, 100);
+  father.fatigue = clamp(father.fatigue + CHOPPING.fatigue, 0, 100);
   axe.usesLeft = Math.max(0, (axe.usesLeft || 0) - 1);
 
   let axeNotice = '';
@@ -1347,7 +1359,7 @@ export function chopWoodByFather(survivalState, inventory, rngFn = null) {
   }
 
   const flavor = pickFlavor('wood', 'find', rngFn);
-  const baseMsg = `Ojciec narąbał opału (+${gained} Opał).`;
+  const baseMsg = `Ojciec narąbał opału: +${gained} Opał, zmęczenie +${CHOPPING.fatigue}.`;
   return {
     ok: true,
     gained,

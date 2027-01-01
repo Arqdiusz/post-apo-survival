@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.60`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.61`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -13,12 +13,13 @@ Zmienia je tylko Arek.
 | Świat | Bez zombie, mutantów, frakcji i stałej bazy. Przeciwnikiem jest pogoda. |
 | Ślady ludzi | Żadnych porzuconych obozowisk, ognisk ani innych znaków, że ktoś jest w pobliżu. Kusić może błysk drzwi szopy albo kontenera. |
 | Domy | Dawno splądrowane, służą głównie jako schronienie. Nietknięta bywa zamknięta piwnica, piętro albo poddasze. |
-| Łom i nóż | Rodzina ma je od początku, widać je w Sprzęcie. Łom otwiera piwnice, zabite klapy i część szop, nóż służy do oprawiania zwierzyny. Nie zużywają się. |
+| Łom i nóż | Rodzina ma je od początku, widać je w Sprzęcie. Łom otwiera piwnice, zabite klapy i część szop, nóż służy do oprawiania zwierzyny. Nóż się nie zużywa. Łom po 8 użyciach się wygina: praca trwa o połowę dłużej i bardziej męczy, ale nadal otwiera. Prostowanie kosztuje 1 Część. |
 | Łuk i polowanie | Jeden przedmiot fabularny: leży w pierwszym aucie albo szopie, które rodzina przeszuka w drodze (decyzja Arka), nigdy na ranczu ani w meblach. Zaraz potem, za dnia i przy spokojnej pogodzie, w pobliżu pasie się sarna i rodzina przechodzi pierwszą lekcję: pierwszy strzał z bliska zawsze trafia. „Poluj” po dotknięciu sarny (przy joysticku bliska sarna zaznacza się sama), losowy wynik, chybiona ucieka, wprawa rośnie z każdą próbą. Bez strzał, skór, osobnego mięsa i minigry. Łuk nie działa na wilka. |
 | Pytania Dziecka | Zabawne i takie, które powoli odkrywają, co się stało. Najwyżej 3 rozmowy na dobę, w marszu co najmniej 5 h od poprzedniej, w scenie 3 h. Odsłona tajemnicy raz na 20 h, wieczorem przy ogniu albo pod dachem. Cisza przy chorobie, urazie, morale poniżej 25 i w ulewie. Nie dają morale. |
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
-| Pierwsze wejścia Dziecka | Pierwsze przeszukane auto: plecak za uchyloną szybą, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem jest zawalonych: łom nie pomoże, wejdzie tylko Dziecko, a obowiązują zwykłe zasady szczeliny. |
+| Pierwsze wejścia Dziecka | Pierwsze przeszukane auto: plecak za uchyloną szybą, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem ma zapadnięty dach: wejdzie Dziecko na zwykłych zasadach szczeliny albo rodzice odgruzują wejście (2 h, Ojciec +25, Matka +15 zmęczenia, bez ryzyka, to samo znalezisko). Schronienia tam nie ma. |
+| Szopa, której połowa leży | Połowa zaryglowanych szop (około 20% wszystkich). Łom otwiera drzwi, stojąca część daje schronienie. W co czwartej jest przejście pod gruzem dla Dziecka. |
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
@@ -70,7 +71,7 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Polowanie | 30 min i +6 zmęczenia Ojca; po trafieniu jeszcze 20 min na oprawienie nożem i +4. Jedna próba na 24 h, nie po ciemku i nie przy zmęczeniu od 85 | `hunting.js` |
 | Szansa trafienia | 30 / 35 / 40 / 45% od 0 / 3 / 6 / 11 prób; do 160 px +10, powyżej 320 px −15; deszcz −8, mgła i śnieg −12; zawsze 10–70% | `getHitChance` |
 | Zdobycz | 2 Jedzenia, od 6 prób 3 | `resolveHunt` |
-| Zaryglowane szopy i stodoły | 40% poza ranczem; łom otwiera zawsze: Ojciec 15 min i +5 zmęczenia, Matka 23 min i +8. W środku nigdy pusto | `verticalAccess.js` `isShedLocked` |
+| Zaryglowane szopy i stodoły | 40% poza ranczem; łom otwiera zawsze: Ojciec 15 min i +10 zmęczenia, Matka 23 min i +15. Schody +14, klapa +10, właz +13. W środku nigdy pusto | `verticalAccess.js` `isShedLocked` |
 | Szafki ścienne w kuchni | 35% nieruszonych, z tego 40% z Jedzeniem lub Wodą (ok. 0,1 porcji na dom); reszta wisi otwarta | `interiors.js` `createWallCabinets` |
 | Gwarancja jedzenia | po dwóch domach bez jedzenia w trzecim jest 1 porcja | `interiors.js` |
 
@@ -174,6 +175,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.58` | Łuk w piwnicy albo szopie, znaleziska pasują do mebli |
 | `v0.5.59` | Łuk w aucie albo szopie po drodze i pierwsza lekcja polowania |
 | `v0.5.60` | Dziecko wchodzi do zakleszczonego auta i zawalonych szop, pierwsze ostrzeżenie Matki |
+| `v0.5.61` | Zrujnowane szopy w dwóch odmianach, odgruzowanie, łom się wygina, rąbanie drzewa trwa 20 min |
 
 ## 5. Znane braki
 

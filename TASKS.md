@@ -914,7 +914,13 @@ Zakres:
 - Życzenie Arka: na początku gry dwa wejścia Dziecka, pierwsze bez ryzyka przy aucie, drugie w szopie, gdzie Matka ostrzega. Są miejsca, których Ojciec nie otworzy.
 - `js/childCrawl.js`: stan `survivalState.crawls`, scena (podejście, rozmowa przez ścianę, kurz, powrót), 12% zawalonych szop. Karta ostrzeżenia i skutki wspólne ze szczeliną w domu (`openChildCard`, `sendChild`).
 - `js/film.js`: wspólne pasy, kamera i podpowiedź dla tej sceny i lekcji polowania.
-- Zawalona szopa z zewnątrz wygląda jak inne; ślad zawalenia na dachu do dorobienia.
+
+### Zrujnowane szopy i zmęczenie przy pracy (`v0.5.61`)
+
+- Decyzja Arka: wygląd A (zapadnięty dach) i C (połowa leży) według próby w wet-pixels, plan z raportu w całości. Drzewo na dachu odpadło.
+- `js/shedRuin.js` rysuje obie odmiany kolorami szopy, raz na szopę. Pierwszą szopę z ostrzeżeniem Matki gra wybiera poza ekranem (`pickLessonShed`), więc nic nie zmienia się na oczach gracza.
+- Odgruzowanie, przejście pod gruzem, wygięty łom (`survivalState.crowbar`), większe zmęczenie przy łomie, 20 minut rąbania. Komunikaty pokazują zmęczenie.
+- Czeka: raport Perplexity o domach i wnętrzach (`docs/HOUSE_LAYOUT_SPEC.md`), zgłoszenie Arka o za dużych łazienkach.
 
 ## Kolejność pracy
 

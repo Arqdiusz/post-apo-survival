@@ -13,7 +13,7 @@ const JAMMED_SHARE = 0.12;
 export const createCrawlState = () => ({ car: false, shedId: null });
 export const sanitizeCrawls = (raw) => ({ car: raw?.car === true, shedId: typeof raw?.shedId === 'string' ? raw.shedId : null });
 
-/** Szopa w drodze, której nie da się otworzyć. Rancho jest zawsze otwarte. `hash` zależy od miejsca i numeru świata. */
+/** Szopa w drodze z zapadniętym dachem. Rancho jest zawsze otwarte. `hash` zależy od miejsca i numeru świata. */
 export const isShedJammed = (building, hash) => building.shelterOnly === true && !building.id.startsWith('ranch_') && (hash % 1000) / 1000 < JAMMED_SHARE;
 
 /** Co czeka w zawalonej szopie. Przy pierwszej Matka zawsze ostrzega, a Dziecko wraca najwyżej z zadrapaniami. */
@@ -36,7 +36,7 @@ export const CAR_CRAWL = Object.freeze({
 
 export const JAMMED_SHED = Object.freeze({
   title: 'Zawalone wejście',
-  text: 'Dach siadł na drzwi i łom nic tu nie da. Nisko w ścianie brakuje dwóch desek. Dorosły się nie zmieści. Dziecko tak.',
+  text: 'Dach siadł na drzwi. Nisko w ścianie brakuje dwóch desek: dorosły się nie zmieści, Dziecko tak. Można też odgruzować wejście, ale to ciężka praca.',
   worry: 'Matka łapie Dziecko za rękaw. „Poczekaj. Te belki ledwo się trzymają, może ci się coś stać.” Jeśli pójdzie, może wrócić z ranami.'
 });
 
