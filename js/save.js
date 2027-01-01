@@ -52,7 +52,7 @@ export function createNewWorldSeed() {
   return `droga-${n.toString(36)}`;
 }
 
-const BUFF_EFFECTS = ['fatigueRecovery', 'restEfficiency', 'illnessRecovery', 'moveSpeed', 'fatigueRate', 'warmthLoss', 'sleepHealing', 'healthRegen'];
+const BUFF_EFFECTS = ['fatigueRecovery', 'restEfficiency', 'illnessRecovery', 'moveSpeed', 'fatigueRate', 'warmthLoss', 'sleepHealing', 'healthRegen', 'sleepHealth'];
 
 function sanitizeBuff(rawBuff) {
   if (!rawBuff || typeof rawBuff !== 'object' || Array.isArray(rawBuff)) return null;
@@ -138,6 +138,7 @@ function sanitizeSurvivalState(raw) {
         severity: Number.isFinite(srcIl?.severity) ? clamp(Math.floor(srcIl.severity), 0, 3) : 0
       },
       buff: sanitizeBuff(srcM?.buff),
+      brew: sanitizeBuff(srcM?.brew),
       injury: sanitizeInjury(srcM?.injury)
     };
   }

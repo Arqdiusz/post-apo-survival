@@ -31,8 +31,8 @@ export const MEALS = Object.freeze([
   Object.freeze({
     id: 'dinner', name: 'Kolacja', accusative: 'kolację', hours: 0.75, from: 16, to: 26,
     cost: Object.freeze({ food: 1, water: 1 }), food: 15, water: 20, warmth: 4,
-    desc: 'Nocleg w ciągu {h} h daje więcej sił i lepiej leczy. Śniadanie i kolacja przed noclegiem poprawiają też morale.',
-    buff: Object.freeze({ id: 'dinner', label: 'Ciepły wieczór', restEfficiency: 1.15, sleepHealing: 1.5, warmthLoss: 0.9 })
+    desc: 'Nocleg w ciągu {h} h daje więcej sił. Śniadanie i kolacja przed noclegiem poprawiają też morale.',
+    buff: Object.freeze({ id: 'dinner', label: 'Ciepły wieczór', restEfficiency: 1.15, warmthLoss: 0.9 })
   })
 ]);
 
@@ -110,13 +110,13 @@ export function applyMealBuff(member, buff, isUnderRoof) {
   member.buff = { ...buff, hours };
 }
 
-/** Premia rodziny jednym zdaniem, np. „rozbudzeni do 15:00”, albo pusty tekst. */
+/** Premia rodziny jednym zdaniem, np. „rozbudzeni do 15:00, wywar do 22:00”, albo pusty tekst. */
 export function describeMealBuff(survivalState, gameHours) {
-  const { buff } = survivalState.members.father;
-  if (!buff) return '';
-  const minutes = Math.round((gameHours + buff.hours) * 60) % (24 * 60);
-  const clock = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-  return `${buff.label.toLowerCase()} do ${clock}`;
+  const { buff, brew } = survivalState.members.father;
+  return [buff, brew].filter(Boolean).map(({ label, hours }) => {
+    const minutes = Math.round((gameHours + hours) * 60) % (24 * 60);
+    return `${label.toLowerCase()} do ${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+  }).join(', ');
 }
 
 /** Zapisuje pobudkę. Zwraca `true`, gdy tej doby było śniadanie i kolacja, najwyżej raz za te same posiłki. */

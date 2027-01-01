@@ -990,7 +990,7 @@ Zakres:
 ### Plan: ciężka kontuzja i dźwięk (bez nowej wersji gry)
 - [x] Zapisane pomysły Arka: ciężka kontuzja z 2–3 dniami w domu i dźwięki z ElevenLabs (roadmapa, kroki 7 i 10a).
 - [x] Po uwadze Arka: spis wszystkich raportów w `docs/README.md` i zasada, że najpierw szukamy w nich, a dopiero potem pytamy Perplexity.
-- [ ] Krótki raport o wyprawie jednej osoby: `docs/SOLO_TRIP_SPEC.md`.
+- [x] Raport o kontuzji i wyprawie jednej osoby: `docs/SERIOUS_INJURY_SPEC.md`.
 
 ### Schody tylko po kliknięciu (`v0.5.68`)
 - [x] Decyzja Arka: bez samoczynnego schodzenia i wchodzenia. Usunięte `walkIntoLink` z `v0.5.35`; zostaje dotknięcie schodów i przycisk (także `E`).
@@ -1078,6 +1078,13 @@ Zakres:
 - [x] Muzyka troszkę częściej (Arek): pierwszy utwór po 2–3,5 min, następne co 7–12 min.
 - [x] Obiad zostaje na swoim miejscu, z porą 11–17, jako tańsza opcja: 1 Jedzenie zamiast 2, sytość +18 zamiast +25.
 - [ ] Ocena Arka na telefonie.
+
+### Leczenie tylko z garnka (`v0.5.88`)
+- [x] Arek: kolacja nie leczy, leczą dania Matki, a wywar przed snem dokłada swoje i nie kasuje premii.
+- [x] Sama ciepła noc daje +6 zdrowia zamiast +12, po daniu z garnka +12, z wywarem jeszcze +6.
+- [x] Wywar ma własne miejsce (`member.brew`), nie zajmuje pory posiłku i nie wzmacnia już marszu.
+- [x] Raport `docs/SERIOUS_INJURY_SPEC.md` zapisany. Arek: na początek skręcona noga, nie żebro. Nic z niego nie jest jeszcze w grze.
+- [ ] Decyzja Arka: czy wzmocnić pozostałe premie z posiłków.
 
 ## Kolejność pracy
 
