@@ -8,7 +8,7 @@ import { getWindowLight } from '../js/skyLight.js';
 import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from '../js/testScenario.js';
 import { FOREST_HAZARDS, applyHazard, createWarning, getInjuryLine, hazardChance, rollForestHazard, stepWarning } from '../js/forestHazards.js';
-import { getFamilyOverview, getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
+import { describeMarch, getFamilyOverview, getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
 import { meltSnow, straightenCrowbar } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
@@ -59,7 +59,7 @@ import { getWindMix } from '../js/audio.js';
 import { TRACKS, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
 import { COOK_RECIPES } from '../js/inventory.js';
-import { MEALS, getMealWait, describeMealBuff } from '../js/meals.js';
+import { MEALS, getMealWait, listBonuses } from '../js/meals.js';
 import { createNightLesson, getShelterLine } from '../js/nightLesson.js';
 import { SURFACES, createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
@@ -132,7 +132,8 @@ import {
   computeVisibilityLightParams,
   setWeatherPresetForDev,
   renderWeatherOutside,
-  setTimeOfDayForDev
+  setTimeOfDayForDev,
+  describeWeatherEffects
 } from '../js/weather.js';
 
 import {
@@ -1438,7 +1439,7 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   assert.equal(eat(7).ok, true);
   assert.deepEqual([inv.food, inv.water], [11, 11]);
   assert.ok(father.food > 58 && father.water > 68, 'Posiłek syci i poi');
-  assert.equal(getFamilyMoveSpeedMultiplier(s, inv, null, false), 1.05);
+  assert.equal(getFamilyMoveSpeedMultiplier(s, inv, null, false), 1.1);
   assert.equal(eat(9).ok, false, 'Jedno śniadanie na dobę');
   tickSurvivalNeeds(s, 4, { isInterior: true }, null);
   const chilled = (father.warmth = 50);
@@ -1515,6 +1516,26 @@ runTest('Pierwszy wieczór: scena na dworze, zdanie pod dachem i tylko raz', () 
   assert.match(getNightForecast('cold', 22, false).text, /bez ognia/);
 });
 
+runTest('Panel: „spowolnieni” zawsze mają przyczynę, a pogoda opis bez liczb', () => {
+  const inv = createInventory({ food: 1, water: 1, wood: 0, meds: 0, fuel: 0, parts: 0 });
+  const calm = { moveSpeedMultiplier: 1, label: 'pogodnie', fogDensity: 0 };
+  const march = (change, severity = calm) => {
+    const s = createSurvivalState();
+    change(s);
+    return describeMarch(s, inv, severity, false);
+  };
+  assert.deepEqual(march(() => {}), { word: 'zwykłym krokiem', isLow: false, text: 'Nic was nie spowalnia.' });
+  const slow = [
+    [/Ulewa/, march(() => {}, { ...calm, moveSpeedMultiplier: 0.72, isDownpour: true })],
+    [/Dziecko jest senne/, march((s) => { s.isChildSleepy = true; })],
+    [/Matka: skręcona kostka/, march((s) => { s.members.mother.injury = { id: 'sprain', t: 5, age: 0 }; })],
+    [/Brakuje zdrowia: Dziecko/, march((s) => { s.members.child.health = 30; })]
+  ];
+  for (const [cause, { isLow, text }] of slow) assert.ok(isLow && cause.test(text) && !/\d/.test(text), text);
+  const storm = describeWeatherEffects({ ...calm, moveSpeedMultiplier: 0.72, isDownpour: true, isLowVisibility: true }, 2.6, false);
+  assert.ok(/bardzo szybko.*Ulewa.*zachorować.*przeczekać/.test(storm) && !/\d/.test(storm), storm);
+});
+
 runTest('Noc na dworze: zimniej, ciężej i senne Dziecko, ale bez nagłej śmierci', () => {
   assert.deepEqual([getNightCold(1, 0, false), getNightCold(1, 1, false), getNightCold(1, 1, true), getNightCold(2.4, 1, false)], [1, 2, 1.4, 3.4]);
   assert.deepEqual([isChildSleepy(1, 22, null), isChildSleepy(0.9, 20.9, null), isChildSleepy(1, 27, 26), isChildSleepy(1, 46, 30)], [true, false, false, true]);
@@ -1540,7 +1561,9 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
   assert.equal(eatSharedMeal(s, inv, 13, { isInterior: false }).ok, false, 'Jeden obiad na dobę');
   cookMealByMother(s, inv, 'herbal', true, 0, 17);
   assert.deepEqual([s.members.child.buff.id, s.members.child.brew.id, s.meals.dinner], ['warm_meal', 'herbal', null], 'Wywar działa obok premii i nie zajmuje pory kolacji');
-  assert.match(describeMealBuff(s, 17.5), /ciepły posiłek do .*, wywar do 3:30/);
+  const bonuses = listBonuses(s);
+  assert.deepEqual(bonuses.map((bonus) => bonus.name), ['ciepły posiłek', 'wywar']);
+  for (const { text } of bonuses) assert.ok(/sen leczy/.test(text) && !/\d|undefined/.test(text), text);
   const fed = [true, false].map((isInterior) => {
     const t = createSurvivalState();
     eatSharedMeal(t, { ...inv }, 19, { isInterior });
@@ -1549,7 +1572,7 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
   assert.deepEqual(fed, [10, 6], 'Posiłek pod dachem działa dłużej');
   const campfire = MEALS.find((meal) => meal.id === 'lunch').buff;
   for (const { id, effects } of COOK_RECIPES.filter((recipe) => recipe.effects.buff)) {
-    assert.ok(1 - effects.buff.fatigueRate > 1.9 * (1 - campfire.fatigueRate) && 1 - effects.buff.warmthLoss > 1.9 * (1 - campfire.warmthLoss), `${id} wzmacnia marsz mocniej niż obiad z ogniska`);
+    assert.ok(1 - effects.buff.fatigueRate > 1.4 * (1 - campfire.fatigueRate) && 1 - effects.buff.warmthLoss > 1.4 * (1 - campfire.warmthLoss), `${id} wzmacnia marsz mocniej niż obiad z ogniska`);
   }
   const hiker = createSurvivalState();
   const bag = createInventory({ food: 5, water: 5, wood: 0, meds: 0, fuel: 0, parts: 0 });

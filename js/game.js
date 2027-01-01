@@ -34,7 +34,7 @@ import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildli
 import { addStrain, setBodyClock } from './bodyLuck.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getNightKind, getNightWood, LIGHT_CONFIG } from './familyNeeds.js';
 import { getNightSign } from './nightWeather.js';
-import { getNightCold, getNightFatigue, getSleepyLine, getSleepySpeed, isChildSleepy } from './nightMarch.js';
+import { getNightCold, getNightFatigue, getSleepyLine, isChildSleepy } from './nightMarch.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
@@ -79,7 +79,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.88';
+  const GAME_VERSION = 'v0.5.89';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -838,6 +838,14 @@ import { createInteractionController } from './interactions.js';
     if (isOnRoad(x, y, sideRoad)) return speed * SNOW_WALK.road;
     return speed * (isFrozen() && isSnowDrift(WORLD_SEED_U32, x, y) ? SNOW_WALK.drift : SNOW_WALK.field);
   }
+  /** Jedno zdanie o podłożu, gdy spowalnia marsz. */
+  function getGroundNote() {
+    if (locationState.mode !== 'exterior') return '';
+    const { x, y } = family[0];
+    if (getFloodDepth(x, y) > 0) return 'Brodzicie w wodzie.';
+    if (getGroundSpeed(x, y) >= 1) return '';
+    return getActiveSnowLevel() > 0 ? 'Śnieg utrudnia każdy krok.' : 'Drogą szłoby się szybciej.';
+  }
   // Zagrożenia w głębi lasu: minuta marszu to jedno losowanie, potem ostrzeżenie i czas na reakcję
   const hazardWatch = { x: 0, y: 0, marchMin: 0, warning: null, devIndex: 0 };
   function warnAboutHazard(threat, onPath) {
@@ -1362,6 +1370,7 @@ import { createInteractionController } from './interactions.js';
     onTimeSkipped,
     getOutdoorCold,
     getGroundHunger,
+    getGroundNote,
     isSnowy: isSnowyHere,
     passTime,
     onResizeRequested: () => resizeCanvas(),
@@ -1781,7 +1790,7 @@ import { createInteractionController } from './interactions.js';
       lastAimAngle = Math.atan2(my, mx);
     }
     const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
-    const groundSpeed = isInterior ? 1 : getGroundSpeed(family[0].x, family[0].y) * getSleepySpeed(survivalState.isChildSleepy);
+    const groundSpeed = isInterior ? 1 : getGroundSpeed(family[0].x, family[0].y);
     mx *= moveSpeedMult * groundSpeed;
     my *= moveSpeedMult * groundSpeed;
     const famRes = updateFamily(family, mx, my, dt, resolveActivePos);

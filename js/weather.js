@@ -863,6 +863,30 @@ export function describeWeather({ label, isNight }, cold) {
   return words.join(', ');
 }
 
+/** Dlaczego w tej pogodzie idzie się wolniej. */
+export function describeWeatherSlowdown({ isDownpour, label, fogDensity }) {
+  if (isDownpour) return 'Ulewa zalewa oczy i drogę, więc idziecie wolno.';
+  if (label === 'śnieżyca') return 'Śnieżyca bije w twarz, więc idziecie wolno.';
+  if (label === 'wichura') return 'Wichura spycha z drogi.';
+  if (label === 'podtopienia') return 'Grunt jest rozmokły.';
+  if (fogDensity > 0.15) return 'We mgle trzeba uważać na każdy krok.';
+  return 'Mokro i ślisko, więc idziecie ostrożniej.';
+}
+
+/** Co pogoda robi rodzinie, słowami; `cold` jak w `describeWeather`. */
+export function describeWeatherEffects(severity, cold, isInterior) {
+  const effects = [
+    cold > 2 ? 'Na dworze marznie się bardzo szybko.' : cold >= 1.25 ? 'Na dworze marznie się szybciej.' : cold < 0.9 ? 'Jest ciepło, marznie się wolniej.' : '',
+    severity.moveSpeedMultiplier < 0.98 && describeWeatherSlowdown(severity),
+    severity.isNight ? 'Jest ciemno i mało widać.' : severity.isLowVisibility && 'Słabo widać drogę.',
+    severity.isDownpour && 'Od przemoczenia łatwo zachorować.'
+  ].filter(Boolean);
+  if (!effects.length) return 'Pogoda w niczym nie przeszkadza.';
+  if (isInterior) return `${effects.join(' ')} Pod dachem jesteście bezpieczni.`;
+  const isBad = cold >= 1.25 || severity.moveSpeedMultiplier < 0.9;
+  return effects.join(' ') + (isBad ? ' Najlepiej przeczekać pod dachem.' : '');
+}
+
 // ---------------------------------------------------------------------------
 // Niepewna prognoza Matki (poziomy 0–3, rozkład trójkątny błędu)
 // ---------------------------------------------------------------------------

@@ -19,14 +19,14 @@ export const MEALS = Object.freeze([
   Object.freeze({
     id: 'breakfast', name: 'Śniadanie', accusative: 'śniadanie', hours: 0.75, from: 6, to: 12,
     cost: Object.freeze({ food: 1, water: 1 }), food: 10, water: 20, warmth: 2,
-    desc: 'Marsz jest trochę szybszy i mniej męczy przez {h} h. Następny wspólny posiłek w tym czasie przedłuży premię i zmieni ją na swoją.',
-    buff: Object.freeze({ id: 'breakfast', label: 'Rozbudzeni', moveSpeed: 1.05, fatigueRate: 0.9 })
+    desc: 'Marsz jest szybszy i mniej męczy przez {h} h. Następny wspólny posiłek w tym czasie przedłuży premię i zmieni ją na swoją.',
+    buff: Object.freeze({ id: 'breakfast', label: 'Rozbudzeni', moveSpeed: 1.1, fatigueRate: 0.9 })
   }),
   Object.freeze({
     id: 'lunch', name: 'Obiad', accusative: 'obiad', hours: 1.5, from: 11, to: 17,
     cost: Object.freeze({ food: 1, water: 1, wood: 1 }), food: 18, water: 20, warmth: 7,
     desc: 'Prosty obiad przy ogniu, także w drodze. Tańszy niż danie z garnka, ale słabszy. Z prądem nie trzeba Opału. Przez {h} h marsz mniej męczy i wolniej marzniecie.',
-    buff: Object.freeze({ id: 'lunch', label: 'Ciepły obiad', fatigueRate: 0.9, warmthLoss: 0.95 })
+    buff: Object.freeze({ id: 'lunch', label: 'Ciepły obiad', fatigueRate: 0.8, warmthLoss: 0.8 })
   }),
   Object.freeze({
     id: 'dinner', name: 'Kolacja', accusative: 'kolację', hours: 0.75, from: 16, to: 26,
@@ -110,13 +110,25 @@ export function applyMealBuff(member, buff, isUnderRoof) {
   member.buff = { ...buff, hours };
 }
 
-/** Premia rodziny jednym zdaniem, np. „rozbudzeni do 15:00, wywar do 22:00”, albo pusty tekst. */
-export function describeMealBuff(survivalState, gameHours) {
-  const { buff, brew } = survivalState.members.father;
-  return [buff, brew].filter(Boolean).map(({ label, hours }) => {
-    const minutes = Math.round((gameHours + hours) * 60) % (24 * 60);
-    return `${label.toLowerCase()} do ${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-  }).join(', ');
+const BONUS_WORDS = [
+  ['moveSpeed', () => 'idziecie raźniej'],
+  ['fatigueRate', (v) => `marsz męczy ${v <= 0.7 ? 'dużo' : v <= 0.85 ? 'wyraźnie' : 'trochę'} mniej`],
+  ['warmthLoss', () => 'wolniej marzniecie'],
+  ['fatigueRecovery', () => 'sen daje dużo więcej sił'],
+  ['restEfficiency', () => 'sen daje więcej sił'],
+  ['sleepHealing', () => 'sen leczy'],
+  ['sleepHealth', () => 'sen leczy lepiej'],
+  ['healthRegen', () => 'zdrowie powoli wraca'],
+  ['illnessRecovery', () => 'choroba szybciej mija']
+];
+
+/** Premie, które teraz działają: nazwa i wyjaśnienie, bez liczb. Wywar jest osobno, bo działa obok premii z posiłku. */
+export function listBonuses({ members: { father } }) {
+  return [father.buff, father.brew].filter(Boolean).map((bonus) => {
+    const words = BONUS_WORDS.filter(([key]) => bonus[key]).map(([key, say]) => say(bonus[key])).join(', ');
+    const left = bonus.hours < 1.5 ? 'Zaraz minie.' : bonus.hours < 4 ? 'Potrwa jeszcze trochę.' : 'Potrwa jeszcze długo.';
+    return { id: bonus.id, name: bonus.label.toLowerCase(), text: `${words[0].toUpperCase()}${words.slice(1)}. ${left}` };
+  });
 }
 
 /** Zapisuje pobudkę. Zwraca `true`, gdy tej doby było śniadanie i kolacja, najwyżej raz za te same posiłki. */

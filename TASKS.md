@@ -1084,7 +1084,12 @@ Zakres:
 - [x] Sama ciepła noc daje +6 zdrowia zamiast +12, po daniu z garnka +12, z wywarem jeszcze +6.
 - [x] Wywar ma własne miejsce (`member.brew`), nie zajmuje pory posiłku i nie wzmacnia już marszu.
 - [x] Raport `docs/SERIOUS_INJURY_SPEC.md` zapisany. Arek: na początek skręcona noga, nie żebro. Nic z niego nie jest jeszcze w grze.
-- [ ] Decyzja Arka: czy wzmocnić pozostałe premie z posiłków.
+- [x] Decyzja Arka: wzmocnić pozostałe premie z posiłków (`v0.5.89`).
+
+### Czytelny stan rodziny (`v0.5.89`)
+- [x] Uwaga Arka: „spowolnieni” nie miało wyjaśnienia. Tempo i jego przyczyny liczy teraz jedna lista, `getMarchFactors`, więc każde spowolnienie ma swoje zdanie.
+- [x] „Pogoda” na samej górze, z rozwinięciem; „Marsz” pod nią; premia z posiłku i wywar na dole, na bursztynowo, z wyjaśnieniem. Bez liczb.
+- [x] Premie w marszu: śniadanie tempo +10%, obiad 20%, dania 35% i 30%, zacierka 50%.
 
 ## Kolejność pracy
 

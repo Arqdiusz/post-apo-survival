@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.88`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.89`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -46,6 +46,7 @@ Zmienia je tylko Arek.
 | Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
 | Nocleg | Zużywa tylko Opał, więcej niż 1 (wyjątek: noc, która zapowiada się na ciepłą). Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
 | Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią: 6 h w terenie, 10 h pod dachem (Arek: posiłek pod gołym niebem ma działać słabiej). |
+| Stan rodziny | Arek: „Pogoda” na samej górze, pod nią „Marsz” z przyczyną, gdy rodzina jest spowolniona, a premia z posiłku na samym dole, bursztynowa. Dotknięcie wiersza mówi, co to znaczy. Wszystko słowami, bez liczb. |
 | Pogoda w panelu | „Pogoda” mówi wprost, co jest na dworze i czy jest zimno, a od 16:00 „Noc” mówi, jaka będzie i czy potrzebny jest ogień. Widać to w stanie rodziny i w „Postoju”, a pogodę także przy zegarze. Zdanie kogoś z rodziny jest pod spodem. |
 | Pierwszy wieczór | Po 18:20 na dworze krótka scena: rodzina mówi, że na noc trzeba dachu i opału, a kamera pokazuje dach, jeśli jest w kadrze. Pod dachem Matka ocenia nocleg, a podpowiedź mówi, gdzie jest sen. Raz na grę. |
 | Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem na górze jest „Ciepły posiłek” (Arek: bursztynowy, rozwijany, „ugotuj” przy każdym daniu), a niżej zwykłe śniadanie, obiad i kolacja w swoich porach. Obiad to tańsza i słabsza opcja. |
@@ -90,7 +91,7 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Obiad | 11–17, 1,5 h, 1 Jedzenie, 1 Woda i 1 Opał (z prądem bez Opału), w terenie (nie w ulewie) i pod dachem; każdy +18 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
 | Głodna rodzina przy posiłku | dokłada z zapasów tyle porcji, żeby każdy miał ok. 60 jedzenia i wody (1 Jedzenie = 30, 1 Woda = 60, jak „jedz” i „pij”); przy braku zapasów najwięcej dostaje najgłodniejsza osoba | `planMeal` |
 | Premia z jedzenia | jedna naraz, 6 h w terenie, 10 h pod dachem (także dania z garnka); posiłek w czasie premii śniadania dodaje swoje godziny (razem najwyżej 20) i zmienia ją na swoją; obiad i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
-| Siła premii w marszu | obiad z ogniska: 10% mniej zmęczenia i 5% mniej wychłodzenia; każde danie z garnka: 20% i 10%, zacierka 30% i 10%. Wywar działa obok innej premii, 10 h: 15% mniej wychłodzenia, choroba mija 10% szybciej, lepsze leczenie we śnie. Śniadanie: tempo +5% i 10% mniej zmęczenia. Rosół i kasza wzmacniają też sen | `MEALS`, `COOK_RECIPES` |
+| Siła premii w marszu | obiad: 20% mniej zmęczenia i wychłodzenia; każde danie z garnka: 35% i 30%, zacierka 50% i 30% (Arek: premie mają być odczuwalne). Wywar działa obok innej premii, 10 h: 15% mniej wychłodzenia, choroba mija 10% szybciej, lepsze leczenie we śnie. Śniadanie: tempo +10% i 10% mniej zmęczenia. Rosół i kasza wzmacniają też sen | `MEALS`, `COOK_RECIPES` |
 | Rytm dnia | śniadanie i kolacja przed noclegiem: +5 morale; za pominięty posiłek nie ma kary | `finishNight` |
 | Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis; tylko pod dachem, o każdej porze. W porze posiłku danie liczy się jako ten posiłek, oprócz wywaru. Każdy +20 wody, a głodna rodzina dokłada porcje jak przy posiłku | `COOK_RECIPES`, `getDishPlan` |
 | Woda z brzegu | przegotowana 20 min i 1 Opał; surowa 5 min, choroba 10–15% na osobę | `SHORE_WATER` |
@@ -233,6 +234,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.86` | Noc na dworze: zimniej, marsz bardziej męczy, Dziecko robi się senne; pochodnia łagodzi zimno |
 | `v0.5.87` | „Ciepły posiłek” rozwijany, z wyraźnym „ugotuj” przy daniach; obiad wraca pod dach jako tańsza opcja, 1 Jedzenie zamiast 2; muzyka troszkę częściej |
 | `v0.5.88` | Leczą dania z garnka, nie kolacja; sama noc leczy o połowę słabiej; wywar przed snem działa obok premii z posiłku |
+| `v0.5.89` | Stan rodziny: pogoda na górze, przyczyny wolnego marszu, premia z wyjaśnieniem na dole; mocniejsze premie z posiłków |
 
 ## 5. Znane braki
 

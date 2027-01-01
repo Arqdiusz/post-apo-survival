@@ -33,7 +33,7 @@ import {
   getMealObstacle
 } from './familyNeeds.js';
 import { getHuntingSkill } from './hunting.js';
-import { MEALS, QUICK_LUNCH, describeMealBuff, getBuffHours, getMealWait, getOpenMeal } from './meals.js';
+import { MEALS, QUICK_LUNCH, getBuffHours, getMealWait, getOpenMeal, listBonuses } from './meals.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
   // Puszka / konserwa
@@ -256,6 +256,8 @@ export function createCampPanelUI(callbacks = {}) {
       ? button('cp-row-main', name, key, () => {
         expanded = expanded === key ? '' : key;
         renderBody();
+        // Wyjaśnienie ostatniego wiersza nie chowa się pod krawędzią
+        panel.querySelector('.cp-scroll .cp-more')?.scrollIntoView({ block: 'nearest' });
       })
       : el('div', 'cp-row-main');
     const isOpen = expanded === key;
@@ -303,7 +305,7 @@ export function createCampPanelUI(callbacks = {}) {
 
   /** Pogoda na dworze teraz, a od popołudnia także to, jaka będzie noc. */
   function addWeather() {
-    addNeed('Pogoda', snapshot.weather, /zimno/.test(snapshot.weather));
+    addRow({ key: 'weather', name: 'Pogoda', details: [snapshot.weather], warn: /zimno/.test(snapshot.weather), more: () => moreBox(snapshot.weatherEffects) });
     const night = getNightForecast(snapshot.nightMood, snapshot.gameHours, snapshot.powerHours >= NIGHT_REST.hours);
     if (night) addNeed('Noc', night.text, night.isLow);
   }
@@ -311,15 +313,20 @@ export function createCampPanelUI(callbacks = {}) {
   /** Ogólny stan rodziny: słowo z przyczyną, potrzeby słowami i to, co teraz działa na wszystkich. */
   function renderOverview(state, inv) {
     const { cause } = getFamilyStatus(state);
+    addWeather();
+    const { march } = snapshot;
+    addRow({ key: 'march', name: 'Marsz', details: [march.word], warn: march.isLow, more: () => moreBox(march.text) });
     host.appendChild(el('p', cause ? 'cp-lead is-warn' : 'cp-lead', cause || 'Nikomu nic nie dolega.'));
     for (const { name, word, isLow } of getFamilyOverview(state)) addNeed(name, word, isLow);
     const { tier } = getCarryStatus(state, inv);
     addNeed('Bagaż', tier === 'comfort' ? 'lekki' : CARRY_LABELS[tier], tier === 'overloaded');
-    addWeather();
-    const bonus = describeMealBuff(state, snapshot.gameHours);
-    if (bonus) addNeed('Premia', bonus, false);
     const meal = getOpenMeal(state.meals, snapshot.gameHours);
     if (meal) host.appendChild(el('p', 'cp-lead', `Pora na ${meal.accusative}, w menu „posiłki”.`));
+    for (const { id, name, text } of listBonuses(state)) {
+      const box = el('div', 'cp-bonus');
+      addRow({ parent: box, key: `bonus-${id}`, name: 'Premia', details: [name], more: () => moreBox(text) });
+      host.appendChild(box);
+    }
   }
 
   /** Podpisy i menu wokół postaci. Gdy rodzina stoi blisko panelu bocznego, odsuwają się razem z kadrem. */
