@@ -89,6 +89,8 @@ import {
   createInventory,
   addResource,
   rollExteriorSearch,
+  SEARCH_EVENTS,
+  getSearchPlace,
   spendResource
 } from '../js/inventory.js';
 
@@ -1705,6 +1707,7 @@ runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () =
   assert.equal(sanitizeHunting({ hasBow: true, tries: 3 }).lesson, 'done');
   // Łuk: auto albo szopa w drodze, nigdy na ranczu
   assert.ok(isBowPlace({ kind: 'shed', id: 'poi_1' }) && isBowPlace({ kind: 'wreck', id: 'poi_2' }));
+  assert.ok(!isBowPlace({ kind: 'crate_pile', id: 'poi_4' }) && !isBowPlace({ kind: 'container', id: 'poi_5' }), 'Łuk tylko w aucie albo szopie');
   assert.ok(!isBowPlace({ kind: 'wreck', id: 'ranch_wreck_1' }) && !isBowPlace({ kind: 'silo', id: 'poi_3' }));
 });
 
@@ -1766,6 +1769,23 @@ runTest('Sklepik: półki, lada i zaplecze zamiast domowych mebli', () => {
     layouts.add(kinds.length + floor.furniture.map((f) => `${f.x},${f.y}`).join());
   }
   assert.equal(layouts.size, 80);
+});
+
+runTest('Przeszukiwanie na dworze: tekst pasuje do rzeczy, a dorośli mają powód, żeby dostać mniej', () => {
+  const props = [];
+  for (let cx = -12; cx <= 12; cx++) for (let cy = -12; cy <= 12; cy++) props.push(...buildChunkData(cx, cy, WORLD_CONFIG).props.filter((p) => p.searchKind));
+  const places = new Set(props.map(getSearchPlace));
+  for (const place of ['car', 'truck', 'crates', 'container']) assert.ok(places.has(place), place);
+  for (const place of [...places, 'shed', 'silo', 'tractor']) {
+    const { title, text, options } = SEARCH_EVENTS[place];
+    assert.ok(title && /Dzieck/.test(text), `${place}: czemu Dziecko`);
+    assert.ok(options.every((o) => o.label && o.result), place);
+    const kind = props.find((p) => getSearchPlace(p) === place)?.searchKind ?? place;
+    for (let i = 0; i < 40; i++) {
+      const res = rollExteriorSearch(kind, `p${i}`, i, null, false, place);
+      assert.ok(res.outcome === 'event' ? res.event === SEARCH_EVENTS[place] : res.flavor.length > 5, place);
+    }
+  }
 });
 
 runTest('Szopy tylko dla Dziecka: rancho otwarte, pierwsza uczy bez śmierci, zapis pamięta lekcje', () => {

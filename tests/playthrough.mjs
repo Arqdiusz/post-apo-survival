@@ -25,6 +25,7 @@ import { hasRubblePassage, isShedHalf, isShedLocked } from '../js/verticalAccess
 import { advanceWeather, createWeatherState } from '../js/weather.js';
 import { getNightSign } from '../js/nightWeather.js';
 import { isShedJammed } from '../js/childCrawl.js';
+import { SEARCH_EVENTS, getSearchPlace, rollExteriorSearch } from '../js/inventory.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
@@ -1379,6 +1380,49 @@ const scenarios = {
     assert.ok(cleared.weather.gameHours - tired.weather.gameHours > 1.9 && cleared.survivalState.members.father.fatigue > 24);
     assert.equal(cleared.inventory.parts - tired.inventory.parts, 3);
     assert.deepEqual([cleared.survivalState.crowbar.usesLeft, cleared.survivalState.crawls.shedId === shed.id], [7, false]);
+    return page;
+  },
+
+  /** Karty wyboru przy aucie, ciężarówce, skrzyniach i kontenerze: każda mówi o tym, co stoi na mapie. */
+  async searchcards(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2 });
+    const places = ['car', 'truck', 'crates', 'container'];
+    const found = {};
+    for (let n = 0; n < 60 && Object.keys(found).length < places.length; n++) {
+      const seed = `karty-${n}`;
+      setActiveWorldSeed(seed);
+      for (let r = 0; r < 100; r++) {
+        const { props, buildings } = buildChunkData((r % 10) - 5, Math.floor(r / 10) - 5, WORLD_CONFIG);
+        for (const p of props) {
+          const place = getSearchPlace(p);
+          if (!p.searchKind || found[place] || sampleFloodDepth(seedToUint32(seed), p.x, p.y, 3) > 0) continue;
+          if (rollExteriorSearch(p.searchKind, p.id, hashLocationSeed(`ext:${p.id}`, seed)).outcome !== 'event') continue;
+          // Miejsce, z którego ten obiekt jest najbliższy
+          const others = [...props.filter((o) => o !== p && (o.searchKind || o.searchableWood || o.kind === 'generator')), ...buildings];
+          const spot = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [p.x + Math.cos(k * 0.785) * 20, p.y + Math.sin(k * 0.785) * 20])
+            .find(([x, y]) => others.every((o) => Math.hypot(o.x - x, o.y - y) > 32));
+          if (spot) found[place] = { seed, spot };
+        }
+      }
+    }
+    assert.deepEqual(Object.keys(found).sort(), [...places].sort());
+    for (const [place, { seed, spot }] of Object.entries(found)) {
+      await loadModified(page, (s) => {
+        Object.assign(s, { worldSeed: seed, worldMemory: null });
+        s.survivalState.hunting = { hasBow: true, tries: 1, lastAt: null, lesson: 'done' };
+        Object.assign(s.exteriorSearch, { lastWasEvent: false, dryStreak: 0 }); // dwa wybory z rzędu się nie zdarzają
+        s.survivalState.crawls.car = true;
+        placeFamily(s, ...spot);
+      });
+      await page.keyboard.press('e');
+      const card = page.locator('#micro-event-card');
+      await card.waitFor();
+      assert.ok((await card.innerText()).includes(SEARCH_EVENTS[place].title), place);
+      await shot(page, `karta-${place}`);
+      await page.keyboard.press('2');
+      await page.locator('#search-toast', { hasText: /część.*\(\+\d/ }).waitFor();
+      await shot(page, `karta-${place}-wynik`);
+    }
     return page;
   },
 

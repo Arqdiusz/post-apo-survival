@@ -829,9 +829,21 @@ const EXTERIOR_EMPTY_FLAVORS = Object.freeze({
     'Na dnie silosu tylko stęchły pył i stare worki.',
     'Blacha dudni głucho — wszystko dawno wywieziono.'
   ]),
-  wreck: Object.freeze([
+  car: Object.freeze([
     'Bak suchy jak pieprz, a w schowku tylko mapa z 1991 roku.',
     'Rozbita szyba, stęchła tapicerka i puste pudełko po zapałkach.'
+  ]),
+  truck: Object.freeze([
+    'Bak suchy, a w kabinie tylko stary termos i plik listów przewozowych.',
+    'Naczepa pusta. Na podłodze zostały pasy i kawałek plandeki.'
+  ]),
+  crates: Object.freeze([
+    'Same trociny i zbutwiała tektura.',
+    'Skrzynie puste, ktoś dawno je otworzył.'
+  ]),
+  container: Object.freeze([
+    'Pusty kontener. Kroki dudnią po blasze.',
+    'Zardzewiały wózek i zwinięta folia, nic więcej.'
   ]),
   tractor: Object.freeze([
     'Przewody sparciałe, a pod maską gniazdo myszy.',
@@ -839,147 +851,102 @@ const EXTERIOR_EMPTY_FLAVORS = Object.freeze({
   ])
 });
 
+/**
+ * Co naprawdę stoi na mapie. `kind` przeszukania (`SEARCH_TABLE`) mówi, co można znaleźć, a miejsce, jakim tekstem to opisać:
+ * ciężarówka i sterta skrzyń losują jak wrak, ale nie mają tylnej kanapy.
+ */
+export function getSearchPlace({ place, kind, poiType }) {
+  if (place) return place;
+  if (kind === 'wreck') return poiType === 'roadside_truck' ? 'truck' : 'car';
+  return { crate_pile: 'crates', junk: 'crates', machinery: 'tractor' }[kind] ?? kind;
+}
+
+const CHILD_RISK = Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 });
+const FATHER_RISK = Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 });
+/**
+ * Dziecko wyciąga wszystko, Ojciec siłą większość, Matka część. Każdy sposób to [przycisk, co z tego wyszło];
+ * drugie zdanie tłumaczy, czemu dorośli mają mniej.
+ */
+function createSearchEvent(title, text, { child, father, mother, usesCrowbar = false }) {
+  const make = (id, [label, result], rest) => Object.freeze({ id, role: id, label, result, ...rest });
+  return Object.freeze({
+    title,
+    text,
+    options: Object.freeze([
+      make('child', child, { reward: 1.0, bonus: 1, timeMin: 10, risk: CHILD_RISK }),
+      make('father', father, { reward: 0.75, bonus: 0, timeMin: 12, risk: FATHER_RISK, usesCrowbar }),
+      make('mother', mother, { reward: 0.5, bonus: 0, timeMin: 20, risk: null })
+    ])
+  });
+}
+
+/** Zasada tekstów: jedno zdanie mówi, czemu nie wejdzie tam nikt dorosły. */
 export const SEARCH_EVENTS = Object.freeze({
-  shed: Object.freeze({
-    id: 'shed_collapsed_beams',
-    objectTypes: ['shed'],
-    title: 'Zawalony kąt szopy',
-    text: 'Za zawalonymi deskami w kącie szopy widać metalową skrzynkę i kanister. Prześwit przy ścianie jest wąski, a belki ciężkie.',
-    options: Object.freeze([
-      Object.freeze({
-        id: 'child',
-        label: 'Dziecko wślizguje się między deski',
-        role: 'child',
-        reward: 1.0,
-        bonus: 1,
-        timeMin: 10,
-        risk: Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 })
-      }),
-      Object.freeze({
-        id: 'father',
-        label: 'Ojciec podważa ciężkie belki',
-        role: 'father',
-        reward: 0.75,
-        bonus: 0,
-        timeMin: 12,
-        risk: Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 })
-      }),
-      Object.freeze({
-        id: 'mother',
-        label: 'Matka ostrożnie wyciąga to, co bliżej',
-        role: 'mother',
-        reward: 0.5,
-        bonus: 0,
-        timeMin: 20,
-        risk: null
-      })
-    ])
-  }),
-  silo: Object.freeze({
-    id: 'silo_child_gap',
-    objectTypes: ['silo'],
-    title: 'Wąska szpara w silosie',
-    text: 'W silosie jest wąska szpara za starym podestem. Dziecko zmieści się tam bez problemu, ale w środku jest ciasno i zimno.',
-    options: Object.freeze([
-      Object.freeze({
-        id: 'child',
-        label: 'Dziecko wchodzi do środka',
-        role: 'child',
-        reward: 1.0,
-        bonus: 1,
-        timeMin: 10,
-        risk: Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 })
-      }),
-      Object.freeze({
-        id: 'father',
-        label: 'Ojciec wyważa zardzewiały podest',
-        role: 'father',
-        reward: 0.75,
-        bonus: 0,
-        timeMin: 12,
-        risk: Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 })
-      }),
-      Object.freeze({
-        id: 'mother',
-        label: 'Matka ocenia sytuację i bierze bezpieczną część',
-        role: 'mother',
-        reward: 0.5,
-        bonus: 0,
-        timeMin: 20,
-        risk: null
-      })
-    ])
-  }),
-  wreck: Object.freeze({
-    id: 'wreck_jammed_trunk',
-    objectTypes: ['wreck'],
-    title: 'Zakleszczony bagażnik wraku',
-    text: 'Bagażnik wraku jest wgnieciony, ale przez oparcie tylnej kanapy widać wąską szczelinę i zapasowy pojemnik w środku.',
-    options: Object.freeze([
-      Object.freeze({
-        id: 'child',
-        label: 'Dziecko przeciska się przez kanapę',
-        role: 'child',
-        reward: 1.0,
-        bonus: 1,
-        timeMin: 10,
-        risk: Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 })
-      }),
-      Object.freeze({
-        id: 'father',
-        label: 'Ojciec wyłamuje zamek łomem',
-        role: 'father',
-        reward: 0.75,
-        bonus: 0,
-        timeMin: 12,
-        risk: Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 })
-      }),
-      Object.freeze({
-        id: 'mother',
-        label: 'Matka sprawdza schowki bez ryzyka',
-        role: 'mother',
-        reward: 0.5,
-        bonus: 0,
-        timeMin: 20,
-        risk: null
-      })
-    ])
-  }),
-  tractor: Object.freeze({
-    id: 'tractor_locked_toolbox',
-    objectTypes: ['tractor'],
-    title: 'Zapieczona pokrywa przy traktorze',
-    text: 'Pod zardzewiałą osłoną traktora zachował się kanister i skrzynka narzędziowa, ale klapa zacina się na wygiętym zawiasie.',
-    options: Object.freeze([
-      Object.freeze({
-        id: 'child',
-        label: 'Dziecko sięga przez dolny prześwit',
-        role: 'child',
-        reward: 1.0,
-        bonus: 1,
-        timeMin: 10,
-        risk: Object.freeze({ coldBelow: 40, fatigueAbove: 60, fatigue: 8, warmth: -10 })
-      }),
-      Object.freeze({
-        id: 'father',
-        label: 'Ojciec odgina zardzewiałą osłonę',
-        role: 'father',
-        reward: 0.75,
-        bonus: 0,
-        timeMin: 12,
-        risk: Object.freeze({ fatigueAbove: 65, baseFatigue: 6, extraFatigue: 6 })
-      }),
-      Object.freeze({
-        id: 'mother',
-        label: 'Matka cierpliwie luzuje śruby',
-        role: 'mother',
-        reward: 0.5,
-        bonus: 0,
-        timeMin: 20,
-        risk: null
-      })
-    ])
-  })
+  car: createSearchEvent(
+    'Zgnieciony bagażnik',
+    'Tył auta zgniotło razem z kanapą i klapą bagażnika. W głębi widać pojemnik, ale w szparę między blachami wciśnie się tylko Dziecko.',
+    {
+      child: ['Dziecko wciska się w szparę', 'Dziecko wyciąga wszystko, co tam było'],
+      father: ['Ojciec rozgina blachę łomem', 'Blacha puszcza, ale miażdży część rzeczy'],
+      mother: ['Matka sięga ręką', 'Matka dosięga tylko do tego, co leży bliżej'],
+      usesCrowbar: true
+    }
+  ),
+  truck: createSearchEvent(
+    'Zablokowana naczepa',
+    'Ładunek osunął się na drzwi naczepy i trzyma je od środka. Uchyliły się na szerokość Dziecka, a za nimi widać skrzynkę.',
+    {
+      child: ['Dziecko wślizguje się do naczepy', 'Dziecko podaje wszystko przez szparę'],
+      father: ['Ojciec podważa drzwi łomem', 'Drzwi puszczają, a ładunek miażdży część rzeczy'],
+      mother: ['Matka sięga ręką przez szparę', 'Matka dosięga tylko do tego, co leży bliżej'],
+      usesCrowbar: true
+    }
+  ),
+  crates: createSearchEvent(
+    'Skrzynka na samym dole',
+    'Ciężkie skrzynie zaklinowały się jedna o drugą. W głębi stosu widać całą, ale przejście między nimi jest na szerokość Dziecka.',
+    {
+      child: ['Dziecko wciska się między skrzynie', 'Dziecko wyciąga wszystko, co tam było'],
+      father: ['Ojciec rozbiera stos', 'Stos się sypie i miażdży część rzeczy'],
+      mother: ['Matka sięga ręką', 'Matka dosięga tylko do tego, co leży bliżej']
+    }
+  ),
+  container: createSearchEvent(
+    'Zastawiony kontener',
+    'Regały w kontenerze przewróciły się i zaklinowały. Dołem zostało przejście na szerokość Dziecka, a na końcu widać skrzynkę.',
+    {
+      child: ['Dziecko przechodzi dołem', 'Dziecko wyciąga wszystko, co tam było'],
+      father: ['Ojciec wyrywa regały', 'Regały lecą na ziemię i miażdżą część rzeczy'],
+      mother: ['Matka sięga ręką między półki', 'Matka dosięga tylko do tego, co leży bliżej']
+    }
+  ),
+  shed: createSearchEvent(
+    'Zawalony kąt szopy',
+    'W kącie zwaliły się ciężkie belki. Za nimi widać metalową skrzynkę, ale prześwit przy ścianie jest na szerokość Dziecka.',
+    {
+      child: ['Dziecko wślizguje się za belki', 'Dziecko wyciąga wszystko, co tam było'],
+      father: ['Ojciec podważa belki', 'Belki się osuwają i miażdżą część rzeczy'],
+      mother: ['Matka sięga ręką przy ścianie', 'Matka dosięga tylko do tego, co leży bliżej']
+    }
+  ),
+  silo: createSearchEvent(
+    'Wąski właz silosu',
+    'Przez właz widać na dnie silosu zawiązany worek. Otwór jest na szerokość Dziecka, a blacha wokół gruba i nitowana. W środku jest zimno.',
+    {
+      child: ['Dziecko wchodzi do środka', 'Dziecko podaje cały worek'],
+      father: ['Ojciec odgina blachę przy włazie', 'Worek rozdziera się o blachę i część przepada'],
+      mother: ['Matka sięga kijem', 'Kijem udaje się przyciągnąć tylko część']
+    }
+  ),
+  tractor: createSearchEvent(
+    'Zapieczona osłona',
+    'Pod osłoną silnika ktoś schował skrzynkę. Zawias zardzewiał na dobre, a od dołu zmieści się tylko ręka Dziecka.',
+    {
+      child: ['Dziecko sięga od dołu', 'Dziecko wyjmuje wszystko po kolei'],
+      father: ['Ojciec odgina osłonę', 'Osłona pęka i miażdży część rzeczy'],
+      mother: ['Matka odkręca śruby', 'Puszcza tylko jedna śruba i da się wyjąć część rzeczy']
+    }
+  )
 });
 
 function normalizeExteriorKind(propKind) {
@@ -1000,9 +967,10 @@ function normalizeExteriorKind(propKind) {
  * @param {number} seed
  * @param {{ dryStreak?: number, lastWasEvent?: boolean }} [state]
  * @param {boolean} [isIntact] miejsce nietknięte od początku: nigdy puste, zwykłe znalezisko to 2 sztuki (Paliwo 1)
+ * @param {string} [place] co tam stoi (`getSearchPlace`); zmienia tylko teksty, nie szanse
  * @returns {{ outcome: 'empty'|'quick'|'event', propKind: string, propId: string, resource?: string, amount?: number, budget?: number, flavor?: string, event?: object, nextDryStreak: number, nextLastWasEvent: boolean }}
  */
-export function rollExteriorSearch(propKind, propId, seed, state = null, isIntact = false) {
+export function rollExteriorSearch(propKind, propId, seed, state = null, isIntact = false, place = getSearchPlace({ kind: normalizeExteriorKind(propKind) })) {
   const kind = normalizeExteriorKind(propKind);
   const table = SEARCH_TABLE[kind];
   const dryStreak = state && Number.isFinite(state.dryStreak) ? state.dryStreak : 0;
@@ -1033,7 +1001,7 @@ export function rollExteriorSearch(propKind, propId, seed, state = null, isIntac
       outcome: 'empty',
       propKind: kind,
       propId: String(propId || ''),
-      flavor: pick(EXTERIOR_EMPTY_FLAVORS[kind], rnd),
+      flavor: pick(EXTERIOR_EMPTY_FLAVORS[place], rnd),
       nextDryStreak: dryStreak + 1,
       nextLastWasEvent: false
     };
@@ -1068,7 +1036,7 @@ export function rollExteriorSearch(propKind, propId, seed, state = null, isIntac
     propId: String(propId || ''),
     resource,
     budget,
-    event: SEARCH_EVENTS[kind],
+    event: SEARCH_EVENTS[place],
     nextDryStreak: 0,
     nextLastWasEvent: true
   };
@@ -1108,6 +1076,6 @@ export function applySearchOption(option, budget, resource, family) {
     amount,
     role: option?.role || 'mother',
     penalty: appliedPenalty,
-    flavor: `+${amount} ${RESOURCE_LABELS[safeResource]}`
+    flavor: `${option?.result ?? ''} (+${amount} ${RESOURCE_LABELS[safeResource]})`.trim()
   };
 }

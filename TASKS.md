@@ -962,6 +962,13 @@ Zakres:
 - [x] Pogoda czasem załamuje się w trakcie snu: rodzina się budzi i wybiera ogień albo zimno.
 - [ ] Ocena Arka: czy ciepłe noce nie trafiają się za rzadko albo za często.
 
+### Czemu tylko Dziecko (`v0.5.69`)
+- [x] Uwagi Arka: ojciec wybiłby uchyloną szybę, a dorosły rozwaliłby kanapę i dostał się do bagażnika. Auto ma teraz dach wgnieciony na fotele, a tył jest zgnieciony razem z kanapą.
+- [x] Ten sam przegląd w zawalonej szopie, przejściu pod gruzem, szczelinach w domach, silosie, traktorze i kącie szopy. Komunikat mówi też, czemu Ojciec i Matka wyciągają mniej.
+- [x] Sterta skrzyń i ciężarówka pokazywały teksty o aucie (kanapa, bagażnik, pierwszy plecak), a kontener o szopie. Mają własne (`getSearchPlace`, `js/inventory.js`), szanse i nagrody bez zmian. Łuk leży tylko w aucie, ciężarówce albo szopie.
+- [x] Przestroga Matki nie nadaje już Dziecku płci.
+- [ ] Pozostałe luki w tekstach: druga paczka.
+
 ### Dokumentacja zawsze na bieżąco (bez nowej wersji gry)
 - [x] Polecenie Arka: nie spieszymy się, praca powolna i dokładna (`AGENTS.md`, „Jakość przed tempem”).
 - [x] Polecenie Arka: każda zmiana ma być zapisana w repo, żeby wszyscy wszystko wiedzieli. Reguła jest w `AGENTS.md`, pilnuje jej test w `tests/smoke.mjs`.
