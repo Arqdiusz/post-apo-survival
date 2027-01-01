@@ -9,10 +9,7 @@ export const WALL_H_TOP_DOWN = 5;        // wysokość rzutu ściany południowe
 export const BUILDING_CULL_MARGIN = 48;  // zapas poza ekranem przy odrzucaniu budynków (px)
 export const SOUTH_FOOT_BUFFER = 2;      // bufor stóp (px) przed południową ścianą budynków prostokątnych
 
-const SHADOW_COLOR = 'rgba(0,0,0,0.42)';
 const SHADOW_SOFT = 'rgba(0,0,0,0.28)';
-const SHADOW_DX = -5;
-const SHADOW_DY = 5;
 
 const DOOR_FRAME = '#2e241c';
 const DOOR_DARK = '#191512';
@@ -315,38 +312,38 @@ export function getActiveEntryTrigger(buildings, px, py) {
   return null;
 }
 
-/** Rysuje cień budynku na warstwie terenu (zawsze pod postaciami). */
-export function drawBuildingShadow(ctx, b) {
-  if (b.kind === 'silo') {
-    ctx.fillStyle = SHADOW_COLOR;
-    ctx.beginPath();
-    ctx.ellipse(b.x - 4, b.y + 4, b.r + 2, b.r * 0.85, -0.25, 0, Math.PI * 2);
-    ctx.fill();
-    return;
-  }
-  if (b.kind === 'water_tower') {
-    ctx.fillStyle = SHADOW_SOFT;
-    ctx.beginPath();
-    ctx.ellipse(b.x - 5, b.y + 4, b.r + 1, b.r * 0.7, -0.25, 0, Math.PI * 2);
-    ctx.fill();
-    return;
-  }
+const ROOF_RISE = 1.5; // dach podnosi cień ponad same ściany
 
+/** Cień budynku w kierunku słońca; `sweep` przesuwa obrys od podstawy po dach (js/sunShadow.js). */
+export function drawBuildingShadow(ctx, b, sun, sweep) {
+  sweep(ctx, sun, b.wallH * ROOF_RISE + 2, (c) => drawFootprint(c, b, 0));
+}
+
+/** Stały cień przy samych ścianach, niezależny od słońca. */
+export function drawBuildingContact(ctx, b) {
+  ctx.fillStyle = SHADOW_SOFT;
+  drawFootprint(ctx, b, 2);
+}
+
+/** Obrys budynku na ziemi, z każdej strony szerszy o `pad`. */
+function drawFootprint(ctx, b, pad) {
+  if (b.r) {
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y + 1, b.r + pad / 2, b.r * (b.kind === 'silo' ? 0.85 : 0.7) + pad / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
   const hw = Math.floor(b.w / 2);
   const hd = Math.floor(b.d / 2);
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle);
-  ctx.fillStyle = SHADOW_COLOR;
-  ctx.fillRect(-hw + SHADOW_DX, -hd - b.wallH + SHADOW_DY, b.w + 2, b.d + b.wallH);
+  ctx.fillRect(-hw - pad / 2, -hd - pad / 2, b.w + pad, b.d + pad * 1.5);
   if (b.annex) {
     const a = getAnnexRect(b);
-    ctx.fillRect(a.x + SHADOW_DX, a.y - 4 + SHADOW_DY, a.w + 1, a.h + 4);
+    ctx.fillRect(a.x - pad / 2, a.y, a.w + pad, a.h + pad);
   }
-  if (b.porch) {
-    ctx.fillStyle = SHADOW_SOFT;
-    ctx.fillRect(b.porch.offsetX - Math.floor(b.porch.w / 2) - 2, hd + 1, b.porch.w + 2, b.porch.d);
-  }
+  if (b.porch) ctx.fillRect(b.porch.offsetX - Math.floor(b.porch.w / 2), hd + 1, b.porch.w, b.porch.d);
   ctx.restore();
 }
 

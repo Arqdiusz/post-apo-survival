@@ -8,9 +8,9 @@ body {
 @media (min-width: 1100px) { body { --fs: 13px; --fs-s: 12px; } }
 
 /* ── Ekran gry ── */
-:is(#clock-hud, #entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #family-line, #micro-event-card, #game-menu-card, #camp-panel-backdrop) { text-shadow: var(--shadow); }
+:is(#clock-hud, #entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #torch-btn, #family-line, #micro-event-card, #game-menu-card, #camp-panel-backdrop) { text-shadow: var(--shadow); }
 :is(#clock-hud, #mobile-action-btn, #mobile-light-btn, #entry-prompt, .cp-btn, .cp-act) { text-transform: lowercase; }
-body :is(#entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #menu-btn) { color: var(--ink); background: none; border-color: transparent; font-size: var(--fs-s); }
+body :is(#entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #torch-btn, #menu-btn) { color: var(--ink); background: none; border-color: transparent; font-size: var(--fs-s); }
 #clock-hud-statuses { gap: 2px 10px; }
 #clock-hud-statuses span { padding-left: 0; padding-right: 0; font-size: var(--fs-s); color: var(--warn); background: none; border-color: transparent; }
 #menu-btn { opacity: .5; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .7)); }
@@ -27,8 +27,9 @@ body :is(#mobile-action-btn, #entry-prompt) { position: fixed; left: var(--near-
 /* Przy joysticku prawy kciuk trafia w słowo z dowolnego miejsca w prawym dolnym rogu */
 body[data-pad="on"] #mobile-action-btn[aria-disabled="false"]::after { content: ''; position: fixed; right: 0; bottom: 0; width: 34vw; height: 44vh; }
 /* Po lewej stronie rodziny, bo po prawej stoi słowo czynności */
-body #mobile-light-btn { position: fixed; z-index: 20; left: var(--light-x, 50%); top: var(--light-y, 50%); transform: translateX(-100%); height: 44px; padding: 0 12px; font-family: monospace; line-height: 1; white-space: nowrap; color: #f0cf78; border: 0; cursor: pointer; }
+body :is(#mobile-light-btn, #torch-btn) { position: fixed; z-index: 20; left: var(--light-x, 50%); top: var(--light-y, 50%); transform: translateX(-100%); height: 44px; padding: 0 12px; font-family: monospace; line-height: 1; white-space: nowrap; color: #f0cf78; border: 0; cursor: pointer; }
 body #mobile-light-btn[aria-pressed="true"] { color: var(--dim); }
+body #torch-btn { margin-top: 36px; }
 
 #family-line { position: fixed; left: 0; top: 0; z-index: 15; max-width: min(340px, 86vw); font: var(--fs)/1.45 monospace; color: var(--ink); text-align: center; text-wrap: balance; cursor: pointer; padding: 4px 9px; }
 #family-line:not(.has-speaker) { max-width: min(520px, 62vw); }
@@ -73,7 +74,7 @@ body #dev-panel-toggle-btn { min-height: 36px; padding-left: 0; background: none
 #camp-panel-backdrop button:focus-visible { outline: 1px solid #b89a62; outline-offset: -1px; }
 #camp-panel-backdrop button:disabled { opacity: .42; cursor: not-allowed; }
 /* Panel sam pokazuje ten komunikat, a jego × stoi na miejscu menu */
-body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn, #entry-prompt, #mobile-light-btn, #mobile-controls-deck) { visibility: hidden; }
+body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn, #entry-prompt, #mobile-light-btn, #torch-btn, #mobile-controls-deck) { visibility: hidden; }
 #gameCanvas { translate: calc(-1 * var(--panel-shift, 0px)) 0; transition: translate 180ms ease-out; }
 
 .res-hud-item { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-s); line-height: 1; }
@@ -152,7 +153,7 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #start-rotate i { flex: none; width: 23px; height: 42px; margin: 0 9px; border: 1px solid rgba(236, 227, 204, .75); border-radius: 4px; background: linear-gradient(90deg, transparent 46%, rgba(224, 194, 133, .6) 46% 54%, transparent 54%); animation: start-turn 5s ease-in-out infinite; }
 @keyframes start-turn { 0%, 25% { transform: none; } 50%, 85% { transform: rotate(90deg); } 100% { transform: none; } }
 .is-portrait #start-rotate { display: flex; }
-.is-starting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #search-toast, #micro-event-backdrop) { visibility: hidden; }
+.is-starting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #search-toast, #micro-event-backdrop) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #start-rotate i { animation: none; transform: rotate(90deg); } }
 
 /* ── Scena upływu czasu: postój, posiłek, gotowanie, sen ── */
@@ -169,5 +170,5 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #rest-scene.is-night #rest-bar b::after { background: #cfd3cb; }
 #rest-now { font-size: 19px; line-height: 1.2; }
 #rest-text { min-height: 3em; max-width: min(560px, 88vw); font-size: calc(var(--fs) + 3px); text-wrap: balance; }
-.is-resting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #mobile-action-btn, #search-toast, #micro-event-backdrop, #family-line, #camp-panel-backdrop) { visibility: hidden; }
+.is-resting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #mobile-action-btn, #search-toast, #micro-event-backdrop, #family-line, #camp-panel-backdrop) { visibility: hidden; }
 .is-resting #gameCanvas { translate: none; }

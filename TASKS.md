@@ -864,6 +864,16 @@ Zakres:
 - Szafki nad blatem w kuchni: część do przeszukania, reszta otwarta i pusta. Po przeszukaniu skrzydło zostaje otwarte.
 - „Zapal latarkę” pojawia się po lewej stronie rodziny, gdy jest ciemno, także na komputerze. Zapalona ma w tym miejscu przygaszone „zgaś latarkę”.
 
+### Cienie za słońcem i barwy dnia (`v0.5.53`)
+
+**Status:** ukończone  
+**Pliki:** `js/sunShadow.js` (nowy), `js/trees.js`, `js/buildings.js`, `js/world.js`, `js/ranchProps.js`, `js/poiPrefabs.js`, `js/family.js`, `js/game.js`, `js/hud.js`
+
+- Teren ma wrysowany tylko mały cień przy samej ziemi. Długie cienie drzew, domów, płotów, słupów i wraków leżą na jednej warstwie wielkości kadru z zapasem 96 px. Rysuje się od nowa co ok. 10 s (ruch poniżej piksela), po wyjściu poza zapas i gdy dojdzie teren. Cień rodziny idzie razem z nimi.
+- Kierunek zgodny z oknami: zachód, krótko południe, wschód. Raport proponował południe na północ, ale światło w grze wpada przez północne okna i z tej strony oświetlone są obrazki.
+- Siła cieni: pogoda i pojedyncze chmury, które co jakiś czas zasłaniają słońce. Świt jest chłodny, wieczór ciepły, zmierzch fioletowy; pod chmurami barwy gasną.
+- W ciemności obok „zapal latarkę” jest „pochodnia, 1 opał”. Znika w ulewie i gdy coś już świeci.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

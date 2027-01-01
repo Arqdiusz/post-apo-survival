@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.52`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.53`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -21,7 +21,7 @@ Zmienia je tylko Arek.
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
-| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności obok rodziny stoi „zapal latarkę”. |
+| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności obok rodziny stoi „zapal latarkę”, a pod nią pochodnia za 1 Opał. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
 | Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
 | Szopy i stodoły | Schronienie bez wnętrz: zbliżenie i menu. |
@@ -117,7 +117,7 @@ Odpoczynek leczy dwa razy szybciej niż marsz. Rodzina idzie tempem najsłabszej
 
 ## 3. Zasady budowania gry
 
-- 960×540 (w pionie tyle pikseli, ile mieści ekran), pixel art 1:1, wyblakła paleta, światło na dworze z północnego wschodu (cienie na południowy zachód), a z okien według pory dnia (`js/skyLight.js`). Księżyc rysuje plamę na podłodze, ale pokoju nie rozjaśnia.
+- 960×540 (w pionie tyle pikseli, ile mieści ekran), pixel art 1:1, wyblakła paleta, światło według pory dnia na dworze (`js/sunShadow.js`) i z okien (`js/skyLight.js`): cienie rano padają na zachód, w południe krótko na południe, wieczorem na wschód. Chmury je gaszą, w nocy ich nie ma, a księżyc nie rzuca cieni na dworze i nie ma faz. Księżyc rysuje plamę na podłodze, ale pokoju nie rozjaśnia.
 - Świat wynika z numeru świata, bez `Math.random()`. Kolejne warstwy (woda, śnieg, wzniesienia) nie zmieniają geografii.
 - Rodzina nigdy nie może utknąć. Każda przeszkoda ma obejście, każdy uraz leczy się bez zapasów.
 - Zła rzecz nie dzieje się bez ostrzeżenia i bez możliwości wycofania się.
@@ -165,6 +165,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.50` | Dziecko zadaje pytania w marszu i w scenach upływu czasu, dziesięć odsłon tajemnicy |
 | `v0.5.51` | Łuk i polowanie na sarny, łom i nóż w Sprzęcie, zaryglowane szopy |
 | `v0.5.52` | Część szafek ściennych do przeszukania, „zapal latarkę” przy rodzinie |
+| `v0.5.53` | Cienie na dworze idą za słońcem i chmurami, barwy świtu i zmierzchu, pochodnia obok latarki |
 
 ## 5. Znane braki
 

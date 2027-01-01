@@ -149,6 +149,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
 | `MEALS_SPEC.md` | Całość (`v0.5.40`). Świadome różnice: posiłki też poją (w raporcie Woda znikała), kolacja leczy we śnie, nagroda za rytm to samo morale, Popas nazywa się Obiad i kosztuje 1 Opał (decyzja Arka), obiad i kolacja nie kasują premii dania, okna przed snem nie ma, bo gra nie zna pory snu | Nic pilnego |
 | `CHILD_QUESTIONS_SPEC.md` | Rozmowy w marszu i w scenach, dziesięć odsłon tajemnicy (`v0.5.50`) | +1 morale za rozmowę (decyzja Arka), więcej zdań do scen postoju (§7 raportu) |
+| `LIVING_LIGHT_SPEC.md` | Kroki 1–3: cienie, barwy, chmury (`v0.5.53`). Różnice: cienie na południową stronę, krótsze, jedna warstwa kadru zamiast warstwy na kawałek terenu | Krok 4: znaki natury |
 | `HUNTING_SPEC.md` | Łuk, „poluj”, wprawa (`v0.5.51`) | Płoszenie przez hałas i kierunek wiatru, tylko jeśli Arek będzie chciał |
 | `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
 
@@ -161,7 +162,7 @@ Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden 
 | ~~**1. Pomoc w testach**~~ | Losowane scenariusze z numerem (`v0.5.36`) | Arek testuje od Nowego Roku | zgoda |
 | **1a. Wygląd interfejsu** | Został „Przy rodzinie” z panelem bocznym (`v0.5.43`), pozostałe usunięte | Arek: wygląd jest unikatowy | gotowe |
 | ~~**1b. Scena upływu czasu**~~ | Postój, posiłek, gotowanie i sen (`v0.5.48`) | Arek: czas ma płynąć na oczach gracza | gotowe |
-| **1c. Ruch światła** | Światło z okien i księżyc wędrują po podłodze (`v0.5.49`). Zostały cienie drzew, domów i postaci według pory dnia; dziś są wrysowane w teren, więc to osobny, większy krok. Zapytanie nr 12 wysłane, raport trafi do `LIVING_LIGHT_SPEC.md` | Arek: podświadomie buduje aurę | — |
+| **1c. Ruch światła** | Okna i księżyc (`v0.5.49`), cienie za słońcem, barwy dnia i chmury (`v0.5.53`). Zostały drobne znaki natury: rosa, pyłek, ptaki wieczorem, świetliki, kręgi na kałużach | Arek: „musimy czuć, że natura jest obok nas, czas płynie” | w toku |
 | ~~**1d. Pytania Dziecka**~~ | `v0.5.50` | Życzenie Arka | gotowe |
 | ~~**1e. Łuk i polowanie**~~ | `v0.5.51`, razem z łomem i nożem w Sprzęcie. Jeden przedmiot fabularny, „Poluj” po dotknięciu zwierzęcia, rosnąca wprawa; najmniejszy zakres | Pomysł Arka | gotowe |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |

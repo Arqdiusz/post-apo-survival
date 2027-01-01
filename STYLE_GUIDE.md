@@ -19,7 +19,7 @@
    - Dachy nie mogą być gładkimi prostokątami: stosuj żebrowanie/kalenice, rynny, kominy, łaty rdzy i brakujące arkusze blachy/gontu.
    - Wokół zabudowań dodawaj ślady życia i upadku: zardzewiałe wraki samochodów, maszyny rolnicze, stosy palet/desek, beczki, zbiorniki na wodę, zniszczone drewniane ogrodzenia.
 4. **Cienie i światło:**
-   - Jedno, konsekwentne źródło światła — wszystkie budynki, płoty, drzewa, słupy i postacie rzucają długie, subtelne cienie w tym samym kierunku.
+   - Jedno, konsekwentne źródło światła — wszystkie budynki, płoty, drzewa, słupy i postacie rzucają długie, subtelne cienie w tym samym kierunku, który zmienia się z porą dnia (`js/sunShadow.js`). Same obrazki są oświetlone z północnego wschodu.
    - Atmosfera: delikatnie unoszące się w powietrzu drobinki kurzu.
 
 ## 3. Paleta barw (post-apo, przykurzony realizm)
