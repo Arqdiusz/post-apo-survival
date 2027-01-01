@@ -712,29 +712,27 @@ export function createInteractionController(ctx) {
     return null;
   }
 
-  function hitTestActiveTrigger(x, y) {
+  /** Połowa boku kwadratu, który oznacza obiekt gotowy do użycia. */
+  const getMarkerHalf = (center) => Math.max(8, Math.min(18, Math.round(center.r * 0.62)));
+
+  /** @param {boolean} isStrict tylko sam obiekt albo jego kwadrat, bez zapasu na niedokładny palec i bez przejść */
+  function hitTestActiveTrigger(x, y, isStrict = false) {
     if (hud.isMenuOpen() || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return false;
     const trigger = entryState.activeTrigger;
-    if (!trigger) return false;
+    if (!trigger || (isStrict && (trigger.action === 'floor' || trigger.action === 'exit'))) return false;
 
-    if (trigger.action === 'search' && trigger.furniture) {
-      const f = trigger.furniture;
-      const pad = 8;
-      return x >= f.x - pad && x <= f.x + f.w + pad && y >= f.y - pad && y <= f.y + f.h + pad;
-    }
-    if (trigger.action === 'floor' && trigger.link) {
-      const l = trigger.link;
-      const pad = 8;
-      return x >= l.x - pad && x <= l.x + l.w + pad && y >= l.y - pad && y <= l.y + l.h + pad;
-    }
+    const isInside = (o, pad) => x >= o.x - pad && x <= o.x + o.w + pad && y >= o.y - pad && y <= o.y + o.h + pad;
+    if (trigger.action === 'search' && trigger.furniture) return isInside(trigger.furniture, isStrict ? 0 : 8);
+    if (trigger.action === 'gap') return isInside({ x: trigger.gap.x, y: trigger.gap.y - 10, w: trigger.gap.w, h: 12 }, isStrict ? 0 : 8);
+    if (trigger.action === 'floor' && trigger.link) return isInside(trigger.link, 8);
     if (trigger.action === 'exit' && locationState.activeInterior && locationState.activeInterior.exitZone) {
-      const ez = locationState.activeInterior.exitZone;
-      const pad = 12;
-      return x >= ez.x - pad && x <= ez.x + ez.w + pad && y >= ez.y - pad && y <= ez.y + ez.h + pad;
+      return isInside(locationState.activeInterior.exitZone, 12);
     }
     const center = getTriggerCenter(trigger);
     if (!center) return false;
-    return Math.hypot(x - center.x, y - center.y) <= center.r;
+    if (!isStrict) return Math.hypot(x - center.x, y - center.y) <= center.r;
+    const half = getMarkerHalf(center);
+    return Math.abs(x - center.x) <= half && Math.abs(y - center.y) <= half;
   }
 
   function renderActiveTriggerHighlight(ctx, timeSec = 0) {
@@ -745,7 +743,7 @@ export function createInteractionController(ctx) {
     if (!center) return;
 
     const pulse = 0.55 + 0.30 * Math.sin(timeSec * 5.2);
-    const half = Math.max(8, Math.min(18, Math.round(center.r * 0.62)));
+    const half = getMarkerHalf(center);
     const cx = Math.round(center.x);
     const cy = Math.round(center.y);
     const arm = 4;
@@ -783,6 +781,7 @@ export function createInteractionController(ctx) {
       const listeners = new AbortController();
       const options = { capture: true, signal: listeners.signal };
       window.addEventListener('click', (click) => {
+        if (!click.isTrusted) return;
         click.stopPropagation();
         button.blur();
         listeners.abort();
