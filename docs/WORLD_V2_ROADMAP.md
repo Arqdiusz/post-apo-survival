@@ -123,36 +123,9 @@ Każdy etap dotyka **1–2 plików**, kończy się testem `node tests/smoke.mjs`
 - **Rysowana na bieżąco odręczna Mapa / Szkic podróży** (zakładka w `Plecak [Tab]`, bez minimapy z ikonami na HUD): odkrywa w trakcie marszu przebytą szosę, rzeki, ranczo `(0,0)` i napotkane farmy/wioski, żeby gracz nigdy nie czuł się bezradnie zagubiony szukając odwiedzonej farmy.
 - **Opisy aktywnych statusów i ogólny stan / morale rodziny** w zakładce `Rodzina` w `Plecak [Tab]` (każdy status typu `Zmoknięci` / `Ciężki plecak` ma krótki opis wpływu na grupę + ogólne, jakościowe morale/kondycja rodziny).
 
-### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.67`)
+### 4.2. Co z raportów już działa, a co zostało
 
-Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdrażamy dopiero wtedy, gdy trafią do kolejki w §4.3.
-
-| Raport | Działa w grze | Zostało |
-|---|---|---|
-| `INTERIORS_SPEC.md` | Wejście do domów, przeszukiwanie mebli; stałe układy zastąpił generator pomieszczeń i kondygnacji | Nic pilnego |
-| `WORLD_GEN_SPEC.md` | Drogi, pola, lasy, woda, farmy i wioski (rozwinięte w tym roadmapie) | Spalona ziemia |
-| `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Spalona ziemia (`W2.6`) |
-| `FAMILY_MODEL_SPEC.md` | Potrzeby, morale, choroba z inkubacją, zadania Dziecka przy przeszukiwaniu, ciasne przejścia | Nic pilnego |
-| `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Pojazdy (Paliwo zasila agregaty od `v0.5.23`) |
-| `UI_CONTROLS_SPEC.md` | WASD, kliknięcie, Dotyk i Pad, plecak, pełny ekran | Mapa podróży (krok 5 w §4.3) |
-| `VISIBILITY_CARRY_SPEC.md` | Udźwig i wagi, latarka z ładowaniem, pochodnia, mgła | Dźwięk (mrok i światło w domach działają od `v0.5.23`) |
-| `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Nic pilnego |
-| `WORLD_CONDITION_SPEC.md` | Podtopienia (`v0.5.27`) i śnieg (`v0.5.29`). Świadome różnice: wylew zależy od pogody bez dodatkowego losowania (inaczej zdarzałby się raz na kilkadziesiąt dni), a rozlana woda nie blokuje drogi | Skrytka po wodzie, głębokie rozlewiska, tropy na śniegu, spalona ziemia |
-| `ANIMAL_ENCOUNTER_SPEC.md` | Tylko lis przy plecaku na postoju (`v0.5.26`) | Wilk (`v0.6.0`), potem wątek lisa. Do poprawienia przy wdrożeniu: Dziecko ma w grze zdrowie, wbrew raportowi; żółta smuga obejścia kłóci się z minimalistycznym ekranem |
-| `VEHICLES_SPEC.md` | Nic, wraki tylko się przeszukuje | Całość, po `v0.6.0`. Do przeliczenia: rodzina idzie 28 px/s, nie 45; start za 3 Paliwa to przy obecnym łupie około 3 dni zbierania |
-| `FORESTS_SPEC.md` | Rozkład, typy, brzeg, polany, ścieżki, zwarte korony (`v0.5.33`) | Osłona od wiatru i deszczu, tempo na ścieżce i w podmokłym, wiatrołomy |
-| `FOREST_HAZARDS_SPEC.md` | Sześć zagrożeń, urazy, leczenie odpoczynkiem (`v0.5.34`) | Nagrody lasu (§6): osłona od wiatru, opał z wiatrołomów, jagody; ranny nie wykonuje ciężkich prac |
-| `TERRAIN_BARRIERS_SPEC.md` | Szybszy marsz drogami (`v0.5.28`), łagodne wzniesienia (`v0.5.30`), skarpy (`v0.5.32`) | Etapy `T3`–`T4` (§4.3) |
-| `AUDIO_SPEC.md` | Nic, gra nie ma dźwięku | Całość; pierwszy krok to wiatr z kodu i wyciszenie w menu |
-| `EVENTS_SPEC.md` | Zdarzenia przy przeszukiwaniu i pięć zdarzeń na postoju (`v0.5.26`) | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
-| `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
-| `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
-| `MEALS_SPEC.md` | Całość (`v0.5.40`). Świadome różnice: posiłki też poją (w raporcie Woda znikała), kolacja leczy we śnie, nagroda za rytm to samo morale, Popas nazywa się Obiad i kosztuje 1 Opał (decyzja Arka), obiad i kolacja nie kasują premii dania, okna przed snem nie ma, bo gra nie zna pory snu | Nic pilnego |
-| `CHILD_QUESTIONS_SPEC.md` | Rozmowy w marszu i w scenach, dziesięć odsłon tajemnicy (`v0.5.50`) | +1 morale za rozmowę (decyzja Arka), więcej zdań do scen postoju (§7 raportu) |
-| `LIVING_LIGHT_SPEC.md` | Kroki 1–3: cienie, barwy, chmury (`v0.5.53`). Różnice: cienie na południową stronę, krótsze, jedna warstwa kadru zamiast warstwy na kawałek terenu | Krok 4 w `v0.5.54`, bez kręgów na kałużach (są rozbryzgi deszczu). Zostaje ocena Arka na telefonie |
-| `HOUSE_LAYOUT_SPEC.md` | Udziały pokoi, reguły drzwi i korytarz (`v0.5.62`). Różnice: bez shotguna, bo prowadzi przez sypialnię; chatka ma osobną sypialnię, bo rodzina musi gdzie spać; udziały są szersze niż w raporcie, bo pokoje muszą pomieścić meble | Ślady domowników (§8), okna z boków i komin zgodne z pokojami (§6), więcej typów bryły (§4) |
-| `HUNTING_SPEC.md` | Łuk, „poluj”, wprawa (`v0.5.51`), pierwsza lekcja i łuk w drodze (`v0.5.59`) | Płoszenie przez hałas i kierunek wiatru, tylko jeśli Arek będzie chciał |
-| `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
+Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycją, nie zleceniem; to, co zostało, wdrażamy dopiero z kolejki w §4.3.
 
 ### 4.3. Plan od `v0.5.35`
 
@@ -180,7 +153,7 @@ Stan na `v0.5.67`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każd
 | **8. Wąwozy i przepaście (`T4`)** | Rzadkie, z mostkiem albo obejściem; widok z góry dopisuje mapę | Domyka rzeźbę terenu | — |
 | **9. Spalona ziemia** | Trzecia odmiana świata po suchej burzy | Domyka `W2.6` | — |
 | **10. `v0.6.0` Wilk** | Pierwsze spotkanie turowe z jednym zwierzęciem (`ANIMAL_ENCOUNTER_SPEC.md`) | Nowy rodzaj napięcia | D4 |
-| **10a. Ciężka kontuzja** | Pomysł Arka z 2027-01-01: po pierwszym zagrożeniu rodzina zostaje 2–3 dni w domu, a na poszukiwania wychodzi sam Ojciec; gdy to on jest ranny, przejmuje Matka. Zapytanie do Perplexity jest gotowe, raport trafi do `SERIOUS_INJURY_SPEC.md` i rozstrzygnie kolejność względem wilka | Pierwsza duża stawka w grze | czeka na raport |
+| **10a. Ciężka kontuzja** | Pomysł Arka z 2027-01-01: po groźnym zdarzeniu rodzina zostaje 2–3 dni w domu, na poszukiwania wychodzi sam Ojciec, a gdy to on jest ranny, Matka. Postój, opieka i rany są już w raportach (`docs/README.md`), brakuje tylko wyprawy jednej osoby: krótkie zapytanie ma Arek, raport trafi do `SOLO_TRIP_SPEC.md` | Pierwsza duża stawka w grze | czeka na raport |
 | **11. Pojazdy** | Pierwszy sprawny pojazd (`VEHICLES_SPEC.md`), po przeliczeniu Paliwa | Drugi cel dla Paliwa | D5 |
 
 Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bilansem w kroku 3 i przed krokiem 10a (gotowe, u Arka). Pozostałe kroki mają raporty.
@@ -209,7 +182,7 @@ Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bila
 
 ### 4.4. Raport przed większym krokiem
 
-Przed każdym większym krokiem przygotowujemy Arkowi gotowe zapytanie do Perplexity (wzór i zasady: `docs/RESEARCH_BRIEF.md`). Odpowiedź zapisujemy jako `docs/<TEMAT>_SPEC.md`, dopisujemy ją do tabeli w §4.2 i dopiero potem planujemy wdrożenie. Naprawy błędów i drobne zmiany nie wymagają raportu.
+Najpierw przeszukujemy `docs/README.md` i `WORLD_GENERATION.md`. Dopiero gdy czegoś brakuje, przygotowujemy Arkowi gotowe zapytanie do Perplexity (wzór i zasady: `docs/RESEARCH_BRIEF.md`). Odpowiedź zapisujemy jako `docs/<TEMAT>_SPEC.md`, dopisujemy ją do `docs/README.md` i dopiero potem planujemy wdrożenie. Naprawy błędów i drobne zmiany nie wymagają raportu.
 
 ### 4.5. `W2.4d`: czym raport różni się od kodu
 

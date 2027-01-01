@@ -55,7 +55,8 @@ W tym samym pull requeście co kod:
 | Plik | Co wpisać | Kiedy |
 |---|---|---|
 | `docs/GAME_RULES.md` | wiersz wersji w §4; zmienione zasady, decyzje Arka i liczby w §1–§2; nowy albo usunięty brak w §5 | zawsze |
-| `docs/WORLD_V2_ROADMAP.md` | §4.3: co gotowe, co zostało, co czeka na ocenę Arka; §4.2, gdy zmiana pochodzi z raportu | zawsze |
+| `docs/WORLD_V2_ROADMAP.md` | §4.3: co gotowe, co zostało, co czeka na ocenę Arka | zawsze |
+| `docs/README.md` | spis raportów: co jest w grze, co zostało | zmiana pochodzi z raportu albo doszedł raport |
 | `TASKS.md` | krótki wpis: o co prosił Arek, co zrobiono, co zostało | zawsze |
 | `ARCHITECTURE.md` | wiersz w tabeli modułów | nowy plik w `js/` |
 | `README.md`, `PROJECT_BRIEF.md`, ten plik | numer wersji | zawsze |
@@ -101,4 +102,4 @@ Aktualna wersja gry to **`v0.5.67`** (`tests/smoke.mjs`: `57 OK, 0 FAIL`). Co we
 
 Zgłoszenie „test 1234” odtworzysz adresem `index.html?test=1234` (kasuje bieżącą grę; `js/testScenario.js`).
 
-Przed większym krokiem przygotuj Arkowi zapytanie do Perplexity, a wklejony raport zapisz w `docs/` (zasady: `docs/WORLD_V2_ROADMAP.md` §4.4).
+Przed większym krokiem **najpierw przeszukaj `docs/README.md` i raporty, które Arek już dostarczył**. Jeśli czegoś w nich brakuje, przygotuj krótkie zapytanie do Perplexity tylko o to, a wklejony raport zapisz w `docs/` (zasady: `docs/WORLD_V2_ROADMAP.md` §4.4).

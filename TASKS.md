@@ -969,7 +969,8 @@ Zakres:
 
 ### Plan: ciężka kontuzja i dźwięk (bez nowej wersji gry)
 - [x] Zapisane pomysły Arka: ciężka kontuzja z 2–3 dniami w domu i dźwięki z ElevenLabs (roadmapa, kroki 7 i 10a).
-- [ ] Raport Perplexity `docs/SERIOUS_INJURY_SPEC.md`.
+- [x] Po uwadze Arka: spis wszystkich raportów w `docs/README.md` i zasada, że najpierw szukamy w nich, a dopiero potem pytamy Perplexity.
+- [ ] Krótki raport o wyprawie jednej osoby: `docs/SOLO_TRIP_SPEC.md`.
 
 ## Kolejność pracy
 
