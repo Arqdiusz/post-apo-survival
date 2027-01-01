@@ -1195,6 +1195,18 @@ const scenarios = {
     assert.equal((await saved(page)).prologFlags.firstNight, true);
     await openPanel(page, 'rest');
     assert.match(await page.locator('.cp-side').innerText(), /Pogoda[\s\S]*Noc/);
+    for (const module of ['rest', 'cook', 'tools', 'chronicle', null]) {
+      if (module) await openPanel(page, module);
+      else await page.tap('[data-key="close"]');
+      await page.tap('[data-key="info"]');
+      await shot(page, `poradnik-${module ?? 'rodzina'}`);
+      assert.ok(await page.locator('.cp-guide').isVisible(), `„i” w widoku ${module}`);
+      await page.tap('[data-key="info"]');
+      assert.equal(await page.locator('.cp-guide').count(), 0);
+    }
+    await openPanel(page, 'resources');
+    assert.equal(await page.locator('[data-key="info"]').count(), 0);
+    await openPanel(page, 'rest');
     await shot(page, 'wieczor-panel');
     return page;
   },

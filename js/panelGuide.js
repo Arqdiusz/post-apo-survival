@@ -1,0 +1,31 @@
+// Krótki poradnik pod „i” w panelu rodziny: co jest co w danym widoku (pomysł Arka).
+// Słowami, bez liczb i procentów; liczby tylko przy czasie i zapasach.
+
+/** Widok panelu (js/ui.js) -> części [nagłówek, zdania]. Widok bez wpisu nie ma „i”. */
+export const PANEL_GUIDE = Object.freeze({
+  family: [
+    ['Rodzina', 'Słowo na górze mówi, jak się macie. Jest tak dobre, jak najsłabsza potrzeba najsłabszej osoby.'],
+    ['Pogoda i marsz', 'Zła pogoda, ciężki bagaż i słaba forma spowalniają. Dotknij „Marsz”, a zobaczysz dlaczego.'],
+    ['Osoby', 'Dotknij Ojca, Matki albo Dziecka, żeby dać wodę, jedzenie lub leki tylko tej osobie.'],
+    ['Premie i kłopoty', 'Premia po posiłku jest na dole. Gdy coś się popsuje, pojawia się osobny wiersz z tym, czego szukać, i z przyciskiem naprawy.']
+  ],
+  rest: [
+    ['Pod dachem', 'Tylko tu gra się zapisuje. Odpoczynek jest krótki. Noc daje prawdziwe siły, a przy ogniu także ciepło.'],
+    ['Noc bez ognia', 'Nie zużywa Opału, ale w zimną noc zmarzniecie i wypoczniecie tylko częściowo.'],
+    ['W drodze', 'Postój pomaga złapać oddech. Nie zapisuje gry, a w ulewie się nie uda.']
+  ],
+  cook: [
+    ['Pory', 'Śniadanie, obiad i kolacja mają swoje godziny. Lunch na zimno można zjeść w drodze obok obiadu.'],
+    ['Premia', 'Wspólny posiłek pomaga przez jakiś czas. Pod dachem trwa dłużej niż pod gołym niebem.'],
+    ['Ciepły posiłek', 'Matka gotuje pod dachem i przy okazji zapisujecie grę. To jej dania leczą, sama kolacja nie.'],
+    ['Głodna rodzina', 'Kto jest głodny albo spragniony, zjada i wypija więcej porcji. Gdy nie starczy dla wszystkich, przycisk o tym ostrzega.']
+  ],
+  tools: [
+    ['Narzędzia', 'Siekiera tępi się, łom się wygina. Naprawa kosztuje Części.'],
+    ['Polowanie', 'Łuk pozwala polować, a nóż oprawić zdobycz. Próby męczą Ojca.'],
+    ['Światło', 'Latarka potrzebuje doładowania, pochodnia Opału i gaśnie w ulewie. Nocą bez światła trudno cokolwiek znaleźć.']
+  ],
+  chronicle: [
+    ['Kronika', 'Ostatnie zdarzenia i słowa rodziny, najnowsze na górze. Tu zajrzysz, gdy jakiś tekst ci umknął.']
+  ]
+});
