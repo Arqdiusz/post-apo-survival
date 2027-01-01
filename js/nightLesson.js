@@ -11,13 +11,13 @@ const DAWN_HOUR = 3;
 const CALM_SEC = 2;
 const ROOF_SEC = 1;
 const HINT_SEC = 9;
-const HINT = 'przed nocą znajdźcie dom albo szopę';
+const HINT = 'znajdźcie na noc dom albo szopę';
 
 const say = (...lines) => ({ lines: lines.map(([speakerRole, text]) => ({ speakerRole, text })) });
 const getDuskTalk = (isDark, isClear) => say(
-  ['mother', isDark ? 'Jest już ciemno, a będzie coraz zimniej.' : `${isClear ? 'Słońce siada.' : 'Robi się szaro.'} Niedługo będzie ciemno i zimno.`],
+  ['mother', isDark ? 'Jest już ciemno, a będzie coraz zimniej.' : `${isClear ? 'Słońce zachodzi.' : 'Robi się szaro.'} Niedługo będzie ciemno i zimno.`],
   ['child', 'Będziemy spać na dworze?'],
-  ['father', 'Nie. Na noc potrzebny jest dach i trochę opału.']
+  ['father', 'Nie. Na noc potrzebny jest dach. Opał też się przyda.']
 );
 const ROOF_TALK = say(['father', 'Tam jest dach. Chodźmy, póki mamy siły.']);
 const SEARCH_TALK = say(['father', 'Szukajmy domu albo szopy. Byle z dachem.']);
@@ -27,7 +27,7 @@ export function getShelterLine({ mood, hasPower, hasWood }) {
   const stay = 'Tu moglibyśmy zostać na noc.';
   if (hasPower) return `${stay} Grzejnik działa, nie zmarzniemy.`;
   if (mood === 'mild') return `${stay} Jest ciepło, obejdzie się bez ognia.`;
-  return hasWood ? `${stay} Przy ogniu prześpimy się do rana.` : `${stay} Opału mało, więc będzie zimno. Ale mamy dach.`;
+  return hasWood ? `${stay} Przy ogniu prześpimy się do rana.` : `${stay} Opału nie starczy, więc będzie zimno. Ale mamy dach.`;
 }
 
 export const isFirstNightHour = (gameHours) => gameHours % 24 >= DUSK_HOUR || gameHours % 24 < DAWN_HOUR;

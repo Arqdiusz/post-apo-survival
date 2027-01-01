@@ -1506,7 +1506,7 @@ runTest('Pierwszy wieczór: scena na dworze, zdanie pod dachem i tylko raz', () 
   place = 'outdoors';
   run(5);
   assert.deepEqual([sheltered, flags.firstNight, lesson.isActive()], [1, true, false]);
-  assert.match(getShelterLine({ mood: 'cold', hasPower: false, hasWood: false }), /Opału mało/);
+  assert.match(getShelterLine({ mood: 'cold', hasPower: false, hasWood: false }), /Opału nie starczy/);
   assert.equal(getNightForecast('cold', 12, false), null);
   assert.match(getNightForecast('cold', 22, false).text, /bez ognia/);
 });

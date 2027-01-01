@@ -223,6 +223,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.80` | „Porąb” dopiero po wzięciu siekiery do ręki, żółty przycisk po prawej |
 | `v0.5.81` | Posiłki w jednym panelu: w terenie obiad z ogniska, pod dachem danie z garnka; premia pod dachem 10 h, w terenie 8 h |
 | `v0.5.82` | Dłuższe, zazębiające się pory posiłków; szybki lunch w terenie; dania z garnka wzmacniają też marsz, dwa razy mocniej niż obiad z ogniska; pogoda i noc wprost w panelu; scena pierwszego wieczoru |
+| `v0.5.83` | Teksty pierwszego wieczoru pasują też po zmroku, w ciepłą noc i bez opału |
 | `v0.5.84` | Czołówka twórcy ARQDIUSZ na czas wczytywania gry |
 
 ## 5. Znane braki
