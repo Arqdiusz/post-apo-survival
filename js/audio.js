@@ -1,4 +1,5 @@
 // audio.js — dźwięk gry (docs/AUDIO_SPEC.md). Na razie sam wiatr robiony w kodzie, bez plików, oraz głośność i wyciszenie.
+import { createMusic } from './music.js';
 import { mulberry32 } from './world.js';
 
 const AUDIO_STORAGE_KEY = 'postapo.audio.v1';
@@ -7,6 +8,7 @@ const UPDATE_SEC = 0.1;
 const NOISE_SEC = 6;
 const NOISE_SEAM_SEC = 0.5;
 const NOISE_RMS = 0.18;
+const WIND_UNDER_MUSIC = 0.6;
 const UNLOCK_EVENTS = ['pointerup', 'click', 'keydown'];
 
 /** Ile wiatru słychać w danym miejscu i jak bardzo ściany go tłumią (`cutoff` w Hz). */
@@ -106,12 +108,14 @@ function loadSettings() {
 /**
  * Jeden `AudioContext` na całą grę. Powstaje po pierwszym dotknięciu albo klawiszu, bo wcześniej przeglądarka nie pozwala grać,
  * i zasypia, gdy gra jest w tle albo wyciszona.
+ * @param {() => number} getMusicSeed ziarno kolejności utworów, inne po każdym wczytaniu gry
  */
-export function createAudio() {
+export function createAudio(getMusicSeed) {
   const settings = loadSettings();
   let ctx = null;
   let master = null;
   let wind = null;
+  let music = null;
   let sinceUpdate = UPDATE_SEC;
 
   const isSilent = () => settings.isMuted || settings.volume === 0;
@@ -121,8 +125,13 @@ export function createAudio() {
   function syncContext() {
     if (!ctx) return;
     const shouldPlay = !isSilent() && document.visibilityState === 'visible';
-    if (shouldPlay && ctx.state !== 'running') ctx.resume().catch(() => {});
-    else if (!shouldPlay && ctx.state === 'running') ctx.suspend().catch(() => {});
+    if (shouldPlay) {
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      music.resume();
+    } else {
+      music.pause();
+      if (ctx.state === 'running') ctx.suspend().catch(() => {});
+    }
   }
 
   function unlock() {
@@ -131,6 +140,7 @@ export function createAudio() {
       master = new GainNode(ctx, { gain: getMasterGain() });
       master.connect(new DynamicsCompressorNode(ctx, { threshold: -12 })).connect(ctx.destination);
       wind = createWind(ctx, master);
+      music = createMusic(ctx, master, getMusicSeed());
     }
     syncContext();
   }
@@ -160,8 +170,15 @@ export function createAudio() {
     update(dt, getScene) {
       sinceUpdate += dt;
       if (!ctx || ctx.state !== 'running' || sinceUpdate < UPDATE_SEC) return;
+      const scene = getScene();
+      music.update(sinceUpdate, scene);
       sinceUpdate = 0;
-      wind.set(getWindMix({ ...getScene(), sec: ctx.currentTime }), ctx.currentTime);
+      const mix = getWindMix({ ...scene, sec: ctx.currentTime });
+      if (music.isPlaying()) {
+        mix.gain *= WIND_UNDER_MUSIC;
+        mix.whistle *= WIND_UNDER_MUSIC;
+      }
+      wind.set(mix, ctx.currentTime);
     }
   };
 }

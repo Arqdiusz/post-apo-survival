@@ -57,6 +57,7 @@ import {
 } from '../js/world.js';
 
 import { getWindMix } from '../js/audio.js';
+import { TRACKS, pickTrack } from '../js/music.js';
 import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
 import { createRanchProps } from '../js/ranchProps.js';
@@ -1930,6 +1931,20 @@ runTest('Wiatr: cisza i podmuchy przy słabym, świst tylko w wichurze, ciszej p
   assert.ok(calm.whistle === 0 && windy.whistle === 0 && storm.whistle > 0);
   const places = ['open', 'attic', 'house', 'cellar'].map((place) => sum(60, place).gain);
   assert.ok(places.every((gain, i) => i === 0 || gain < places[i - 1]), JSON.stringify(places));
+});
+
+runTest('Muzyka: utwór pasuje do pory i pogody, nigdy ten sam dwa razy z rzędu', () => {
+  for (const isHeavy of [false, true]) {
+    const heard = new Set();
+    let last = null;
+    for (let i = 0; i < 400; i++) {
+      const track = pickTrack(isHeavy, last, () => ((i * 37) % 400) / 400);
+      assert.notEqual(track.id, last);
+      assert.notEqual(track.mood, isHeavy ? 'calm' : 'heavy');
+      heard.add(last = track.id);
+    }
+    assert.equal(heard.size, TRACKS.filter((t) => t.mood !== (isHeavy ? 'calm' : 'heavy')).length);
+  }
 });
 
 runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {

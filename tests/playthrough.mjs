@@ -34,7 +34,7 @@ const SAVE = 'post_apo_road_trip_save_v1';
 const CHECKPOINT = 'post_apo_road_trip_checkpoint_v1';
 const RANCH_ORIGIN = [160, 90];
 const HOUSE = 'ranch_main_house';
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ogg': 'audio/ogg' };
 
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -1672,6 +1672,43 @@ const scenarios = {
     await page.keyboard.press('Escape');
     assert.ok(await page.locator('#game-menu-card').isHidden(), 'Po suwaku Esc zamyka menu');
     assert.equal((await states()).length, 1, 'Jeden AudioContext');
+    return page;
+  },
+
+  async music(browser) {
+    const context = await browser.newContext({ viewport: { width: 919, height: 423 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    page.problems = [];
+    page.on('pageerror', (e) => page.problems.push(e.message));
+    await page.addInitScript(() => {
+      globalThis.Audio = class extends Audio {
+        constructor() {
+          super();
+          globalThis.__player = this;
+        }
+      };
+    });
+    const requested = [];
+    page.on('request', (r) => { if (r.url().includes('/assets/music/')) requested.push(r.url()); });
+    await page.route('**/js/music.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace(/FIRST_WAIT_SEC = .*;/, 'FIRST_WAIT_SEC = [2, 2];');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    const isPlaying = () => page.evaluate(() => Boolean(globalThis.__player?.src) && !globalThis.__player.paused && globalThis.__player.currentTime > 0);
+    await page.goto(`${ORIGIN}/index.html`);
+    await page.tap('#start-go');
+    await page.waitForTimeout(300);
+    assert.deepEqual(requested, [], 'Plik pobiera się dopiero, gdy ma zagrać');
+    await page.tap('#family-line'); // muzyka czeka, aż rodzina skończy mówić
+    await page.waitForFunction(() => globalThis.__player?.currentTime > 0.5, null, { timeout: 25000 });
+    await page.tap('#menu-btn');
+    await page.tap('#sound-btn');
+    await page.waitForTimeout(200);
+    assert.ok(!await isPlaying(), 'Wyciszenie zatrzymuje utwór');
+    await page.tap('#sound-btn');
+    await page.waitForTimeout(400);
+    assert.ok(await isPlaying(), 'Po włączeniu gra dalej od tego samego miejsca');
+    assert.equal(new Set(requested).size, 1);
     return page;
   },
 

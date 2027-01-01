@@ -350,12 +350,18 @@ import { createInteractionController } from './interactions.js';
     const house = locationState.mode === 'interior' ? entryState.targetBuilding : null;
     return house ? getPowerHours(survivalState, house.generatorId, weatherState.gameHours) : 0;
   }
-  /** Skąd rodzina słucha wiatru. */
-  function getWindScene() {
+  /** Skąd rodzina słucha wiatru i czy to dobra chwila na muzykę. */
+  function getSoundScene() {
     const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
     let place = getForestDepth(WORLD_SEED_U32, family[0].x, family[0].y) > FOREST_LAYOUT.coreDepth ? 'forest' : 'open';
     if (interior) place = interior.shelterOnly ? 'shed' : { '-1': 'cellar', 2: 'attic' }[interior.currentFloor] || 'house';
-    return { speed: weatherState.wind.speed, place };
+    const severity = getWeatherSeverityInfo(weatherState);
+    return {
+      speed: weatherState.wind.speed,
+      place,
+      isHeavy: severity.nightFactor > 0.5 || severity.isDownpour || ['storm', 'windstorm', 'snow'].includes(weatherState.type),
+      canStart: !startScreen.isOpen() && !hud.isMenuOpen() && !hud.isCampOpen() && !restScene.isActive() && !badDream.active && !exteriorSearchState.activeEvent && !dialogueState.active
+    };
   }
   /** Jak ciemno jest tu, gdzie stoi rodzina, gdy nic nie świeci (0..1). */
   function getDarknessHere(severity) {
@@ -1279,7 +1285,7 @@ import { createInteractionController } from './interactions.js';
   });
   dialogueState.onRecord = gameLog.add;
   window.addEventListener('error', (e) => gameLog.add(`BŁĄD ${e.message} (${String(e.filename).split('/').pop()}:${e.lineno})`));
-  const audio = createAudio();
+  const audio = createAudio(() => WORLD_SEED_U32 ^ Math.round(weatherState.gameHours * 60));
   const hud = createHudController({
     gameLog,
     getLogDetails: () => `Świat ${WORLD_CONFIG.seed}${getActiveScenario() ? `, test ${getActiveScenario()}` : ''}, ekran ${window.innerWidth}x${window.innerHeight}, ${isTouchDevice() ? 'dotyk' : 'mysz'}`,
@@ -2155,7 +2161,7 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
-    audio.update(dt, getWindScene);
+    audio.update(dt, getSoundScene);
     presentLesson(dt);
     syncDialogueView();
     const canShoot = hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));
