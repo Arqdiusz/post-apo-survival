@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.77`.
+- **Aktualna wersja gry:** `v0.5.78`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -63,7 +63,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/skyLight.js` | ~45 | **World** | Słońce i księżyc według godziny, światło z okien | `getWindowLight` |
 | `js/startScreen.js` | ~80 | **Gameplay / UI** | Ekran startowy: dalej, nowa droga, zachęta do poziomu | `createStartScreen` |
 | `js/audio.js` | ~195 | **Engine** | Dźwięk: jeden `AudioContext` po pierwszym dotknięciu, wiatr z szumu zależny od pogody i miejsca, głośność i wyciszenie w `localStorage` | `createAudio`, `getWindMix`, `createWind` |
-| `js/footsteps.js` | ~90 | **Engine** | Kroki rodziny: który moment to krok, głośność osób, brzmienie podłoża (żwir, asfalt, trawa, śnieg) z jednego nagrania `assets/sfx/steps-gravel.ogg` | `createFootsteps`, `createStepWatch` |
+| `js/footsteps.js` | ~90 | **Engine** | Kroki rodziny: który moment to krok, głośność osób, brzmienie podłoża (`SURFACES`) z dwóch nagrań: żwir i deski (`assets/sfx/steps-*.ogg`) | `createFootsteps`, `createStepWatch` |
 | `js/music.js` | ~85 | **Engine** | Muzyka co jakiś czas: lista utworów, pora i pogoda, przerwy; plik pobiera się dopiero, gdy ma zagrać (`assets/music/`) | `createMusic`, `pickTrack`, `TRACKS` |
 | `js/rainSound.js` | ~105 | **Engine** | Deszcz robiony w kodzie: szum i krople na ziemi albo na dachu, zależnie od miejsca | `createRain`, `getRainMix` |
 | `js/soundEffects.js` | ~45 | **Engine** | Krótkie dźwięki czynności (`EFFECTS`), po kilka wariantów z `assets/sfx/` | `createSoundEffects`, `loadSound` |

@@ -58,7 +58,7 @@ import {
 import { getWindMix } from '../js/audio.js';
 import { TRACKS, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
-import { createStepWatch } from '../js/footsteps.js';
+import { SURFACES, createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
 import { createRanchProps } from '../js/ranchProps.js';
@@ -1967,6 +1967,10 @@ runTest('Kroki: Ojca słychać co krok, Matkę co drugi, a przy ścianie nikogo'
   const walk = count(40);
   assert.ok(walk.father >= 30 && walk.father <= 32 && walk.mother >= 15 && walk.mother <= 16, JSON.stringify(walk));
   assert.deepEqual(count(0), { father: 0, mother: 0 });
+  for (const seed of ['a', 'b', 'c']) {
+    const interior = enterInterior(createLocationState(seed), 'ranch_main_house', 0, 0, 0, createRanchBuildings(0, 0, 0)[0]);
+    for (const { rooms } of Object.values(interior.floors)) for (const r of rooms) assert.ok(SURFACES[r.floorType], `Kroki na podłodze ${r.floorType}`);
+  }
 });
 
 runTest('Muzyka: utwór pasuje do pory i pogody, nigdy ten sam dwa razy z rzędu', () => {

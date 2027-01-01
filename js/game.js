@@ -75,7 +75,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.77';
+  const GAME_VERSION = 'v0.5.78';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -365,11 +365,16 @@ import { createInteractionController } from './interactions.js';
       canStart: !startScreen.isOpen() && !hud.isMenuOpen() && !hud.isCampOpen() && !restScene.isActive() && !badDream.active && !exteriorSearchState.activeEvent && !dialogueState.active
     };
   }
-  /** Po czym idzie rodzina; pod dachem `null`. */
+  /** Po czym idzie rodzina: podłoże na dworze albo podłoga pokoju. */
   function getStepSurface() {
-    if (locationState.mode !== 'exterior') return null;
-    if (getActiveSnowLevel() > 0.3) return 'snow';
     const { x, y } = family[0];
+    if (locationState.mode === 'interior') {
+      const interior = locationState.activeInterior;
+      const floor = interior && !interior.shelterOnly && interior.floors[interior.currentFloor];
+      const room = floor && floor.rooms.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+      return floor ? room?.floorType || 'wood' : null;
+    }
+    if (getActiveSnowLevel() > 0.3) return 'snow';
     if (Math.abs(x - getGlobalMainRoadX(y)) <= ROAD_CONFIG.halfWidth) return 'asphalt';
     const isYard = Math.hypot((x - OX - 384) / 112, (y - OY - 118) / 88) < 1;
     return isYard || isOnRoad(x, y, chunkManager.getSideRoadDistance(x, y)) ? 'gravel' : 'grass';

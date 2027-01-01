@@ -1710,6 +1710,9 @@ const scenarios = {
     await page.keyboard.press('e');
     await page.waitForTimeout(700);
     assert.ok(await steps() > played, 'Drzwi skrzypią');
+    const inside = await steps();
+    await holdKey(page, 'w', 900);
+    assert.ok(await steps() >= inside + 2, 'Kroki w domu');
     return page;
   },
 
