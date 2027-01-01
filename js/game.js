@@ -12,6 +12,7 @@ import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
+import { createRestScene } from './restScene.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
@@ -61,7 +62,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.47';
+  const GAME_VERSION = 'v0.5.48';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -306,6 +307,7 @@ import { createInteractionController } from './interactions.js';
   let lastCamY = 0;
   let lastAimAngle = Math.PI / 2;
   function getCurrentLightInfo() {
+    if (restScene.isActive()) return { torchOn: Boolean(restScene.getFire()), torchBurnRatio: 1 };
     const fl = survivalState && survivalState.flashlight ? survivalState.flashlight : null;
     const torch = survivalState && survivalState.torch ? survivalState.torch : null;
     const maxBurn = LIGHT_CONFIG && LIGHT_CONFIG.torch ? LIGHT_CONFIG.torch.burnHours : 1.5;
@@ -342,6 +344,7 @@ import { createInteractionController } from './interactions.js';
       zoom,
       lit: getHousePower() > 0,
       dark: FLOOR_DARKNESS[interior.currentFloor] || 0,
+      dim: restScene.isActive() ? 0.68 : 1, // w scenie także zimnej nocy musi być widać, kto śpi
       angle: currentInteriorAngle,
       rect: { w: floor.w * zoom, h: h * zoom }
     };
@@ -351,6 +354,11 @@ import { createInteractionController } from './interactions.js';
     return getActiveWorldBuildings(camX, camY)
       .filter((b) => getPowerHours(survivalState, b.generatorId, weatherState.gameHours) > 0)
       .map((b) => ({ x: b.x - camX, y: b.y - camY + 6, r: b.w * 1.5 }));
+  }
+  /** Ognisko ze sceny postoju świeci w nocy tak jak lampa. */
+  function getFireLamp(camX, camY) {
+    const fire = restScene.getFire();
+    return fire ? [{ x: fire.x - camX, y: fire.y - camY, r: 90 }] : [];
   }
   let currentInteriorAngle = INTERIOR_TARGET_ANGLE;
   let currentInteriorZoom = getAdaptiveInteriorZoom(window.innerWidth);
@@ -570,7 +578,10 @@ import { createInteractionController } from './interactions.js';
   }
   function getSpeakerScreenPos(role) {
     const ch = familyByRole[role];
-    if (!ch) return null;
+    return ch ? toScreenPoint(ch) : null;
+  }
+  /** Odwrotność `toScenePoint`: miejsce w świecie albo na piętrze zamienione na punkt kadru. */
+  function toScreenPoint(ch) {
     if (locationState.mode === 'interior' && locationState.activeInterior) {
       const interior = locationState.activeInterior;
       if (interior.shelterOnly) return { x: W / 2, y: H / 2 - 24 };
@@ -609,7 +620,7 @@ import { createInteractionController } from './interactions.js';
   function syncDialogueView() {
     const { active } = dialogueState;
     const speaker = active && locationState.mode === 'exterior' && active.speakerRole ? getFamilyPoints()[active.speakerRole] : null;
-    dialogueView.sync(dialogueState, speaker, startScreen.isOpen() || hud.isMenuOpen() || hud.isCampOpen() || entryState.transition !== 'idle');
+    dialogueView.sync(dialogueState, speaker, startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || entryState.transition !== 'idle');
   }
   function getVisibleBufferRect() {
     if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
@@ -1108,6 +1119,23 @@ import { createInteractionController } from './interactions.js';
     onRotate: () => hud.toggleFullscreen('landscape')
   });
   const dialogueView = createDialogueView(() => dismissDialogue(dialogueState));
+  const restScene = createRestScene({
+    family,
+    getPlace() {
+      const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
+      if (interior?.shelterOnly) return { space: 'shed', x: 0, y: 0 };
+      return {
+        space: interior ? 'interior' : 'exterior',
+        x: family[0].x,
+        y: family[0].y,
+        furniture: interior ? interior.floors[interior.currentFloor].furniture : [],
+        isFree(x, y) {
+          const pos = resolveActivePos(x, y, 3);
+          return Math.hypot(pos.x - x, pos.y - y) < 0.5 && (Boolean(interior) || !isOnRoad(x, y));
+        }
+      };
+    }
+  });
   const isSnowyHere = () => getActiveSnowLevel() > 0;
   const gameLog = createGameLog({
     version: GAME_VERSION,
@@ -1140,6 +1168,7 @@ import { createInteractionController } from './interactions.js';
     saveRest,
     getHousePower,
     onRoadStop: () => interactions.openRoadEvent(),
+    playRestScene: (options) => restScene.play(options),
     getFloodAtShelter,
     onTimeSkipped,
     getGroundCold,
@@ -1203,6 +1232,10 @@ import { createInteractionController } from './interactions.js';
   const { chooseMicroEventOption, startEntryTransition, updateEntryState } = interactions;
   function update(dt){
     const snap = input.consume();
+    if (restScene.isActive()) {
+      weatherState.visualTime += dt;
+      return;
+    }
     if (badDream.active) {
       if (updateBadDream(badDream, dt)) wakeFromBadDream();
       return;
@@ -1452,7 +1485,7 @@ import { createInteractionController } from './interactions.js';
     drawTreeTrunk,
     drawTreeCrown,
     isUnderTreeCrown,
-    drawCharacter
+    drawCharacter: restScene.drawPerson
   };
   /** Drzewa leśne przy rodzinie: ich pnie rysują się w kolejności głębi, reszta jest w obrazku terenu. */
   function getTreesNearFamily(list) {
@@ -1665,7 +1698,7 @@ import { createInteractionController } from './interactions.js';
         entryState.activeTrigger.furniture
           ? entryState.activeTrigger.furniture.id
           : null;
-      renderInterior(bctx, interior, family, DEFAULT_FAMILY_VARIANT, drawCharacter, {
+      renderInterior(bctx, interior, restScene.getCast() ?? family, DEFAULT_FAMILY_VARIANT, restScene.drawPerson, {
         centerX: W / 2,
         centerY: H / 2,
         angle: interiorAngle,
@@ -1706,7 +1739,7 @@ import { createInteractionController } from './interactions.js';
       }
       const inside = entryState.interiorBlend >= 1;
       const lightInfo = { ...getCurrentLightInfo(), room: inside ? getRoomLight(interior, interiorZoom) : null };
-      renderWeatherAtmosphere(bctx, weatherState, W, H, inside, getSpeakerScreenPos('father'), lightInfo);
+      renderWeatherAtmosphere(bctx, weatherState, W, H, inside, toScreenPoint(restScene.getFire() ?? family[0]), lightInfo);
       // Napisy nad ciemnością: znalezisko trzeba przeczytać także w piwnicy
       if (interiorAlpha > 0.01) {
         useRoomSpace();
@@ -1727,6 +1760,7 @@ import { createInteractionController } from './interactions.js';
     worldScene.props = getActiveWorldProps(camX, camY);
     worldScene.trees = nearTrees.length ? TREES.concat(nearTrees) : TREES;
     worldScene.drawCanopy = chunkManager ? (g) => drawCanopy(g, camX, camY, nearTrees) : null;
+    worldScene.family = restScene.getCast() ?? family;
     if (chunkManager) chunkManager.renderVisible(bctx, camX, camY);
     else { bctx.fillStyle = '#111'; bctx.fillRect(0, 0, W, H); }
     renderWeatherGroundEffects(bctx, weatherState, camX, camY, W, H);
@@ -1744,7 +1778,7 @@ import { createInteractionController } from './interactions.js';
       bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
     }
     const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
-    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), lamps: getLamps(camX, camY) });
+    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), lamps: getLamps(camX, camY).concat(getFireLamp(camX, camY)) });
     bctx.save();
     bctx.translate(-camX, -camY);
     renderFloatingTexts(bctx, floatingTextState, 'exterior');
@@ -1759,7 +1793,24 @@ import { createInteractionController } from './interactions.js';
   }
   let farView = null;
   let farEdgeColor = null;
+  /** Scena upływu czasu: zwykły kadr o godzinie, którą pokazuje pasek, a potem zbliżenie na rodzinę. */
+  function renderRestScene(dt) {
+    restScene.advance(dt);
+    if (!restScene.isActive()) {
+      render();
+      return;
+    }
+    const { gameHours } = weatherState;
+    weatherState.gameHours = restScene.getHours();
+    render();
+    restScene.present(ctx, buffer, toScreenPoint, 1 - getWeatherSeverityInfo(weatherState).nightFactor);
+    weatherState.gameHours = gameHours;
+  }
   function renderFrame(dt) {
+    if (restScene.isActive()) {
+      renderRestScene(dt);
+      return;
+    }
     if (!startScreen.isOpen()) {
       render();
       return;
@@ -1780,7 +1831,7 @@ import { createInteractionController } from './interactions.js';
   let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
     syncDialogueView();
     hud.placeActionNearFamily();
-    if (badDream.active) renderBadDream(ctx, badDream, W, H);
+    if (badDream.active && !restScene.isActive()) renderBadDream(ctx, badDream, W, H);
     if (chunkManager && locationState.mode === 'exterior') chunkManager.prefetchAround(lastCamX, lastCamY);
     requestAnimationFrame(loop); }
   function setBufferSize(w, h) {

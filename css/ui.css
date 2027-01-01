@@ -147,3 +147,20 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 .is-portrait #start-rotate { display: flex; }
 .is-starting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #search-toast, #micro-event-backdrop) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #start-rotate i { animation: none; transform: rotate(90deg); } }
+
+/* ── Scena upływu czasu: postój, posiłek, gotowanie, sen ── */
+#rest-scene { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 20px max(26px, calc(env(safe-area-inset-bottom, 0px) + 14px)); font: var(--fs-s)/1.45 monospace; color: var(--ink); text-align: center; text-shadow: var(--shadow); cursor: pointer; }
+#rest-scene[hidden] { display: none; }
+#rest-scene::before { content: ''; position: absolute; inset: auto 0 0; height: 46vh; background: linear-gradient(rgba(8, 8, 6, 0), rgba(8, 8, 6, .74) 60%, rgba(8, 8, 6, .9)); }
+#rest-scene::before, #rest-scene > * { opacity: var(--shown, 0); }
+#rest-scene > * { position: relative; margin: 0; }
+#rest-bar { display: flex; align-items: center; gap: 12px; width: min(520px, 88vw); color: var(--dim); }
+#rest-bar i { position: relative; flex: 1; height: 2px; background: rgba(236, 227, 204, .28); }
+#rest-bar b { position: absolute; left: 0; top: 0; height: 2px; width: calc(var(--part, 0) * 100%); background: #e8c77a; }
+#rest-bar b::after { content: ''; position: absolute; right: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #f0cf78; }
+#rest-scene.is-night #rest-bar b { background: #9fa8ad; }
+#rest-scene.is-night #rest-bar b::after { background: #cfd3cb; }
+#rest-now { font-size: 19px; line-height: 1.2; }
+#rest-text { min-height: 3em; max-width: min(560px, 88vw); font-size: calc(var(--fs) + 3px); text-wrap: balance; }
+.is-resting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-action-btn, #search-toast, #micro-event-backdrop, #family-line, #camp-panel-backdrop) { visibility: hidden; }
+.is-resting #gameCanvas { translate: none; }

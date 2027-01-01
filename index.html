@@ -63,6 +63,11 @@
     </div>
     <button id="start-rotate" type="button" data-ui-hit><i aria-hidden="true"></i><span>Najlepiej gra się w poziomie.<small>dotknij, żeby obrócić</small></span></button>
   </div>
+  <div id="rest-scene" data-ui-hit hidden>
+    <div id="rest-bar"><span id="rest-start"></span><i><b></b></i><span id="rest-end"></span></div>
+    <div id="rest-now"></div>
+    <p id="rest-text" aria-live="polite"></p>
+  </div>
   <div id="game-menu-backdrop" data-ui-hit class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 bg-[#0b0b09]/65">
     <div id="game-menu-card" role="dialog" aria-modal="true" aria-label="Menu pauzy" class="w-[min(88vw,280px)] bg-[#14120e]/95 border border-[#c4b284]/55 rounded-sm p-4 font-mono text-[#e2d5b5] shadow-xl flex flex-col gap-2.5">
       <div class="flex items-baseline justify-between border-b border-[#c4b284]/25 pb-2">

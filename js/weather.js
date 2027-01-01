@@ -1938,7 +1938,7 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
       ctx.restore();
     }
     if (room) {
-      const darkness = room.lit ? 0 : Math.max(room.dark, ROOM_NIGHT_ALPHA * severity.nightFactor);
+      const darkness = room.lit ? 0 : Math.max(room.dark, ROOM_NIGHT_ALPHA * severity.nightFactor) * room.dim;
       if (darkness > 0.02) renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, light);
     } else if (hasNight) {
       ctx.save();

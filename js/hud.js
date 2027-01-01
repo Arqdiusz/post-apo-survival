@@ -60,6 +60,7 @@ export function createHudController(ctx) {
     saveRest,
     getHousePower,
     onRoadStop,
+    playRestScene,
     getFloodAtShelter,
     onTimeSkipped,
     getGroundCold,
@@ -342,13 +343,16 @@ export function createHudController(ctx) {
     return res;
   }
 
-  /** Potrzeby policzył już odpoczynek; tu rusza zegar z pogodą i Kronika. */
-  function passRest(hours, message, kind) {
+  /** Potrzeby policzył już odpoczynek; tu rusza zegar z pogodą, Kronika i scena upływu czasu (js/restScene.js). */
+  function passRest(hours, message, kind, scene) {
+    const from = weatherState.gameHours;
+    const wasSnowy = isSnowy();
     const cycleBefore = weatherState._cycle;
     advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
     onTimeSkipped(cycleBefore);
     syncClockAndStatusHud();
     recordChronicle(dialogueState, { kind, speakerRole: 'mother', text: message });
+    playRestScene({ ...scene, from, to: weatherState.gameHours, isSnowy: wasSnowy });
   }
 
   function getRoadWeather() {
@@ -362,7 +366,7 @@ export function createHudController(ctx) {
     const powerHours = getHousePower();
     const env = locationState.mode === 'interior' ? { isInterior: true, hasFire: powerHours > 0, powerHours } : { ...getRoadWeather(), isInterior: false };
     const res = eatSharedMeal(survivalState, inventory, weatherState.gameHours, env);
-    if (res.ok) passRest(res.hours, res.message, 'rest');
+    if (res.ok) passRest(res.hours, res.message, 'rest', { kind: 'meal', meal: res.meal, isWarm: res.hasFire });
     return applyCampActionFeedback(res, null, 'rest');
   }
 
@@ -377,11 +381,11 @@ export function createHudController(ctx) {
       : restOnRoad(survivalState, inventory, getRoadWeather());
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;
-      passRest(hours, res.message, 'rest');
+      const kind = sheltered && mode !== 'short' ? 'sleep' : 'stop';
+      passRest(hours, res.message, 'rest', { kind, isWarm: mode === 'night', onEnd: sheltered ? null : onRoadStop });
       if (sheltered) saveRest(); // zapis gry daje tylko odpoczynek pod dachem, także przy gotowaniu
     }
     applyCampActionFeedback(res, null, 'rest');
-    if (res && res.ok && !sheltered) onRoadStop();
     return res;
   }
 
@@ -408,7 +412,7 @@ export function createHudController(ctx) {
       if (locationState.mode === 'interior' && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'cook');
       const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower());
       if (res.ok) {
-        passRest(res.hours, res.message, 'cook');
+        passRest(res.hours, res.message, 'cook', { kind: 'cook', dish: recipeId, isWarm: true });
         saveRest();
       }
       return applyCampActionFeedback(res, null, 'cook');
