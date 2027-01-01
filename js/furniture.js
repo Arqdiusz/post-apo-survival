@@ -2,6 +2,8 @@
 // Każdy mebel ma `finish` (wykończenie: gatunek drewna, kolor emalii) i `style` (kształt, detale).
 // Oba losuje interiorPlan.js z seeda domu, więc ten sam dom zawsze wygląda tak samo.
 
+import { drawShopFurniture, isShopFurniture } from './shopFurniture.js';
+
 const FURNITURE_SHADOW = 'rgba(0,0,0,0.34)';
 
 export const FURNITURE_FINISHES = 5;
@@ -536,11 +538,15 @@ export function drawFurnitureItem(ctx, f, floor, isHighlighted) {
   const style = f.style || 0;
   const tone = (hex) => tintColor(hex, f.finish || 0, ENAMEL_KINDS.has(kind));
 
+  const isShop = isShopFurniture(kind);
   // Spójny cień rzucany w lewo-dół
   ctx.fillStyle = FURNITURE_SHADOW;
-  ctx.fillRect(x - 2, y + 2, w + 1, h - 1);
+  if (!isShop) ctx.fillRect(x - 2, y + 2, w + 1, h - 1);
 
-  switch (REPLACED_STYLES[kind]?.includes(style) ? 'styled' : kind) {
+  switch (isShop ? 'shop' : REPLACED_STYLES[kind]?.includes(style) ? 'styled' : kind) {
+    case 'shop':
+      drawShopFurniture(ctx, f);
+      break;
     case 'styled':
       drawStyledFurniture(ctx, f, tone, topH, fy);
       break;
@@ -1221,7 +1227,7 @@ export function drawFurnitureItem(ctx, f, floor, isHighlighted) {
   drawStyleDetails(ctx, f, tone, topH, fy);
 
   // Wyraźny, estetyczny stan po przeszukaniu (szuflady, drzwi i wieka zostają otwarte)
-  if (f.searched || f.ransacked) drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH);
+  if (!isShop && (f.searched || f.ransacked)) drawSearchedFurnitureMark(ctx, kind, x, y, w, h, fy, faceH);
 
   // Dyskretne podświetlenie aktywnego nieprzeszukany mebla w zasięgu interakcji (ciepła paleta #d4c39a)
   if (isHighlighted && !f.searched) {

@@ -4,6 +4,7 @@
 // Kolejność: podział na pokoje -> role pokoi -> drzwi -> okna -> meble.
 // Generator tworzy kilka propozycji i bierze najlepszą: sypialnie i łazienka nieprzejściowe, komplet podstawowych mebli.
 
+import { SHOP_RISE } from './shopFurniture.js';
 import { ENAMEL_KINDS, FURNITURE_FINISHES, FURNITURE_STYLES } from './furniture.js';
 
 const WALL = 4;
@@ -22,6 +23,8 @@ const SCALE_Y = 6.7;
 const ROLES = {
   attic:          { name: 'Poddasze',           floor: 'wood',     wall: 'attic',   pass: 1 },
   cellar:         { name: 'Piwnica',            floor: 'concrete', wall: 'stone',   pass: 1 },
+  shop:           { name: 'Sklep',              floor: 'linoleum', wall: 'kitchen', pass: 1 },
+  storeroom:      { name: 'Zaplecze',           floor: 'wood',     wall: 'plaster', pass: 6 },
   hall:           { name: 'Hall',               floor: 'wood',     wall: 'plaster', pass: 0 },
   salon:          { name: 'Salon',              floor: 'wood',     wall: 'plaster', pass: 1 },
   cabin:          { name: 'Izba',               floor: 'wood',     wall: 'plaster', pass: 1 },
@@ -35,6 +38,7 @@ const ROLES = {
 
 // [klucz, rodzaj rysunku, nazwa, szer., głęb., front, do przeszukania, miejsce]
 // Miejsce: N = pod północną ścianą, S = przy południowej, E = przy bocznej, C = na środku.
+// Przy C można podać dalej punkt, do którego mebel ciągnie: ułamek szerokości (licząc od zaplecza) i głębokości pokoju.
 const FURNITURE = {
   attic: [
     ['attic_trunk', 'trunk', 'Stary kufer', 24, 13, 6, true, 'N'],
@@ -49,6 +53,24 @@ const FURNITURE = {
     ['cellar_boiler', 'boiler', 'Stary piec', 17, 18, 7, false, 'N'],
     ['cellar_crates', 'crate', 'Skrzynie', 18, 14, 7, true, 'S'],
     ['cellar_barrel', 'barrel', 'Beczka', 12, 13, 6, true, 'E']
+  ],
+  shop: [
+    ['shop_cooler', 'shop_cooler', 'Lodówka na napoje', 20, 14, 7, true, 'N'],
+    ['shop_rack', 'shop_rack', 'Regał', 44, 14, 7, true, 'N'],
+    ['shop_rack_2', 'shop_rack', 'Regał', 38, 14, 7, true, 'N'],
+    ['shop_counter', 'shop_counter', 'Lada', 56, 25, 13, true, 'C', 0, 0.3],
+    ['shop_gondola', 'shop_gondola', 'Półka z towarem', 58, 26, 19, true, 'C', 1, 0.25],
+    ['shop_gondola_2', 'shop_gondola', 'Półka z towarem', 58, 26, 19, true, 'C', 1, 1],
+    ['shop_fallen', 'shop_fallen', 'Przewrócona półka', 54, 14, 4, false, 'C', 0.35, 1],
+    ['shop_cart', 'shop_cart', 'Wózek', 20, 16, 8, false, 'E']
+  ],
+  storeroom: [
+    ['store_boxes', 'shop_crates', 'Skrzynki', 20, 15, 7, true, 'N'],
+    ['store_rack', 'shop_rack', 'Regał magazynowy', 34, 14, 7, true, 'N'],
+    ['store_crates', 'crate', 'Karton', 20, 14, 7, true, 'S'],
+    ['store_stack', 'shop_crates', 'Skrzynki', 20, 15, 7, false, 'E'],
+    ['store_table', 'workbench', 'Stół', 30, 15, 7, true, 'E'],
+    ['store_barrel', 'barrel', 'Beczka', 12, 13, 6, false, 'E']
   ],
   hall: [
     ['hall_dresser', 'dresser', 'Komoda', 28, 15, 7, true, 'N']
@@ -108,6 +130,7 @@ const FURNITURE = {
 
 /** Bez tych mebli pokój traci sens (np. sypialnia bez łóżka). */
 const ESSENTIAL = {
+  shop: ['shop_counter', 'shop_gondola', 'shop_rack'],
   cabin: ['kitchen_stove'],
   kitchen: ['kitchen_stove', 'kitchen_cupboard'],
   salon: ['salon_sofa'],
@@ -117,6 +140,14 @@ const ESSENTIAL = {
   pantry: ['pantry_shelf']
 };
 const FURNISH_TRIES = 8;
+
+/** Ustawienia sali w sklepiku: [lada, półka, druga półka] jako punkty [szerokość od zaplecza, głębokość]. */
+const SHOP_LAYOUTS = [
+  [[0, 0.3], [1, 0.25], [1, 1]],
+  [[0, 0.2], [0.35, 1], [1, 1]],
+  [[0, 0.75], [1, 0.15], [1, 0.8]],
+  [[0.1, 0.35], [1, 0.3], [0, 1]]
+];
 
 /** O ile piksel mebel może być węższy lub szerszy od podstawowego wymiaru. */
 const WIDTH_RANGE = { wall_unit: [-10, 4], sofa: [-8, 2], wardrobe: [-8, 2], dresser: [-6, 2], cupboard: [-4, 6], bookshelf: [-4, 6], oilcloth_table: [-6, 2], coffee_table: [-4, 2] };
@@ -129,6 +160,7 @@ const overlaps = (a, b, gap = 0) =>
 export function getInteriorShape(building) {
   if (!building || !building.w || !building.d) return { w: 296, h: 188, doorX: 136, annexCut: null, southWindows: [44, 230] };
   const annex = building.annex || null;
+  const isShop = building.use === 'shop';
   const leftW = building.w / 2 + (annex && annex.side === 'left' ? annex.w : 0);
   const totalW = building.w + (annex ? annex.w : 0);
   const w = clamp(Math.round((totalW * SCALE_X) / 4) * 4, 176, 340);
@@ -141,7 +173,7 @@ export function getInteriorShape(building) {
   const southWindows = (building.windows || [])
     .map((win) => toX(win.offsetX) - 11)
     .filter((x) => x > 6 && x + 22 < w - 6 && (x + 26 < doorX || x > doorX + ENTRY_W + 4));
-  return { w, h, doorX, annexCut, southWindows };
+  return { w, h, doorX, annexCut, southWindows, isShop };
 }
 
 /** Kształt pozostałych kondygnacji: 1 = piętro, 2 = poddasze, -1 = piwnica. `anchorX` to oś zejścia z parteru. */
@@ -394,10 +426,20 @@ function planCabin(shape, house, rnd, walls) {
   return { rooms, hall: null };
 }
 
+/** Sklepik: sala z ladą i półkami, za ścianą zaplecze. */
+function planShop(shape, house, rnd, walls) {
+  const min = Math.max(shape.doorX + ENTRY_W + 8, house.x + Math.round(house.w * 0.62));
+  const max = house.x + house.w - WALL - MIN_W;
+  if (min > max) return null;
+  const [shop, store] = splitVertical(house, between(rnd, [min, max]), walls);
+  return { rooms: [give(shop, 'shop'), give(store, 'storeroom')], hall: null };
+}
+
 const mirrorRect = (r, w) => { r.x = w - r.x - r.w; };
 
 /** Które układy pasują do domu, w kolejności wylosowanej dla tego adresu. */
 function getLayoutTypes(shape, rnd) {
+  if (shape.isShop) return [planShop];
   if (shape.level === 1) return [planCentralHall];
   const mainW = shape.w - (shape.annexCut ? Math.min(shape.annexCut, shape.w - shape.annexCut) : 0);
   if (mainW <= SMALL_W) return [planCabin];
@@ -416,6 +458,7 @@ function layOutHouse(shape, layout, rnd) {
   const walls = [];
   const plan = layout(view, { x: WALL, y: WALL, w: shape.w - WALL * 2, h: shape.h - WALL * 2 }, rnd, walls);
   if (!plan) return null;
+  for (const r of plan.rooms) r.isFlipped = flip;
   if (flip) for (const r of [...plan.rooms, ...walls]) mirrorRect(r, shape.w);
   return finishRooms({ ...plan, walls }, shape);
 }
@@ -476,13 +519,13 @@ function nameRooms(rooms) {
 }
 
 /** Pary pokoi, między którymi wolno zrobić drzwi. Z korytarza i z izby wchodzi się wszędzie. */
-const DOOR_PAIRS = new Set(['kitchen-salon', 'kitchen-pantry', 'salon-study', 'attic-attic', 'cellar-cellar']);
+const DOOR_PAIRS = new Set(['kitchen-salon', 'kitchen-pantry', 'salon-study', 'shop-storeroom', 'attic-attic', 'cellar-cellar']);
 const canHaveDoor = (a, b) =>
   a === 'hall' || b === 'hall' || a === 'cabin' || b === 'cabin' || DOOR_PAIRS.has([a, b].sort().join('-'));
 
 /** Udział pokoju w domu, w procentach: od, do. Spoza zakresu układ dostaje karę. */
 const SHARES = {
-  hall: [6, 15], salon: [18, 31], cabin: [45, 82], kitchen: [11, 20], pantry: [2, 8], cabin_pantry: [2, 14],
+  shop: [60, 82], storeroom: [18, 40], hall: [6, 15], salon: [18, 31], cabin: [45, 82], kitchen: [11, 20], pantry: [2, 8], cabin_pantry: [2, 14],
   master_bedroom: [11, 21], child_room: [8, 19], study: [6, 19], bathroom: [4, 10]
 };
 const BATH_MAX = 12;
@@ -535,7 +578,7 @@ function rateShares(rooms) {
     penalty += Math.max(0, lo - share(r), share(r) - hi);
     if (r.role === 'bathroom') penalty += share(r) > BATH_MAX ? 100 : Math.max(0, share(r) - hi) * 4;
   }
-  const heart = rooms.find((r) => r.role === 'salon' || r.role === 'cabin');
+  const heart = rooms.find((r) => r.role === 'salon' || r.role === 'cabin' || r.role === 'shop');
   if (heart) for (const r of rooms) if (r !== heart && share(r) >= share(heart)) penalty += 20;
   return penalty;
 }
@@ -547,6 +590,7 @@ function placeWindowsAndDecor(rooms, rnd, ladders) {
   for (const r of rooms) {
     if (!r.isTop || r.role === 'cellar') continue;
     const bath = r.role === 'bathroom';
+    const isTrade = r.role === 'shop' || r.role === 'storeroom';
     const small = bath || r.role === 'attic' || r.w < 70;
     const count = r.w >= 140 ? 2 : 1;
     const slot = r.w / count;
@@ -554,11 +598,11 @@ function placeWindowsAndDecor(rooms, rnd, ladders) {
     for (let i = 0; i < count; i++) {
       const w = small ? 14 : 32;
       const x = Math.round(r.x + slot * i + 6 + rnd() * (slot - w - 12));
-      const win = { x, y: small ? -13 : -14, w, h: small ? 11 : 13, beamLen: small ? 22 : 44, floorY: 4, roomYMax: r.y + r.h - 2, hasCurtains: !small, roomId: r.id };
+      const win = { x, y: small ? -13 : -14, w, h: small ? 11 : 13, beamLen: small ? 22 : 44, floorY: 4, roomYMax: r.y + r.h - 2, hasCurtains: !small && !isTrade, roomId: r.id };
       windows.push(win);
       taken.push(win);
     }
-    if (r.role === 'attic') continue;
+    if (r.role === 'attic' || isTrade) continue;
     const kind = bath ? 'mirror' : r.role === 'child_room' ? 'poster' : r.wallStyle === 'kitchen' ? 'kitchen_cabinet' : 'picture';
     const [w, h, y] = { mirror: [14, 12, -14], poster: [20, 12, -14], kitchen_cabinet: [22, 11, -15], picture: [18, 12, -14] }[kind];
     const copies = kind === 'kitchen_cabinet' ? 2 : 1;
@@ -678,7 +722,11 @@ function placeFurniture(room, zones, rnd, out) {
     return f;
   };
 
-  const items = FURNITURE[room.role].filter((i) => i[1] !== 'boiler' || room.id === 'cellar').map((item) => {
+  const shopLayout = room.role === 'shop' ? SHOP_LAYOUTS[Math.floor(rnd() * SHOP_LAYOUTS.length)] : null;
+  const isFallen = rnd() < 0.55;
+  const items = FURNITURE[room.role].filter((i) => (i[1] !== 'boiler' || room.id === 'cellar') && (i[1] !== 'shop_fallen' || isFallen)).map((item) => {
+    const at = shopLayout && shopLayout[['shop_counter', 'shop_gondola', 'shop_gondola_2'].indexOf(item[0])];
+    if (at) return [...item.slice(0, 8), ...at];
     const range = WIDTH_RANGE[item[1]];
     if (!range) return item;
     const sized = [...item];
@@ -718,17 +766,17 @@ function placeFurniture(room, zones, rnd, out) {
     if (box) put(item, box.x, box.y);
   }
   for (const item of inOrder('C')) {
-    const [, , , w, h] = item;
+    const [, , , w, h, , , , towards = 0.5, depth = 0.55] = item;
     const spanX = room.w - w - 32;
     const spanY = bottom - top - h - 28;
     if (spanX <= 0 || spanY <= 0) continue;
-    const cx = Math.floor(spanX / 2);
-    // Najbliżej środka pokoju, z wolnym obejściem dookoła
+    const cx = Math.floor(spanX * (towards === 0.5 || room.isFlipped ? towards : 1 - towards));
+    // Najbliżej swojego miejsca (zwykle środka pokoju), z wolnym obejściem dookoła
     let best = null;
     for (let iy = 0; iy < spanY; iy += 2) {
       for (let ix = 0; ix < spanX; ix += 3) {
         const box = { x: room.x + 16 + ix, y: top + 14 + iy, w, h };
-        const d = Math.abs(ix - cx) + Math.abs(iy - spanY * 0.55);
+        const d = Math.abs(ix - cx) + Math.abs(iy - spanY * depth);
         if ((!best || d < best.d) && free(box, 11)) best = { ...box, d };
       }
     }
@@ -741,7 +789,7 @@ function placeFurniture(room, zones, rnd, out) {
           put([`kitchen_chair_${side}`, 'chair', 'Krzesło', 9, 10, 4, false], chair.x, chair.y);
         }
       }
-    } else {
+    } else if (item[1] === 'coffee_table') {
       out.floorProps.push({ kind: 'rug_salon', x: table.x - 12, y: table.y - 9, w: w + 24, h: h + 18 });
     }
   }
@@ -754,6 +802,19 @@ function placeFurniture(room, zones, rnd, out) {
       if (!box) continue;
       put(item, box.x, box.y);
       break;
+    }
+  }
+
+  // Papiery, puszki i kartony zbierają się przy meblach, a środek przejścia jest wydeptany
+  if (room.role === 'shop' || room.role === 'storeroom') {
+    const near = placed.filter((f) => f.kind !== 'shop_cooler');
+    for (let i = 0; i < (room.role === 'shop' ? 14 : 7); i++) {
+      const style = rnd() < 0.15 ? 3 : Math.floor(rnd() * 3);
+      const [w, h] = style === 3 ? [15, 9] : [6, 4];
+      const by = near[Math.floor(rnd() * near.length)];
+      const p = { kind: 'shop_litter', style, x: Math.round(by.x - 14 + rnd() * (by.w + 28 - w)), y: Math.round(by.y + by.h + 3 + rnd() * 14), w, h };
+      const isInside = p.x > room.x + 2 && p.x + w < right - 2 && p.y + h < bottom - 2;
+      if (isInside && !placed.some((f) => overlaps(p, f, 2)) && !out.floorProps.some((o) => overlaps(p, o, 2))) out.floorProps.push(p);
     }
   }
 
@@ -813,7 +874,7 @@ export function generateInteriorPlan(shape, createRandom, accept, wantedLinks = 
     const plan = {
       ...shape,
       ...out,
-      ...placeWindowsAndDecor(base.rooms, rnd, base.links.filter((l) => l.kind === 'ladder_up')),
+      ...placeWindowsAndDecor(base.rooms, rnd, [...base.links.filter((l) => l.kind === 'ladder_up'), ...out.furniture.filter((f) => f.kind in SHOP_RISE)]),
       rooms: base.rooms,
       entryRoomId: base.entry.id,
       walls: base.walls,

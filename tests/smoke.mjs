@@ -1750,6 +1750,23 @@ runTest('Zmienny los: średnio jak w zasadach, w widełkach, troska pomaga, wczy
   for (const level of ['1', '2', '-1', 'shed']) for (const o of getBlockerOptions(level, { axeUsable: true, parts: 2 })) assert.ok(!o.label.includes('zmęczenie'), o.label);
 });
 
+runTest('Sklepik: półki, lada i zaplecze zamiast domowych mebli', () => {
+  const home = new Set(['sofa', 'tv_crt', 'wall_unit', 'double_bed', 'child_bed', 'bathtub', 'armchair']);
+  const layouts = new Set();
+  for (let i = 0; i < 80; i++) {
+    const shape = createHouseShape((k) => (seedToUint32(`sklep-${i}-${k}`) % 9973) / 9973);
+    const interior = enterInterior(createLocationState('sklep'), `s${i}`, 0, 0, 0, { id: `s${i}`, name: 'Stary sklepik', ...shape, use: 'shop', levels: {} });
+    const floor = getActiveFloor(interior);
+    assert.equal(floor.variantId, GENERATED_VARIANT_ID);
+    assert.deepEqual(floor.rooms.map((r) => r.id).sort(), ['shop', 'storeroom']);
+    assert.ok(validateInteriorReachability(floor).ok, `Sklep ${i}`);
+    const kinds = floor.furniture.map((f) => f.kind);
+    assert.ok(!kinds.some((k) => home.has(k)) && ['shop_counter', 'shop_gondola', 'shop_rack'].every((k) => kinds.includes(k)), `Sklep ${i}: ${kinds}`);
+    layouts.add(kinds.length + floor.furniture.map((f) => `${f.x},${f.y}`).join());
+  }
+  assert.equal(layouts.size, 80);
+});
+
 runTest('Szopy tylko dla Dziecka: rancho otwarte, pierwsza uczy bez śmierci, zapis pamięta lekcje', () => {
   const shed = { id: 'poi_shed_1_1', shelterOnly: true };
   assert.ok(isShedJammed(shed, 119) && !isShedJammed(shed, 120) && !isShedJammed({ ...shed, id: 'ranch_barn' }, 0) && !isShedJammed({ id: 'poi_house' }, 0));

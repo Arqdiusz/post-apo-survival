@@ -1372,6 +1372,33 @@ const scenarios = {
     return page;
   },
 
+  async shop(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2 });
+    const seed = (await saved(page)).worldSeed;
+    setActiveWorldSeed(seed);
+    let shop = null;
+    for (let r = 0; r < 14400 && !shop; r++) {
+      shop = buildChunkData((r % 120) - 60, Math.floor(r / 120) - 60, WORLD_CONFIG).buildings.find((b) => b.use === 'shop' && sampleFloodDepth(seedToUint32(seed), b.x, b.y, 3) <= 0);
+    }
+    const spots = [];
+    for (let y = shop.y - 60; y < shop.y + 60; y += 2) for (let x = shop.x - 60; x < shop.x + 60; x += 2) if (getActiveEntryTrigger([shop], x, y)) spots.push([x, y]);
+    await loadModified(page, (s) => {
+      s.survivalState.hunting.lesson = 'done';
+      placeFamily(s, ...[0, 1].map((i) => spots.reduce((sum, p) => sum + p[i], 0) / spots.length));
+    });
+    await shot(page, 'sklep-z-zewnatrz');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(1600);
+    await shot(page, 'sklep');
+    const inside = await saved(page);
+    assert.ok(Object.keys(inside.location.visited).some((id) => id.includes(shop.id)), 'Rodzina jest w sklepie');
+    await page.keyboard.down('w');
+    await page.waitForTimeout(900);
+    await page.keyboard.up('w');
+    await shot(page, 'sklep-w-srodku');
+    return page;
+  },
+
   async hunt(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2 });
     // Podgląd stanu zwierząt: gra go nie zapisuje

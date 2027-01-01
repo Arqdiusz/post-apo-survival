@@ -13,6 +13,7 @@
 // - Renderer:   renderInterior()
 
 import { LINK_RISE, drawChildGap, drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
+import { drawShopLitter } from './shopFurniture.js';
 import { cutWallsByDoors, generateInteriorPlan, getInteriorShape, getLevelShape } from './interiorPlan.js';
 import { makeObb, resolveCollision } from './engine.js';
 import { RESOURCE_LABELS, addResource, pickFlavor, rollFurnitureLoot } from './inventory.js';
@@ -1561,7 +1562,9 @@ function drawFloorProps(ctx, floor) {
 
   for (let i = 0; i < floorProps.length; i++) {
     const p = floorProps[i];
-    if (p.kind === 'rug_salon') {
+    if (p.kind === 'shop_litter') {
+      drawShopLitter(ctx, p);
+    } else if (p.kind === 'rug_salon') {
       drawFringe(p.x, p.y, p.w, p.h, rugCol[4] || '#c4b89c');
       // Zewnętrzna ciemna ramka i główne tło
       ctx.fillStyle = rugCol[3];
