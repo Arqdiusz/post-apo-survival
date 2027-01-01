@@ -1137,6 +1137,10 @@ Zakres:
 - [x] „i” przy Rodzinie, Postoju, Posiłkach, Sprzęcie i Kronice; opis głodnej rodziny przeniesiony tu z każdego dania.
 - [ ] Ocena Arka: czy opisy są jasne i nie za długie.
 
+### Marginesy na telefonie (`v0.5.99`)
+- [x] Uwaga Arka: więcej oddechu z prawej w panelu, numer wersji nie chowa się w rogu.
+- [ ] Lista zasobów z ciężarem i „wyrzuć” oraz podnoszenie zostawionych rzeczy: propozycja wysłana, czeka na wybór Arka.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
