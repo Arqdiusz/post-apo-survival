@@ -937,10 +937,16 @@ Zakres:
 ### Sklepik jak sklep (`v0.5.64`)
 - [x] „Stary sklepik” w wioskach ma `use: 'shop'`: sala, zaplecze, cztery ustawienia półek, bez pięter.
 - [x] Regały, lada, lodówka, skrzynki, wózek i śmieci na podłodze (`js/shopFurniture.js`).
-- [ ] Ocena Arka: czy meble w domach też przerysować według próby w wet-pixels.
+- [x] Ocena Arka: meble w domach też przerysować według próby w wet-pixels.
 
 ### Jeden „Postój” w szopie (`v0.5.65`)
 - [x] Menu szopy: zamiast czterech pozycji jeden „Postój”, który otwiera widok postoju; × wraca do menu szopy.
+
+### Wnętrza i domy według wet-pixels (`v0.5.66`)
+- [x] Wybór Arka z próby: wnętrza, dom i skarpa. Agregat, auta, drogi, trawa i las zostają w naszym stylu.
+- [x] Meble mieszkalne w `js/homeFurniture.js`; przeszukane stoją otwarte i puste, a przy nich leżą gazety, książki albo ubrania.
+- [x] Dachy: zakłady blachy, zacieki rdzy, krokwie w dziurach, komin. Skarpa: warstwy ziemi, kępy i grudy.
+- [ ] Ocena Arka w grze; wyposażenie piwnic i strychów ma jeszcze stary rysunek.
 
 ## Kolejność pracy
 

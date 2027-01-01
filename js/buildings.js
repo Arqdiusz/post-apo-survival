@@ -18,7 +18,9 @@ const DOOR_DARK = '#191512';
 const DOOR_WOOD = '#4a3829';
 const WINDOW_FRAME = '#2b2620';
 const WINDOW_GLASS = '#22282b';
-const WINDOW_GLINT = '#4d585c';
+const WINDOW_PANE = '#4a5d5d';
+const WINDOW_GLINT = '#7b918e';
+const WINDOW_SILL = '#a39b80';
 const PORCH_DECK = '#6e5842';
 const PORCH_PLANK = '#544231';
 const PORCH_POST = '#3d2f23';
@@ -27,7 +29,10 @@ const CELLAR_DARK = '#36291e';
 const CELLAR_IRON = '#292624';
 const RUST_COLOR = '#754632';
 const HOLE_COLOR = '#1f1a16';
-const CHIMNEY_BRICK = '#5c463d';
+const HOLE_RAFTER = '#4f3c29';
+const RUST_LIGHT = '#8a5a3e';
+const CHIMNEY_BRICK = '#6b4236';
+const CHIMNEY_TOP = '#8a5b49';
 const CHIMNEY_FLUE = '#211b18';
 
 /**
@@ -389,8 +394,14 @@ function drawWindow(c, wx, wy, win) {
   c.fillRect(wx, wy, win.w, win.h);
   c.fillStyle = WINDOW_GLASS;
   c.fillRect(wx + 1, wy + 1, Math.max(1, win.w - 2), Math.max(1, win.h - 2));
+  c.fillStyle = WINDOW_PANE;
+  c.fillRect(wx + 1, wy + 1, Math.max(1, win.w - 2), 1);
   c.fillStyle = WINDOW_GLINT;
   c.fillRect(wx + 1, wy + 1, 1, 1);
+  c.fillStyle = WINDOW_FRAME;
+  if (win.w >= 7) c.fillRect(wx + (win.w >> 1), wy, 1, win.h);
+  c.fillStyle = WINDOW_SILL;
+  c.fillRect(wx, wy + win.h - 1, win.w, 1);
 }
 
 /** Rysuje lukarnę: znak, że dom ma poddasze. */
@@ -442,6 +453,21 @@ function drawRoof(c, b, hw, hd, wallH, ov) {
   const ribs = () => {
     c.fillStyle = 'rgba(0,0,0,0.18)';
     for (let rx = -hw + 2; rx < hw; rx += ribStep) c.fillRect(rx, top, 1, b.d);
+    // Jasny grzbiet fali obok rowka i poprzeczny zakład arkuszy na obu połaciach
+    c.fillStyle = 'rgba(255,240,205,0.10)';
+    for (let rx = -hw + 3; rx < hw; rx += ribStep) c.fillRect(rx, top, 1, b.d);
+    for (const [ry, from] of [[top + Math.round(hd * 0.55), 0], [mid + Math.round(hd * 0.55), ribStep]]) {
+      c.fillStyle = 'rgba(0,0,0,0.16)';
+      for (let rx = -hw + 2 + from; rx < hw - ribStep; rx += ribStep * 3) c.fillRect(rx, ry, ribStep * 2, 1);
+    }
+  };
+  /** Światło na górnej krawędzi i cień pod kalenicą oraz okapem, żeby połacie miały różną wysokość. */
+  const edges = () => {
+    c.fillStyle = 'rgba(255,240,205,0.28)';
+    c.fillRect(left, top, roofW, 1);
+    c.fillStyle = 'rgba(0,0,0,0.30)';
+    c.fillRect(left, mid + 1, roofW, 1);
+    c.fillRect(left, top + hd * 2 - 1, roofW, 1);
   };
 
   if (form === 'skillion') {
@@ -452,6 +478,8 @@ function drawRoof(c, b, hw, hd, wallH, ov) {
     ribs();
     c.fillStyle = b.ridge;
     c.fillRect(left, top, roofW, 2);
+    c.fillStyle = 'rgba(0,0,0,0.30)';
+    c.fillRect(left, top + hd * 2 - 1, roofW, 1);
     return;
   }
 
@@ -484,6 +512,7 @@ function drawRoof(c, b, hw, hd, wallH, ov) {
     return;
   }
 
+  edges();
   c.fillStyle = b.ridge;
   c.fillRect(left, mid - 1, roofW, 2);
 
@@ -566,16 +595,25 @@ function drawRectBuilding(c, b) {
   drawRoof(c, b, hw, hd, wallH, ov);
 
   // Łaty rdzy
-  c.fillStyle = RUST_COLOR;
   for (const [rx, ry, rw, rh] of b.rust || [[5, 3, 8, 4], [2 * hw - 15, 2 * hd - 8, 9, 5]]) {
-    c.fillRect(-hw + rx, roofTopY + ry, rw, rh);
+    // Rdza schodzi zaciekami po fali blachy, każdy innej długości
+    for (let i = 0; i < rw; i++) {
+      const drop = Math.min(rh + ((rx * 5 + i * 7) % 4) - 1, 2 * hd - ry - 1);
+      c.fillStyle = i % 3 ? RUST_COLOR : RUST_LIGHT;
+      c.fillRect(-hw + rx + i, roofTopY + ry + (i % 4 === 1 ? 1 : 0), 1, Math.max(1, drop));
+    }
   }
 
   // Ubytki w poszyciu
   if (b.holes) {
-    c.fillStyle = HOLE_COLOR;
     for (const [hx, hy, hwH, hhH] of b.holes) {
+      c.fillStyle = HOLE_COLOR;
       c.fillRect(-hw + hx, roofTopY + hy, hwH, hhH);
+      // W środku widać krokwie, a nad dziurą odgięty brzeg blachy
+      c.fillStyle = HOLE_RAFTER;
+      for (let i = 1; i < hwH; i += 3) c.fillRect(-hw + hx + i, roofTopY + hy, 1, hhH);
+      c.fillStyle = b.ridge;
+      c.fillRect(-hw + hx - 1, roofTopY + hy - 1, hwH + 2, 1);
     }
   }
 
@@ -585,9 +623,14 @@ function drawRectBuilding(c, b) {
   if (b.hasChimney) {
     c.fillStyle = CHIMNEY_BRICK;
     const chimneyX = b.chimneyX ?? hw - 14;
-    c.fillRect(chimneyX, roofTopY + 3, 6, 7);
+    c.fillRect(chimneyX, roofTopY + 1, 6, 9);
+    c.fillStyle = CHIMNEY_TOP;
+    c.fillRect(chimneyX, roofTopY + 1, 6, 3);
     c.fillStyle = CHIMNEY_FLUE;
-    c.fillRect(chimneyX + 1, roofTopY + 4, 4, 4);
+    c.fillRect(chimneyX + 1, roofTopY + 2, 4, 1);
+    c.fillStyle = 'rgba(0,0,0,0.30)';
+    c.fillRect(chimneyX, roofTopY + 7, 6, 1);
+    c.fillRect(chimneyX - 2, roofTopY + 5, 2, 6);
   }
 
   c.restore();

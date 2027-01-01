@@ -13,6 +13,7 @@
 // - Renderer:   renderInterior()
 
 import { LINK_RISE, drawChildGap, drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
+import { drawSpill } from './homeFurniture.js';
 import { drawShopLitter } from './shopFurniture.js';
 import { cutWallsByDoors, generateInteriorPlan, getInteriorShape, getLevelShape } from './interiorPlan.js';
 import { makeObb, resolveCollision } from './engine.js';
@@ -1178,6 +1179,34 @@ function drawExteriorFrame(ctx, floor) {
 }
 
 /** Rysuje podłogi wszystkich 6 pomieszczeń z odrębnymi fakturami (deski, linoleum, kafelki). */
+/** Każda deska ma trochę inny odcień i słój, a co któraś płytka jest pęknięta. */
+function drawFloorWear(ctx, rooms, woodJoints) {
+  for (let i = 0; i < woodJoints.length; i++) {
+    const j = woodJoints[i];
+    const room = rooms.find((r) => j.x > r.x && j.x < r.x + r.w && j.y >= r.y && j.y < r.y + r.h);
+    if (!room) continue;
+    const next = woodJoints.find((k) => k.y === j.y && k.x > j.x && k.x < room.x + room.w);
+    const end = next ? next.x : room.x + room.w;
+    const roll = (j.x * 31 + j.y * 17) % 7;
+    if (roll < 5) {
+      ctx.fillStyle = ['rgba(255,226,170,0.07)', 'rgba(0,0,0,0.10)', 'rgba(255,226,170,0.04)', 'rgba(0,0,0,0.05)', 'rgba(150,90,50,0.10)'][roll];
+      ctx.fillRect(j.x + 1, j.y, end - j.x - 1, j.h);
+    }
+    ctx.fillStyle = 'rgba(30,20,12,0.16)';
+    if (end - j.x > 14) ctx.fillRect(j.x + 5, j.y + 2 + (roll % 2), (end - j.x) >> 1, 1);
+  }
+  ctx.fillStyle = 'rgba(24,22,16,0.30)';
+  for (const r of rooms) {
+    const step = { linoleum: TILE_SIZE, tile: 6 }[r.floorType];
+    if (!step) continue;
+    for (let y = r.y + r.northFaceH; y + step <= r.y + r.h; y += step) {
+      for (let x = r.x; x + step <= r.x + r.w; x += step) {
+        if ((x * 13 + y * 29) % 23 === 3) for (let k = 1; k < step - 1; k++) ctx.fillRect(x + k, y + 1 + k, 1, 1);
+      }
+    }
+  }
+}
+
 function drawRoomsFloors(ctx, floor) {
   const { rooms, woodJoints } = floor;
 
@@ -1256,6 +1285,7 @@ function drawRoomsFloors(ctx, floor) {
     const j = woodJoints[i];
     ctx.fillRect(j.x, j.y, 1, j.h);
   }
+  drawFloorWear(ctx, rooms, woodJoints);
 
   // Progi otworów drzwiowych między pokojami
   for (let i = 0; i < floor.doors.length; i++) {
@@ -1947,6 +1977,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   drawExteriorFrame(ctx, floor);
   drawRoomsFloors(ctx, floor);
   drawFloorProps(ctx, floor);
+  for (const f of floor.furniture) drawSpill(ctx, f, floor.rooms.find((r) => r.id === f.roomId));
   for (const link of floor.links) if (link.flat) drawFloorLink(ctx, link);
   if (opts.flooded && interior.currentFloor === 0) drawFloodedFloor(ctx, floor);
   drawNorthBackWallAndPartitions(ctx, floor);
@@ -1976,7 +2007,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   for (let i = 0; i < renderList.length; i++) {
     const entry = renderList[i];
     if (entry.type === 'furniture') {
-      drawFurnitureItem(ctx, entry.item, floor, entry.item.id === highlightedFurnitureId);
+      drawFurnitureItem(ctx, entry.item, entry.item.id === highlightedFurnitureId);
     } else if (entry.type === 'link') {
       drawFloorLink(ctx, entry.item);
     } else {

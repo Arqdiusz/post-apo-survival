@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.65`.
+- **Aktualna wersja gry:** `v0.5.66`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -66,7 +66,8 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/interiorPlan.js` | ~820 | **World** | Generator układu pomieszczeń: cztery układy domu (korytarz w głąb, sień z łazienką na końcu, dzienna połowa z korytarzem do sypialni, chatka z izbą), dozwolone drzwi (`DOOR_PAIRS`), udziały pokoi (`SHARES`), okna, meble. Czyste dane bez Canvas | `generateInteriorPlan`, `getInteriorShape`, `cutWallsByDoors` |
 | `js/bodyLuck.js` | ~95 | **Gameplay** | Zmienny los ciała: zmęczenie po pracy i tempo potrzeb w widełkach, przesuwane troską o rodzinę. Każda praca męczy przez `addStrain` | `setBodyClock`, `addStrain`, `getNeedFactor`, `getCare` |
 | `js/shopFurniture.js` | ~215 | **World** | Rysunek wyposażenia sklepiku (regały, półki, lada, lodówka, skrzynki, wózek). Budynek z `use: 'shop'` dostaje układ `planShop` z `interiorPlan.js` | `drawShopFurniture`, `drawShopLitter`, `SHOP_RISE` |
-| `js/furniture.js` | ~1370 | **World** | Rysunek mebli (`style` = kształt, `finish` = wykończenie), stan po przeszukaniu, chodniki, schody, drabiny i włazy | `drawFurnitureItem`, `drawFloorLink`, `drawHallRunner` |
+| `js/homeFurniture.js` | ~585 | **World** | Rysunek mebli mieszkalnych (`style` = tkanina i drobiazgi, `finish` = drewno albo emalia), ich stan po przeszukaniu oraz gazety, książki i ubrania na podłodze | `drawHomeFurniture`, `drawSpill`, `getHomeRise` |
+| `js/furniture.js` | ~400 | **World** | Wybór rysunku mebla, wyposażenie piwnicy i strychu, chodniki, schody, drabiny i włazy | `drawFurnitureItem`, `drawFloorLink`, `drawHallRunner` |
 | `js/badDream.js` | ~80 | **Gameplay** | „Zły sen”: przebieg sekwencji (odbarwienie → błysk → pobudka) i jej obraz. Skutki w `familyNeeds.js`, cofnięcie świata w `game.js` | `startBadDream`, `updateBadDream`, `renderBadDream` |
 | `js/verticalAccess.js` | ~120 | **Gameplay** | Zasady trudnych wejść: koszt i szanse łomu, szczeliny dla Dziecka, przestroga Matki. Czyste dane; karty wyboru w `interactions.js`, stan w `interiors.js` (`opened`, `attempts`) | `getBlockerOptions`, `resolveBlocker`, `createGap`, `resolveGap` |
 | `js/save.js` | ~440 | **Gameplay** | Serializacja, walidacja i zapis (tylko przy odpoczynku pod dachem) w `localStorage` (`post_apo_road_trip_save_v1`), ostatni bezpieczny odpoczynek (`post_apo_road_trip_checkpoint_v1`) i seed nowej gry z zachowaniem kompatybilności wstecznej | `serializeGameState`, `saveGame`, `loadGame`, `clearSave` |

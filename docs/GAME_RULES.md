@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.65`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.66`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -186,6 +186,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.63` | Statusy zamiast liczb skutków, zmienny los zmęczenia, głodu, pragnienia i chłodu |
 | `v0.5.64` | Sklepik ma wnętrze sklepu: regały, lada, lodówka na napoje i zaplecze |
 | `v0.5.65` | Menu szopy ma jeden „Postój”; odpoczynek, noce i posiłki są w środku |
+| `v0.5.66` | Meble, dachy domów i skarpy narysowane od nowa; gazety i ubrania leżą przy przeszukanych meblach |
 
 ## 5. Znane braki
 
