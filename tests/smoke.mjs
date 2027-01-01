@@ -82,6 +82,7 @@ import {
   getInteriorInteractionTrigger,
   getInteriorTapTarget
 } from '../js/interiors.js';
+import { addStrain, getNeedFactor, setBodyClock } from '../js/bodyLuck.js';
 
 import {
   RESOURCE_TYPES,
@@ -187,6 +188,7 @@ runTest('Brak Math.random() w deterministycznych modułach symulacji', () => {
     'interiors.js',
     'inventory.js',
     'familyNeeds.js',
+    'bodyLuck.js',
     'injuries.js',
     'forestHazards.js',
     'wildlife.js',
@@ -1718,6 +1720,34 @@ runTest('Łom wygina się po 8 użyciach, ale zawsze działa, a odgruzowanie wym
   const state = createSurvivalState();
   state.crowbar = crowbar;
   assert.ok(!straightenCrowbar(state, { parts: 0 }).ok && straightenCrowbar(state, { parts: 1 }).ok && !isCrowbarBent(state.crowbar));
+});
+
+runTest('Zmienny los: średnio jak w zasadach, w widełkach, troska pomaga, wczytanie go nie zmienia', () => {
+  const body = (extra) => ({ food: 80, water: 80, warmth: 80, fatigue: 50, ...extra });
+  const tire = (member, key) => {
+    const before = member.fatigue;
+    const note = addStrain(member, 'father', 10, key);
+    return { gain: member.fatigue - before, note };
+  };
+  const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  let hours = 12;
+  try {
+    setBodyClock(1234, () => hours);
+    const sample = (extra) => Array.from({ length: 400 }, (_, i) => tire(body(extra), `drzewo:${i}`).gain);
+    const usual = sample();
+    assert.ok(Math.min(...usual) >= 6.6 && Math.max(...usual) <= 13.4 && Math.abs(average(usual) - 10) < 0.4, `Średnio ${average(usual)}`);
+    assert.ok(average(sample({ fatigue: 20, buff: {} })) < 9 && average(sample({ food: 20, water: 20, warmth: 20 })) > 10.9);
+    assert.equal(tire(body(), 'x').gain, tire(body(), 'x').gain);
+    for (const note of Array.from({ length: 60 }, (_, i) => tire(body(), i + 'n').note)) assert.ok(!/\d/.test(note));
+    const days = Array.from({ length: 400 }, (_, i) => {
+      hours = i * 8;
+      return getNeedFactor(body(), 'child', 'food');
+    });
+    assert.ok(Math.min(...days) >= 0.75 && Math.max(...days) <= 1.25 && Math.abs(average(days) - 1) < 0.03);
+  } finally {
+    setBodyClock(0, null);
+  }
+  for (const level of ['1', '2', '-1', 'shed']) for (const o of getBlockerOptions(level, { axeUsable: true, parts: 2 })) assert.ok(!o.label.includes('zmęczenie'), o.label);
 });
 
 runTest('Szopy tylko dla Dziecka: rancho otwarte, pierwsza uczy bez śmierci, zapis pamięta lekcje', () => {

@@ -4,6 +4,7 @@
 
 import { createInjury } from './injuries.js';
 import { ROLE_LABELS } from './familyNeeds.js';
+import { addStrain } from './bodyLuck.js';
 
 export const FOREST_HAZARD = Object.freeze({
   // Szansa na minutę gry marszu w głębi lasu, w dzień i na sucho
@@ -168,7 +169,8 @@ export function applyHazard(survivalState, { hazard, role }, gameHours, rng) {
 
 function shift(member, changes = {}) {
   for (const [key, delta] of Object.entries(changes)) {
-    member[key] = Math.min(100, Math.max(key === 'health' ? 1 : 0, member[key] + delta));
+    if (key === 'fatigue') addStrain(member, 'las', delta);
+    else member[key] = Math.min(100, Math.max(key === 'health' ? 1 : 0, member[key] + delta));
   }
 }
 

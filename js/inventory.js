@@ -3,6 +3,8 @@
 // przeszukiwania obiektów zewnętrznych (`shed`, `silo`, `wreck`, `tractor`) zgodny z docs/RESOURCE_ECONOMY_SPEC.md.
 // Separacja warstw: wyłącznie State + Logic (brak zależności od DOM / Canvas).
 
+import { addStrain } from './bodyLuck.js';
+
 export const RESOURCE_TYPES = Object.freeze(['food', 'water', 'wood', 'meds', 'fuel', 'parts']);
 export const RESOURCE_KEYS = RESOURCE_TYPES;
 
@@ -1057,20 +1059,17 @@ export function applySearchOption(option, budget, resource, family) {
   const safeResource = RESOURCE_META[resource] ? resource : 'parts';
   const base = Math.max(1, Math.round((Number(budget) || 1) * (option?.reward ?? 0.5)));
   const amount = base + (option?.bonus ?? 0);
-  const appliedPenalty = { fatigue: 0, warmth: 0, timeMin: option?.timeMin ?? 10 };
+  const appliedPenalty = { note: '', warmth: 0, timeMin: option?.timeMin ?? 10 };
 
   if (option?.role === 'child' && family?.child && option.risk) {
     const risky =
       (Number.isFinite(family.child.warmth) && family.child.warmth < option.risk.coldBelow) ||
       (Number.isFinite(family.child.fatigue) && family.child.fatigue > option.risk.fatigueAbove);
     if (risky) {
-      if (Number.isFinite(family.child.fatigue)) {
-        family.child.fatigue = Math.min(100, family.child.fatigue + option.risk.fatigue);
-      }
+      appliedPenalty.note = addStrain(family.child, 'child', option.risk.fatigue, resource);
       if (Number.isFinite(family.child.warmth)) {
         family.child.warmth = Math.max(0, family.child.warmth + option.risk.warmth);
       }
-      appliedPenalty.fatigue = option.risk.fatigue;
       appliedPenalty.warmth = option.risk.warmth;
     }
   } else if (option?.role === 'father' && family?.father && option.risk) {
@@ -1078,10 +1077,7 @@ export function applySearchOption(option, budget, resource, family) {
     if (Number.isFinite(family.father.fatigue) && family.father.fatigue > option.risk.fatigueAbove) {
       deltaF += option.risk.extraFatigue ?? 6;
     }
-    if (Number.isFinite(family.father.fatigue)) {
-      family.father.fatigue = Math.min(100, family.father.fatigue + deltaF);
-    }
-    appliedPenalty.fatigue = deltaF;
+    appliedPenalty.note = addStrain(family.father, 'father', deltaF, resource);
   }
 
   return {

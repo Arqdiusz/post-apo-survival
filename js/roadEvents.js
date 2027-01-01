@@ -5,6 +5,7 @@
 
 import { addResource, spendResource } from './inventory.js';
 import { FAMILY_ROLES, RESOURCE_WEIGHTS } from './familyNeeds.js';
+import { addStrain } from './bodyLuck.js';
 
 export const ROAD_EVENT_CHANCE = 0.45;
 const HEAVY_DROP = 2; // tyle sztuk zostaje, gdy pasek pęknie
@@ -14,7 +15,8 @@ function shift(survivalState, roles, changes) {
   for (const role of roles) {
     const m = survivalState.members[role];
     for (const [key, delta] of Object.entries(changes)) {
-      m[key] = Math.min(100, Math.max(key === 'health' ? 1 : 0, m[key] + delta));
+      if (key === 'fatigue' && delta > 0) addStrain(m, role, delta, 'postój');
+      else m[key] = Math.min(100, Math.max(key === 'health' ? 1 : 0, m[key] + delta));
     }
   }
 }

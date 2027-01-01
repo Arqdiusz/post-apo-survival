@@ -1322,7 +1322,7 @@ const scenarios = {
     const tired = await saved(page);
     await options.nth(1).tap();
     const cleared = await saved(page);
-    assert.ok(cleared.weather.gameHours - tired.weather.gameHours > 1.9 && cleared.survivalState.members.father.fatigue > 34);
+    assert.ok(cleared.weather.gameHours - tired.weather.gameHours > 1.9 && cleared.survivalState.members.father.fatigue > 24);
     assert.equal(cleared.inventory.parts - tired.inventory.parts, 3);
     assert.deepEqual([cleared.survivalState.crowbar.usesLeft, cleared.survivalState.crawls.shedId === shed.id], [7, false]);
     return page;
@@ -1354,7 +1354,7 @@ const scenarios = {
     await page.waitForTimeout(700);
     const after = await saved(page);
     assert.equal(after.survivalState.crowbar.usesLeft, 0);
-    assert.ok(after.survivalState.members.father.fatigue - before.survivalState.members.father.fatigue > 9);
+    assert.ok(after.survivalState.members.father.fatigue - before.survivalState.members.father.fatigue > 5);
     assert.match(await card.innerText(), /Przeszukujemy[^]*Przejście pod gruzem/);
     await shot(page, 'pol-szopy-menu');
     await page.locator('#micro-event-options button', { hasText: 'Przejście' }).click();
