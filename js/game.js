@@ -75,7 +75,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.74';
+  const GAME_VERSION = 'v0.5.75';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -357,6 +357,15 @@ import { createInteractionController } from './interactions.js';
     let place = getForestDepth(WORLD_SEED_U32, family[0].x, family[0].y) > FOREST_LAYOUT.coreDepth ? 'forest' : 'open';
     if (interior) place = interior.shelterOnly ? 'shed' : { '-1': 'cellar', 2: 'attic' }[interior.currentFloor] || 'house';
     return { speed: weatherState.wind.speed, place };
+  }
+  /** Po czym idzie rodzina; pod dachem `null`. */
+  function getStepSurface() {
+    if (locationState.mode !== 'exterior') return null;
+    if (getActiveSnowLevel() > 0.3) return 'snow';
+    const { x, y } = family[0];
+    if (Math.abs(x - getGlobalMainRoadX(y)) <= ROAD_CONFIG.halfWidth) return 'asphalt';
+    const isYard = Math.hypot((x - OX - 384) / 112, (y - OY - 118) / 88) < 1;
+    return isYard || isOnRoad(x, y, chunkManager.getSideRoadDistance(x, y)) ? 'gravel' : 'grass';
   }
   /** Jak ciemno jest tu, gdzie stoi rodzina, gdy nic nie świeci (0..1). */
   function getDarknessHere(severity) {
@@ -2162,7 +2171,7 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
-    audio.update(dt, getWindScene);
+    audio.update(dt, getWindScene, family, getStepSurface);
     presentLesson(dt);
     syncDialogueView();
     const canShoot = hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));

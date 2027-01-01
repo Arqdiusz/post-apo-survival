@@ -1,4 +1,5 @@
-// audio.js — dźwięk gry (docs/AUDIO_SPEC.md). Na razie sam wiatr robiony w kodzie, bez plików, oraz głośność i wyciszenie.
+// audio.js — dźwięk gry (docs/AUDIO_SPEC.md): wiatr robiony w kodzie, głośność i wyciszenie. Kroki: js/footsteps.js.
+import { createFootsteps } from './footsteps.js';
 import { mulberry32 } from './world.js';
 
 const AUDIO_STORAGE_KEY = 'postapo.audio.v1';
@@ -112,6 +113,7 @@ export function createAudio() {
   let ctx = null;
   let master = null;
   let wind = null;
+  let footsteps = null;
   let sinceUpdate = UPDATE_SEC;
 
   const isSilent = () => settings.isMuted || settings.volume === 0;
@@ -131,6 +133,7 @@ export function createAudio() {
       master = new GainNode(ctx, { gain: getMasterGain() });
       master.connect(new DynamicsCompressorNode(ctx, { threshold: -12 })).connect(ctx.destination);
       wind = createWind(ctx, master);
+      footsteps = createFootsteps(ctx, master);
     }
     syncContext();
   }
@@ -156,10 +159,12 @@ export function createAudio() {
     getState: () => (ctx ? ctx.state : 'none'),
     setVolume: (volume) => change({ volume, isMuted: false }),
     toggleMute: () => change(settings.volume === 0 ? { volume: DEFAULT_VOLUME, isMuted: false } : { isMuted: !settings.isMuted }),
-    /** Wołane co klatkę; brzmienie zmienia się najwyżej 10 razy na sekundę. */
-    update(dt, getScene) {
+    /** Wołane co klatkę; brzmienie wiatru zmienia się najwyżej 10 razy na sekundę. */
+    update(dt, getScene, family, getSurface) {
       sinceUpdate += dt;
-      if (!ctx || ctx.state !== 'running' || sinceUpdate < UPDATE_SEC) return;
+      if (!ctx || ctx.state !== 'running') return;
+      footsteps.update(family, family[0].isMoving ? getSurface() : null);
+      if (sinceUpdate < UPDATE_SEC) return;
       sinceUpdate = 0;
       wind.set(getWindMix({ ...getScene(), sec: ctx.currentTime }), ctx.currentTime);
     }

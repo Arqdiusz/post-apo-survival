@@ -34,7 +34,7 @@ const SAVE = 'post_apo_road_trip_save_v1';
 const CHECKPOINT = 'post_apo_road_trip_checkpoint_v1';
 const RANCH_ORIGIN = [160, 90];
 const HOUSE = 'ranch_main_house';
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ogg': 'audio/ogg' };
 
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -1631,6 +1631,12 @@ const scenarios = {
     page.on('pageerror', (e) => page.problems.push(e.message));
     await page.addInitScript(() => {
       globalThis.__audio = [];
+      globalThis.__steps = 0;
+      const { start } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (!this.loop) globalThis.__steps++;
+        return start.apply(this, args);
+      };
       globalThis.AudioContext = class extends AudioContext {
         constructor(options) {
           super(options);
@@ -1661,6 +1667,13 @@ const scenarios = {
       peak = Math.max(peak, await level());
     }
     assert.ok(peak > 0.0005, `Wiatr słychać: ${peak}`);
+
+    // Kroki: każdy to jeden odtworzony kawałek nagrania
+    const steps = () => page.evaluate(() => globalThis.__steps);
+    assert.equal(await steps(), 0, 'Stojąca rodzina nie stuka');
+    await holdKey(page, 'd', 1500);
+    const walked = await steps();
+    assert.ok(walked >= 3 && walked <= 16, `Kroki w marszu: ${walked}`);
 
     await page.tap('#menu-btn');
     await page.locator('#sound-row').waitFor();

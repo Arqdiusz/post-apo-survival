@@ -1008,6 +1008,12 @@ Zakres:
 - [x] Sprawdzone licencje ElevenLabs i Pixabay (roadmapa, krok 7).
 - [ ] Arek wybiera utwory. Muzyka ma pojawiać się tylko co jakiś czas.
 
+### Kroki na dworze (`v0.5.75`)
+- [x] Nagranie Arka (Stable Audio 3.0) pocięte na 9 pojedynczych kroków, 1 plik około 15 KB.
+- [x] Krok słychać w chwili postawienia stopy; żwir, asfalt, trawa i śnieg różnią się filtrem, głośnością i tempem.
+- [ ] Kroki na deskach w domu, skrzypienie drzwi, przeszukiwanie, blacha: czekają na nagrania.
+- [ ] Brzmienie do oceny przez Arka.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

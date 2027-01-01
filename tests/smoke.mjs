@@ -56,6 +56,7 @@ import {
 } from '../js/world.js';
 
 import { getWindMix } from '../js/audio.js';
+import { createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
 import { createRanchProps } from '../js/ranchProps.js';
@@ -1935,6 +1936,25 @@ runTest('Wiatr: cisza i podmuchy przy słabym, świst tylko w wichurze, ciszej p
   assert.ok(calm.whistle === 0 && windy.whistle === 0 && storm.whistle > 0);
   const places = ['open', 'attic', 'house', 'cellar'].map((place) => sum(60, place).gain);
   assert.ok(places.every((gain, i) => i === 0 || gain < places[i - 1]), JSON.stringify(places));
+});
+
+runTest('Kroki: Ojca słychać co krok, Matkę co drugi, a przy ścianie nikogo', () => {
+  const count = (speed) => {
+    const takeSteps = createStepWatch();
+    const family = [['father', 0], ['mother', 1.4]].map(([role, walkPhase]) => ({ role, walkPhase, isMoving: true, x: 0, y: 0 }));
+    const heard = { father: 0, mother: 0 };
+    for (let i = 0; i < 600; i++) {
+      for (const m of family) {
+        m.walkPhase += 10 / 60;
+        m.x += speed / 60;
+      }
+      for (const { role } of takeSteps(family)) heard[role]++;
+    }
+    return heard;
+  };
+  const walk = count(40);
+  assert.ok(walk.father >= 30 && walk.father <= 32 && walk.mother >= 15 && walk.mother <= 16, JSON.stringify(walk));
+  assert.deepEqual(count(0), { father: 0, mother: 0 });
 });
 
 runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {
