@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.69`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.70`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -139,10 +139,10 @@ Stan na `v0.5.69`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każd
 | **1c. Ruch światła** | Okna i księżyc (`v0.5.49`), cienie za słońcem, barwy dnia i chmury (`v0.5.53`). Rosa, mgiełka, ptaki wieczorem i świetliki (`v0.5.54`) | Arek: „musimy czuć, że natura jest obok nas, czas płynie” | gotowe |
 | ~~**1d. Pytania Dziecka**~~ | `v0.5.50` | Życzenie Arka | gotowe |
 | ~~**1e. Łuk i polowanie**~~ | `v0.5.51`, razem z łomem i nożem w Sprzęcie. Jeden przedmiot fabularny, „Poluj” po dotknięciu zwierzęcia, rosnąca wprawa; najmniejszy zakres | Pomysł Arka | gotowe |
-| ~~**1f. Uwagi Arka z gry**~~ | Szafki ścienne (`v0.5.52`), przycisk czynności przy joysticku (`v0.5.55`), usterki agregatów (`v0.5.56`), tylko poziom i czarny teren (`v0.5.57`), rzeczy w sensownych miejscach (`v0.5.58`), jeden „Postój” w szopie (`v0.5.65`), schody tylko po kliknięciu (`v0.5.68`) | Uwagi z gry na telefonie | gotowe |
+| ~~**1f. Uwagi Arka z gry**~~ | Szafki ścienne (`v0.5.52`), przycisk czynności przy joysticku (`v0.5.55`), usterki agregatów (`v0.5.56`), tylko poziom i czarny teren (`v0.5.57`), rzeczy w sensownych miejscach (`v0.5.58`), jeden „Postój” w szopie (`v0.5.65`), schody tylko po kliknięciu (`v0.5.68`), latarka i pochodnia pod „rodzina” (`v0.5.70`) | Uwagi z gry na telefonie | gotowe |
 | ~~**1g. Początek gry**~~ | Łuk po drodze i lekcja polowania (`v0.5.59`), Dziecko w aucie i zawalonej szopie (`v0.5.60`), zrujnowane szopy, odgruzowanie i wygięty łom (`v0.5.61`) | Życzenia Arka | gotowe |
 | ~~**1h. Statusy i zmienny los**~~ | Bez liczb skutków, wahania zmęczenia i potrzeb (`v0.5.63`) | Arek: gracz nie jest niewolnikiem liczb | gotowe |
-| **1i. Domy i wnętrza** | Układy domów (`v0.5.62`), sklepik (`v0.5.64`), meble, dachy i skarpy od nowa (`v0.5.66`). Zostały: wyposażenie piwnic i strychów w nowym stylu, ślady domowników (`HOUSE_LAYOUT_SPEC.md` §8). Rozmiary dużych pokoi na razie zostają (Arek) | Arek: jakość jak w dużym studiu | w toku |
+| **1i. Domy i wnętrza** | Układy domów (`v0.5.62`), sklepik (`v0.5.64`), meble, dachy i skarpy od nowa (`v0.5.66`), meble frontem do pokoju (`v0.5.70`). Zostały: wyposażenie piwnic i strychów w nowym stylu, ślady domowników (`HOUSE_LAYOUT_SPEC.md` §8). Rozmiary dużych pokoi na razie zostają (Arek) | Arek: jakość jak w dużym studiu | w toku |
 | ~~**1j. Pogoda w nocy**~~ | Wyczuwanie ciepłej nocy i załamania we śnie (`v0.5.67`) | Pomysł Arka | gotowe |
 | **1k. Fabuła, dialogi i teksty** | Powód przy każdym wejściu Dziecka, teksty zgodne z rzeczą na mapie (`v0.5.69`). Zostały: zdania niepasujące do śniegu, szopy bez okien, prądu i marszu z dala od domu | Arek: dorosły wybiłby szybę albo rozwalił kanapę | w toku |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |

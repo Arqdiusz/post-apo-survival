@@ -27,7 +27,8 @@ import {
   meltSnow,
   toggleFlashlight,
   rechargeFlashlight,
-  igniteTorch
+  igniteTorch,
+  putOutTorch
 } from './familyNeeds.js';
 import { copyText } from './gameLog.js';
 import { createCampPanelUI } from './ui.js';
@@ -317,15 +318,30 @@ export function createHudController(ctx) {
     }
   }
 
-  /** Światło obok rodziny: latarka, gdy jest ciemno albo już świeci, a pod nią pochodnia, póki nic nie świeci. */
-  function syncLightButton(isDark) {
-    const { flashlight: { active }, torch } = survivalState;
-    els.mobileLightBtn.classList.toggle('hidden', !active && (!isDark || torch.active));
+  /**
+   * Latarka i pochodnia po prawej, pod „rodzina”: zapalenie, gdy jest ciemno, zgaszenie, gdy świecą.
+   * Światło zapomniane w jasnym miejscu (`isForgotten`) przypomina o sobie słowem przy rodzinie.
+   */
+  function syncLightButton(isDark, isForgotten) {
+    const { flashlight, torch } = survivalState;
     const isTooWet = locationState.mode !== 'interior' && getWeatherSeverityInfo(weatherState).isDownpour;
-    els.torchBtn.classList.toggle('hidden', !isDark || active || torch.active || inventory.wood < 1 || isTooWet);
-    els.mobileLightBtn.setAttribute('aria-pressed', String(active));
-    const label = active ? 'zgaś latarkę' : 'zapal latarkę';
-    if (els.mobileLightBtn.textContent !== label) els.mobileLightBtn.textContent = label;
+    const hasTorch = torch.burnHoursLeft > 0 || inventory.wood >= 1;
+    const isLit = flashlight.active || torch.active;
+    const show = (btn, isOn, canLight, label) => {
+      btn.classList.toggle('hidden', !isOn && !(isDark && !isLit && canLight));
+      btn.classList.toggle('is-forgotten', isOn && isForgotten);
+      btn.setAttribute('aria-pressed', String(isOn));
+      if (btn.textContent !== label) btn.textContent = label;
+    };
+    show(els.mobileLightBtn, flashlight.active, true, flashlight.active ? 'zgaś latarkę' : 'zapal latarkę');
+    const torchLabel = torch.burnHoursLeft > 0 ? 'zapal pochodnię' : 'pochodnia, 1 opał';
+    show(els.torchBtn, torch.active, hasTorch && !isTooWet, torch.active ? 'zgaś pochodnię' : torchLabel);
+  }
+
+  /** Rozpala albo gasi pochodnię. */
+  function switchTorch() {
+    if (survivalState.torch.active) return putOutTorch(survivalState);
+    return igniteTorch(survivalState, inventory, getWeatherSeverityInfo(weatherState).isDownpour, locationState.mode === 'interior');
   }
 
   function switchFlashlight() {
@@ -507,9 +523,11 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(res, res.ok ? 'father' : null, 'craft');
     },
     onIgniteTorch() {
-      const severity = getWeatherSeverityInfo(weatherState);
-      const res = igniteTorch(survivalState, inventory, severity.isDownpour, locationState.mode === 'interior');
+      const res = switchTorch();
       return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'light');
+    },
+    onPutOutTorch() {
+      return applyCampActionFeedback(switchTorch(), null, 'light');
     },
     onRest: rest,
     onEatTogether: eatTogether,
@@ -645,8 +663,7 @@ export function createHudController(ctx) {
   els.torchBtn.addEventListener('click', () => {
     els.torchBtn.blur();
     if (menuOpen || isCardBlocking() || entryState.transition !== 'idle') return;
-    const res = igniteTorch(survivalState, inventory, getWeatherSeverityInfo(weatherState).isDownpour, locationState.mode === 'interior');
-    showSearchToast(res.message);
+    showSearchToast(switchTorch().message);
     syncClockAndStatusHud();
   });
   if (els.menuResumeBtn) {

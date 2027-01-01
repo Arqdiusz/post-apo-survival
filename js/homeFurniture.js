@@ -2,6 +2,8 @@
 // ocenił jako lepszą od poprzednich. Zasada: każdy mebel ma poznać się po kształcie i zawartości, a nie po plamie.
 // `finish` zmienia gatunek drewna albo kolor emalii, `style` kolor tkaniny i drobiazgi.
 // Mebel przeszukany albo splądrowany stoi otwarty i pusty.
+// `facing` mówi, w którą stronę patrzy front: 'down' (pod północną ścianą, widać szuflady), 'up' (pod południową,
+// widać blat i plecy), 'right' i 'left' (pod boczną). Front nigdy nie patrzy w ścianę.
 
 const SHADOW = 'rgba(0,0,0,0.3)';
 const DARK = '#1c140d';
@@ -59,6 +61,43 @@ function cabinet(box, x, y, w, h, front, wood, doors, open) {
   }
 }
 
+/** Komoda, biurko albo szafka od tyłu: blat i niskie plecy. Pusta szuflada wysuwa się na pokój, czyli w górę obrazu. */
+function cabinetBack(box, { x, y, w, h }, wood, doors, open) {
+  if (open) {
+    const len = Math.round((w - 1) / doors) - 1;
+    box(SHADOW, x - 1, y - 5, len + 2, 5);
+    box(wood, x + 1, y - 6, len, 6);
+    box(light(wood, 0.25), x + 1, y - 6, len, 1);
+    box(DARK, x + 2, y - 4, len - 2, 4);
+  }
+  box(wood, x, y, w, h - 4);
+  box(light(wood), x, y, w, 1);
+  box(dark(wood, 0.14), x + 3, y + ((h - 4) >> 1) + 1, w >> 1, 1);
+  back(box, x, y + h - 4, w, 4, wood);
+}
+
+/** Plecy mebla: gołe deski bez uchwytów. */
+function back(box, x, y, w, h, wood) {
+  box(dark(wood, 0.5), x, y, w, h);
+  box(dark(wood, 0.3), x, y, w, 1);
+  for (let i = 9; i < w - 3; i += 10) box(dark(wood, 0.68), x + i, y + 1, 1, h - 1);
+  box(LINE, x, y + h - 1, w, 1);
+}
+
+/** Wysoki mebel od tyłu: wierzch i plecy, w pokój wystają uchylone drzwi. */
+function tallBack(box, { x, y, w, h }, { wood, open, rise }, hasDoor) {
+  const top = y - rise;
+  if (open && hasDoor) {
+    box(SHADOW, x + w - 4, top - 6, 4, 8);
+    box(wood, x + w - 3, top - 8, 2, 8);
+    box(light(wood, 0.2), x + w - 3, top - 8, 1, 8);
+  }
+  box(wood, x, top, w, h - 4);
+  box(light(wood), x, top, w, 1);
+  box(light(wood, 0.12), x + 3, top + 4, w >> 1, 1);
+  back(box, x, top + h - 4, w, rise + 4, wood);
+}
+
 function legs(box, x, y, w, h) {
   box('#241a12', x + 1, y, 1, h);
   box('#241a12', x + w - 2, y, 1, h);
@@ -98,6 +137,171 @@ function bed(box, { x, y, w, h }, wood, blanket, pillows, open) {
   box(dark(wood, 0.55), x, y + h - 3, w, 3);
   box(dark(wood, 0.15), x, y + h - 3, w, 1);
 }
+
+/** Siedzisko od tyłu: poduszki u góry, oparcie i jego plecy u dołu. */
+function seatBack(box, { x, y, w, h }, c, cushions, open) {
+  const lit = light(c, 0.25);
+  const low = dark(c, 0.4);
+  const arm = cushions > 1 ? 6 : 3;
+  const cw = Math.floor((w - arm * 2 - cushions + 1) / cushions);
+  box(low, x, y, w, h);
+  for (let i = 0; i < cushions; i++) {
+    const at = x + arm + i * (cw + 1);
+    box(open && i === 0 ? DARK : c, at, y, cw, h - 7);
+    if (open && i === 0) continue;
+    box(lit, at + 1, y, cw - 2, 1);
+    box(light(c, 0.12), at + (cw >> 2), y + 3, cw >> 1, 3);
+  }
+  for (const at of [x, x + w - arm]) {
+    box(c, at, y + 1, arm, h - 6);
+    box(lit, at + 1, y + 1, arm - 2, 1);
+    box(low, at + (at === x ? arm - 1 : 0), y + 2, 1, h - 8);
+  }
+  box(c, x + 1, y + h - 8, w - 2, 4);
+  box(lit, x + 2, y + h - 8, w - 4, 1);
+  box(low, x, y + h - 4, w, 4);
+  box(dark(c, 0.62), x, y + h - 1, w, 1);
+}
+
+/** Łóżko wezgłowiem przy południowej ścianie. */
+function bedBack(box, { x, y, w, h }, wood, blanket, pillows, open) {
+  box(dark(wood), x, y, w, h);
+  box(light(wood, 0.15), x, y, w, 2);
+  box('#b3aa90', x + 2, y + 2, w - 4, h - 7);
+  const until = open ? y + 11 : y + h - 17;
+  box(blanket, x + 1, y + 2, w - 2, until - y - 2);
+  box(light(blanket), x + 1, until - 2, w - 2, 2);
+  const pw = Math.floor((w - 6 - (pillows - 1) * 2) / pillows);
+  for (let i = 0; i < pillows; i++) {
+    const at = x + 3 + i * (pw + 2);
+    box('#cfc7ac', at, y + h - 13, pw, 6);
+    box('#e0d9be', at + 1, y + h - 13, pw - 2, 2);
+    box('#9d957d', at, y + h - 8, pw, 1);
+  }
+  box(wood, x, y + h - 6, w, 2);
+  box(light(wood), x, y + h - 6, w, 1);
+  back(box, x, y + h - 4, w, 4, wood);
+}
+
+/** Meble pod południową ścianą, widziane od tyłu. */
+const DRAW_BACK = {
+  sofa(box, f, { open }) {
+    const c = FABRICS[f.style];
+    seatBack(box, f, c, 2, open);
+    const wool = f.style === 1 ? '#50646a' : '#7c4f3a';
+    box(wool, f.x + f.w - 17, f.y + 5, 10, f.h - 6);
+    for (const k of [6, 10]) box(light(wool, 0.32), f.x + f.w - 16, f.y + k, 8, 1);
+  },
+  armchair: (box, f, { open }) => seatBack(box, f, FABRICS[(f.style + 1) % 3], 1, open),
+  dresser(box, f, { wood, open }) {
+    cabinetBack(box, f, wood, f.w > 26 ? 3 : 2, open);
+    const mid = f.x + (f.w >> 1);
+    if (f.style === 1) {
+      box('#4a3828', mid - 5, f.y + 4, 10, 6); // lustro patrzy w pokój, widać jego deskę
+      box('#6b5138', mid - 5, f.y + 4, 10, 1);
+    } else if (f.style === 2) {
+      box('#5b6a72', f.x + 4, f.y + 3, 3, 4);
+      box('#8a7a4a', f.x + 4, f.y + 1, 1, 2);
+      box('#8a7a4a', f.x + 6, f.y, 1, 3);
+    } else {
+      for (let i = 0; i < 3; i++) box(BOOKS[i * 2 % 5], mid - i, f.y + 6 - i * 2, 7, 2);
+    }
+  },
+  desk: (box, f, { wood, open }) => {
+    cabinetBack(box, f, wood, 3, open);
+    box('#4b5d49', f.x + 4, f.y + 2, 9, 5);
+    box('#d2c8a8', f.x + 5, f.y + 2, 7, 4);
+  },
+  cupboard: (box, f, { wood, open }) => {
+    cabinetBack(box, f, wood, 2, open);
+    box('#b3b09a', f.x + 4, f.y + 3, 5, 3);
+  },
+  nightstand: (box, f, { wood, open }) => cabinetBack(box, f, wood, 1, open),
+  wardrobe: (box, f, state) => tallBack(box, f, state, true),
+  wall_unit: (box, f, state) => tallBack(box, f, state, true),
+  bookshelf: (box, f, state) => tallBack(box, f, state, false),
+  toy_chest(box, { x, y, w, h, style }, { open }) {
+    const c = ['#85573f', '#5d6b50', '#4f6470'][style];
+    box(open ? DARK : c, x, y, w, h - 4);
+    box(light(c), x, y, w, 1);
+    box(c, x, y, 1, h - 4);
+    box(c, x + w - 1, y, 1, h - 4);
+    if (open) { // wieko oparte o ścianę
+      box(c, x, y + h - 7, w, 3);
+      box(light(c), x, y + h - 7, w, 1);
+    } else {
+      box('#8f6b42', x + 3, y + 2, 5, 5);
+      box('#a8824f', x + 3, y + 1, 1, 1);
+      box('#a8824f', x + 7, y + 1, 1, 1);
+    }
+    back(box, x, y + h - 4, w, 4, c);
+  },
+  double_bed: (box, f, { wood, open }) => bedBack(box, f, wood, BLANKETS[f.style], 2, open),
+  child_bed: (box, f, { wood, open }) => bedBack(box, f, wood, BLANKETS[(f.style + 1) % 3], 1, open),
+  chair(box, f, state) {
+    if (f.style === 2) {
+      DRAW.chair(box, f, state);
+      return;
+    }
+    const { x, y, w, h } = f;
+    const { wood } = state;
+    box(wood, x, y + 1, w, 5);
+    box(light(wood, 0.25), x + 1, y + 1, w - 2, 1);
+    box(light(wood, 0.12), x, y + 6, w, 1);
+    box(dark(wood, 0.3), x, y + 7, w, 2);
+    legs(box, x, y + h - 1, w, 1);
+  }
+};
+
+/** Meble pod zachodnią ścianą, frontem na wschód. Wschodnią stronę daje lustrzane odbicie. */
+const DRAW_SIDE = {
+  armchair(box, { x, y, w, h, style }, { open }) {
+    const c = FABRICS[(style + 1) % 3];
+    const lit = light(c, 0.28);
+    const low = dark(c, 0.42);
+    box(low, x, y, w, h);
+    box(open ? DARK : c, x + 4, y + 3, w - 5, h - 9);
+    if (!open) {
+      box(lit, x + w - 2, y + 3, 1, h - 9);
+      box(light(c, 0.12), x + 6, y + 5, w - 9, 2);
+    }
+    for (const at of [y, y + h - 6]) {
+      box(c, x + 2, at, w - 2, 3);
+      box(lit, x + 3, at, w - 4, 1);
+    }
+    box(c, x, y - 2, 4, h - 1);
+    box(lit, x, y - 2, 4, 1);
+    box(lit, x + 3, y - 1, 1, h - 4);
+    box(LINE, x, y + h - 1, w, 1);
+  },
+  towel_shelf(box, { x, y, w, h, style }, { wood, open }) {
+    box(wood, x, y - 2, w, h - 3);
+    box(light(wood), x, y - 2, w, 1);
+    box(dark(wood, 0.3), x + w - 1, y - 1, 1, h - 4);
+    box(dark(wood, 0.45), x, y + h - 5, w, 5);
+    box(dark(wood, 0.25), x, y + h - 5, w, 1);
+    box(LINE, x, y + h - 1, w, 1);
+    if (open) return;
+    const c = ['#98a58e', '#a5745a', '#7f939a'][style];
+    box(c, x + 2, y, w - 5, 5);
+    box(light(c), x + 2, y, w - 5, 1);
+    box(dark(c, 0.25), x + 2, y + 3, w - 5, 1);
+  },
+  chair(box, f, state) {
+    if (f.style === 2) {
+      DRAW.chair(box, f, state);
+      return;
+    }
+    const { x, y, w, h } = f;
+    const { wood } = state;
+    box(wood, x + 1, y + 2, w - 1, 5);
+    box(light(wood, 0.25), x + 3, y + 2, w - 4, 1);
+    box(dark(wood), x + 1, y + 7, w - 1, 2);
+    box(dark(wood, 0.2), x, y, 2, 9);
+    box(light(wood, 0.25), x, y, 2, 1);
+    legs(box, x, y + h - 1, w, 1);
+  }
+};
 
 const DRAW = {
   wall_unit(box, { x, y, w, h, style }, { wood, open, rise }) {
@@ -151,7 +355,7 @@ const DRAW = {
       box('#8b8878', x + 9 + (i >> 1), top - i, 1, 1);
     }
   },
-  sofa(box, { x, y, w, h, style }, { open }) {
+  sofa(box, { x, y, w, h, style }, { open, ransacked }) {
     const c = FABRICS[style];
     const lit = light(c, 0.25);
     const low = dark(c, 0.4);
@@ -183,7 +387,7 @@ const DRAW = {
     const wool = style === 1 ? '#50646a' : '#7c4f3a';
     box(wool, throwX, y - 1, 10, 13);
     for (const k of [0, 4, 9]) box(light(wool, 0.32), throwX + 1, y + k, 8, 1);
-    if (open) {
+    if (ransacked) {
       box(SHADOW, x + 5, y + h + 2, 12, 5);
       box(c, x + 6, y + h + 1, 12, 5);
       box(lit, x + 7, y + h + 1, 9, 1);
@@ -502,10 +706,14 @@ export function drawHomeFurniture(ctx, f) {
   const finish = f.finish || 0;
   box(SHADOW, f.x - 3, f.y + 3, f.w + 2, f.h);
   box('rgba(0,0,0,0.16)', f.x - 4, f.y + 5, 1, f.h - 3);
-  DRAW[f.kind](box, { ...f, style: f.style || 0 }, { wood: WOODS[finish], enamel: ENAMELS[finish], open: Boolean(f.searched || f.ransacked), rise: getHomeRise(f) });
+  const mirrored = (color, x, y, w, h) => box(color, 2 * f.x + f.w - x - w, y, w, h);
+  const isSide = f.facing === 'left' || f.facing === 'right';
+  const draw = (f.facing === 'up' ? DRAW_BACK : isSide ? DRAW_SIDE : DRAW)[f.kind] || DRAW[f.kind];
+  draw(f.facing === 'left' && f.kind in DRAW_SIDE ? mirrored : box, { ...f, style: f.style || 0 }, { ransacked: Boolean(f.ransacked), wood: WOODS[finish], enamel: ENAMELS[finish], open: Boolean(f.searched || f.ransacked), rise: getHomeRise(f) });
 }
 
-// Rzeczy na podłodze przy przeszukanych meblach (życzenie Arka): kształt ma mówić, co to jest.
+// Ślady po kimś, kto szukał tu przed rodziną (życzenie Arka). Leżą od początku tylko przy splądrowanych meblach;
+// rodzina szuka porządnie i niczego nie wyrzuca. Kształt ma mówić, co to jest.
 const LITTER = {
   /** Rozłożona gazeta: zgięcie, nagłówek, zdjęcie i szpalty. */
   newspaper(box, x, y) {
@@ -556,7 +764,7 @@ const LITTER = {
 };
 
 const CLOTHES = ['#7d4e3d', '#667052', '#566b78', '#9a8a62'];
-/** Co wypada z mebla; reszta mebli niczego po sobie nie zostawia. */
+/** Co ktoś wyrzucił z mebla; przy pozostałych meblach podłoga jest pusta. */
 const SPILLS = {
   wardrobe: ['shirt', 'trousers'],
   dresser: ['trousers', 'shirt'],
@@ -568,17 +776,19 @@ const SPILLS = {
 const SPILL_W = 15;
 const SPILL_H = 12;
 
-/** Rzeczy wyrzucone z przeszukanego mebla: leżą przed nim albo za nim, gdy stoi przy południowej ścianie. */
+/** Rzeczy wyrzucone kiedyś z mebla: leżą po stronie jego frontu, nie przy każdym tak samo dużo. */
 export function drawSpill(ctx, f, room) {
   const kinds = SPILLS[f.kind];
-  if (!kinds || !room || !(f.searched || f.ransacked)) return;
+  if (!kinds || !room || !f.ransacked) return;
   const box = (color, x, y, w, h) => {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   };
   const seed = f.x * 7 + f.y * 13 + (f.style || 0);
-  const isFront = f.y + f.h + 5 + SPILL_H < room.y + room.h - 2;
+  const isFront = f.facing !== 'up';
+  if (isFront && f.y + f.h + 5 + SPILL_H > room.y + room.h - 2) return;
   kinds.forEach((kind, i) => {
+    if ((seed + i * 5) % 3 === 0) return;
     const x = Math.max(room.x + 3, Math.min(room.x + room.w - SPILL_W - 3, f.x + ((seed * (i + 3)) % 7) - 2 + i * (SPILL_W + 3) + (f.kind === 'desk' ? 19 : 0))); // przy biurku stoi krzesło
     const y = (isFront ? f.y + f.h + 5 : f.y - SPILL_H - 5) + ((seed >> i) % 3);
     LITTER[kind](box, x, y, kind === 'book' ? BOOKS[(seed + i) % 5] : CLOTHES[(seed + i) % 4]);
