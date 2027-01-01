@@ -37,7 +37,7 @@ import { rollRoadEvent } from './roadEvents.js';
 import { DRAWER_KINDS } from './homeFurniture.js';
 import { getCarcassInReach, isBowPlace } from './hunting.js';
 import { addStrain } from './bodyLuck.js';
-import { searchForCloth } from './missions.js';
+import { searchForMaterial, tearClothes } from './missions.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, createGap, getBlockerOptions, getClearing, hasRubblePassage, isCrowbarBent, isShedHalf, isShedLocked, resolveBlocker, resolveGap, wearCrowbar } from './verticalAccess.js';
 
@@ -458,6 +458,13 @@ export function createInteractionController(ctx) {
     return note && ` ${note}`;
   }
 
+  const getTearRng = (key) => mulberry32(hashLocationSeed(`tear:${key}`, WORLD_CONFIG.seed));
+  /** Dziecko mogło coś na sobie podrzeć (js/missions.js). `key` to miejsce, więc wynik nie zależy od wczytania gry. */
+  function checkClothes(how, key) {
+    const text = tearClothes(survivalState.missions, survivalState.members.child, how, getGameHours(), getTearRng(key));
+    if (text) queueDialogue(dialogueState, { speakerRole: 'mother', text });
+  }
+
   function openBlockerCard(link) {
     const blocker = BLOCKERS[link.to];
     const { axe } = survivalState;
@@ -526,6 +533,7 @@ export function createInteractionController(ctx) {
     }
     strain('child', GAP_RULES.fatigue, GAP_RULES.warmth);
     passTime(GAP_RULES.minutes);
+    checkClothes(outcome, `${locationState.locationId}:${Math.round(float.x)},${Math.round(float.y)}`);
     addResource(inventory, gap.resource, gap.amount);
     const found = `+${gap.amount} ${RESOURCE_LABELS[gap.resource]}`;
     spawnFloatingText(floatingTextState, { ...float, text: found, color: getResourceFloatColor(gap.resource) });
@@ -648,9 +656,11 @@ export function createInteractionController(ctx) {
         const item = result.item;
         const loot = result.loot;
         if (DRAWER_KINDS.has(item.kind)) playSound('drawer');
-        const find = searchForCloth(survivalState.missions, {
+        const spot = `${locationState.activeInterior.locationId}:${item.id}`;
+        const find = searchForMaterial(survivalState.missions, survivalState.members.child, {
           kind: item.kind,
-          spot: `${locationState.activeInterior.locationId}:${item.id}`,
+          spot,
+          rng: getTearRng(spot),
           gameHours: getGameHours(),
           hasSlept: survivalState.meals.wokeAt !== null
         });
@@ -757,6 +767,7 @@ export function createInteractionController(ctx) {
       exteriorSearchState.lastWasEvent = res.nextLastWasEvent;
       entryState.activeTrigger = null;
       if (isBow) findBow(prop);
+      else checkClothes('search', prop.id);
       if (res.outcome === 'empty' && isBow) hud.showSearchToast(BOW_SPOTS[place]);
       else if (res.outcome === 'empty') {
         hud.showSearchToast(res.flavor);

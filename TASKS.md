@@ -1117,6 +1117,12 @@ Zakres:
 - [x] Tylko część szaf w domach da się przeszukać, więc materiał jest też w kufrach i łóżkach.
 - [ ] Ocena Arka: czy misja jest czytelna i czy kara nie jest za mocna. Kolejne misje po pytaniu.
 
+### Kreator małych misji (`v0.5.95`)
+- [x] Uwagi Arka: bez terminu, kara od razu odczuwalna, misja nie tylko raz na grę, zdarza się, gdy Dziecko pracuje; nie zawsze kurtka.
+- [x] Trzy rzeczy z własnym skutkiem: rękaw (zimno), nogawka (zmęczenie), but (wolniejszy marsz). Dziurę i łatę widać na Dziecku.
+- [x] Nigdy dwa razy z rzędu to samo i doba spokoju po naprawie.
+- [ ] Ocena Arka: częstość i siła skutków. Kolejne rodzaje misji małymi krokami, po pytaniu.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

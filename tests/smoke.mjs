@@ -17,7 +17,7 @@ import { createControlHints } from '../js/controlHints.js';
 import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createDialogueState, queueDialogue, updateDialogue } from '../js/dialogue.js';
-import { CLOTHES, createMissionState, describeMission, getSleeveCold, mendClothes, sanitizeMissions, searchForCloth, takeColdLine } from '../js/missions.js';
+import { GARMENTS, MISSIONS, createMissionState, describeMission, getClothesMarks, mendClothes, sanitizeMissions, searchForMaterial, tearClothes } from '../js/missions.js';
 import { createHuntingState, getCarcassInReach, getCarcasses, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { getDayTint, getSunShadow } from '../js/sunShadow.js';
 import { getNatureSigns } from '../js/natureSigns.js';
@@ -2198,42 +2198,67 @@ runTest('Czołówka: pojawia się i znika bez śladu, a gotowe logo jest czyste 
   }
 });
 
-runTest('Misja „Ubrania”: dwa meble, naprawa pod dachem, kara po dwóch dniach i zapis', () => {
+runTest('Małe misje: rozdarcie czuć od razu, dwa znaleziska, naprawa pod dachem, bez powtórek', () => {
   const s = createSurvivalState();
-  const look = (kind, spot, env = {}) => searchForCloth(s.missions, { kind, spot, gameHours: 32, hasSlept: true, ...env });
-  assert.equal(look('wardrobe', 'a', { gameHours: 20 }), null, 'Nie w pierwszej dobie');
-  assert.equal(look('wardrobe', 'a', { hasSlept: false }), null, 'Nie przed noclegiem pod dachem');
-  assert.equal(look('stove', 'a'), null);
-  assert.equal(look('trunk', 'a'), null, 'Misję zaczyna szafa albo komoda');
-  assert.equal(describeMission(s.missions, true), null);
-  assert.match(look('wardrobe', 'a').text, /rękaw/);
-  assert.equal(look('wardrobe', 'a'), null, 'Ten sam mebel się nie liczy');
-  assert.equal(mendClothes(s.missions, true).ok, false);
+  const { missions, members } = s;
+  const { child } = members;
+  const low = () => 0;
+  const high = () => 0.99;
+  const look = (kind, spot, env = {}) => searchForMaterial(missions, child, { kind, spot, gameHours: 32, hasSlept: true, rng: low, ...env });
+  assert.equal(look('wardrobe', 'a', { gameHours: 20 }), null, 'Przy szafie nie w pierwszej dobie');
+  assert.equal(look('wardrobe', 'a', { hasSlept: false }), null);
+  assert.equal(tearClothes(missions, child, 'safe', 5, high), null);
 
-  const cool = () => {
-    const m = s.members.child;
-    m.warmth = 90;
+  const drain = (need) => {
+    child[need] = need === 'fatigue' ? 20 : 90;
+    const from = child[need];
     tickSurvivalNeeds(s, 1, { isInterior: false, coldMultiplier: 1, inventory: createInventory() }, null);
-    return 90 - m.warmth;
+    return Math.abs(child[need] - from);
   };
-  const before = cool();
-  assert.equal(s.missions.hours, 1);
-  assert.equal(takeColdLine(s.missions), null);
-  s.missions.hours = CLOTHES.coldAfter;
-  assert.ok(Math.abs(cool() / before - CLOTHES.coldFactor) < 0.02, 'Dziecko traci ciepło szybciej');
-  assert.equal(getSleeveCold(s.missions, 'mother'), 1);
-  assert.ok(takeColdLine(s.missions) && !takeColdLine(s.missions), 'Mówi o tym raz');
+  const usual = { warmth: drain('warmth'), fatigue: drain('fatigue') };
+  child.warmth = 80;
+  assert.match(tearClothes(missions, child, 'scratch', 5, high), /rękaw/, 'Pierwsze zadrapania drą rękaw, także pierwszego dnia');
+  assert.equal(missions.active, 'sleeve');
+  assert.ok(child.warmth < 80, 'Skutek od razu');
+  assert.equal(tearClothes(missions, child, 'scratch', 5, low), null, 'Jedna misja naraz');
+  assert.ok(Math.abs(drain('warmth') / usual.warmth - GARMENTS.sleeve.factor) < 0.02);
+  assert.ok(getMemberQualitativeStatus(s, 'child').includes('podarty rękaw'));
+  assert.ok(!getMemberQualitativeStatus(s, 'mother').includes('podarty rękaw'));
 
-  assert.ok(look('dresser', 'b'));
-  assert.equal(look('dresser', 'c'), null, 'Trzeciego kawałka nie ma');
-  assert.deepEqual(sanitizeMissions(JSON.parse(JSON.stringify(s.missions))), s.missions);
-  assert.deepEqual(sanitizeMissions({ clothes: 'x' }), createMissionState());
-  assert.ok(!/\d/.test(Object.values(describeMission(s.missions, true)).join(' ')), 'Słowa, nie liczby');
-  assert.equal(mendClothes(s.missions, false).ok, false, 'Tylko pod dachem');
-  assert.ok(mendClothes(s.missions, true).ok && !mendClothes(s.missions, true).ok);
-  assert.equal(getSleeveCold(s.missions, 'child'), 1);
-  assert.equal(describeMission(s.missions, true), null);
-  assert.equal(look('wardrobe', 'd'), null, 'Misja nie wraca');
+  assert.equal(look('stove', 'a'), null);
+  assert.ok(look('wardrobe', 'a') && !look('wardrobe', 'a'), 'Ten sam mebel liczy się raz');
+  assert.equal(mendClothes(missions, true, 40).ok, false);
+  assert.ok(look('double_bed', 'b') && !look('dresser', 'c'), 'Trzeciego kawałka nie ma');
+  assert.deepEqual(sanitizeMissions(JSON.parse(JSON.stringify(missions))), missions);
+  assert.deepEqual(sanitizeMissions({ active: 'x' }), createMissionState());
+  assert.equal(mendClothes(missions, false, 40).ok, false, 'Tylko pod dachem');
+  assert.ok(mendClothes(missions, true, 40).ok && !mendClothes(missions, true, 40).ok);
+  assert.ok(Math.abs(drain('warmth') / usual.warmth - 1) < 0.02, 'Naprawa kończy karę');
+  assert.deepEqual([describeMission(missions, true), getClothesMarks(missions)], [null, { sleeve: GARMENTS.sleeve.patch }]);
+
+  // Przerwa, a potem kolejne misje na przemian; każda ma inny skutek i da się ją skończyć
+  assert.equal(tearClothes(missions, child, 'scratch', 50, low), null);
+  assert.equal(look('wardrobe', 'z', { gameHours: 100 }), null, 'Bez pracy Dziecka przerwa jest dłuższa');
+  const seen = [];
+  let hours = 40;
+  const rng = mulberry32(5);
+  for (let i = 0; i < 12; i++) {
+    hours += MISSIONS.quiet;
+    tearClothes(missions, child, 'scratch', hours, () => 0.1) ?? assert.fail('Brak misji');
+    const id = missions.active;
+    assert.notEqual(id, seen.at(-1), 'Nie dwa razy z rzędu to samo');
+    seen.push(id);
+    const { effect, factor, finds } = GARMENTS[id];
+    if (effect === 'fatigue') assert.ok(Math.abs(drain('fatigue') / usual.fatigue - factor) < 0.05);
+    if (effect === 'speed') assert.ok(getFamilyMoveSpeedMultiplier(s, createInventory()) <= factor + 0.01);
+    assert.ok(!/\d/.test(Object.values(describeMission(missions, true)).join(' ')), 'Słowa, nie liczby');
+    for (const kind of Object.keys(finds).slice(0, 2)) assert.ok(look(kind, `${i}${kind}`, { rng }));
+    assert.ok(mendClothes(missions, true, hours).ok);
+  }
+  missions.last = 'sleeve';
+  tearClothes(missions, child, 'scratch', hours + 24, () => 0.55);
+  assert.equal(missions.active, 'shoes');
+  assert.ok(getFamilyMoveSpeedMultiplier(s, createInventory()) < 0.8);
 });
 
 runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {

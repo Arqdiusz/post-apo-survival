@@ -4,7 +4,7 @@
 
 import { drawCharacter } from './family.js';
 import { CHAR_INTERIOR_SCALE } from './interiors.js';
-import { PATCH_COLOR } from './missions.js';
+import { GARMENTS } from './missions.js';
 import { createTalkPlayer, getLineSec } from './childTalk.js';
 
 const SCENE_SEC = { stop: 6.5, meal: 7.5, cook: 7.5, mend: 7.5, sleep: 8 };
@@ -32,7 +32,7 @@ const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybk
  * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.
  * `place`: szopa nie ma okien ani kuchni; `isPowered`: grzeje prąd z agregatu, więc nikt nie pali ognia.
  */
-export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, from, to }) {
+export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, from, to }) {
   const pick = (...list) => list[Math.floor(from * 4) % list.length];
   const isInside = place !== 'exterior';
   const isHouse = place === 'interior';
@@ -71,11 +71,18 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
       pick('Siadają razem, jak kiedyś.', 'Miski są gorące. Nikt się nie spieszy.')
     ];
   }
+  if (kind === 'mend' && garment === 'shoes') {
+    return [
+      pick('Ojciec zdejmuje Dziecku but i ogląda podeszwę.', 'Dziecko siedzi w jednej skarpecie. Ojciec szykuje dratwę.'),
+      pick('Skóra jest twarda. Ojciec przeszywa ją powoli.', 'Ojciec dociska podeszwę i liczy po cichu.'),
+      pick('But trzyma. Dziecko tupie, żeby sprawdzić.', 'Brzydki, ale cały. Można iść.')
+    ];
+  }
   if (kind === 'mend') {
     return [
       pick('Matka nawleka igłę. Dziecko trzyma materiał.', 'Matka wyjmuje igłę z kieszeni kurtki. Ojciec przysuwa się bliżej.'),
       pick('„Nie wierć się”. Dziecko prawie się nie wierci.', 'Ścieg za ściegiem. Nikt się nie odzywa.'),
-      pick('Łata jest krzywa, ale trzyma.', 'Dziecko ogląda rękaw ze wszystkich stron.')
+      pick('Łata jest krzywa, ale trzyma.', 'Dziecko ogląda łatę ze wszystkich stron.')
     ];
   }
   if (kind === 'meal') {
@@ -105,16 +112,19 @@ function drawSitting(g, ch, dir, holds) {
   rect(g, -5, -1, 10, 2, 'rgba(0,0,0,.3)');
   rect(g, -2, -h, 5, h, ch.jacket);
   rect(g, dir > 0 ? -2 : 2, -h, 1, h, ch.jacketShade);
-  if (ch.patch && dir < 0) rect(g, 0, -h + 2, 2, 2, ch.patch);
+  const { sleeve, trousers, shoes } = ch.marks ?? {};
+  if (sleeve && dir < 0) rect(g, 0, -h + 2, 2, 2, sleeve);
   rect(g, dir > 0 ? 0 : -4, -2, 5, 2, ch.pants);
-  rect(g, dir > 0 ? 4 : -4, -2, 1, 2, ch.boots);
+  if (trousers) rect(g, dir > 0 ? 2 : -2, -2, 1, 1, trousers);
+  rect(g, dir > 0 ? 4 : -4, -2, 1, 2, shoes ?? ch.boots);
   rect(g, -1, -h - 4, 4, 4, ch.skin);
   rect(g, dir > 0 ? -2 : -1, -h - 5, 5, 2, ch.cap ?? ch.hair);
   rect(g, dir > 0 ? -2 : 2, -h - 4, 1, 3, ch.hair);
   if (!holds) return;
   rect(g, dir > 0 ? 2 : -4, -h + 2, 3, 1, ch.jacket);
-  if (holds === 'cloth') {
-    rect(g, dir > 0 ? 4 : -7, -h + 2, 4, 3, PATCH_COLOR);
+  if (GARMENTS[holds]) {
+    const isShoe = holds === 'shoes';
+    rect(g, dir > 0 ? 4 : -7, -h + (isShoe ? 3 : 2), 4, isShoe ? 2 : 3, GARMENTS[holds].patch);
     return;
   }
   rect(g, dir > 0 ? 4 : -5, -h + (holds === 'bottle' ? 0 : 1), holds === 'bottle' ? 1 : 3, holds === 'bottle' ? 3 : 2, holds === 'bottle' ? '#8ba0a4' : '#c2b593');
@@ -154,7 +164,9 @@ function drawStanding(g, ch, facing, step) {
     rect(g, facing === 'left' ? -5 : 3, top + 2, 3, 2, ch.jacket);
   }
   // Łata jest na lewym rękawie
-  if (ch.patch && facing !== 'right') rect(g, { left: -4, up: -2, down: 2 }[facing] ?? 2, top + 2, facing === 'left' ? 2 : 1, 2, ch.patch);
+  const { sleeve, trousers } = ch.marks ?? {};
+  if (sleeve && facing !== 'right') rect(g, { left: -4, up: -2, down: 2 }[facing], top + 2, facing === 'left' ? 2 : 1, 2, sleeve);
+  if (trousers) rect(g, 1, -leg, 2, 1, trousers);
 }
 
 function drawLog(g) {
@@ -295,10 +307,12 @@ export function createRestScene({ family, getPlace }) {
 
     if (kind === 'mend') {
       const { x, y } = findCampSpot(place);
+      const isFathers = GARMENTS[options.garment].mender === 'father';
+      const [mender, other] = isFathers ? [father, mother] : [mother, father];
       return {
         focus: { x, y: y - 4 },
         light: null,
-        cast: () => [sit(father, x - 19, y - 2, 1), sit(child, x - 1, y, -1), sit(mother, x + 9, y + 0.5, -1, 'cloth')]
+        cast: () => [sit(other, x - 19, y - 2, 1), sit(child, x - 1, y, -1), sit(mender, x + 9, y + 0.5, -1, options.garment)]
       };
     }
 
@@ -408,7 +422,7 @@ export function createRestScene({ family, getPlace }) {
     isEnabled,
     /**
      * Pokazuje czynność, która już się udała. Gdy system prosi o ograniczenie ruchu, od razu woła `onEnd`.
-     * @param {{ kind: 'stop'|'meal'|'cook'|'mend'|'sleep', from: number, to: number, isWarm: boolean, isSnowy: boolean, meal?: string, dish?: string, talk?: object, onEnd?: () => void }} options
+     * @param {{ kind: 'stop'|'meal'|'cook'|'mend'|'sleep', from: number, to: number, isWarm: boolean, isSnowy: boolean, garment?: string, meal?: string, dish?: string, talk?: object, onEnd?: () => void }} options
      */
     play(options) {
       if (!isEnabled()) {

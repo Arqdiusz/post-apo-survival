@@ -524,13 +524,13 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'cook');
     },
     onMendClothes() {
-      const res = mendClothes(survivalState.missions, locationState.mode === 'interior');
+      const res = mendClothes(survivalState.missions, locationState.mode === 'interior', weatherState.gameHours);
       if (res.ok) {
         const from = weatherState.gameHours;
         passTime(res.minutes);
-        playRestScene({ kind: 'mend', from, to: weatherState.gameHours, isWarm: false, isSnowy: isSnowy() });
+        playRestScene({ kind: 'mend', garment: res.id, from, to: weatherState.gameHours, isWarm: false, isSnowy: isSnowy() });
       }
-      return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'craft');
+      return applyCampActionFeedback(res, res.ok ? res.mender : null, 'craft');
     },
     onStraightenCrowbar() {
       const res = straightenCrowbar(survivalState, inventory);
