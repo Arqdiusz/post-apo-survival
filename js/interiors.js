@@ -50,9 +50,10 @@ const TILE_SIZE = 8;
 const VALIDATOR_PLAYER_R = 1.5;
 const FURNITURE_SEARCH_RANGE = 15;
 const LINK_RANGE = 12;         // zasięg schodów, drabin i włazów
-const LINK_TOUCH = 3;         // tak blisko stoi ktoś, kto napiera na schody
 const LINK_PRIORITY = 5;       // o tyle bliższy mebel nie odbiera jeszcze pierwszeństwa przejściu
-const LINK_TAP_PAD = 8;
+/** Mały zapas: dotknięcie podłogi obok schodów ma tylko prowadzić rodzinę. */
+export const LINK_TAP_PAD = 3;
+const GAP_TAP_PAD = 6;
 const FURNITURE_TAP_PAD = 2;
 const ROOM_DIM_ALPHA = 0.48;
 const ROOM_LIGHT_LERP = 0.14;
@@ -1047,18 +1048,6 @@ function getNearestLink(floor, px, py, maxDist = LINK_RANGE) {
   return best;
 }
 
-/** Otwarte przejście, na które ktoś właśnie wchodzi: stoi na włazie albo napiera na schody w kierunku (dirX, dirY). */
-export function getLinkUnderfoot(interior, px, py, dirX, dirY) {
-  const floor = getActiveFloor(interior);
-  const near = floor && getNearestLink(floor, px, py, LINK_TOUCH);
-  if (!near || near.link.blocked) return null;
-  const { link, dist } = near;
-  if (link.flat) return dist === 0 ? link : null;
-  const dx = Math.max(link.x, Math.min(px, link.x + link.w)) - px;
-  const dy = Math.max(link.y, Math.min(py, link.y + link.h)) - py;
-  return dist === 0 || (dx * dirX + dy * dirY) / dist > 0.6 ? link : null;
-}
-
 /** Przełącza aktywną kondygnację i zwraca miejsce, w którym staje rodzina. */
 export function switchInteriorFloor(interior, to) {
   const from = interior.currentFloor;
@@ -1092,7 +1081,7 @@ export function getInteriorTapTarget(interior, x, y) {
   // Szafkę wskazuje się na ścianie, nie na podłodze pod nią
   const item = getSearchables(floor).find((f) => f.searchable && !f.searched && distTo(f.decor || f, x, y) <= FURNITURE_TAP_PAD);
   const gap = floor.gap;
-  if (gap && !gap.done && distTo({ x: gap.x, y: gap.y - 10, w: gap.w, h: 12 }, x, y) <= LINK_TAP_PAD - 2) {
+  if (gap && !gap.done && distTo({ x: gap.x, y: gap.y - 10, w: gap.w, h: 12 }, x, y) <= GAP_TAP_PAD) {
     return make(gap, { action: 'gap', gap }, LINK_RANGE);
   }
   if (link && !(item && link.dist > 0)) return make(link.l, { action: 'floor', link: link.l }, LINK_RANGE);

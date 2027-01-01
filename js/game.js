@@ -1663,9 +1663,6 @@ import { createInteractionController } from './interactions.js';
       }
     }
     const isInterior = locationState.mode === 'interior';
-    if (isInterior && interactions.walkIntoLink(usingTarget ? 0 : mx, usingTarget ? 0 : my, dt)) {
-      return updateFamily(family, 0, 0, dt, resolveActivePos);
-    }
     if (Math.hypot(mx, my) > 0.05) {
       lastAimAngle = Math.atan2(my, mx);
     }

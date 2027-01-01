@@ -15,8 +15,8 @@ import {
   markGapDone,
   nextBlockerRoll,
   openInteriorLink,
+  LINK_TAP_PAD,
   getInteriorInteractionTrigger,
-  getLinkUnderfoot,
   searchInteriorFurniture,
   INTERIOR_TARGET_ANGLE,
   INTERIOR_TRANSITION_SEC
@@ -39,7 +39,6 @@ import { addStrain } from './bodyLuck.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, createGap, getBlockerOptions, getClearing, hasRubblePassage, isCrowbarBent, isShedHalf, isShedLocked, resolveBlocker, resolveGap, wearCrowbar } from './verticalAccess.js';
 
-const LINK_WALK_SEC = 0.25;
 const BOW_SPOTS = {
   car: 'Na tylnej kanapie, pod kocem, leży stary łuk.',
   truck: 'W kabinie, za siedzeniem kierowcy, leży stary łuk.',
@@ -774,7 +773,6 @@ export function createInteractionController(ctx) {
       const spot = switchInteriorFloor(interior, link.to);
       if (!spot) return;
       interior.switchFade = 1;
-      linkWalk.isReady = false;
       placeFamilyAt(spot.x, spot.y, 'down', resolveActivePos, [[-6, 4], [6, 4]]);
       entryState.activeTrigger = null;
       hud.syncEntryPrompt();
@@ -886,21 +884,6 @@ export function createInteractionController(ctx) {
     hud.syncEntryPrompt();
   }
 
-  // Wejście na schody samym marszem. Po zmianie kondygnacji trzeba puścić kierunek, żeby od razu nie wrócić.
-  const linkWalk = { sec: 0, isReady: true };
-  function walkIntoLink(dirX, dirY, dt) {
-    const push = Math.hypot(dirX, dirY);
-    if (push < 0.05) linkWalk.isReady = true;
-    const { x, y } = family[0];
-    const link = push < 0.05 || !linkWalk.isReady ? null : getLinkUnderfoot(locationState.activeInterior, x, y, dirX / push, dirY / push);
-    linkWalk.sec = link ? linkWalk.sec + dt : 0;
-    if (linkWalk.sec < LINK_WALK_SEC) return false;
-    linkWalk.sec = 0;
-    linkWalk.isReady = false; // także gdy piwnica jest zalana, żeby komunikat nie migał
-    startEntryTransition({ action: 'floor', link });
-    return true;
-  }
-
   function getTriggerCenter(trigger) {
     if (!trigger) return null;
     if ((trigger.action === 'ext_search' || trigger.action === 'collect_wood') && trigger.prop) {
@@ -933,7 +916,7 @@ export function createInteractionController(ctx) {
     const isInside = (o, pad) => x >= o.x - pad && x <= o.x + o.w + pad && y >= o.y - pad && y <= o.y + o.h + pad;
     if (trigger.action === 'search' && trigger.furniture) return isInside(trigger.furniture, isStrict ? 0 : 8);
     if (trigger.action === 'gap') return isInside({ x: trigger.gap.x, y: trigger.gap.y - 10, w: trigger.gap.w, h: 12 }, isStrict ? 0 : 8);
-    if (trigger.action === 'floor' && trigger.link) return isInside(trigger.link, 8);
+    if (trigger.action === 'floor' && trigger.link) return isInside(trigger.link, LINK_TAP_PAD);
     if (trigger.action === 'exit' && locationState.activeInterior && locationState.activeInterior.exitZone) {
       return isInside(locationState.activeInterior.exitZone, 12);
     }
@@ -1018,7 +1001,6 @@ export function createInteractionController(ctx) {
   });
 
   return {
-    walkIntoLink,
     openNightBreak,
     openRoadEvent,
     openEventCard,

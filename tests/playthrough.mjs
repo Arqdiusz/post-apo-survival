@@ -406,7 +406,7 @@ const scenarios = {
     return page;
   },
 
-  /** Telefon: schody samym joystickiem, przycisk akcji drugim palcem, napis o znalezisku nad ciemnością piwnicy. */
+  /** Telefon: joystick nie wchodzi sam na schody, przycisk akcji drugim palcem, napis o znalezisku nad ciemnością piwnicy. */
   async stairs(browser) {
     const page = await openGame(browser, devices['Pixel 7 landscape']);
     const interior = enterInterior(createLocationState((await saved(page)).worldSeed), HOUSE, 0, 0, 0, ranchHouse());
@@ -430,14 +430,12 @@ const scenarios = {
     const stick = { ...(await middle('#joystick-base')), id: 1 };
     const up = { ...stick, y: stick.y - 45 };
     const floor = async () => (await saved(page)).location.floor;
-    for (const level of [-1, 0]) {
-      await touch('touchStart', [stick]);
-      await touch('touchMove', [up]);
-      await page.waitForTimeout(1600);
-      assert.equal(await floor(), level, 'Schody joystickiem, bez odbijania z powrotem');
-      await touch('touchEnd', []);
-      await page.waitForTimeout(150);
-    }
+    await touch('touchStart', [stick]);
+    await touch('touchMove', [up]);
+    await page.waitForTimeout(1600);
+    assert.equal(await floor(), 0, 'Sam marsz nie zmienia kondygnacji');
+    await touch('touchEnd', []);
+    await page.waitForTimeout(150);
     // Drugi palec na przycisku, gdy pierwszy trzyma joystick
     const button = { ...(await middle('#pad-action-btn')), id: 2 };
     for (const level of [-1, 0]) {
