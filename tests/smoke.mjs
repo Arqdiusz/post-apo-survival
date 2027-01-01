@@ -145,6 +145,7 @@ import {
 } from '../js/save.js';
 import { createCrowbar, createGap, getBlockerOptions, getClearing, isCrowbarBent, isShedLocked, resolveBlocker, resolveGap, sanitizeCrowbar, wearCrowbar } from '../js/verticalAccess.js';
 import { getEveningLine, getNightForecast, getNightSign, NIGHT_BREAKS, WAKE_WOOD } from '../js/nightWeather.js';
+import { INTRO_SEC, INTRO_STILL_SEC, createIntroLogo } from '../js/introLogo.js';
 import { createBadDreamState, startBadDream, updateBadDream } from '../js/badDream.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -2057,6 +2058,28 @@ runTest('Muzyka: utwór pasuje do pory i pogody, nigdy ten sam dwa razy z rzędu
       heard.add(last = track.id);
     }
     assert.equal(heard.size, TRACKS.filter((t) => t.mood !== (isHeavy ? 'calm' : 'heavy')).length);
+  }
+});
+
+runTest('Czołówka: pojawia się i znika bez śladu, a gotowe logo jest czyste w pionie i w poziomie', () => {
+  for (const [w, h] of [[422, 195], [256, 554]]) {
+    const draw = createIntroLogo(w, h);
+    const frame = new Uint32Array(w * h);
+    const at = (sec) => { draw(frame, sec); return frame; };
+    for (const sec of [0, INTRO_SEC]) assert.ok(at(sec).every((c) => c >>> 24 === 0), 'Na początku i na końcu nic nie zasłania gry');
+    at(INTRO_STILL_SEC);
+    assert.ok(frame.every((c) => c >>> 24 === 255));
+    const paper = frame[0];
+    const black = frame.filter((c) => c === 0xff060505).length;
+    assert.ok(black > 10000, 'Tabliczka jest złożona');
+    // Poza tabliczką 166×136 zostaje samo tło
+    const left = Math.round((w - 166) / 2);
+    const top = Math.round((h - 136) / 2) - 2;
+    frame.forEach((c, i) => {
+      const x = i % w - left;
+      const y = Math.floor(i / w) - top;
+      if (x < 0 || y < 0 || x >= 166 || y >= 136) assert.equal(c, paper);
+    });
   }
 });
 

@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.83`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.84`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -145,6 +145,7 @@ Stan na `v0.5.83`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każd
 | **1i. Domy i wnętrza** | Układy domów (`v0.5.62`), sklepik (`v0.5.64`), meble, dachy i skarpy od nowa (`v0.5.66`), meble frontem do pokoju (`v0.5.70`). Zostały: wyposażenie piwnic i strychów w nowym stylu, ślady domowników (`HOUSE_LAYOUT_SPEC.md` §8). Rozmiary dużych pokoi na razie zostają (Arek) | Arek: jakość jak w dużym studiu | w toku |
 | ~~**1j. Pogoda w nocy**~~ | Wyczuwanie ciepłej nocy i załamania we śnie (`v0.5.67`) | Pomysł Arka | gotowe |
 | **1k. Fabuła, dialogi i teksty** | Powód przy każdym wejściu Dziecka, teksty zgodne z rzeczą na mapie (`v0.5.69`) oraz z miejscem i pogodą (`v0.5.71`), podpowiedzi sterowania osobno od kwestii (`v0.5.73`, `v0.5.74`), teksty pierwszego wieczoru (`v0.5.83`). Dalej: uwagi Arka z gry | Arek: dorosły wybiłby szybę albo rozwalił kanapę | w toku |
+| ~~**1l. Czołówka ARQDIUSZ**~~ | Animowane logo twórcy na białym tle w czasie wczytywania (`v0.5.84`). Zostało: dźwięk, jeśli Arek zechce (przeglądarka blokuje go do pierwszego dotknięcia) | Życzenie Arka, wygląd zaakceptowany | gotowe |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika („Porąb” tylko z siekierą w ręku jest od `v0.5.80`) | Las ma już ryzyko, brakuje mu nagrody | — |
 | **3. Poprawki z testów** | Paczka uwag Arka, w tym bilans Leków i Opału po śniegu i urazach | Sprawdzić, czy da się przeżyć | — |
 | **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |
@@ -161,6 +162,7 @@ Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bila
 
 **Czeka na ocenę Arka w grze**
 
+- Płynność czołówki na telefonie (`v0.5.84`).
 - Teksty przy wejściach Dziecka: zgniecione auto, bagażnik, szopy, szczeliny (`v0.5.69`).
 - Nowe wnętrza, domy i skarpy na telefonie (`v0.5.66`), układy domów (`v0.5.62`).
 - Czy ciepłe noce nie trafiają się za rzadko albo za często (`v0.5.67`).

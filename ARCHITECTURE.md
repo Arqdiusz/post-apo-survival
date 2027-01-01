@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.83`.
+- **Aktualna wersja gry:** `v0.5.84`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -61,6 +61,10 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/lure.js` | ~50 | **World** | Błysk w oddali: drzwi szop i blacha kontenerów w mroku | `LURE`, `isLure`, `getLureGlow` |
 | `js/restScene.js` | ~400 | **Gameplay / UI** | Scena upływu czasu: układ postaci i rzeczy, zdania, pasek czasu, zbliżenie | `createRestScene` |
 | `js/skyLight.js` | ~45 | **World** | Słońce i księżyc według godziny, światło z okien | `getWindowLight` |
+| `js/intro.js` | ~130 | **Gameplay / UI** | Czołówka twórcy na czas wczytywania: uruchamia ją, pomija po dotknięciu, `introStarted` i `markGameReady` dla `game.js` | `introStarted`, `markGameReady` |
+| `js/introLogo.js` | ~600 | **Gameplay / UI** | Rysunek czołówki ARQDIUSZ klatka po klatce: czysta funkcja czasu, bez DOM | `createIntroLogo` |
+| `js/introPlayer.js` | ~80 | **Gameplay / UI** | Zegar czołówki: czekanie na grę, koniec | `createIntroPlayer` |
+| `js/introWorker.js` | ~15 | **Gameplay / UI** | Czołówka w osobnym wątku, płynna mimo układania świata | (wątek roboczy) |
 | `js/startScreen.js` | ~80 | **Gameplay / UI** | Ekran startowy: dalej, nowa droga, zachęta do poziomu | `createStartScreen` |
 | `js/audio.js` | ~195 | **Engine** | Dźwięk: jeden `AudioContext` po pierwszym dotknięciu, wiatr z szumu zależny od pogody i miejsca, głośność i wyciszenie w `localStorage` | `createAudio`, `getWindMix`, `createWind` |
 | `js/footsteps.js` | ~90 | **Engine** | Kroki rodziny: który moment to krok, głośność osób, brzmienie podłoża (`SURFACES`) z dwóch nagrań: żwir i deski (`assets/sfx/steps-*.ogg`) | `createFootsteps`, `createStepWatch` |

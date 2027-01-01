@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.83`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.84`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -41,6 +41,7 @@ Zmienia je tylko Arek.
 | Zagrożenia w lesie | Rzadkie, zawsze z ostrzeżeniem, najwyżej dwa urazy na dobę. Większość leczy odpoczynek, sam uraz nie zabija. |
 | Ekran | Mało i drobno. Opis zasobu dopiero po dotknięciu. |
 | Trzymanie telefonu | Tylko poziom (decyzja Arka z 2027-01-01, zastępuje wcześniejszą zgodę na pion). W pionie gra stoi, a ekran prosi o obrót; dotknięcie włącza pełny ekran w poziomie. |
+| Czołówka twórcy | Przed ekranem startowym 5 s animacji ARQDIUSZ na białym tle: pad spada, czarne odpryski składają się w tabliczkę, pad staje jako U. Zasłania wczytywanie świata. Raz na otwarcie strony, dotknięcie albo klawisz pomija. Działa w pionie i w poziomie. Arek: bez pęknięć na podłodze i bez efektów przejścia. |
 | Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
 | Nocleg | Zużywa tylko Opał, więcej niż 1 (wyjątek: noc, która zapowiada się na ciepłą). Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
 | Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią: 8 h w terenie, 10 h pod dachem (Arek: posiłek pod gołym niebem ma działać słabiej). |
@@ -223,6 +224,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.81` | Posiłki w jednym panelu: w terenie obiad z ogniska, pod dachem danie z garnka; premia pod dachem 10 h, w terenie 8 h |
 | `v0.5.82` | Dłuższe, zazębiające się pory posiłków; szybki lunch w terenie; dania z garnka wzmacniają też marsz, dwa razy mocniej niż obiad z ogniska; pogoda i noc wprost w panelu; scena pierwszego wieczoru |
 | `v0.5.83` | Teksty pierwszego wieczoru pasują też po zmroku, w ciepłą noc i bez opału |
+| `v0.5.84` | Czołówka twórcy ARQDIUSZ na czas wczytywania gry |
 
 ## 5. Znane braki
 
