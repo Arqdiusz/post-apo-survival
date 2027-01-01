@@ -38,11 +38,15 @@ Zmienia je tylko Arek.
 | Ekran | Mało i drobno. Opis zasobu dopiero po dotknięciu. |
 | Trzymanie telefonu | Tylko poziom (decyzja Arka z 2027-01-01, zastępuje wcześniejszą zgodę na pion). W pionie gra stoi, a ekran prosi o obrót; dotknięcie włącza pełny ekran w poziomie. |
 | Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
-| Nocleg | Zużywa tylko Opał, więcej niż 1. Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
+| Nocleg | Zużywa tylko Opał, więcej niż 1 (wyjątek: noc, która zapowiada się na ciepłą). Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
 | Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią na 8 h. |
 | Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, gotowanie, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie „Postój” otwiera od razu widok postoju, a × wraca do menu szopy. Nic na siebie nie nachodzi. |
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
-| Grafika | Zostajemy przy własnym stylu, bez zewnętrznych narzędzi do rysowania. |
+| Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
+| Bałagan na podłodze | Gazety, książki i ubrania mają być czytelne i leżą tylko przy przeszukanych meblach. |
+| Gdzie leżą rzeczy | Przedmiot leży tam, gdzie ktoś naprawdę by go trzymał. |
+| Rozmiar gry | Jakość jak w dużym studiu, ale w wydaniu indie. Nie dokładamy setek mechanik i przedmiotów. Bez samouczków i opisów zasad. |
+| Noc wyczuta wieczorem | Rodzina wyczuwa, czy noc będzie ciepła, i wtedy Opał nie jest potrzebny. Czasem się myli: pogoda załamuje się we śnie, rodzina się budzi i wybiera ogień albo zimno. |
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
 | Dotknięcia | Jedno prowadzi rodzinę i nigdy niczego nie przeszukuje. Dwa szybkie w kwadrat obiektu działają jak przycisk akcji, dwa w rodzinę otwierają jej panel (to samo robi przycisk „rodzina” i Tab). Gdy kwadrat i rodzina się nakładają, pierwszeństwo ma kwadrat. |
 | Przycisk akcji | Mówi, co się robi („Przeszukaj”), nigdy nie zdradza, co tam leży. |
@@ -135,6 +139,8 @@ Odpoczynek leczy dwa razy szybciej niż marsz. Rodzina idzie tempem najsłabszej
 - Każdy krok to osobna mała wersja, testy oszczędnie (`AGENTS.md`).
 
 ## 4. Wdrożenia
+
+Każda wersja ma tu wiersz. Pilnuje tego `tests/smoke.mjs`.
 
 Szczegóły każdej pozycji są w `TASKS.md`.
 

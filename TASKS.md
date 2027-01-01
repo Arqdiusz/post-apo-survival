@@ -1,6 +1,6 @@
 # TASKS — Post-Apo Road Trip
 
-Ten plik jest jednym źródłem prawdy o aktualnym milestonie i zadaniach delegowanych do osobnych czatów. Przed rozpoczęciem pracy każdy wątek musi przeczytać `PROJECT_BRIEF.md`, `WORLD_GENERATION.md`, `STYLE_GUIDE.md`, `AGENTS.md` i `CODING_STANDARDS.md`.
+Ten plik jest dziennikiem zadań: o co chodziło, co zrobiono i co zostało. Obowiązujące zasady są w `docs/GAME_RULES.md`, plan w `docs/WORLD_V2_ROADMAP.md` §4.3. Przed rozpoczęciem pracy każdy wątek musi przeczytać `PROJECT_BRIEF.md`, `WORLD_GENERATION.md`, `STYLE_GUIDE.md`, `AGENTS.md` i `CODING_STANDARDS.md`.
 
 ## Zasady delegowania
 
@@ -14,7 +14,7 @@ Ten plik jest jednym źródłem prawdy o aktualnym milestonie i zadaniach delego
 
 ## Aktualny milestone
 
-**Dom i wnętrza** — wejście do głównego domu, stan lokacji, pięć pokoi, proceduralny układ i przeszukiwanie mebli.
+Plan i to, co czeka na ocenę Arka: `docs/WORLD_V2_ROADMAP.md` §4.3. Ten plik jest dziennikiem zadań, od najstarszego do najnowszego.
 
 ## Zadania
 
@@ -610,6 +610,10 @@ Zakres:
 - Agregat stoi przy około 40% domów z wnętrzem i na ranczu, mniej więcej połowa jest zepsuta (1 Część, 30 min). 1 Paliwo daje 8 h prądu, najwyżej 24 h na zapas. Prąd: światło w całym domu i piwnicy, ładowanie latarki 25% na godzinę, gotowanie i nocleg bez Opału, dom świeci z daleka.
 - Pomysł na później (nie wdrożony): hałas i światło agregatu mogą przyciągać obcych (`v0.6.0`).
 
+### Światło tylko ze źródeł (`v0.5.24`)
+
+- Poprawka Arka do ciemnych nocy: bez światła w nocy, w ciemnym domu i w piwnicy widać tylko zarys rodziny. Latarka daje stożek i lekką poświatę, a jasny krąg dopiero pochodnia, którą rozpala Matka. Dzienna ulewa i mgła bez zmian.
+
 ### S8 — Błysk w oddali (`v0.5.25`)
 
 **Status:** ukończone, do oceny w grze przez Arka  
@@ -672,6 +676,11 @@ Zakres:
 - Wygląd: jaśniejszy szczyt, stok jasny od północnego wschodu i ciemny po stronie cieni budynków, przerywany kontur („da się przejść”). Na śniegu chłodniejsza paleta.
 - Panel Testowy: „Skok na wzniesienie”. Scenariusz `hills`.
 - Zostaje: skarpy (T2), wyrwy w drogach (T3), wąwozy i przepaście (T4).
+
+### Koszty śniegu (`v0.5.31`)
+
+- Za zgodą Arka: na śniegu nocleg pali 2 Opału (od `v0.5.40` 4), z jedną sztuką rodzina budzi się zmarznięta, a z prądem Opał nie jest potrzebny.
+- Głód na dworze rośnie na śniegu o 20% szybciej, pod dachem bez zmian.
 
 ### T2 — Skarpy (`v0.5.32`)
 
@@ -952,6 +961,10 @@ Zakres:
 - [x] Pomysł Arka: wieczorem czuć, czy noc będzie ciepła; wtedy da się spać bez Opału (`js/nightWeather.js`).
 - [x] Pogoda czasem załamuje się w trakcie snu: rodzina się budzi i wybiera ogień albo zimno.
 - [ ] Ocena Arka: czy ciepłe noce nie trafiają się za rzadko albo za często.
+
+### Dokumentacja zawsze na bieżąco (bez nowej wersji gry)
+- [x] Polecenie Arka: każda zmiana ma być zapisana w repo, żeby wszyscy wszystko wiedzieli. Reguła jest w `AGENTS.md`, pilnuje jej test w `tests/smoke.mjs`.
+- [x] Przegląd `v0.5.7`–`v0.5.67` i uzupełnione braki w zasadach, roadmapie, `TASKS.md` i `ARCHITECTURE.md`.
 
 ## Kolejność pracy
 

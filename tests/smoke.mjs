@@ -1822,6 +1822,38 @@ runTest('Pogoda w nocy: ciepła noc bez Opału, rzadkie załamania i ogień po p
   assert.ok(mild.fatigue < cold.fatigue - 30 && mild.health > cold.health && woken.warmth > cold.warmth);
 });
 
+runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {
+  const read = (file) => fs.readFileSync(path.join(ROOT_DIR, file), 'utf8');
+  const version = read('js/game.js').match(/GAME_VERSION = '(v[\d.]+)'/)[1];
+  const mentions = (text, v) => new RegExp(`${v.replace(/\./g, '\\.')}(?!\\d)`).test(text);
+  for (const file of ['README.md', 'PROJECT_BRIEF.md', 'AGENTS.md', 'ARCHITECTURE.md', 'docs/GAME_RULES.md', 'docs/WORLD_V2_ROADMAP.md', 'TASKS.md']) {
+    assert.ok(mentions(read(file), version), `${file} nie zna wersji ${version}`);
+  }
+
+  const history = read('docs/GAME_RULES.md').split('## 4. Wdrożenia')[1].split('## 5.')[0];
+  const listed = new Set();
+  for (const [, cell] of history.matchAll(/^\| (.*?`v0\.5\..*?) \|/gm)) {
+    const nums = [...cell.matchAll(/v0\.5\.(\d+)/g)].map((m) => Number(m[1]));
+    if (cell.includes('–')) for (let n = nums[0]; n <= nums[1]; n++) listed.add(n);
+    else nums.forEach((n) => listed.add(n));
+  }
+  const tasks = read('TASKS.md').split('\n').filter((l) => l.startsWith('### ')).join('\n');
+  const last = version.startsWith('v0.5.') ? Number(version.split('.')[2]) : 67;
+  for (let n = 7; n <= last; n++) {
+    assert.ok(listed.has(n), `Brak v0.5.${n} w docs/GAME_RULES.md §4`);
+    assert.ok(mentions(tasks, `v0.5.${n}`), `Brak v0.5.${n} w TASKS.md`);
+  }
+
+  const architecture = read('ARCHITECTURE.md');
+  for (const file of fs.readdirSync(path.join(ROOT_DIR, 'js')).filter((f) => f.endsWith('.js'))) {
+    assert.ok(architecture.includes(`js/${file}`), `Brak js/${file} w ARCHITECTURE.md`);
+  }
+  const roadmap = read('docs/WORLD_V2_ROADMAP.md');
+  for (const file of fs.readdirSync(path.join(ROOT_DIR, 'docs')).filter((f) => f.endsWith('_SPEC.md'))) {
+    assert.ok(roadmap.includes(file), `Brak ${file} w roadmapie §4.2`);
+  }
+});
+
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);
