@@ -974,7 +974,9 @@ Zakres:
 - [x] Pogoda: pod dachem Matka nie mówi, że zmokną, a w drodze rodzina szuka dachu, nie „domu”.
 - [x] Zdarzenia na postoju: jagody nie trafiają się na śniegu, Matka rozpoznaje krzak (świdośliwa), pasek nie naprawia się sznurkiem, którego nikt wcześniej nie miał.
 - [x] Drobne: zima w agregacie i konserwach, butelka po wodzie, las po chybionym strzale na polu, „ścieżka znika” poza ścieżką.
-- [ ] Decyzja Arka: kwestie z podpowiedziami sterowania („sprawdzisz [E]”, „naciśnij [Tab]”) na początku gry.
+
+### Podpowiedzi sterowania pod kwestią (`v0.5.73`)
+- [x] Wybór Arka: rodzina mówi zwykłe zdania, a sterowanie stoi raz, drobno pod spodem, zależnie od urządzenia (`js/controlHints.js`). Start gry, pierwszy dom, pierwsza ciemność, zepsuta siekiera.
 
 ### Dokumentacja zawsze na bieżąco (bez nowej wersji gry)
 - [x] Polecenie Arka: nie spieszymy się, praca powolna i dokładna (`AGENTS.md`, „Jakość przed tempem”).

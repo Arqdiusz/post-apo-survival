@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.72`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.73`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -20,6 +20,7 @@ Zmienia je tylko Arek.
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
 | Pierwsze wejścia Dziecka | Pierwsze przeszukane auto (nie ciężarówka ani skrzynie): dach wgnieciony na fotele, przez okno wciśnie się tylko Dziecko, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem ma zapadnięty dach: wejdzie Dziecko na zwykłych zasadach szczeliny albo rodzice odgruzują wejście (2 h, Ojciec +25, Matka +15 zmęczenia, bez ryzyka, to samo znalezisko). Schronienia tam nie ma. |
 | Powód, żeby posłać Dziecko | Tekst zawsze mówi jednym zdaniem, czemu dorosły tam nie wejdzie i czemu łom nie pomoże (uwaga Arka). Gdy Ojciec albo Matka mogą spróbować inaczej, a dostają mniej, komunikat mówi dlaczego. Opis pasuje do rzeczy na mapie: ciężarówka, skrzynie i kontener mają własne teksty. |
+| Podpowiedzi sterowania | Rodzina nie mówi o klawiszach ani przyciskach. Przy pierwszej okazji pod kwestią stoi drobny podpis, inny dla komputera, dotyku i joysticka (wybór Arka). |
 | Zdania w świecie gry | Nie mogą przeczyć temu, co widać: szopa nie ma okien ani kuchni, przy prądzie nikt nie dokłada do ognia, na śniegu nikt nie zbiera jagód, a z dala od domu nikt nie mówi „schowajmy się w domu”. |
 | Szopa, której połowa leży | Połowa zaryglowanych szop (około 20% wszystkich). Łom otwiera drzwi, stojąca część daje schronienie. W co czwartej jest przejście pod gruzem dla Dziecka. |
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
@@ -205,6 +206,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.70` | Meble frontem do pokoju przy każdej ścianie, bałagan tylko po dawnych gościach, latarka i pochodnia pod „rodzina”, gaszenie pochodni |
 | `v0.5.71` | Zdania pasują do miejsca i pogody: szopa bez okien, prąd zamiast ognia, pod dachem nikt nie moknie, jagód nie ma na śniegu |
 | `v0.5.72` | Pierwszy dźwięk: wiatr robiony w kodzie, głośność i wyciszenie w menu |
+| `v0.5.73` | Podpowiedzi sterowania jako drobny podpis pod kwestią, zależny od urządzenia |
 
 ## 5. Znane braki
 

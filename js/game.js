@@ -24,6 +24,7 @@ import { forgetShedRuins } from './shedRuin.js';
 import { createChildCrawl, createCrawlState } from './childCrawl.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
+import { getControlHint } from './controlHints.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
@@ -74,13 +75,12 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.72';
+  const GAME_VERSION = 'v0.5.73';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
   const VERSION_COLOR = '#b3a98f';
-  const DARK_HINT = 'Nic nie widzę… Tato, zapal latarkę. (Klawisz [F] albo „zapal latarkę” po prawej)';
   const FORGOTTEN_LIGHT_SEC = 3; // tyle w jasnym miejscu i światło wygląda na zapomniane
   const VERSION_FONT = '10px monospace';
   const FAMILY_TAP_RADIUS_PX = 26;
@@ -313,6 +313,8 @@ import { createInteractionController } from './interactions.js';
   function getTreeKey(t) {
     return `${Math.round(t.x)},${Math.round(t.y)}`;
   }
+  /** Czym gra ten gracz: od tego zależą podpowiedzi. */
+  const getControls = () => (currentLayout.mode === LayoutMode.DESKTOP ? 'mouse' : document.body.dataset.pad === 'on' ? 'pad' : 'touch');
   function maybeTriggerFirstResourceProlog() {
     if (prologFlags.firstResource) return;
     prologFlags.firstResource = true;
@@ -1392,7 +1394,7 @@ import { createInteractionController } from './interactions.js';
       deer.isStaged = false;
     },
     getHunt: () => ({ hasTarget: hunt.hasTarget(), shotPoint: hunt.getShotPoint() }),
-    getControls: () => (currentLayout.mode === LayoutMode.DESKTOP ? 'mouse' : document.body.dataset.pad === 'on' ? 'pad' : 'touch'),
+    getControls,
     onHold: holdFamily
   });
   /** Miejsce dla sarny z lekcji: otwarta trawa w kadrze, do której da się podejść prosto od rodziny. */
@@ -1462,6 +1464,7 @@ import { createInteractionController } from './interactions.js';
     getFloodAtShelter,
     isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
     playCrawl: childCrawl.play,
+    getControls,
     hud
   });
   setShedRuins(interactions.getShedRuin);
@@ -1513,7 +1516,8 @@ import { createInteractionController } from './interactions.js';
       prologFlags.intro = true;
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
-        text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci. (Ruch: WSAD lub kliknij teren · Panel rodziny: dotknij postaci dwa razy lub [Tab])',
+        text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci.',
+        hint: getControlHint('walk', getControls()),
         duration: 5.5
       });
     }
@@ -1582,7 +1586,7 @@ import { createInteractionController } from './interactions.js';
     if (dark && !prologFlags.firstDark && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
       prologFlags.firstDark = true;
       const { flashlightOn, torchOn } = getCurrentLightInfo();
-      if (!flashlightOn && !torchOn) queueDialogue(dialogueState, { speakerRole: 'child', text: DARK_HINT, duration: 5.5 });
+      if (!flashlightOn && !torchOn) queueDialogue(dialogueState, { speakerRole: 'child', text: 'Nic nie widzę… Tato, zapal latarkę.', hint: getControlHint('dark', getControls()), duration: 5.5 });
     }
     updateEntryState(dt);
     syncClockAndStatusHud(severity);
