@@ -2,7 +2,6 @@
 // obiektów zewnętrznych/POI, zbierania opału, rąbania drzew oraz kart mikro-eventów.
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
-import { getLook } from './looks.js';
 import { SNOW_WALK } from './worldCondition.js';
 import { WORLD_CONFIG, updateCamera } from './world.js';
 import { getActiveEntryTrigger } from './buildings.js';
@@ -100,7 +99,6 @@ export function createInteractionController(ctx) {
     }
     const applied = applySearchOption(option, active.budget, active.resource, familyByRole);
     addResource(inventory, applied.resource, applied.amount);
-    hud.syncInventoryHud();
     hud.syncClockAndStatusHud();
     const sourceProp = active.prop;
     closeMicroEventCard();
@@ -213,8 +211,6 @@ export function createInteractionController(ctx) {
         if (!result) return;
         const { message, minutes } = result;
         if (minutes > 0) passTime(minutes);
-        hud.syncInventoryHud();
-        hud.syncCampAlertDot();
         recordChronicle(dialogueState, { kind: 'event', speakerRole: 'mother', text: `${event.title}: ${message}` });
         // Skutek na karcie, bo dłuższe zdanie nie mieści się w dymku na telefonie
         openChoiceCard(event.title, message, [{ label: 'Idziemy dalej', onChoose: () => {} }]);
@@ -261,7 +257,6 @@ export function createInteractionController(ctx) {
   }
 
   function reportGenerator(res) {
-    hud.syncInventoryHud();
     hud.showSearchToast(res.message);
     if (res.ok) recordChronicle(dialogueState, { kind: 'action', speakerRole: 'father', text: res.message });
   }
@@ -271,7 +266,6 @@ export function createInteractionController(ctx) {
     if (!res.ok) return;
     if (spot.ice) strain('father', SNOW_WALK.iceHoleFatigue);
     passTime(res.minutes + (spot.ice ? SNOW_WALK.iceHoleMinutes : 0));
-    hud.syncInventoryHud();
     hud.showSearchToast(res.message);
     spawnFloatingText(floatingTextState, {
       x: spot.x,
@@ -308,7 +302,6 @@ export function createInteractionController(ctx) {
     passTime(res.minutes);
     if (res.ok) openInteriorLink(locationState, link);
     locationState.activeInterior.switchFade = 1;
-    hud.syncInventoryHud();
     hud.showSearchToast(res.dullAxe ? `${res.message} Siekiera się stępiła.` : res.message);
     recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: res.message });
     entryState.activeTrigger = null;
@@ -345,7 +338,6 @@ export function createInteractionController(ctx) {
     strain('child', GAP_RULES.fatigue, GAP_RULES.warmth);
     passTime(GAP_RULES.minutes);
     addResource(inventory, gap.resource, gap.amount);
-    hud.syncInventoryHud();
     const found = `+${gap.amount} ${RESOURCE_LABELS[gap.resource]}`;
     spawnFloatingText(floatingTextState, { x: gap.x + gap.w / 2, y: gap.y - 6, text: found, color: getResourceFloatColor(gap.resource), space: 'interior' });
     recordChronicle(dialogueState, { kind: 'event', speakerRole: 'child', text: `${GAP_TEXT[outcome]} ${found}.` });
@@ -357,7 +349,6 @@ export function createInteractionController(ctx) {
     }
     child.health = Math.max(1, child.health + GAP_RULES.scratchHealth);
     child.morale = Math.max(0, child.morale + GAP_RULES.scratchMorale);
-    hud.syncCampAlertDot();
     if (inventory.meds < 1) {
       hud.showSearchToast(`${GAP_TEXT.scratch} ${found}. Nie mamy leków.`);
       return;
@@ -367,8 +358,6 @@ export function createInteractionController(ctx) {
         label: 'Opatrzeć od razu (1 Leki)',
         onChoose: () => {
           const res = useMedsOnFamily(survivalState, inventory, 'child', survivalRng);
-          hud.syncInventoryHud();
-          hud.syncCampAlertDot();
           hud.showSearchToast(res.ok ? 'Zadrapania opatrzone.' : res.message);
         }
       },
@@ -443,7 +432,6 @@ export function createInteractionController(ctx) {
     if (trigger.action === 'search' && trigger.furniture) {
       const result = searchInteriorFurniture(locationState, trigger.furniture.id, inventory);
       if (result) {
-        hud.syncInventoryHud();
         hud.showSearchToast(result.message);
         const item = result.item;
         const loot = result.loot;
@@ -474,7 +462,6 @@ export function createInteractionController(ctx) {
       const prop = trigger.prop;
       exteriorSearchState.searchedIds.add(prop.id);
       addResource(inventory, 'wood', 2);
-      hud.syncInventoryHud();
       spawnFloatingText(floatingTextState, {
         x: prop.x,
         y: prop.y - 10,
@@ -499,8 +486,6 @@ export function createInteractionController(ctx) {
       if (res.ok) {
         const woodGained = res.gained ?? 1;
         choppedTreeKeys.add(trigger.treeKey);
-        hud.syncInventoryHud();
-        hud.syncCampAlertDot();
         spawnFloatingText(floatingTextState, {
           x: trigger.tree.x,
           y: trigger.tree.y - 10,
@@ -549,7 +534,6 @@ export function createInteractionController(ctx) {
         });
       } else if (res.outcome === 'quick') {
         addResource(inventory, res.resource, res.amount);
-        hud.syncInventoryHud();
         hud.showSearchToast(res.flavor);
         const lootLabel = `+${res.amount} ${RESOURCE_LABELS[res.resource] || res.resource}`;
         spawnFloatingText(floatingTextState, {
@@ -635,7 +619,7 @@ export function createInteractionController(ctx) {
           prologFlags.firstHouse = true;
           queueDialogue(dialogueState, {
             speakerRole: 'child',
-            text: `Wszystko pootwierane… Może ktoś coś pominął. Zamknięte szafki sprawdzisz [E], a przenocować można w panelu rodziny: ${getLook().id === 'family' ? 'dotknij rodziny' : 'dotknij paska zapasów'} albo naciśnij [Tab].`,
+            text: `Wszystko pootwierane… Może ktoś coś pominął. Zamknięte szafki sprawdzisz [E], a przenocować można w panelu rodziny: dotknij rodziny albo naciśnij [Tab].`,
             duration: 5.5
           });
         }
@@ -793,15 +777,22 @@ export function createInteractionController(ctx) {
 
   /** Dotyk działa od razu: przeglądarka nie wysyła `click` drugiego palca, gdy pierwszy trzyma joystick. */
   function onPress(button, act) {
-    let touchedAt = -Infinity;
     button.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
-      touchedAt = e.timeStamp;
+      // `click` tego samego dotknięcia trafiłby w opcję karty, która właśnie otworzyła się pod palcem
+      const listeners = new AbortController();
+      const options = { capture: true, signal: listeners.signal };
+      window.addEventListener('click', (click) => {
+        click.stopPropagation();
+        button.blur();
+        listeners.abort();
+      }, options);
+      setTimeout(() => window.addEventListener('pointerdown', () => listeners.abort(), options));
       act();
     });
-    button.addEventListener('click', (e) => {
+    button.addEventListener('click', () => {
       button.blur();
-      if (e.timeStamp - touchedAt > 1000) act();
+      act();
     });
   }
 

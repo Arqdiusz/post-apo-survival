@@ -1,6 +1,6 @@
 // startScreen.js — ekran startowy: tytuł na tle świata widzianego z większej odległości, wybór drogi i zachęta do gry w poziomie.
 // Po wyborze kamera zbliża się do rodziny (`zoomFrames` w js/game.js), a dopiero potem rusza gra.
-// Zachęta tylko podpowiada: w pionie gra działa tak samo. Style są w css/looks.css (#start-screen).
+// Zachęta tylko podpowiada: w pionie gra działa tak samo. Style są w css/ui.css (#start-screen).
 
 const SKIP_KEY = 'postapo_skip_start';
 const START_KEYS = new Set(['Enter', ' ', 'e', 'E']);

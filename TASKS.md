@@ -779,6 +779,17 @@ Zakres:
 
 - „Pij” i „Jedz” pokazują się poniżej 50, razem ze statusem (wcześniej poniżej 75), „Leki” przy widocznej chorobie, urazie albo osłabieniu. Dotknięcie osoby nadal pokazuje wszystkie trzy.
 
+### Jeden wygląd i panel boczny rodziny (`v0.5.43`)
+
+**Status:** ukończone  
+**Pliki:** `js/ui.js`, `js/dialogueView.js` (dawniej `looks.js`), `css/ui.css` (dawniej `looks.css`), `js/familyNeeds.js`, `js/hud.js`, `js/game.js`, `js/interactions.js`, `index.html`
+
+- Zostaje wygląd „Przy rodzinie”, dwa pozostałe i stary podręczny ekwipunek usunięte.
+- Panel boczny pokazuje od razu ogólny stan rodziny (średnia słowami i główna przyczyna). Moduły otwierają się w nim, × albo Escape wraca do stanu, a ze stanu zamyka panel. W pionie panel jest pod rodziną.
+- Gdy panel zasłoniłby rodzinę, kadr przesuwa się w lewo (`--panel-shift`). Scenariusz `phone` sprawdza, czy napisy i przyciski na siebie nie nachodzą.
+- Bez przycisków przy osobach, opcje rozwijają się po dotknięciu. „Światło” w menu nazywa się „Sprzęt”.
+- Naprawione: dotknięcie przycisku akcji potrafiło od razu wybrać pierwszą opcję karty, która otworzyła się pod palcem. Sprawdza to scenariusz `power`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

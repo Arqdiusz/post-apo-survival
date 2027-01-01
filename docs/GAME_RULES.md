@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.42`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.43`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -31,7 +31,8 @@ Zmienia je tylko Arek.
 | Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
 | Nocleg | Zużywa tylko Opał, więcej niż 1. Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
 | Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią na 8 h. |
-| „Pij”, „Jedz”, „Leki” przy osobie | Pojawiają się dopiero ze statusem, np. „spragniony”. Wcześniej są po dotknięciu osoby. |
+| Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, gotowanie, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. Nic na siebie nie nachodzi. |
+| Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Zostajemy przy własnym stylu, bez zewnętrznych narzędzi do rysowania. |
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
 | Przycisk akcji | Mówi, co się robi („Przeszukaj”), nigdy nie zdradza, co tam leży. |
@@ -144,6 +145,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.40` | Nocleg za sam Opał, ciepła lub zimna noc, śniadanie, Popas, kolacja i premie z jedzenia |
 | `v0.5.41` | Popas nazywa się Obiad i jest ciepły, za 1 Opał |
 | `v0.5.42` | Przyciski pomocy przy osobie dopiero ze statusem |
+| `v0.5.43` | Jeden wygląd „Przy rodzinie”, panel boczny z ogólnym stanem rodziny, „Sprzęt” zamiast „Światła” |
 
 ## 5. Znane braki
 

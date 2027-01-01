@@ -1,43 +1,8 @@
-// looks.js — trzy wyglądy interfejsu do wyboru w menu oraz kwestie rodziny pisane nad krajobrazem.
-// Style są w css/looks.css i działają przez `body[data-ui]`. Import bezpieczny w Node.js.
+// dialogueView.js — kwestie rodziny pisane nad krajobrazem. Style są w css/ui.css (#family-line).
 
-export const LOOKS = Object.freeze([
-  Object.freeze({ id: 'whisper', label: 'Szept' }),
-  Object.freeze({ id: 'family', label: 'Przy rodzinie' }),
-  Object.freeze({ id: 'pack', label: 'Mały plecak' })
-]);
-
-const STORAGE_KEY = 'postapo_ui_look';
 const LINE_GAP = 14; // od postaci do końca kreski pod kwestią
 const EDGE = 12;
 const LOW_SCREEN_H = 500; // telefon w poziomie: nazwa domu jest poza kadrem, więc kwestia stoi przy samej górze
-
-const indexOfLook = (id) => Math.max(0, LOOKS.findIndex((look) => look.id === id));
-
-export const getLook = () => LOOKS[indexOfLook(document.body.dataset.ui)];
-
-export function restoreLook() {
-  let stored = '';
-  try {
-    stored = localStorage.getItem(STORAGE_KEY);
-  } catch {
-    // Tryb prywatny: zostaje wygląd domyślny
-  }
-  document.body.dataset.ui = LOOKS[indexOfLook(stored)].id;
-}
-
-export function switchToNextLook() {
-  const next = LOOKS[(indexOfLook(getLook().id) + 1) % LOOKS.length];
-  document.body.dataset.ui = next.id;
-  try {
-    localStorage.setItem(STORAGE_KEY, next.id);
-  } catch {
-    // Tryb prywatny: wybór działa do zamknięcia gry
-  }
-  return next;
-}
-
-export const describeLook = () => `Wygląd ${indexOfLook(getLook().id) + 1} z ${LOOKS.length}: ${getLook().label}`;
 
 /** Kwestia rodziny jako tekst przeglądarki: ostry także na gęstym ekranie telefonu. Dotknięcie ją zamyka. */
 export function createDialogueView(onDismiss) {

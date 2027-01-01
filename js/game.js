@@ -12,7 +12,7 @@ import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
-import { restoreLook, getLook, createDialogueView } from './looks.js';
+import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
@@ -60,7 +60,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.42';
+  const GAME_VERSION = 'v0.5.43';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -400,7 +400,6 @@ import { createInteractionController } from './interactions.js';
     const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour, coldMultiplier: coldMultiplier * getGroundCold(), hungerMultiplier: getGroundHunger(), inventory };
     tickSurvivalNeeds(survivalState, minutes / 60, env, survivalRng);
     syncClockAndStatusHud();
-    syncCampAlertDot();
   }
   function applySavedFamilyPositions(savedFamily, resolvePos) {
     if (!Array.isArray(savedFamily) || savedFamily.length === 0) return;
@@ -429,7 +428,6 @@ import { createInteractionController } from './interactions.js';
     if (!saved) return false;
     if (saved.inventory) {
       Object.assign(inventory, createInventory(saved.inventory));
-      syncInventoryHud();
     }
     if (saved.exteriorSearch) {
       if (Array.isArray(saved.exteriorSearch.searchedIds)) {
@@ -495,7 +493,6 @@ import { createInteractionController } from './interactions.js';
       if (typeof saved.flags.introPlayed === 'boolean') prologFlags.intro = saved.flags.introPlayed;
       if (typeof saved.flags.enteredHouseOnce === 'boolean') prologFlags.firstHouse = saved.flags.enteredHouseOnce;
     }
-    syncCampAlertDot();
     const activeBuildingId = saved.location && saved.location.activeBuildingId;
     let house = activeBuildingId
       ? RANCH_BUILDINGS.find((b) => b.id === activeBuildingId) || null
@@ -533,7 +530,6 @@ import { createInteractionController } from './interactions.js';
         placeFamilyAt(locationState.returnPos.x, locationState.returnPos.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
       }
     }
-    syncInventoryHud();
     syncClockAndStatusHud();
     return true;
   }
@@ -567,7 +563,6 @@ import { createInteractionController } from './interactions.js';
       text: BAD_DREAM_LINES[badDream.dreamerRole],
       duration: 5.5
     });
-    syncCampAlertDot();
     syncClockAndStatusHud();
     saveRest();
   }
@@ -593,15 +588,15 @@ import { createInteractionController } from './interactions.js';
   }
   /** Gdzie na ekranie stoją postacie, w pikselach okna. */
   function getFamilyPoints() {
-    const rect = canvas.getBoundingClientRect();
+    // Bez przesunięcia kadru przy otwartym panelu, dlatego nie `getBoundingClientRect`
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = canvas;
     return Object.fromEntries(Object.keys(familyByRole).map((role) => {
       const { x, y } = getSpeakerScreenPos(role);
-      return [role, { x: rect.left + (x / W) * rect.width, y: rect.top + (y / H) * rect.height }];
+      return [role, { x: offsetLeft + (x / W) * offsetWidth, y: offsetTop + (y / H) * offsetHeight }];
     }));
   }
-  /** W wyglądzie „Przy rodzinie” dotknięcie którejś z postaci otwiera panel. */
+  /** Dotknięcie którejś z postaci otwiera panel. */
   function isFamilyTapped(bufX, bufY) {
-    if (getLook().id !== 'family') return false;
     const reach = (FAMILY_TAP_RADIUS_PX * W) / canvas.clientWidth;
     return Object.keys(familyByRole).some((role) => {
       const { x, y } = getSpeakerScreenPos(role);
@@ -747,7 +742,6 @@ import { createInteractionController } from './interactions.js';
   }
   function strikeHazard(threat) {
     applyHazard(survivalState, threat, weatherState.gameHours, survivalRng);
-    syncCampAlertDot();
     const card = getHazardCard(threat);
     if (card) interactions.openEventCard(card);
   }
@@ -966,9 +960,7 @@ import { createInteractionController } from './interactions.js';
     syncCondition();
     placeFamilyAt(scenario.x, scenario.y, 'down', resolveWorldPos, [[-6, 4], [6, 4]]);
     prologFlags.intro = true;
-    syncInventoryHud();
     syncClockAndStatusHud();
-    syncCampAlertDot();
     interactions.openEventCard({ title: `Test ${scenario.number}`, text: `${scenario.text}. Numer widać też w lewym dolnym rogu. Podaj go w zgłoszeniu.`, options: () => [{ label: 'Zaczynamy', run: () => null }] });
   }
   /** Stopa najbliższej skarpy, do skoku z Panelu Testowego; za drugim razem następnej. */
@@ -1041,12 +1033,10 @@ import { createInteractionController } from './interactions.js';
     if (group === 'res') {
       if (val === 'all5') {
         for (const k of RESOURCE_TYPES) addResource(inventory, k, 5);
-        hud.syncInventoryHud();
         hud.syncClockAndStatusHud();
         hud.showSearchToast('[Dev] Dodano +5 do wszystkich zasobów.');
       } else if (val === 'overload') {
         addResource(inventory, 'wood', 20);
-        hud.syncInventoryHud();
         hud.syncClockAndStatusHud();
         hud.showSearchToast('[Dev] Dodano +20 Opał (test przeciążenia).');
       }
@@ -1104,7 +1094,6 @@ import { createInteractionController } from './interactions.js';
       );
     }
   }
-  restoreLook();
   // Przed HUD-em: jego skróty klawiszowe mają czekać, aż zniknie ekran startowy
   const startScreen = createStartScreen({
     saveLabel: initialSave ? getFormattedGameClock(initialSave.weather).label.toLowerCase() : '',
@@ -1149,14 +1138,10 @@ import { createInteractionController } from './interactions.js';
     joystickBaseEl,
     joystickKnobEl,
     mobileModeBtn,
-    bottomRightHudEl,
-    inventoryHudEl,
     searchToastEl
   } = hud.els;
   const {
-    syncInventoryHud,
     syncClockAndStatusHud,
-    syncCampAlertDot,
     syncMobileControlsUi,
     syncEntryPrompt,
     updateSearchToast,
@@ -1213,7 +1198,6 @@ import { createInteractionController } from './interactions.js';
       toggleCampPanel();
     }
     if (hud.isCampOpen()) {
-      if (snap.cancelPressed) hud.closeCampPanel();
       updateSearchToast(dt);
       return;
     }
@@ -1242,7 +1226,7 @@ import { createInteractionController } from './interactions.js';
       prologFlags.intro = true;
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
-        text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci. (Ruch: WSAD lub kliknij teren · Zamknij: [×] lub Spacja)',
+        text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci. (Ruch: WSAD lub kliknij teren · Panel rodziny: dotknij postaci lub [Tab])',
         duration: 5.5
       });
     }
@@ -1302,7 +1286,6 @@ import { createInteractionController } from './interactions.js';
     if (needSignal) {
       queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text, duration: 4.8 });
     }
-    syncCampAlertDot();
     const dark = getDarknessHere(severity) > 0.5;
     hud.syncLightButton(dark);
     if (dark && !prologFlags.firstDark && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
@@ -1830,24 +1813,6 @@ import { createInteractionController } from './interactions.js';
       }
     }
     document.body.classList.toggle('is-portrait', layout.mode === LayoutMode.MOBILE_PORTRAIT);
-    if (bottomRightHudEl) {
-      bottomRightHudEl.className = layout.mode === LayoutMode.DESKTOP
-        ? 'fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-1.5'
-        : 'contents';
-    }
-    if (inventoryHudEl) {
-      if (layout.mode === LayoutMode.DESKTOP) {
-        inventoryHudEl.className = 'px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
-        inventoryHudEl.style.cssText = '';
-      } else {
-        inventoryHudEl.className = 'fixed z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
-        inventoryHudEl.style.top = 'auto';
-        inventoryHudEl.style.bottom = 'max(14px, env(safe-area-inset-bottom, 14px))';
-        inventoryHudEl.style.left = '50%';
-        inventoryHudEl.style.right = 'auto';
-        inventoryHudEl.style.transform = 'translateX(-50%)';
-      }
-    }
     if (searchToastEl) {
       if (layout.mode === LayoutMode.DESKTOP) {
         searchToastEl.style.bottom = '';
@@ -1859,6 +1824,8 @@ import { createInteractionController } from './interactions.js';
     }
     syncMobileControlsUi();
     syncEntryPrompt();
+    // Po obróceniu telefonu podpisy muszą trafić na nowe miejsce rodziny
+    if (hud.isCampOpen()) requestAnimationFrame(hud.refreshCampPanel);
   }
   input = createInputController(canvas, {
     joystickZone: hud.els.joystickWrapEl,

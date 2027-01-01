@@ -27,15 +27,11 @@ import {
   rechargeFlashlight,
   igniteTorch
 } from './familyNeeds.js';
-import { FAMILY_ICON_SVG, createCampPanelUI, renderResourceHudHTML } from './ui.js';
+import { createCampPanelUI } from './ui.js';
 import { clearSave, createNewWorldSeed } from './save.js';
 import { seedToUint32 } from './world.js';
 import { getActiveScenario } from './testScenario.js';
-import { getLook, switchToNextLook, describeLook } from './looks.js';
 import { MobileControlMode, LayoutMode } from './input.js';
-
-/** Ściany domku na pasku zapasów: kolor dla kolejnych poziomów `getFamilyStatus`. */
-const ALERT_COLORS = Object.freeze(['#7a9a5a', '#c9b046', '#c98a3c', '#b84a39', '#b84a39']);
 
 const SEARCH_TOAST_SEC = 3.2;
 
@@ -83,14 +79,10 @@ export function createHudController(ctx) {
     joystickKnobEl: document.getElementById('joystick-knob'),
     mobileActionBtn: document.getElementById('mobile-action-btn'),
     mobileLightBtn: document.getElementById('mobile-light-btn'),
-    lookBtn: document.getElementById('look-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
     entryPromptBtn: document.getElementById('entry-prompt'),
     searchToastEl: document.getElementById('search-toast'),
-    bottomRightHudEl: document.getElementById('bottom-right-hud'),
-    inventoryHudEl: document.getElementById('inventory-hud'),
     clockHudEl: document.getElementById('clock-hud'),
-    clockHudTimeEl: document.getElementById('clock-hud-time'),
     clockHudStatusesEl: document.getElementById('clock-hud-statuses'),
     menuBtn: document.getElementById('menu-btn'),
     gameMenuBackdropEl: document.getElementById('game-menu-backdrop'),
@@ -108,9 +100,7 @@ export function createHudController(ctx) {
   let menuOpen = false;
   let resetArmed = false;
   let resetArmTimer = null;
-  let lastClockLabel = '';
   let lastStatusesKey = '';
-  let lastCarryOverKey = '';
   const toastState = { text: '', timer: 0 };
   let campPanelUI = null;
 
@@ -177,30 +167,9 @@ export function createHudController(ctx) {
     }
   }
 
-  function syncCampAlertDot() {
-    if (els.inventoryHudEl) els.inventoryHudEl.style.setProperty('--family-alert', ALERT_COLORS[getFamilyStatus(survivalState).level]);
-  }
-
-  function syncInventoryHud() {
-    if (!els.inventoryHudEl) return;
-    const carry = getCarryStatus(survivalState, inventory);
-    els.inventoryHudEl.innerHTML = FAMILY_ICON_SVG + renderResourceHudHTML(inventory, carry) + '<span class="family-key">[Tab]</span>';
-    lastCarryOverKey = carry.overencumbered ? '1' : '0';
-  }
-
   function syncClockAndStatusHud(severityOverride = null) {
-    const clockLabel = getFormattedGameClock(weatherState).label;
-    if (els.clockHudTimeEl && clockLabel !== lastClockLabel) {
-      lastClockLabel = clockLabel;
-      els.clockHudTimeEl.textContent = clockLabel;
-    }
     if (els.gameMenuClockEl && menuOpen) {
-      els.gameMenuClockEl.textContent = clockLabel;
-    }
-    const carry = getCarryStatus(survivalState, inventory);
-    const nextCarryKey = carry.overencumbered ? '1' : '0';
-    if (nextCarryKey !== lastCarryOverKey) {
-      syncInventoryHud();
+      els.gameMenuClockEl.textContent = getFormattedGameClock(weatherState).label;
     }
     if (els.clockHudStatusesEl) {
       const sev = severityOverride || getWeatherSeverityInfo(weatherState);
@@ -303,9 +272,8 @@ export function createHudController(ctx) {
     }
   }
 
-  /** W wyglądzie „Przy rodzinie” słowo czynności stoi tuż obok postaci i idzie razem z nimi. */
+  /** Słowo czynności stoi tuż obok postaci i idzie razem z nimi. */
   function placeActionNearFamily() {
-    if (getLook().id !== 'family') return;
     const points = Object.values(getFamilyPoints());
     const x = Math.round(Math.max(...points.map((p) => p.x)) + 10);
     const y = Math.round(points.reduce((sum, p) => sum + p.y, 0) / points.length - 24);
@@ -335,7 +303,6 @@ export function createHudController(ctx) {
   function buildCampPanelSnapshot() {
     const severity = getWeatherSeverityInfo(weatherState);
     return {
-      look: getLook().id,
       points: getFamilyPoints(),
       clockLabel: getFormattedGameClock(weatherState).label,
       survivalState,
@@ -354,12 +321,9 @@ export function createHudController(ctx) {
   function refreshCampPanel() {
     if (!campPanelUI) return;
     campPanelUI.render(buildCampPanelSnapshot());
-    syncCampAlertDot();
   }
 
   function applyCampActionFeedback(res, chronicleRole, chronicleKind) {
-    syncInventoryHud();
-    syncCampAlertDot();
     syncClockAndStatusHud();
     if (res && res.message) {
       if (campPanelUI) campPanelUI.setFeedback(res.message);
@@ -464,7 +428,6 @@ export function createHudController(ctx) {
     onDropResource(key) {
       if (!spendResource(inventory, key, 1)) return { ok: false };
       const msg = `Zostawiono 1 szt.: ${RESOURCE_LABELS[key] || key}.`;
-      syncInventoryHud();
       syncClockAndStatusHud();
       if (campPanelUI) campPanelUI.setFeedback(msg);
       refreshCampPanel();
@@ -472,14 +435,13 @@ export function createHudController(ctx) {
       return { ok: true, message: msg };
     },
     onClose() {
-      syncCampAlertDot();
     }
   });
 
   /** Karta wyboru zatrzymuje grę; menu szopy nie, więc przy nim działa panel rodziny i menu gry. */
   const isCardBlocking = () => Boolean(exteriorSearchState.activeEvent && !exteriorSearchState.activeEvent.shelter);
 
-  function toggleCampPanel(tab) {
+  function toggleCampPanel() {
     if (!campPanelUI) return;
     if (campPanelUI.isOpen()) {
       campPanelUI.close();
@@ -490,7 +452,7 @@ export function createHudController(ctx) {
     const input = getInput ? getInput() : null;
     if (input) input.clearMoveTarget();
     campPanelUI.render(buildCampPanelSnapshot());
-    campPanelUI.open(tab);
+    campPanelUI.open();
   }
 
   function openGameMenu() {
@@ -576,12 +538,6 @@ export function createHudController(ctx) {
       else openGameMenu();
     });
   }
-  els.lookBtn.textContent = describeLook();
-  els.lookBtn.addEventListener('click', () => {
-    els.lookBtn.blur();
-    switchToNextLook();
-    els.lookBtn.textContent = describeLook();
-  });
   els.mobileLightBtn.addEventListener('click', () => {
     els.mobileLightBtn.blur();
     if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') switchFlashlight();
@@ -640,12 +596,6 @@ export function createHudController(ctx) {
   els.scenarioRepeatBtn.classList.toggle('hidden', !getActiveScenario());
   els.scenarioRepeatBtn.textContent = `Powtórz ${getActiveScenario()}`;
   els.scenarioRepeatBtn.addEventListener('click', () => startScenario(getActiveScenario()));
-  if (els.inventoryHudEl) {
-    els.inventoryHudEl.addEventListener('click', () => {
-      els.inventoryHudEl.blur();
-      toggleCampPanel();
-    });
-  }
   if (els.fullscreenBtn) {
     els.fullscreenBtn.addEventListener('click', () => {
       els.fullscreenBtn.blur();
@@ -681,8 +631,6 @@ export function createHudController(ctx) {
   });
 
   // Inicjalna synchronizacja
-  syncCampAlertDot();
-  syncInventoryHud();
   syncClockAndStatusHud();
 
   return {
@@ -696,9 +644,7 @@ export function createHudController(ctx) {
     toggleFullscreen,
     openGameMenu,
     closeGameMenu,
-    syncInventoryHud,
     syncClockAndStatusHud,
-    syncCampAlertDot,
     syncClockHudPosition,
     syncMobileControlsUi,
     syncEntryPrompt,
