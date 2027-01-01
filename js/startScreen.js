@@ -26,13 +26,14 @@ function consumeSkip() {
 }
 
 /**
- * @param {{ saveLabel: string, isSkipped: boolean, onNewGame: () => void, onLeave: () => void }} options
- *   `saveLabel` opisuje zapis, pusty oznacza brak zapisu; `onLeave` woła się tuż przed zbliżeniem kamery.
+ * @param {{ saveLabel: string, isSkipped: boolean, isKnown: boolean, onNewGame: (hasLessons: boolean) => void, onSkipLessons: () => void, onLeave: () => void }} options
+ *   `saveLabel` opisuje zapis, pusty oznacza brak zapisu; `isKnown`: lekcje już tu ktoś widział, więc można je pominąć; `onLeave` woła się tuż przed zbliżeniem kamery.
  */
-export function createStartScreen({ saveLabel, isSkipped, onNewGame, onLeave }) {
+export function createStartScreen({ saveLabel, isSkipped, isKnown, onNewGame, onSkipLessons, onLeave }) {
   const root = document.getElementById('start-screen');
   const goBtn = document.getElementById('start-go');
   const newBtn = document.getElementById('start-new');
+  const knownBtn = document.getElementById('start-known');
   const isNewGame = consumeSkip();
   /** 'open' (widok z daleka), 'zoom' (zbliżenie) albo 'done' (gra). */
   let phase = isSkipped ? 'done' : 'open';
@@ -64,20 +65,35 @@ export function createStartScreen({ saveLabel, isSkipped, onNewGame, onLeave }) 
   goBtn.querySelector('span').textContent = saveLabel ? 'idziemy dalej' : 'ruszamy';
   goBtn.querySelector('small').textContent = saveLabel;
   newBtn.hidden = !saveLabel;
+  // Przy zapisanej grze „znam już drogę” pokazuje się dopiero po „nowa droga”, z tym samym ostrzeżeniem
+  knownBtn.hidden = !isKnown || Boolean(saveLabel);
+
+  function startAnew(hasLessons) {
+    try {
+      sessionStorage.setItem(SKIP_KEY, '1');
+    } catch {
+      // Tryb prywatny: po prostu jeszcze raz pokaże się ekran startowy
+    }
+    onNewGame(hasLessons);
+  }
 
   goBtn.addEventListener('click', close);
   newBtn.addEventListener('click', () => {
     if (!isNewArmed) {
       isNewArmed = true;
       newBtn.textContent = 'obecna droga przepadnie, na pewno?';
+      knownBtn.hidden = !isKnown;
       return;
     }
-    try {
-      sessionStorage.setItem(SKIP_KEY, '1');
-    } catch {
-      // Tryb prywatny: po prostu jeszcze raz pokaże się ekran startowy
+    startAnew(true);
+  });
+  knownBtn.addEventListener('click', () => {
+    if (saveLabel) {
+      startAnew(false);
+      return;
     }
-    onNewGame();
+    onSkipLessons();
+    close();
   });
   // Skróty gry (Tab, P, F) nie mogą działać pod ekranem startowym
   window.addEventListener('keydown', (e) => {

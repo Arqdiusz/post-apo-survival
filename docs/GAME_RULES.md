@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.92`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.93`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -49,6 +49,8 @@ Zmienia je tylko Arek.
 | Stan rodziny | Arek: „Pogoda” na samej górze, pod nią „Marsz” z przyczyną, gdy rodzina jest spowolniona, a premia z posiłku na samym dole, bursztynowa. Dotknięcie wiersza mówi, co to znaczy. Wszystko słowami, bez liczb. |
 | Pogoda w panelu | „Pogoda” mówi wprost, co jest na dworze i czy jest zimno, a od 16:00 „Noc” mówi, jaka będzie i czy potrzebny jest ogień. Widać to w stanie rodziny i w „Postoju”, a pogodę także przy zegarze. Zdanie kogoś z rodziny jest pod spodem. |
 | Pierwszy wieczór | Po 18:20 na dworze krótka scena: rodzina mówi, że na noc trzeba dachu i opału, a kamera pokazuje dach, jeśli jest w kadrze. Pod dachem Matka ocenia nocleg, a podpowiedź mówi, gdzie jest sen. Raz na grę. |
+| Startowa farma | Budynki, droga i agregat zawsze takie same; auta, traktor, maszyna, skrzynie, drewno, drzewa, wyrwy w płocie i klepisko układają się inaczej w każdej nowej grze (Arek, `v0.5.93`). Liczba aut, drewna i maszyn się nie zmienia. |
+| „Znam już drogę” | Nowa gra bez pierwszych lekcji (polowanie, wieczór, podpowiedzi na start), tylko dla kogoś, kto przeszedł już jedną z nich. Łuk i nocleg działają normalnie; pierwszy strzał może chybić. |
 | Teksty na ekranie | Nic nie gaśnie samo (Arek, `v0.5.92`): informacja, podpowiedź i kwestia rodziny mają własny krzyżyk i czekają na zamknięcie albo na następny tekst. Wyjątek: rozmowy i sceny, które same idą dalej. Kreska rozmowy kończy się nad głową mówiącej osoby. |
 | Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem na górze jest „Ciepły posiłek” (Arek: bursztynowy, rozwijany, „ugotuj” przy każdym daniu), a niżej zwykłe śniadanie, obiad i kolacja w swoich porach. Obiad to tańsza i słabsza opcja. |
 | Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, posiłki, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie „Postój” i „Posiłki” otwierają od razu swój widok, a × wraca do menu szopy. Nic na siebie nie nachodzi. |
@@ -239,6 +241,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.90` | Muzyka w domu i przy wyruszeniu w drogę, cichnie w czasie akcji |
 | `v0.5.91` | Polowanie ogranicza zmęczenie Ojca, nie doba; po upolowaną sarnę trzeba podejść i ją zebrać |
 | `v0.5.92` | Teksty na ekranie nie gasną same i mają krzyżyk; kreska rozmowy nie wchodzi na postać |
+| `v0.5.93` | Podwórze startowej farmy inne w każdej grze, „znam już drogę” bez lekcji |
 
 ## 5. Znane braki
 

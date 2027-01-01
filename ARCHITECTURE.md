@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.92`.
+- **Aktualna wersja gry:** `v0.5.93`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -50,6 +50,8 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/controlHints.js` | ~35 | **Gameplay** | Ciche podpowiedzi sterowania na dole ekranu, zależne od urządzenia | `createControlHints` |
 | `js/shedRuin.js` | ~300 | **Engine** | Wygląd szopy z zapadniętym dachem i szopy, której połowa leży | `drawShedRuin` |
 | `js/huntLesson.js` | ~270 | **Gameplay** | Pierwsza lekcja polowania: ujęcia filmowe, podejście, podpowiedzi, rozmowa | `createHuntLesson` |
+| `js/lessonMemory.js` | ~45 | **Gameplay** | Czy lekcje były już widziane i ich pomijanie | `knowsLessons`, `skipLessons` |
+| `js/ranchYard.js` | ~150 | **World** | Układ podwórza startowej farmy, inny w każdym świecie | `createRanchYard` |
 | `js/hunting.js` | ~200 | **Gameplay** | Łuk: szansa, wprawa, wybór sarny, „poluj”, lot strzały, leżąca sarna i „zbierz” | `createHunt`, `resolveHunt`, `getCarcassInReach` |
 | `js/canvasLoss.js` | ~65 | **Engine** | Po powrocie z innej aplikacji zamawia ponowne narysowanie terenu, cieni i koron, które telefon skasował w tle | `watchCanvasLoss` |
 | `js/natureSigns.js` | ~130 | **Engine** | Rosa, poranna mgiełka i świetliki liczone z pory dnia i pogody, bez zapisywanego stanu | `getNatureSigns`, `renderDew`, `renderGroundMist`, `renderFireflies` |

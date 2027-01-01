@@ -2,12 +2,12 @@
 // wydzielone do Y-sortingu (osobny cień i bryła + kolidery OBB) oraz ogrodzenie Rancza
 // z otwartą bramą wjazdową od szosy i tylną bramą na pola.
 // Separacja odpowiedzialności:
-// - State/Data + Logic: createRanchProps(), createRanchFence()
+// - State/Data + Logic: create…Prop(), createRanchFence(); rozstawia je js/ranchYard.js
 // - View:               prop.drawShadow(ctx), prop.draw(ctx), fence.draw(ctx) (wyłącznie odczyt danych)
 
 const PROP_SOUTH_FOOT_BUFFER = 1; // bufor stóp (px) na południowej krawędzi OBB, by postać nie wchodziła na bryłę
 const ROTATED_PROP_SORT_Y_OFFSET = 3;
-const RANCH_CROSS_ANGLE = Math.atan2(-0.27, 1);
+export const RANCH_CROSS_ANGLE = Math.atan2(-0.27, 1);
 
 const SHADOW_WRECK = 'rgba(0,0,0,0.48)';
 const SHADOW_TRACTOR = 'rgba(0,0,0,0.45)';
@@ -43,6 +43,7 @@ const FENCE_COLLIDER_HALF = 1.2;
 const FENCE_ROAD_CLEARANCE = 29;
 const WEST_GATE_WIDTH = 30;
 const EAST_GATE_WIDTH = 26;
+const BROKEN_GAP_WIDTH = 24;
 
 /** Tworzy kolider OBB w układzie świata z prostokąta lokalnego obiektu. */
 function makeObb(x, y, angle, l0x, l0y, l1x, l1y) {
@@ -76,7 +77,7 @@ function makeSegmentCollider(x1, y1, x2, y2, half) {
 }
 
 /** Tworzy obiekt wraku samochodu gotowy do Y-sortingu. */
-function createWreckProp(id, x, y, angle, color) {
+export function createWreckProp(id, x, y, angle, color) {
   return {
     id,
     kind: 'wreck',
@@ -110,7 +111,7 @@ function createWreckProp(id, x, y, angle, color) {
 }
 
 /** Tworzy obiekt traktora gotowy do Y-sortingu. */
-function createTractorProp(id, x, y, angle) {
+export function createTractorProp(id, x, y, angle) {
   return {
     id,
     kind: 'tractor',
@@ -146,7 +147,7 @@ function createTractorProp(id, x, y, angle) {
 }
 
 /** Tworzy obiekt maszyny rolniczej gotowy do Y-sortingu. */
-function createMachineryProp(id, x, y, angle) {
+export function createMachineryProp(id, x, y, angle) {
   return {
     id,
     kind: 'machinery',
@@ -177,7 +178,7 @@ function createMachineryProp(id, x, y, angle) {
 }
 
 /** Tworzy obiekt skrzyni / sterty na podwórzu gotowy do Y-sortingu. */
-function createCrateProp(id, x, y, w, h, color) {
+export function createCrateProp(id, x, y, w, h, color) {
   return {
     id,
     kind: 'crate',
@@ -199,7 +200,7 @@ function createCrateProp(id, x, y, w, h, color) {
 }
 
 /** Tworzy obiekt sterty drewna opałowego gotowy do Y-sortingu i akcji `[E] Zbierz opał`. */
-function createWoodpileProp(id, x, y, angle = RANCH_CROSS_ANGLE) {
+export function createWoodpileProp(id, x, y, angle = RANCH_CROSS_ANGLE) {
   return {
     id,
     kind: 'woodpile',
@@ -256,52 +257,6 @@ function createWoodpileProp(id, x, y, angle = RANCH_CROSS_ANGLE) {
   };
 }
 
-/**
- * Tworzy deterministyczną listę obiektów 3D podwórza i poboczy Rancza:
- * 5 wraków samochodów, traktor, maszynę rolniczą, 6 skrzyń/stert oraz 3 sterty drewna opałowego.
- * Wszystkie odległości zapewniają brak mylących wąskich luk (< 8 px): obiekty są albo ciasno dosunięte
- * do ściany/sąsiedniego obiektu (0 px), albo rozdzielone szerokim, czystym przejściem (>= 10 px).
- */
-export function createRanchProps(ox, oy, crossAngle = RANCH_CROSS_ANGLE) {
-  const wrecks = [
-    createWreckProp('ranch_wreck_1', ox + 200, oy + 156, -0.25, '#6e3d2b'),
-    createWreckProp('ranch_wreck_2', ox + 244, oy + 108, 0.42, '#5a615d'),
-    createWreckProp('ranch_wreck_3', ox + 274, oy + 214, 0.36, '#7a4430'),
-    createWreckProp('ranch_wreck_4', ox + 326, oy + 266, 0.45, '#59544e'),
-    createWreckProp('ranch_wreck_5', ox + 344, oy + 294, -0.15, '#6b3b29')
-  ];
-
-  const tractor = createTractorProp('ranch_tractor', ox + 398, oy + 92, 0.35);
-  const machinery = createMachineryProp('ranch_machinery', ox + 464, oy + 86, -0.2);
-
-  // Skrzynie ułożone w zwarte klastry (0 px szczeliny) lub z szerokim przejściem (>= 11 px):
-  // - crate_1 + crate_2: zwarty klaster odsunięty na zachód od wieży ciśnień
-  // - crate_3 + crate_4: ciasno dosunięte do narożnika wiaty narzędziowej (zero fałszywej szczeliny)
-  // - crate_5: ciasno przy ścianie stodoły, z szerokim przejściem od traktora
-  // - crate_6: swobodne obejście między wiatą a południowym płotem
-  const crateSpecs = [
-    [ox + 334, oy + 158, 7, 5, '#5c4632'],
-    [ox + 340, oy + 160, 5, 4, '#7a5d42'],
-    [ox + 402, oy + 146, 8, 5, '#6b4130'],
-    [ox + 397, oy + 148, 6, 4, '#4f4032'],
-    [ox + 388, oy + 69, 6, 6, '#5c5448'],
-    [ox + 442, oy + 154, 8, 6, '#6e523a']
-  ];
-  const crates = crateSpecs.map(([dx, dy, dw, dh, dc], idx) =>
-    createCrateProp(`ranch_crate_${idx + 1}`, dx, dy, dw, dh, dc)
-  );
-
-  // 3 sterty drewna opałowego gotowe pod [E] Zbierz opał:
-  // 1) przy stodole, 2) przy wiacie narzędziowej, 3) przy południowym płocie podwórza
-  const woodpiles = [
-    createWoodpileProp('ranch_woodpile_1', ox + 400, oy + 67, crossAngle),
-    createWoodpileProp('ranch_woodpile_2', ox + 447, oy + 122, crossAngle),
-    createWoodpileProp('ranch_woodpile_3', ox + 412, oy + 180, -0.22)
-  ];
-
-  return [...wrecks, tractor, machinery, ...crates, ...woodpiles];
-}
-
 /** Wyznacza punkt przecięcia odcinka AB z linią drogi gruntowej y = getDirtRoadY(x). */
 function intersectSegmentWithDirtRoad(a, b, getDirtRoadY) {
   const f0 = a.y - getDirtRoadY(a.x);
@@ -328,6 +283,13 @@ function splitEdgeWithGate(a, b, center, gapWidth) {
     { x1: a.x, y1: a.y, x2: gateA.x, y2: gateA.y, gateStart: false, gateEnd: true },
     { x1: gateB.x, y1: gateB.y, x2: b.x, y2: b.y, gateStart: true, gateEnd: false }
   ];
+}
+
+/** Bok płotu, w którym może brakować kilku sztachet: szeroko, żeby dało się przejść. */
+function breakEdge(a, b, at) {
+  if (at === undefined) return [{ x1: a.x, y1: a.y, x2: b.x, y2: b.y, gateStart: false, gateEnd: false }];
+  const center = { x: a.x + (b.x - a.x) * at, y: a.y + (b.y - a.y) * at };
+  return splitEdgeWithGate(a, b, center, BROKEN_GAP_WIDTH).map((s) => ({ ...s, gateStart: false, gateEnd: false }));
 }
 
 /** Rysuje pojedynczy, masywniejszy słupek bramowy. */
@@ -382,8 +344,9 @@ function drawFenceSegment(c, seg) {
  * - Od zachodu posiada szeroką otwartą bramę wjazdową (30 px) dokładnie na osi drogi gruntowej.
  * - Od wschodu posiada szeroką otwartą tylną bramę (26 px) na przedłużeniu drogi gruntowej na pola.
  * - Otacza wszystkie 5 zabudowań z wygodnym marginesem na obejście wokół budynków.
+ * @param {{ north?: number, south?: number }} gaps gdzie brakuje kawałka płotu, w części długości boku (0–1)
  */
-export function createRanchFence(ox, oy, getMainRoadX, getDirtRoadY) {
+export function createRanchFence(ox, oy, getMainRoadX, getDirtRoadY, gaps = {}) {
   const nwY = oy + 60;
   const swY = oy + 206;
   const nw = { x: getMainRoadX(nwY) + FENCE_ROAD_CLEARANCE, y: nwY };
@@ -399,10 +362,10 @@ export function createRanchFence(ox, oy, getMainRoadX, getDirtRoadY) {
 
   const segments = [
     westNorthSeg,
-    { x1: nw.x, y1: nw.y, x2: ne.x, y2: ne.y, gateStart: false, gateEnd: false },
+    ...breakEdge(nw, ne, gaps.north),
     eastNorthSeg,
     eastSouthSeg,
-    { x1: se.x, y1: se.y, x2: sw.x, y2: sw.y, gateStart: false, gateEnd: false },
+    ...breakEdge(se, sw, gaps.south),
     westSouthSeg
   ];
 
