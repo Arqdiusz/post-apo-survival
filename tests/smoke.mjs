@@ -1391,6 +1391,21 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   assert.match(restInShelter(s, inv, 'night', 0, 'usual', 21).message, /spokojny dzień/);
   assert.equal(eat(27.5).ok, true, 'Po pobudce śniadanie o każdej porze');
   assert.doesNotMatch(restInShelter(s, inv, 'night', 0, 'usual', 28).message, /spokojny dzień/, 'Nagroda raz na dobę');
+  // Głodna rodzina: po posiłku nikt nie ma statusu „głodny” ani „spragniony”, po zwykłej cenie porcji
+  for (const m of Object.values(s.members)) Object.assign(m, { food: 15, water: 20 });
+  const before = { ...inv };
+  Object.assign(inv, { food: 12, water: 12 });
+  assert.equal(eat(42).ok, true);
+  assert.ok(Object.values(s.members).every((m) => m.food >= 50 && m.water >= 50), 'Po posiłku nikt nie jest głodny');
+  assert.deepEqual([12 - inv.food, 12 - inv.water], [4, 2]);
+  Object.assign(inv, before);
+  for (const m of Object.values(s.members)) Object.assign(m, { food: 15, water: 60 });
+  s.members.child.food = 0;
+  Object.assign(inv, { food: 2, water: 5 });
+  assert.match(eat(54.9 + 24).message, /nie starczyło/);
+  assert.ok(inv.food === 0 && s.members.child.food > 15, 'Przy braku zapasów najwięcej dostaje najgłodniejsza osoba');
+  for (const m of Object.values(s.members)) Object.assign(m, { food: 70, water: 70 });
+  s.meals = createSurvivalState().meals;
   const poor = createInventory({ food: 5, water: 0, wood: 0, meds: 0, fuel: 0, parts: 0 });
   assert.equal(eatSharedMeal(s, poor, 43, { isInterior: true }).ok, false);
   assert.equal(poor.food, 5, 'Bez Wody nie znika Jedzenie');

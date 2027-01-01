@@ -806,6 +806,14 @@ Zakres:
 
 - Drugie wejście do panelu rodziny na telefonie: małe słowo pod ikoną menu. Scenariusz `phone`.
 
+### Posiłek, który syci, i dziennik gry (`v0.5.46`)
+
+**Status:** ukończone  
+**Pliki:** `js/meals.js`, `js/familyNeeds.js`, `js/gameLog.js` (nowy), `js/hud.js`, `js/ui.js`, `js/game.js`, `js/dialogue.js`, `index.html`
+
+- Śniadanie dawało stałe +10 jedzenia i +20 wody, więc głodna osoba zostawała głodna. Teraz posiłek dokłada porcje z zapasów, aż nikt nie jest głodny ani spragniony. Koszt widać przed zjedzeniem.
+- Menu, „Kopiuj dziennik”: ostatnie 8 h gry, stan przed każdą czynnością i po niej, zmiany statusów, błędy, wersja i numer świata. Zostaje w przeglądarce, znika przy nowej grze. Scenariusz `home`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

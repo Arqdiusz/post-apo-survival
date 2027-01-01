@@ -27,6 +27,7 @@ import {
   rechargeFlashlight,
   igniteTorch
 } from './familyNeeds.js';
+import { copyText } from './gameLog.js';
 import { createCampPanelUI } from './ui.js';
 import { clearSave, createNewWorldSeed } from './save.js';
 import { seedToUint32 } from './world.js';
@@ -65,6 +66,8 @@ export function createHudController(ctx) {
     getGroundHunger,
     isSnowy,
     passTime,
+    gameLog,
+    getLogDetails,
     onResizeRequested,
     getFamilyPoints,
     onDevAction
@@ -85,6 +88,7 @@ export function createHudController(ctx) {
     clockHudEl: document.getElementById('clock-hud'),
     clockHudStatusesEl: document.getElementById('clock-hud-statuses'),
     menuBtn: document.getElementById('menu-btn'),
+    copyLogBtn: document.getElementById('copy-log-btn'),
     familyBtn: document.getElementById('family-btn'),
     gameMenuBackdropEl: document.getElementById('game-menu-backdrop'),
     gameMenuClockEl: document.getElementById('game-menu-clock'),
@@ -116,6 +120,7 @@ export function createHudController(ctx) {
 
   function showSearchToast(message) {
     toastState.text = message || '';
+    if (message) gameLog.add(message);
     toastState.timer = message ? SEARCH_TOAST_SEC : 0;
     if (!els.searchToastEl) return;
     els.searchToastEl.textContent = toastState.text;
@@ -380,7 +385,13 @@ export function createHudController(ctx) {
     return res;
   }
 
-  campPanelUI = createCampPanelUI({
+  /** Dziennik dostaje też stan sprzed czynności, żeby było widać, co zmieniła. */
+  const logBefore = (handlers) => Object.fromEntries(Object.entries(handlers).map(([name, run]) => [name, (...args) => {
+    if (name !== 'onClose') gameLog.add(`przed: ${name.slice(2)}${args.length ? ` ${args.join(' ')}` : ''}`);
+    return run(...args);
+  }]));
+
+  campPanelUI = createCampPanelUI(logBefore({
     onQuickFeed(targetRole) {
       const res = quickFeedFamily(survivalState, inventory, survivalRng, targetRole);
       return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
@@ -437,7 +448,7 @@ export function createHudController(ctx) {
     },
     onClose() {
     }
-  });
+  }));
 
   /** Karta wyboru zatrzymuje grę; menu szopy nie, więc przy nim działa panel rodziny i menu gry. */
   const isCardBlocking = () => Boolean(exteriorSearchState.activeEvent && !exteriorSearchState.activeEvent.shelter);
@@ -539,6 +550,13 @@ export function createHudController(ctx) {
       else openGameMenu();
     });
   }
+  els.copyLogBtn.addEventListener('click', async () => {
+    els.copyLogBtn.blur();
+    gameLog.add('kopia dziennika');
+    const isCopied = await copyText(gameLog.getText(getLogDetails()));
+    els.copyLogBtn.textContent = isCopied ? 'Skopiowano, wklej na czacie' : 'Przeglądarka nie pozwala kopiować';
+    setTimeout(() => { els.copyLogBtn.textContent = 'Kopiuj dziennik'; }, 3000);
+  });
   els.familyBtn.addEventListener('click', () => {
     els.familyBtn.blur();
     toggleCampPanel();
@@ -581,12 +599,14 @@ export function createHudController(ctx) {
       }
       disarmResetBtn();
       clearSave();
+      gameLog.clear();
       window.location.reload();
     });
   }
   // Scenariusze testowe zaczynają grę od nowa, więc losowanie wymaga drugiego stuknięcia
   const startScenario = (number) => {
     clearSave();
+    gameLog.clear();
     window.location.search = `?test=${number}`;
   };
   let isScenarioArmed = false;

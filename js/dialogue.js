@@ -97,6 +97,7 @@ export function recordChronicle(state, entry) {
     text: cleanText,
     ts: Date.now()
   });
+  if (state.onRecord) state.onRecord(cleanText);
 
   while (state.chronicle.length > CHRONICLE_LIMIT) {
     state.chronicle.shift();

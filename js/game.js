@@ -16,7 +16,7 @@ import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
-import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
+import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
@@ -24,6 +24,7 @@ import { getPropCollider, drawSearchedProp } from './searchedLook.js';
 import { FOREST_HAZARDS, rollForestHazard, pickVictim, applyHazard, createWarning, stepWarning, getHazardCard, getInjuryLine } from './forestHazards.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from './testScenario.js';
 import { createHudController } from './hud.js';
+import { createGameLog } from './gameLog.js';
 import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
 import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { createInteractionController } from './interactions.js';
@@ -60,7 +61,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.45';
+  const GAME_VERSION = 'v0.5.46';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1107,7 +1108,23 @@ import { createInteractionController } from './interactions.js';
     onRotate: () => hud.toggleFullscreen('landscape')
   });
   const dialogueView = createDialogueView(() => dismissDialogue(dialogueState));
+  const isSnowyHere = () => getActiveSnowLevel() > 0;
+  const gameLog = createGameLog({
+    version: GAME_VERSION,
+    getState: () => ({
+      at: weatherState.gameHours,
+      clock: getFormattedGameClock(weatherState).label,
+      place: `${locationState.mode === 'interior' ? `dom, poziom ${locationState.activeInterior?.currentFloor ?? 0}` : `${Math.round(family[0].x)},${Math.round(family[0].y)}`}, ${getWeatherSeverityInfo(weatherState).label}${isSnowyHere() ? ', śnieg' : ''}`,
+      members: survivalState.members,
+      inventory,
+      statuses: Object.keys(familyByRole).map((role) => getMemberQualitativeStatus(survivalState, role).join(', ')).join(' / ')
+    })
+  });
+  dialogueState.onRecord = gameLog.add;
+  window.addEventListener('error', (e) => gameLog.add(`BŁĄD ${e.message} (${String(e.filename).split('/').pop()}:${e.lineno})`));
   const hud = createHudController({
+    gameLog,
+    getLogDetails: () => `Świat ${WORLD_CONFIG.seed}${getActiveScenario() ? `, test ${getActiveScenario()}` : ''}, ekran ${window.innerWidth}x${window.innerHeight}, ${isTouchDevice() ? 'dotyk' : 'mysz'}`,
     gameTimeScale: GAME_TIME_SCALE,
     inventory,
     survivalState,
@@ -1127,7 +1144,7 @@ import { createInteractionController } from './interactions.js';
     onTimeSkipped,
     getGroundCold,
     getGroundHunger,
-    isSnowy: () => getActiveSnowLevel() > 0,
+    isSnowy: isSnowyHere,
     passTime,
     onResizeRequested: () => resizeCanvas(),
     getFamilyPoints,
@@ -1289,6 +1306,7 @@ import { createInteractionController } from './interactions.js';
     }
     const dark = getDarknessHere(severity) > 0.5;
     hud.syncLightButton(dark);
+    gameLog.tick(weatherState.gameHours);
     if (dark && !prologFlags.firstDark && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
       prologFlags.firstDark = true;
       const { flashlightOn, torchOn } = getCurrentLightInfo();
