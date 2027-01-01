@@ -78,6 +78,22 @@ const PALETTE = Object.freeze({
 
 const SEVERE_WEATHER_TYPES = new Set(['storm', 'snow', 'windstorm']);
 
+/** Upolowana sarna: leży na boku, nogi w bok, jasny brzuch. */
+function drawCarcass(ctx, { x, y, facing }) {
+  const px = (lx, ly, w, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x) + (facing < 0 ? -lx - w + 1 : lx), Math.round(y) + ly, w, 1);
+  };
+  px(-4, 1, 9, PALETTE.deerShadow);
+  px(-3, -2, 5, PALETTE.deerBack);
+  px(-3, -1, 6, PALETTE.deerBody);
+  px(-2, 0, 4, PALETTE.deerBody);
+  px(-4, -1, 1, PALETTE.deerRump);
+  px(3, 0, 2, PALETTE.deerHead);
+  px(-4, 1, 2, PALETTE.deerLeg);
+  px(1, 1, 2, PALETTE.deerLeg);
+}
+
 /** Konwertuje seed (string lub liczba) do niezerowego 32-bitowego uint (FNV-1a). */
 function seedToUint32(seed) {
   if (typeof seed === 'number' && Number.isFinite(seed)) {
@@ -825,6 +841,8 @@ export function renderWildlifeGround(ctx, state, camX, camY, viewW = WILDLIFE_CO
       ctx.fillRect(sx - 1, sy, wingUp ? 3 : 2, 1);
     }
   }
+
+  for (const c of state.carcasses ?? []) drawCarcass(ctx, c);
 
   // 2) Jelenie (widoczne w kamerze, posortowane po Y)
   const minDeerX = camX - WILDLIFE_CONFIG.deerCullMargin;

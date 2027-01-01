@@ -3,12 +3,14 @@
 
 import { getSearchPlace } from './inventory.js';
 
-const MISS_MINUTES = 30;
-const HIT_EXTRA_MINUTES = 20;
-const MISS_FATIGUE = 6;
-const HIT_EXTRA_FATIGUE = 4;
-const GAP_HOURS = 24;
-const TOO_TIRED = 85;
+const SHOT_MINUTES = 30;
+export const COLLECT = Object.freeze({ minutes: 20, fatigue: 6 });
+const SHOT_FATIGUE = 14;
+/** Wypoczęty Ojciec ma siły na około trzy próby; potem musi odpocząć. Pierwsza lekcja nie czeka na pełne siły. */
+const TOO_TIRED = 60;
+const TOO_TIRED_LESSON = 85;
+const CARCASS_HOURS = 24;
+const COLLECT_REACH = 26;
 const TOO_WEAK = 25;
 const DARK_FROM = 0.7;
 const SKILLS = [
@@ -32,13 +34,13 @@ export const HIT_LINES = [
 ];
 export const MISS_LINES = [
   ['father', 'Już jej nie ma.'],
-  ['mother', 'Nie szkodzi. Spróbujemy jutro.'],
+  ['mother', 'Nie szkodzi. Spróbujemy jeszcze raz.'],
   ['child', 'Uciekła? Tak szybko?'],
   ['father', 'Źle wymierzyłem. Moja wina.'],
   ['mother', 'Chodźcie. Nie stójmy tu.']
 ];
 
-export const createHuntingState = () => ({ hasBow: false, tries: 0, lastAt: null, lesson: 'waiting' });
+export const createHuntingState = () => ({ hasBow: false, tries: 0, carcasses: [], lesson: 'waiting' });
 
 /** Łuk leży w pierwszym aucie albo szopie, które rodzina przeszuka w drodze; na ranczu jeszcze go nie ma. */
 export const isBowPlace = (prop) => ['car', 'truck', 'shed'].includes(getSearchPlace(prop)) && !prop.id.startsWith('ranch_');
@@ -47,7 +49,10 @@ export function sanitizeHunting(raw) {
   return {
     hasBow: raw?.hasBow === true,
     tries: Number.isFinite(raw?.tries) ? Math.max(0, Math.floor(raw.tries)) : 0,
-    lastAt: Number.isFinite(raw?.lastAt) ? raw.lastAt : null,
+    /** Upolowane sarny, po które trzeba podejść: `{ x, y, facing, food, at }` */
+    carcasses: (Array.isArray(raw?.carcasses) ? raw.carcasses : [])
+      .filter((c) => c && [c.x, c.y, c.at].every(Number.isFinite) && c.food > 0 && c.food <= 3)
+      .map(({ x, y, facing, food, at }) => ({ x, y, facing: facing < 0 ? -1 : 1, food: Math.floor(food), at })),
     /** Pierwsza lekcja (js/huntLesson.js); kto już strzelał, nie potrzebuje jej. */
     lesson: raw?.lesson === 'done' || (raw?.lesson !== 'waiting' && raw?.tries > 0) ? 'done' : 'waiting'
   };
@@ -57,12 +62,20 @@ export const getHuntingSkill = (tries) => SKILLS.find((s) => tries >= s.from);
 export const getHuntingRange = (distance) => RANGES.find((r) => distance <= r.to);
 
 /** Powód, dla którego Ojciec teraz nie strzeli, albo `null`. */
-export function getHuntObstacle(hunting, father, gameHours, nightFactor) {
-  if (hunting.lastAt !== null && gameHours - hunting.lastAt < GAP_HOURS) return 'Na dziś wystarczy polowania.';
+export function getHuntObstacle(hunting, father, nightFactor) {
   if (nightFactor > DARK_FROM) return 'Za ciemno, żeby strzelać.';
   if (father.health < TOO_WEAK || father.illness?.stage === 'acute') return 'Ojciec jest za słaby, żeby naciągnąć łuk.';
-  if (father.fatigue >= TOO_TIRED) return 'Ojcu drżą ręce ze zmęczenia.';
+  if (father.fatigue >= (hunting.lesson === 'waiting' ? TOO_TIRED_LESSON : TOO_TIRED)) return 'Ojcu drżą ręce ze zmęczenia. Najpierw musi odpocząć.';
   return null;
+}
+
+/** Sarny, które jeszcze leżą; po dobie zabiera je las. */
+export const getCarcasses = (hunting, gameHours) => hunting.carcasses.filter((c) => gameHours - c.at < CARCASS_HOURS);
+
+/** Upolowana sarna w zasięgu ręki albo `null`. */
+export function getCarcassInReach(hunting, gameHours, x, y) {
+  const getDistance = (c) => Math.hypot(c.x - x, c.y - y);
+  return getCarcasses(hunting, gameHours).filter((c) => getDistance(c) <= COLLECT_REACH).sort((a, b) => getDistance(a) - getDistance(b))[0] ?? null;
 }
 
 /** @param {{ isRain: boolean, isMurky: boolean }} weather `isMurky`: mgła albo śnieg */
@@ -80,8 +93,8 @@ export function resolveHunt({ seed, tries, distance, weather, isSure = false }) 
   return {
     isHit,
     food: isHit ? getHuntingSkill(tries).food : 0,
-    minutes: MISS_MINUTES + (isHit ? HIT_EXTRA_MINUTES : 0),
-    fatigue: MISS_FATIGUE + (isHit ? HIT_EXTRA_FATIGUE : 0),
+    minutes: SHOT_MINUTES,
+    fatigue: SHOT_FATIGUE,
     line: (isHit ? HIT_LINES : MISS_LINES)[tries % HIT_LINES.length]
   };
 }
@@ -94,7 +107,7 @@ const TAP_RADIUS_PX = 26;
 /**
  * Wybór sarny dotknięciem, przycisk „poluj” przy niej i lot strzały.
  * @param {{ getDeers: () => object[], getHunter: () => {x: number, y: number}, isAutoAim: () => boolean, onShoot: (deer: object, distance: number) => object, onDone: (deer: object, result: object) => void }} options
- *   `onShoot` zwraca wynik z `resolveHunt` (i ewentualnie własne `drawSec`, `flightSec`), `onDone` rozlicza go, gdy strzała doleci (po trafieniu: w ciemności)
+ *   `onShoot` zwraca wynik z `resolveHunt` (i ewentualnie własne `drawSec`, `flightSec`), `onDone` rozlicza go, gdy strzała doleci
  */
 export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) {
   const btn = document.createElement('button');
@@ -105,10 +118,11 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
   document.body.appendChild(btn);
   let target = null;
   let shot = null;
+  let gather = null;
   const getDistance = (deer) => Math.hypot(deer.x - getHunter().x, deer.y - getHunter().y);
 
   function shoot() {
-    if (!target || shot) return;
+    if (!target || shot || gather) return;
     const from = { ...getHunter() };
     const result = onShoot(target, getDistance(target));
     if (result) {
@@ -122,7 +136,13 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
   return {
     shoot,
     hasTarget: () => Boolean(target),
-    isShooting: () => Boolean(shot),
+    isBusy: () => Boolean(shot || gather),
+    /** Zbieranie sarny: ekran na chwilę ciemnieje, w ciemności mija czas i działa `onDark`. */
+    gather(onDark) {
+      if (shot || gather) return;
+      target = null;
+      gather = { sec: 0, onDark };
+    },
     clear() {
       target = null;
     },
@@ -134,6 +154,15 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
       return Boolean(target);
     },
     update(dt) {
+      if (gather) {
+        gather.sec += dt;
+        if (gather.onDark && gather.sec >= DARK_SEC / 2) {
+          gather.onDark();
+          gather.onDark = null;
+        }
+        if (gather.sec >= DARK_SEC) gather = null;
+        return;
+      }
       if (target && (target.state === 'flee' || !getDeers().includes(target))) target = null;
       if (!shot) {
         // Joystick nie dotyka świata, więc bliska sarna zaznacza się sama
@@ -144,11 +173,11 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
         return;
       }
       shot.sec += dt;
-      if (!shot.isDone && shot.sec >= shot.endSec + (shot.result.isHit ? DARK_SEC / 2 : 0)) {
+      if (!shot.isDone && shot.sec >= shot.endSec) {
         shot.isDone = true;
         onDone(shot.deer, shot.result);
       }
-      if (shot.sec >= shot.endSec + (shot.result.isHit ? DARK_SEC : 0)) shot = null;
+      if (shot.isDone) shot = null;
     },
     /**
      * @param {(p: {x: number, y: number}) => {x: number, y: number}} toWindow punkt świata w pikselach okna
@@ -194,10 +223,9 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
         : { x: from.x + (to.x - from.x) * t, y: from.y - 6 + (to.y - from.y + 6) * t - Math.sin(t * Math.PI) * 9 };
       for (let i = 0; i < 6; i++) dot(tip.x, tip.y, -i, 0, i < 4 ? '#8a744f' : '#cfc3ab');
     },
-    /** Ściemnienie po trafieniu: wtedy mija czas, a sarna znika. */
+    /** Ściemnienie przy zbieraniu sarny. */
     getDarkness() {
-      if (!shot || !shot.result.isHit || shot.sec < shot.endSec) return 0;
-      return Math.min(1, Math.sin(((shot.sec - shot.endSec) / DARK_SEC) * Math.PI) * 1.3);
+      return gather ? Math.min(1, Math.sin((gather.sec / DARK_SEC) * Math.PI) * 1.3) : 0;
     }
   };
 }

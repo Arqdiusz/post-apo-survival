@@ -15,7 +15,7 @@ const READY_SEC = 3;      // spokój po znalezieniu łuku, zanim pojawi się sar
 const RETRY_SEC = 12;     // po przerwanej lekcji
 const TOO_FAR = 430;
 const LOOK_SEC = 3.2;
-const WRAP_SEC = 7;
+const WRAP_SEC = 20;
 const LINE_DOTS = 130;
 const FILM_PHASES = ['spot', 'look', 'plan', 'shot', 'after'];
 
@@ -29,7 +29,7 @@ const TALKS = {
     say(['child', 'Uciekła!'], ['father', 'Nic się nie stało, stanęła dalej. Tym razem zatrzymamy się wcześniej.']),
     say(['mother', 'Znowu za blisko. Dajmy jej więcej miejsca.'])
   ],
-  after: say(['mother', 'Dziękujemy, sarno.'], ['child', 'A bolało ją?'], ['father', 'Krótko. Dlatego podeszliśmy tak blisko.'], ['father', 'Następnym razem mogę spudłować.'])
+  after: say(['mother', 'Dziękujemy, sarno.'], ['child', 'A bolało ją?'], ['father', 'Krótko. Dlatego podeszliśmy tak blisko.'], ['father', 'Następnym razem mogę spudłować. Chodźmy po nią.'])
 };
 const AIM_HINTS = {
   touch: ['dotknij sarny', 'teraz „poluj”'],
@@ -79,7 +79,7 @@ export function createHuntLesson({ film, getHunter, getHunting, isCalm, stageDee
   function getHint() {
     if (phase === 'approach') return 'podejdź do kropkowanej linii';
     if (phase === 'aim') return AIM_HINTS[getControls()][getHunt().hasTarget ? 1 : 0];
-    if (phase === 'wrap') return 'jedna próba na dobę · z bliska trafia się częściej';
+    if (phase === 'wrap') return 'podejdź do sarny i ją zbierz';
     return '';
   }
 
@@ -131,7 +131,7 @@ export function createHuntLesson({ film, getHunter, getHunting, isCalm, stageDee
       } else if (phase === 'aim' && distance > LESSON_REACH + 25) enter('approach', TALKS.approach);
     } else if (phase === 'after') {
       if (!talk.isActive()) enter('wrap');
-    } else if (phase === 'wrap' && sec > WRAP_SEC) enter('idle');
+    } else if (phase === 'wrap' && (sec > WRAP_SEC || !getHunting().carcasses.length)) enter('idle');
   }
 
   return {
@@ -158,12 +158,11 @@ export function createHuntLesson({ film, getHunter, getHunting, isCalm, stageDee
       Object.assign(deer, { headDown: false, grazeTimer: 9 });
       enter('shot');
     },
-    /** Strzał rozliczony, w ciemności: sarny już nie ma, kamera stoi przy rodzinie. */
+    /** Strzał rozliczony: sarna leży, kamera wraca do rodziny. */
     onShotDone() {
       getHunting().lesson = 'done';
       deer = null;
       enter('after');
-      film.aim(getShotPlan(), 0, true);
       talk.play(TALKS.after);
     },
     restart() {

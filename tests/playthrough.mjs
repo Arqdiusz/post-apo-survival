@@ -1464,7 +1464,7 @@ const scenarios = {
     await shot(page, 'lekcja-7-po');
     const after = await saved(page);
     assert.deepEqual([after.survivalState.hunting.lesson, after.survivalState.hunting.tries], ['done', 1]);
-    assert.ok(after.inventory.food > before.inventory.food, 'Pierwszy strzał z bliska trafia');
+    assert.equal(after.survivalState.hunting.carcasses.length, 1, 'Pierwszy strzał z bliska trafia');
     for (let i = 0; i < 6 && await isFilm(); i++) {
       await page.touchscreen.tap(size.width / 2, size.height / 2);
       await page.waitForTimeout(250);
@@ -1472,6 +1472,13 @@ const scenarios = {
     assert.ok(!(await isFilm()), 'Dotknięcie przewija rozmowę');
     await page.waitForTimeout(700);
     await shot(page, 'lekcja-8-koniec');
+    assert.match(await hint.textContent(), /zbierz/);
+    const [{ x, y }] = after.survivalState.hunting.carcasses;
+    await page.touchscreen.tap(...(await canvasPoint(page, (x - father(after).x) * k, (y - father(after).y) * k)));
+    await page.waitForFunction(() => document.querySelector('#mobile-action-btn').textContent === 'Zbierz', null, { timeout: 20000 });
+    await page.tap('#mobile-action-btn');
+    await page.waitForTimeout(1500);
+    assert.ok((await saved(page)).inventory.food > before.inventory.food, 'Zebrana sarna to Jedzenie');
     return page;
   },
 
@@ -1717,7 +1724,8 @@ const scenarios = {
       placeFamily(s, 340 + 0.4 * 270, 270);
       // Próba, która trafia nawet w najgorszych warunkach
       while (!resolveHunt({ seed: seedToUint32(s.worldSeed), tries, distance: 999, weather: { isMurky: true } }).isHit) tries++;
-      s.survivalState.hunting = { hasBow: true, tries, lastAt: null };
+      s.survivalState.hunting = { hasBow: true, tries, lesson: 'done' };
+      s.survivalState.members.father.fatigue = 57;
     });
     const putDeer = () => page.evaluate(() => {
       const { list, x, y } = globalThis.__deers;
@@ -1739,14 +1747,25 @@ const scenarios = {
     const hours = after.weather.gameHours - before.weather.gameHours;
     assert.ok(Math.abs(father(after).x - father(before).x) < 2, 'Dotknięcie sarny nie prowadzi do niej');
     assert.equal(after.survivalState.hunting.tries, tries + 1);
-    assert.equal(after.inventory.food - before.inventory.food, 3);
-    assert.ok(hours > 0.8 && hours < 1, `Polowanie trwało ${hours.toFixed(2)} h`);
-    await shot(page, 'po-polowaniu');
+    assert.equal(after.inventory.food, before.inventory.food, 'Sarna leży, dopóki nikt po nią nie podejdzie');
+    assert.ok(hours > 0.45 && hours < 0.7, `Polowanie trwało ${hours.toFixed(2)} h`);
+    await shot(page, 'sarna-lezy');
     await putDeer();
     await page.mouse.click(...(await canvasPoint(page, -135 * k, 38 * k)));
     await page.click('#hunt-btn');
     await page.waitForTimeout(700);
-    assert.equal((await saved(page)).survivalState.hunting.tries, tries + 1, 'Jedna próba na dobę');
+    assert.equal((await saved(page)).survivalState.hunting.tries, tries + 1, 'Zmęczony Ojciec nie strzela');
+    await page.evaluate(() => { globalThis.__deers.list.length = 0; });
+    await page.mouse.click(...(await canvasPoint(page, -135 * k, 40 * k)));
+    await page.waitForFunction(() => /Zbierz/.test(document.querySelector('#entry-prompt').textContent), null, { timeout: 20000 });
+    await page.waitForTimeout(600);
+    await shot(page, 'zbierz');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(1500);
+    const collected = await saved(page);
+    assert.equal(collected.inventory.food - before.inventory.food, 3);
+    assert.equal(collected.survivalState.hunting.carcasses.length, 0);
+    await shot(page, 'po-zebraniu');
     await openPanel(page, 'tools');
     await shot(page, 'sprzet');
     assert.match(await page.locator('#camp-panel-backdrop').innerText(), new RegExp(`Łom[^]*Nóż[^]*Łuk[^]*${getHuntingSkill(tries + 1).label} · ${tries + 1}`));

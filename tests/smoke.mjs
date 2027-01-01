@@ -16,7 +16,7 @@ import { sampleFloodDepth } from '../js/worldGeo.js';
 import { createControlHints } from '../js/controlHints.js';
 import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
-import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
+import { createHuntingState, getCarcassInReach, getCarcasses, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { getDayTint, getSunShadow } from '../js/sunShadow.js';
 import { getNatureSigns } from '../js/natureSigns.js';
 import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
@@ -1817,7 +1817,7 @@ runTest('Znaki natury: rosa o świcie, świetliki po zmierzchu, nic w deszczu i 
   for (const more of [{ rain: 0.5 }, { snow: 0.5 }, { isSnowy: true }]) for (const h of [6.5, 22]) assert.deepEqual(at(h, more), { dew: 0, mist: 0, fireflies: 0 });
 });
 
-runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () => {
+runTest('Polowanie: celność, wprawa, zmęczenie, leżąca sarna i stały los', () => {
   const clear = { isRain: false, isMurky: false };
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} zamiast ${b}`);
   near(getHitChance(0, 120, clear), 0.4);
@@ -1830,9 +1830,18 @@ runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () =
   for (let seed = 1; seed <= 2000; seed++) hits += resolveHunt({ ...shot, seed: seed * 7919 }).isHit ? 1 : 0;
   assert.ok(Math.abs(hits / 2000 - 0.35) < 0.04, `trafień: ${hits}`);
   const father = { health: 80, fatigue: 20, illness: { stage: 'none' } };
-  const hunting = { ...createHuntingState(), hasBow: true, tries: 1, lastAt: 10 };
-  assert.ok(getHuntObstacle(hunting, father, 30, 0) && getHuntObstacle(hunting, father, 40, 1));
-  assert.equal(getHuntObstacle(hunting, father, 34, 0), null);
+  const hunting = { ...createHuntingState(), hasBow: true, tries: 1, lesson: 'done', carcasses: [{ x: 10, y: 20, facing: 1, food: 2, at: 10 }] };
+  assert.ok(getHuntObstacle(hunting, father, 1), 'Nie po ciemku');
+  assert.equal(getHuntObstacle(hunting, father, 0), null);
+  let [shots, tired] = [0, { ...father, fatigue: 10 }];
+  while (!getHuntObstacle(hunting, tired, 0)) {
+    tired.fatigue += resolveHunt(shot).fatigue;
+    shots++;
+  }
+  assert.ok(shots >= 3 && shots <= 4, `Wypoczęty Ojciec: ${shots} próby, potem odpoczynek`);
+  assert.equal(getHuntObstacle({ ...hunting, lesson: 'waiting' }, tired, 0), null, 'Lekcja nie czeka na pełne siły');
+  assert.ok(getCarcassInReach(hunting, 12, 20, 30) && !getCarcassInReach(hunting, 12, 60, 30), 'Zbiera się z bliska');
+  assert.equal(getCarcasses(hunting, 34).length, 0, 'Po dobie sarny już nie ma');
   assert.deepEqual(sanitizeHunting(JSON.parse(JSON.stringify(hunting))), hunting);
   assert.deepEqual(sanitizeHunting(undefined), createHuntingState());
   assert.ok(resolveHunt({ ...shot, tries: 0, distance: 400, isSure: true }).isHit, 'Pierwszy strzał w lekcji trafia');

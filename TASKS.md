@@ -1096,6 +1096,13 @@ Zakres:
 - [x] Osobne odliczanie dla domu i drogi (`createMusicClock`), utwory przypisane do miejsca, ściszenie w czasie akcji.
 - [ ] Ocena Arka: czy nie za często i czy utwory pasują do miejsc.
 
+### Polowanie ze zmęczeniem (`v0.5.91`)
+- [x] Uwaga Arka: „raz dziennie” było niezrozumiałe. Limit doby zniknął; próba męczy Ojca, a przy dużym zmęczeniu mówi, że musi najpierw odpocząć.
+- [x] Upolowana sarna leży na ziemi i błyska. „Zbierz” działa przy niej na klik, klawisz i przycisk joysticka; wtedy mija czas i przybywa Jedzenia.
+- [x] Lekcja kończy się podpowiedzią „podejdź do sarny i ją zbierz”.
+- [ ] Ocena Arka: czy jedzenia z polowania nie jest za dużo.
+- [ ] Małe misje (ubrania na zimę i inne): czekamy na raport `QUESTS_SPEC.md`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

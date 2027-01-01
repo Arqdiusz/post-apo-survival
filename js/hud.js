@@ -283,6 +283,7 @@ export function createHudController(ctx) {
           exit: 'Wyjdź',
           collect_wood: 'Przeszukaj',
           chop_tree: 'Porąb',
+          collect_deer: 'Zbierz',
           gap: 'Przeszukaj',
           shore: 'Nabierz',
           generator: 'Sprawdź'

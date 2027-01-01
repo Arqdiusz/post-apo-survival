@@ -569,7 +569,7 @@ export function createCampPanelUI(callbacks = {}) {
         key: 'bow',
         name: 'Łuk',
         details: [`${getHuntingSkill(tries).label} · ${tries}`],
-        more: () => moreBox('Dotknij sarny, a potem „poluj”. Z bliska łatwiej trafić, ale podejdziesz za blisko i ucieknie. Jedna próba na dobę, pół godziny i zmęczenie Ojca.')
+        more: () => moreBox('Dotknij sarny, a potem „poluj”. Z bliska łatwiej trafić, ale podejdziesz za blisko i ucieknie. Każda próba męczy Ojca, a zmęczony nie naciągnie łuku. Po upolowaną sarnę trzeba podejść i ją zebrać.')
       });
     }
 

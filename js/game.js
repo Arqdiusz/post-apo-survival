@@ -18,7 +18,7 @@ import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
 import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow } from './sunShadow.js';
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
-import { createHunt, createHuntingState, getHuntObstacle, resolveHunt } from './hunting.js';
+import { createHunt, createHuntingState, COLLECT, getCarcasses, getHuntObstacle, resolveHunt } from './hunting.js';
 import { LESSON_SHOT, createHuntLesson } from './huntLesson.js';
 import { createNightLesson, getShelterLine } from './nightLesson.js';
 import { createFilm } from './film.js';
@@ -79,7 +79,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.90';
+  const GAME_VERSION = 'v0.5.91';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -370,7 +370,7 @@ import { createInteractionController } from './interactions.js';
       isHeavy: severity.nightFactor > 0.5 || severity.isDownpour || ['storm', 'windstorm', 'snow'].includes(weatherState.type),
       isMoving: family[0].isMoving,
       // Muzyka schodzi w tło, gdy dzieje się coś ważnego
-      isAction: Boolean(exteriorSearchState.activeEvent || hazardWatch.warning) || badDream.active || hunt.isShooting() || huntLesson.isActive() || childCrawl.isActive(),
+      isAction: Boolean(exteriorSearchState.activeEvent || hazardWatch.warning) || badDream.active || hunt.isBusy() || huntLesson.isActive() || childCrawl.isActive(),
       canStart: !startScreen.isOpen() && !hud.isMenuOpen() && !restScene.isActive() && !dialogueState.active
     };
   }
@@ -1399,11 +1399,11 @@ import { createInteractionController } from './interactions.js';
     getDeers: () => huntLesson.filterDeers(wildlifeState.deers),
     getHunter: () => familyByRole.father,
     isAutoAim: () => document.body.dataset.pad === 'on' && locationState.mode === 'exterior' && survivalState.hunting.hasBow
-      && !getHuntObstacle(survivalState.hunting, survivalState.members.father, weatherState.gameHours, getWeatherSeverityInfo(weatherState).nightFactor),
+      && !getHuntObstacle(survivalState.hunting, survivalState.members.father, getWeatherSeverityInfo(weatherState).nightFactor),
     onShoot(deer, distance) {
       const { hunting, members } = survivalState;
       const severity = getWeatherSeverityInfo(weatherState);
-      const obstacle = getHuntObstacle(hunting, members.father, weatherState.gameHours, severity.nightFactor);
+      const obstacle = getHuntObstacle(hunting, members.father, severity.nightFactor);
       if (obstacle) {
         hud.showSearchToast(obstacle);
         return null;
@@ -1417,25 +1417,36 @@ import { createInteractionController } from './interactions.js';
         huntLesson.onShoot();
       }
       hunting.tries++;
-      hunting.lastAt = weatherState.gameHours;
       return result;
     },
     onDone(deer, { isHit, food, minutes, fatigue, line: [speakerRole, text] }) {
       const { deers } = wildlifeState;
-      if (isHit) deers.splice(deers.indexOf(deer), 1);
+      if (isHit) {
+        deers.splice(deers.indexOf(deer), 1);
+        survivalState.hunting.carcasses.push({ x: deer.x, y: deer.y, facing: deer.facing, food, at: weatherState.gameHours });
+      }
       for (const d of deers) scareDeer(d, family[0].x, family[0].y);
       const father = survivalState.members.father;
       addStrain(father, 'father', fatigue, `polowanie:${survivalState.hunting.tries}`);
-      if (isHit) {
-        addResource(inventory, 'food', food);
-        spawnFloatingText(floatingTextState, { x: deer.x, y: deer.y - 10, text: `+${food} Jedzenie`, color: getResourceFloatColor('food'), space: 'exterior' });
-      }
-      recordChronicle(dialogueState, { kind: isHit ? 'resource' : 'event', speakerRole: 'father', text: isHit ? `Sarna upolowana i oprawiona nożem (+${food} Jedzenie).` : 'Strzał chybił, sarna uciekła.' });
+      recordChronicle(dialogueState, { kind: 'event', speakerRole: 'father', text: isHit ? 'Sarna upolowana. Trzeba po nią podejść.' : 'Strzał chybił, sarna uciekła.' });
       if (huntLesson.isActive()) huntLesson.onShotDone();
       else queueDialogue(dialogueState, { speakerRole, text, duration: 4.5, autoDismiss: true });
       passTime(minutes);
     }
   });
+  /** „Zbierz” przy upolowanej sarnie: Ojciec oprawia ją nożem. */
+  function collectDeer(carcass) {
+    holdFamily();
+    hunt.gather(() => {
+      const { hunting, members } = survivalState;
+      hunting.carcasses = getCarcasses(hunting, weatherState.gameHours).filter((c) => c !== carcass);
+      addStrain(members.father, 'father', COLLECT.fatigue, `oprawianie:${hunting.tries}`);
+      addResource(inventory, 'food', carcass.food);
+      spawnFloatingText(floatingTextState, { x: carcass.x, y: carcass.y - 10, text: `+${carcass.food} Jedzenie`, color: getResourceFloatColor('food'), space: 'exterior' });
+      recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'father', text: `Sarna oprawiona nożem (+${carcass.food} Jedzenie).` });
+      passTime(COLLECT.minutes);
+    });
+  }
   const holdFamily = () => {
     clearNavPath();
     input.clearMoveTarget();
@@ -1453,7 +1464,7 @@ import { createInteractionController } from './interactions.js';
       if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || exteriorSearchState.activeEvent || hazardWatch.warning || childCrawl.isActive() || nightLesson.isActive()) return false;
       const { nightFactor, isDownpour, fogDensity } = getWeatherSeverityInfo(weatherState);
       if (nightFactor > 0.3 || isDownpour || fogDensity > 0.5) return false;
-      return !getHuntObstacle(survivalState.hunting, survivalState.members.father, weatherState.gameHours, nightFactor);
+      return !getHuntObstacle(survivalState.hunting, survivalState.members.father, nightFactor);
     },
     stageDeer() {
       const spot = findDeerStage();
@@ -1476,7 +1487,7 @@ import { createInteractionController } from './interactions.js';
       const card = exteriorSearchState.activeEvent;
       if (!prologFlags.intro || entryState.transition !== 'idle' || (card && !card.shelter) || isLineFresh() || childCrawl.isActive() || huntLesson.isActive()) return null;
       if (locationState.mode === 'interior') return getFloodAtShelter() ? null : 'shelter';
-      return hazardWatch.warning || hunt.isShooting() ? null : 'outdoors';
+      return hazardWatch.warning || hunt.isBusy() ? null : 'outdoors';
     },
     /** Dach widoczny w kadrze, do którego da się wejść bez łomu i odgruzowania. */
     findRoof() {
@@ -1532,6 +1543,7 @@ import { createInteractionController } from './interactions.js';
   const interactions = createInteractionController({
     playSound: audio.play,
     shootDeer: hunt.shoot,
+    collectDeer,
     family,
     familyByRole,
     TREES,
@@ -1740,7 +1752,7 @@ import { createInteractionController } from './interactions.js';
       if (childCrawl.isActive()) return;
       return updateFamily(family, 0, 0, dt, resolveActivePos);
     }
-    if (hunt.isShooting()) return updateFamily(family, 0, 0, dt, resolveActivePos);
+    if (hunt.isBusy()) return updateFamily(family, 0, 0, dt, resolveActivePos);
     if (snap.contextPressed && hunt.hasTarget() && (huntLesson.isActive() || !entryState.activeTrigger)) hunt.shoot();
     else if (snap.contextPressed) {
       startEntryTransition(entryState.activeTrigger);
@@ -1922,6 +1934,7 @@ import { createInteractionController } from './interactions.js';
     sunShadows.draw(c, camX, camY, W, H, weatherState.gameHours, clarity, getShadowCasters);
     const sun = getSunShadow(weatherState.gameHours, clarity);
     setFigureSun(sun);
+    wildlifeState.carcasses = getCarcasses(survivalState.hunting, weatherState.gameHours);
     wildlifeState.sun = sun && clarity > 0.4 ? sun : null;
   }
   function renderExteriorZoomedBackground(c, house, ease, visibleFamily = []) {
@@ -2000,6 +2013,7 @@ import { createInteractionController } from './interactions.js';
       const lootable = p.searchKind || p.searchableWood || ['wreck', 'tractor', 'machinery'].includes(p.kind);
       if (lootable && !exteriorSearchState.searchedIds.has(p.id)) glint(p, !isLowVisibility);
     }
+    for (const c of getCarcasses(survivalState.hunting, weatherState.gameHours)) glint(c, !isLowVisibility);
     if (!isLowVisibility) return cues;
     for (const b of getActiveWorldBuildings(camX, camY)) glint(b, false);
     for (const d of wildlifeState.deers) {
