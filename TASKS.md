@@ -765,6 +765,13 @@ Zakres:
 - Posiłek pojawia się w Postoju tylko w swojej porze. Premia ma jeden wiersz „Cała rodzina”, bez liczników przy osobach.
 - Scenariusze Playwright: `home`, `snow`, `stop`, `power`.
 
+### Ciepły obiad (`v0.5.41`)
+
+**Status:** ukończone  
+**Pliki:** `js/meals.js`, `js/familyNeeds.js`, `js/ui.js`
+
+- „Popas” nazywa się teraz „Obiad”. Kosztuje też 1 Opał, grzeje i działa w drodze. Z prądem nie potrzebuje Opału.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

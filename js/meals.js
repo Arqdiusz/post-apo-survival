@@ -1,4 +1,4 @@
-// meals.js — wspólne posiłki rodziny (śniadanie, Popas, kolacja) i premie z jedzenia.
+// meals.js — wspólne posiłki rodziny (śniadanie, obiad, kolacja) i premie z jedzenia.
 // Czysta logika bez DOM; liczby i uzasadnienie: docs/GAME_RULES.md §2, raport docs/MEALS_SPEC.md.
 
 const BUFF_HOURS = 8;
@@ -19,10 +19,10 @@ export const MEALS = Object.freeze([
     buff: Object.freeze({ id: 'breakfast', label: 'Rozbudzeni', hours: BUFF_HOURS, moveSpeed: 1.05, fatigueRate: 0.9 })
   }),
   Object.freeze({
-    id: 'lunch', name: 'Popas', hours: 1.5, from: 11, to: 15,
-    cost: Object.freeze({ food: 2, water: 1 }), food: 25, water: 20, warmth: 4,
-    desc: 'Zimny posiłek, gdy nie ma gdzie gotować. Przez 8 h marsz mniej męczy i wolniej marzniecie.',
-    buff: Object.freeze({ id: 'lunch', label: 'Syty popas', hours: BUFF_HOURS, fatigueRate: 0.9, warmthLoss: 0.95 })
+    id: 'lunch', name: 'Obiad', hours: 1.5, from: 11, to: 15,
+    cost: Object.freeze({ food: 2, water: 1, wood: 1 }), food: 25, water: 20, warmth: 7,
+    desc: 'Ciepły posiłek z ogniska, także w drodze. Z prądem nie trzeba Opału. Przez 8 h marsz mniej męczy i wolniej marzniecie.',
+    buff: Object.freeze({ id: 'lunch', label: 'Ciepły obiad', hours: BUFF_HOURS, fatigueRate: 0.9, warmthLoss: 0.95 })
   }),
   Object.freeze({
     id: 'dinner', name: 'Kolacja', hours: 0.75, from: 18, to: 22,
@@ -52,7 +52,7 @@ export function getOpenMeal(mealState, gameHours) {
 
 /**
  * Jedna premia naraz. Śniadanie przedłuża się raz o następny posiłek i przechodzi w jego premię,
- * a Popas i kolacja nie kasują mocniejszej premii gotowanego dania.
+ * a obiad i kolacja nie kasują mocniejszej premii gotowanego dania.
  */
 export function applyMealBuff(member, buff) {
   const current = member.buff;
