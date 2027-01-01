@@ -79,7 +79,8 @@ import { createInteractionController } from './interactions.js';
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
   const VERSION_COLOR = '#b3a98f';
-  const DARK_HINT = 'Nic nie widzę… Tato, zapal latarkę. (Klawisz [F] albo „zapal latarkę” obok nas)';
+  const DARK_HINT = 'Nic nie widzę… Tato, zapal latarkę. (Klawisz [F] albo „zapal latarkę” po prawej)';
+  const FORGOTTEN_LIGHT_SEC = 3; // tyle w jasnym miejscu i światło wygląda na zapomniane
   const VERSION_FONT = '10px monospace';
   const FAMILY_TAP_RADIUS_PX = 26;
   const DOUBLE_TAP = { ms: 450, px: 32 };
@@ -239,6 +240,7 @@ import { createInteractionController } from './interactions.js';
   const childTalk = createChildTalkState();
   const talkPlayer = createTalkPlayer();
   const READ_LINE_SEC = 12;
+  let litInBrightSec = 0;
   let nextTalkCheck = 90; // sekundy gry; na początku rodzina idzie w ciszy
   const NAV_MAX_NODES = 14000;
   const NAV_MAX_RETRIES = 2;
@@ -1562,7 +1564,10 @@ import { createInteractionController } from './interactions.js';
       queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text, duration: 4.8 });
     }
     const dark = getDarknessHere(severity) > 0.5;
-    hud.syncLightButton(dark);
+    // We mgle latarka się przydaje także w dzień
+    const isBright = getDarknessHere(severity) < 0.3 && !(severity.isHeavyFog && locationState.mode !== 'interior');
+    litInBrightSec = isBright ? litInBrightSec + dt : 0;
+    hud.syncLightButton(dark, litInBrightSec > FORGOTTEN_LIGHT_SEC);
     gameLog.tick(weatherState.gameHours);
     if (dark && !prologFlags.firstDark && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
       prologFlags.firstDark = true;

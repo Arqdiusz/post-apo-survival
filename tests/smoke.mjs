@@ -54,6 +54,7 @@ import {
   getRanchDirtRoadY
 } from '../js/world.js';
 
+import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
 import { createRanchProps } from '../js/ranchProps.js';
 import { drawSearchedProp, getPropCollider } from '../js/searchedLook.js';
@@ -74,6 +75,7 @@ import {
   exitInterior,
   getActiveFloor,
   validateInteriorReachability,
+  hashLocationSeed,
   searchInteriorFurniture,
   switchInteriorFloor,
   cleanVisitedRecord,
@@ -101,6 +103,7 @@ import {
   toggleFlashlight,
   rechargeFlashlight,
   igniteTorch,
+  putOutTorch,
   tickSurvivalNeeds,
   getCollapsedRole,
   cookMealByMother,
@@ -1855,6 +1858,48 @@ runTest('Pogoda w nocy: ciepła noc bez Opału, rzadkie załamania i ogień po p
   const [mild, cold, woken] = [sleep('mild'), sleep('cold'), sleep('night', WAKE_WOOD)];
   assert.deepEqual([mild.ok, mild.wood, woken.ok, woken.wood], [true, 2, true, 0]);
   assert.ok(mild.fatigue < cold.fatigue - 30 && mild.health > cold.health && woken.warmth > cold.warmth);
+});
+
+runTest('Meble stoją frontem do pokoju, a bałagan jest tylko po dawnych gościach', () => {
+  const house = createRanchBuildings(160, 90, 0).find((b) => b.id === 'ranch_main_house');
+  const sides = { down: 0, up: 0, left: 0, right: 0 };
+  for (let i = 0; i < 40; i++) {
+    const interior = enterInterior(createLocationState(hashLocationSeed(`meble-${i}`, 7)), house.id, 0, 0, 0, house);
+    for (const floor of Object.values(interior.floors)) {
+      for (const f of floor.furniture) {
+        if (f.kind === 'chair') continue;
+        const room = floor.rooms.find((r) => r.id === f.roomId);
+        sides[f.facing]++;
+        // Odległość od ściany, w którą patrzy front
+        const gap = {
+          down: room.y + room.h - f.y - f.h,
+          up: f.y - room.y - room.northFaceH,
+          left: f.x - room.x,
+          right: room.x + room.w - f.x - f.w
+        }[f.facing];
+        assert.ok(gap > 6, `Dom ${i}: ${f.id} patrzy w ścianę (${f.facing}, ${gap} px)`);
+      }
+    }
+  }
+  assert.ok(Object.values(sides).every((n) => n > 10), JSON.stringify(sides));
+
+  let drawn = 0;
+  const ctx = { fillRect: () => { drawn++; } };
+  const room = { x: 0, y: 0, w: 200, h: 200 };
+  const dresser = { kind: 'dresser', x: 60, y: 184, w: 28, h: 15, facing: 'up' };
+  drawSpill(ctx, { ...dresser, searched: true }, room);
+  assert.equal(drawn, 0, 'Rodzina niczego nie wyrzuca na podłogę');
+  for (let x = 60; x < 66; x++) drawSpill(ctx, { ...dresser, x, ransacked: true }, room);
+  assert.ok(drawn > 0);
+});
+
+runTest('Zgaszona pochodnia czeka niedopalona i zapala się bez Opału', () => {
+  const s = createSurvivalState();
+  const inv = createInventory({ food: 0, water: 0, wood: 1, meds: 0, fuel: 0, parts: 0 });
+  igniteTorch(s, inv);
+  s.torch.burnHoursLeft = 0.9;
+  assert.equal(putOutTorch(s).ok, true);
+  assert.deepEqual([igniteTorch(s, inv).ok, s.torch.burnHoursLeft, inv.wood], [true, 0.9, 0]);
 });
 
 runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {

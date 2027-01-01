@@ -631,12 +631,35 @@ function buildFloor0ForVariant(record, worldSeed, variantId) {
   }, { variantId: variant.id, variant, theme });
 }
 
+/** Mebel stojący nie dalej niż tyle px od ściany jest do niej dosunięty. */
+const WALL_GAP = 6;
+
+/** Front zawsze w stronę pokoju: mebel stoi plecami do ściany, przy której go ustawiono, a krzesło patrzy na stół. */
+function getFacing(f, room, furniture) {
+  if (f.kind === 'chair') {
+    const table = furniture.find((t) => t.kind === 'oilcloth_table' && t.roomId === f.roomId);
+    return !table || f.y > table.y + table.h ? 'up' : f.x < table.x ? 'right' : 'left';
+  }
+  if (!room || f.y - room.y - room.northFaceH <= WALL_GAP) return 'down';
+  if (room.y + room.h - f.y - f.h <= WALL_GAP) return 'up';
+  if (f.x - room.x <= WALL_GAP) return 'right';
+  return room.x + room.w - f.x - f.w <= WALL_GAP ? 'left' : 'down';
+}
+
+/** Miejsce przed frontem mebla, do którego podchodzi rodzina. */
+function getStandPoint({ x, y, w, h, facing }) {
+  const side = { left: -1, right: 1 }[facing];
+  if (side) return { x: x + w / 2 + side * (w / 2 + 6), y: y + h / 2 };
+  return { x: x + w / 2, y: facing === 'up' ? y - 6 : y + h + 6 };
+}
+
 /** Składa parter z gotowego planu: kolidery, strefy wejścia i dane dla renderera. */
 function assembleFloor(record, plan, { variantId, variant, theme }) {
   const { w, h, doorX, rooms, walls, doors, windows, wallDecors, floorProps, furniture, entryRoomId, southWindows, level = 0, links = [] } = plan;
   const t = WALL_THICKNESS;
   const doorY = h - t;
   const wallSegments = cutWallsByDoors(walls, doors);
+  for (const f of furniture) f.facing = getFacing(f, rooms.find((r) => r.id === f.roomId), furniture);
 
   const guard = 12;
   const colliders = [
@@ -1068,8 +1091,7 @@ export function getInteriorTapTarget(interior, x, y) {
   const distTo = (o, px, py) => Math.hypot(px - Math.max(o.x, Math.min(px, o.x + o.w)), py - Math.max(o.y, Math.min(py, o.y + o.h)));
   const make = (o, trigger, range) => ({
     trigger,
-    x: o.x + o.w / 2,
-    y: o.y + o.h + 6,
+    ...getStandPoint(o),
     inReach: (px, py) => distTo(o, px, py) <= range
   });
   let link = null;

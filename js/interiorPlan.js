@@ -69,7 +69,7 @@ const FURNITURE = {
     ['store_rack', 'shop_rack', 'Regał magazynowy', 34, 14, 7, true, 'N'],
     ['store_crates', 'crate', 'Karton', 20, 14, 7, true, 'S'],
     ['store_stack', 'shop_crates', 'Skrzynki', 20, 15, 7, false, 'E'],
-    ['store_table', 'workbench', 'Stół', 30, 15, 7, true, 'E'],
+    ['store_table', 'workbench', 'Stół', 30, 15, 7, true, 'S'],
     ['store_barrel', 'barrel', 'Beczka', 12, 13, 6, false, 'E']
   ],
   hall: [
@@ -762,7 +762,7 @@ function placeFurniture(room, zones, rnd, out) {
     const [, , , w, h] = item;
     const span = room.w - w - 8;
     // Do północnych mebli musi zostać przejście
-    const box = span > 0 && scan(span, (i) => ({ x: room.x + 4 + i, y: bottom - h - 3, w, h }), 12);
+    const box = span > 0 && scan(span, (i) => ({ x: room.x + 4 + i, y: bottom - h - 1, w, h }), 12);
     if (box) put(item, box.x, box.y);
   }
   for (const item of inOrder('C')) {

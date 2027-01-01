@@ -29,10 +29,12 @@ body :is(#mobile-action-btn, #entry-prompt) { position: fixed; left: var(--near-
 #pad-action-btn[hidden], body:has(#micro-event-backdrop:not(.hidden)) #pad-action-btn { display: none; }
 #pad-action-btn:active { background: rgba(236, 227, 204, .24); }
 #pad-action-btn::after { content: ''; position: fixed; right: 0; bottom: 0; width: 34vw; height: 44vh; }
-/* Po lewej stronie rodziny, bo po prawej stoi słowo czynności */
-body :is(#mobile-light-btn, #torch-btn) { position: fixed; z-index: 20; left: var(--light-x, 50%); top: var(--light-y, 50%); transform: translateX(-100%); height: 44px; padding: 0 12px; font-family: monospace; line-height: 1; white-space: nowrap; color: #f0cf78; border: 0; cursor: pointer; }
-body #mobile-light-btn[aria-pressed="true"] { color: var(--dim); }
-body #torch-btn { margin-top: 36px; }
+/* Po prawej pod „rodzina”. Zapomniane w jasnym miejscu staje po lewej stronie rodziny, bo po prawej jest słowo czynności. */
+body :is(#mobile-light-btn, #torch-btn) { position: fixed; z-index: 20; top: calc(max(10px, env(safe-area-inset-top, 10px)) + 80px); right: max(10px, env(safe-area-inset-right, 10px)); height: 44px; padding: 0 7px; font-family: monospace; line-height: 1; white-space: nowrap; color: #f0cf78; border: 0; cursor: pointer; }
+body #torch-btn { margin-top: 44px; }
+body #mobile-light-btn.hidden + #torch-btn { margin-top: 0; }
+body :is(#mobile-light-btn, #torch-btn)[aria-pressed="true"]:not(.is-forgotten) { color: var(--ink); opacity: .6; }
+body :is(#mobile-light-btn, #torch-btn).is-forgotten { left: var(--light-x, 50%); top: var(--light-y, 50%); right: auto; transform: translateX(-100%); }
 
 #family-line { position: fixed; left: 0; top: 0; z-index: 15; max-width: min(340px, 86vw); font: var(--fs)/1.45 monospace; color: var(--ink); text-align: center; text-wrap: balance; cursor: pointer; padding: 4px 9px; }
 #family-line:not(.has-speaker) { max-width: min(520px, 62vw); }

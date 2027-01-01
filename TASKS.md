@@ -990,6 +990,12 @@ Zakres:
 - [x] Decyzja Arka: bez samoczynnego schodzenia i wchodzenia. Usunięte `walkIntoLink` z `v0.5.35`; zostaje dotknięcie schodów i przycisk (także `E`).
 - [x] Dotknięcie podłogi obok schodów tylko prowadzi rodzinę (mniejszy zapas pod palcem).
 
+### Meble frontem do pokoju, latarka pod „rodzina” (`v0.5.70`)
+- [x] Zgłoszenie Arka: komoda pod dolną ścianą otwierała się do ściany. Każdy mebel ma teraz `facing`; pod dolną ścianą rysowany jest od tyłu, fotele i półki pod bocznymi patrzą w pokój, krzesła na stół.
+- [x] Dotknięty mebel: rodzina podchodzi od strony frontu.
+- [x] Gazety i ubrania leżą tylko przy meblach splądrowanych przed przyjściem rodziny, przeszukiwanie niczego nie dokłada.
+- [x] Latarka i pochodnia stoją po prawej pod przyciskiem „rodzina”; zapomniane światło przypomina o sobie słowem przy rodzinie. Pochodnię można zgasić i rozpalić ponownie.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

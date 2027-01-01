@@ -25,7 +25,7 @@ Zmienia je tylko Arek.
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
-| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności obok rodziny stoi „zapal latarkę”, a pod nią pochodnia za 1 Opał. |
+| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
 | Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
 | Liczby | Gracz nie jest niewolnikiem liczb (Arek): gra nie pokazuje „+14 zmęczenia” ani „-8 zdrowia”, tylko statusy słowami. W liczbach zostają czas i zapasy. Nie ma tłumaczenia tych zasad w grze. |
@@ -45,7 +45,8 @@ Zmienia je tylko Arek.
 | Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, gotowanie, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie „Postój” otwiera od razu widok postoju, a × wraca do menu szopy. Nic na siebie nie nachodzi. |
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
-| Bałagan na podłodze | Gazety, książki i ubrania mają być czytelne i leżą tylko przy przeszukanych meblach. |
+| Bałagan na podłodze | Gazety, książki i ubrania to ślad po kimś, kto szukał tu przed rodziną. Leżą od początku przy części splądrowanych mebli. Rodzina niczego nie wyrzuca na podłogę. |
+| Ustawienie mebli | Front zawsze w stronę pokoju. Mebel pod ścianą na dole obrazu widać od tyłu (blat i plecy), pod boczną stoi bokiem. |
 | Gdzie leżą rzeczy | Przedmiot leży tam, gdzie ktoś naprawdę by go trzymał. |
 | Rozmiar gry | Jakość jak w dużym studiu, ale w wydaniu indie. Nie dokładamy setek mechanik i przedmiotów. Bez samouczków i opisów zasad. |
 | Noc wyczuta wieczorem | Rodzina wyczuwa, czy noc będzie ciepła, i wtedy Opał nie jest potrzebny. Czasem się myli: pogoda załamuje się we śnie, rodzina się budzi i wybiera ogień albo zimno. |
@@ -104,7 +105,7 @@ Udźwig rodziny to 57 kg w pełni sił. Powyżej 70% idzie się na 82% tempa, po
 
 ### Światło i prąd
 
-Latarka zużywa 12,5% na godzinę, 1 Część ładuje 30%. Pochodnia Matki pali się 1,5 h za 1 Opał i gaśnie w ulewie. Agregat stoi przy ok. 40% domów, prawie każdy zepsuty: lekko (35%: 1 Część, 30 min), średnio (30%: 2 Części, 60 min) albo mocno (20%: 3 Części, 90 min). Mniej więcej co siódmy jest sprawny i wymaga tylko Paliwa. Agregat na ranczu ma zawsze drobną usterkę. Przycisk mówi „Sprawdź” (życzenia Arka). 1 Paliwo daje 8 h prądu: światło, ładowanie latarki, gotowanie i nocleg bez Opału.
+Latarka zużywa 12,5% na godzinę, 1 Część ładuje 30%. Pochodnia Matki pali się 1,5 h za 1 Opał i gaśnie w ulewie. Zgaszoną wcześniej można rozpalić znowu bez Opału, na tyle, ile zostało. Agregat stoi przy ok. 40% domów, prawie każdy zepsuty: lekko (35%: 1 Część, 30 min), średnio (30%: 2 Części, 60 min) albo mocno (20%: 3 Części, 90 min). Mniej więcej co siódmy jest sprawny i wymaga tylko Paliwa. Agregat na ranczu ma zawsze drobną usterkę. Przycisk mówi „Sprawdź” (życzenia Arka). 1 Paliwo daje 8 h prądu: światło, ładowanie latarki, gotowanie i nocleg bez Opału.
 
 ### Odmiany świata
 
@@ -200,6 +201,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.67` | Rodzina wyczuwa, jaka będzie noc; ciepłe noce bez Opału i rzadkie załamania pogody w trakcie snu |
 | `v0.5.68` | Schody, drabiny i włazy tylko po kliknięciu, nigdy samym marszem |
 | `v0.5.69` | Wiarygodny powód przy każdym wejściu tylko dla Dziecka; osobne teksty dla ciężarówki, skrzyń i kontenera |
+| `v0.5.70` | Meble frontem do pokoju przy każdej ścianie, bałagan tylko po dawnych gościach, latarka i pochodnia pod „rodzina”, gaszenie pochodni |
 | `v0.5.71` | Zdania pasują do miejsca i pogody: szopa bez okien, prąd zamiast ognia, pod dachem nikt nie moknie, jagód nie ma na śniegu |
 
 ## 5. Znane braki
