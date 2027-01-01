@@ -939,6 +939,9 @@ Zakres:
 - [x] Regały, lada, lodówka, skrzynki, wózek i śmieci na podłodze (`js/shopFurniture.js`).
 - [ ] Ocena Arka: czy meble w domach też przerysować według próby w wet-pixels.
 
+### Jeden „Postój” w szopie (`v0.5.65`)
+- [x] Menu szopy: zamiast czterech pozycji jeden „Postój”, który otwiera widok postoju; × wraca do menu szopy.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

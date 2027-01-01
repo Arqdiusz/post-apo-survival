@@ -29,7 +29,7 @@ import {
 } from './inventory.js';
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
-import { AXE_STATE, CHOPPING, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
+import { AXE_STATE, CHOPPING, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
 import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { isBowPlace } from './hunting.js';
@@ -299,13 +299,8 @@ export function createInteractionController(ctx) {
   function openShelterMenu() {
     const shed = entryState.targetBuilding;
     const flooded = getFloodAtShelter();
-    const wood = getNightWood(hud.getCurrentNightKind());
-    const enough = (needs) => !flooded && Object.entries(needs).every(([key, n]) => inventory[key] >= n);
     const options = [
-      { label: 'Krótki odpoczynek i zapis 2 h (-1 Woda)', disabled: !enough({ water: 1 }), onChoose: () => hud.rest('short') },
-      { label: `Ciepła noc i zapis 6 h (-${wood} Opał)`, disabled: !enough({ wood }), onChoose: () => hud.rest('night') },
-      { label: 'Zimna noc i zapis 6 h, zmarzniecie', disabled: flooded, onChoose: () => hud.rest('cold') },
-      { label: 'Rodzina i posiłki', onChoose: () => hud.toggleCampPanel() },
+      { label: 'Postój', onChoose: () => hud.toggleCampPanel('rest') },
       { label: 'Wychodzimy', onChoose: () => startEntryTransition({ action: 'exit' }) }
     ];
     if (hasPassage(shed)) options.unshift({ label: 'Przejście pod gruzem', onChoose: () => openPassageCard(shed) });

@@ -181,6 +181,8 @@ export function createCampPanelUI(callbacks = {}) {
   const cb = callbacks;
   let openState = false;
   let activeModule = 'family';
+  /** Widok, od którego panel się zaczął: × i Escape najpierw wracają do niego, potem zamykają. */
+  let homeModule = 'family';
   let snapshot = {};
   let previousFocus = null;
   /** Klucz jedynego rozwiniętego wiersza, np. `child`, `broth`, `flashlight`. */
@@ -567,8 +569,8 @@ export function createCampPanelUI(callbacks = {}) {
     side.dataset.module = activeModule;
     const head = el('div', 'cp-head');
     const isOverview = activeModule === 'family';
-    const closeBtn = button('cp-close', '×', 'close', () => (isOverview ? close() : setModule('family')));
-    closeBtn.setAttribute('aria-label', isOverview ? 'Zamknij' : 'Wróć do stanu rodziny');
+    const closeBtn = button('cp-close', '×', 'close', goBack);
+    closeBtn.setAttribute('aria-label', isLastView() ? 'Zamknij' : 'Wróć');
     head.append(el('b', '', isOverview ? getFamilyStatus(state).word : MODULES[activeModule]), closeBtn);
     host = el('div', 'cp-scroll');
     side.append(head, feedbackEl, host);
@@ -594,14 +596,18 @@ export function createCampPanelUI(callbacks = {}) {
   /** Od niego zaczyna się chodzenie klawiaturą: słowo wybranego modułu albo podpis Ojca. */
   const getHomeButton = () => panel.querySelector(activeModule === 'family' ? '[data-key="father"]' : `[data-key="act-${activeModule}"]`);
 
-  function open() {
+  const isLastView = () => activeModule === homeModule || activeModule === 'family';
+  const goBack = () => (isLastView() ? close() : setModule(homeModule));
+
+  function open(module = 'family') {
+    homeModule = module;
     if (!openState) {
       previousFocus = document.activeElement;
       openState = true;
       backdrop.classList.add('is-open');
       backdrop.setAttribute('aria-hidden', 'false');
     }
-    setModule('family');
+    setModule(module);
     getHomeButton().focus({ focusVisible: false });
   }
 
@@ -628,8 +634,7 @@ export function createCampPanelUI(callbacks = {}) {
     if (!openState) return;
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (activeModule === 'family') close();
-      else setModule('family');
+      goBack();
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       const step = e.key === 'ArrowRight' ? 1 : -1;
