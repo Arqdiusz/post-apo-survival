@@ -35,7 +35,7 @@ import { AXE_STATE, CHOPPING, SHORE_WATER, chopWoodByFather, getBoilObstacle, ta
 import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { DRAWER_KINDS } from './homeFurniture.js';
-import { isBowPlace } from './hunting.js';
+import { getCarcassInReach, isBowPlace } from './hunting.js';
 import { addStrain } from './bodyLuck.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, createGap, getBlockerOptions, getClearing, hasRubblePassage, isCrowbarBent, isShedHalf, isShedLocked, resolveBlocker, resolveGap, wearCrowbar } from './verticalAccess.js';
@@ -60,6 +60,7 @@ export function createInteractionController(ctx) {
   const {
     playSound,
     shootDeer,
+    collectDeer,
     family,
     familyByRole,
     TREES,
@@ -670,6 +671,13 @@ export function createInteractionController(ctx) {
       return;
     }
 
+    if (trigger.action === 'collect_deer') {
+      entryState.activeTrigger = null;
+      hud.syncEntryPrompt();
+      collectDeer(trigger.carcass);
+      return;
+    }
+
     if (trigger.action === 'collect_wood' && trigger.prop) {
       const prop = trigger.prop;
       exteriorSearchState.searchedIds.add(prop.id);
@@ -898,9 +906,11 @@ export function createInteractionController(ctx) {
       } else if (extTrigger) {
         entryState.activeTrigger = { ...extTrigger, action: 'enter', isJammed: isJam };
       } else if (exteriorSearchState.activeEvent === null) {
+        const carcass = getCarcassInReach(survivalState.hunting, getGameHours(), family[0].x, family[0].y);
         const generator = getNearestGenerator(family[0].x, family[0].y);
         const prop = generator ? null : getNearestExteriorSearchable(family[0].x, family[0].y);
-        if (generator) {
+        if (carcass) entryState.activeTrigger = { action: 'collect_deer', carcass, label: '[E] Zbierz sarnę' };
+        else if (generator) {
           entryState.activeTrigger = { action: 'generator', generator, label: '[E] Sprawdź agregat' };
         } else if (prop) {
           entryState.activeTrigger = prop.searchableWood
@@ -931,6 +941,7 @@ export function createInteractionController(ctx) {
     if (trigger.action === 'chop_tree' && trigger.tree) {
       return { x: trigger.tree.x, y: trigger.tree.y, r: 16 };
     }
+    if (trigger.action === 'collect_deer') return { x: trigger.carcass.x, y: trigger.carcass.y - 1, r: 16 };
     if (trigger.action === 'shore') return { ...trigger.spot, r: 16 };
     if (trigger.action === 'generator') return { x: trigger.generator.x, y: trigger.generator.y, r: 20 };
     if (trigger.action === 'enter' && trigger.building) {

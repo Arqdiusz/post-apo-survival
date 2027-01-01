@@ -64,7 +64,7 @@ Razem: chybienie 30 min i +6 zmęczenia; trafienie 50 min i +10 zmęczenia. Matk
 
 ### Częstotliwość
 
-- Maksymalnie **jedna próba na dobę gry**.
+- Maksymalnie **jedna próba na dobę gry**. *(Nieaktualne od `v0.5.91`: Arek wybrał limit ze zmęczenia, liczby w `GAME_RULES.md`.)*
 - Po wejściu w las lub na łąkę jest **75% szansy** na pojawienie się sarny; bez sarny nie ma próby.
 - Po chybieniu sarna znika na co najmniej 24 godziny gry.
 - Łuk nie działa na wilka i nie uruchamia spotkania turowego.
