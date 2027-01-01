@@ -1696,6 +1696,20 @@ const scenarios = {
     await page.keyboard.press('Escape');
     assert.ok(await page.locator('#game-menu-card').isHidden(), 'Po suwaku Esc zamyka menu');
     assert.equal((await states()).length, 1, 'Jeden AudioContext');
+
+    // Drzwi i deszcz: zapis pod drzwiami domu, w trakcie ulewy
+    await page.evaluate(() => { localStorage['postapo.audio.v1'] = JSON.stringify({ volume: 70, isMuted: false }); });
+    await loadModified(page, (s) => placeFamily(s, ...houseEntrance()));
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:downpour"]').click());
+    await page.touchscreen.tap(5, 418);
+    await page.waitForFunction(() => globalThis.__audio[0]?.state === 'running');
+    await page.waitForTimeout(1500);
+    const wet = await level();
+    assert.ok(wet > 0.02, `Ulewę słychać: ${wet}`);
+    const played = await steps();
+    await page.keyboard.press('e');
+    await page.waitForTimeout(700);
+    assert.ok(await steps() > played, 'Drzwi skrzypią');
     return page;
   },
 

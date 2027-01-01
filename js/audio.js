@@ -1,5 +1,8 @@
-// audio.js — dźwięk gry (docs/AUDIO_SPEC.md): wiatr robiony w kodzie, głośność i wyciszenie. Kroki: js/footsteps.js.
+// audio.js — dźwięk gry (docs/AUDIO_SPEC.md): wiatr robiony w kodzie, głośność i wyciszenie.
+// Deszcz: js/rainSound.js, kroki: js/footsteps.js, czynności: js/soundEffects.js.
 import { createFootsteps } from './footsteps.js';
+import { createRain, getRainMix } from './rainSound.js';
+import { createSoundEffects } from './soundEffects.js';
 import { mulberry32 } from './world.js';
 
 const AUDIO_STORAGE_KEY = 'postapo.audio.v1';
@@ -47,7 +50,7 @@ export function getWindMix({ speed, place, sec }) {
 }
 
 /** Zapętlony różowy szum bez słyszalnego szwu. */
-function createNoise(ctx) {
+export function createNoise(ctx) {
   const rate = ctx.sampleRate;
   const length = Math.round(NOISE_SEC * rate);
   const seam = Math.round(NOISE_SEAM_SEC * rate);
@@ -73,8 +76,7 @@ function createNoise(ctx) {
 }
 
 /** Wiatr: dwa niskie pasma po bokach i świst w wichurze. Działa też na `OfflineAudioContext`. */
-export function createWind(ctx, output) {
-  const buffer = createNoise(ctx);
+export function createWind(ctx, output, buffer) {
   const layers = [[-0.55, 1, 0], [0.55, 0.87, 2.3], [0.15, 1.1, 4]].map(([pan, rate, offset], i) => {
     const isWhistle = i === 2;
     const source = new AudioBufferSourceNode(ctx, { buffer, loop: true, playbackRate: rate });
@@ -113,7 +115,10 @@ export function createAudio() {
   let ctx = null;
   let master = null;
   let wind = null;
+  let noise = null;
+  let rain = null;
   let footsteps = null;
+  let effects = null;
   let sinceUpdate = UPDATE_SEC;
 
   const isSilent = () => settings.isMuted || settings.volume === 0;
@@ -132,7 +137,9 @@ export function createAudio() {
       ctx = new AudioContext({ latencyHint: 'playback' });
       master = new GainNode(ctx, { gain: getMasterGain() });
       master.connect(new DynamicsCompressorNode(ctx, { threshold: -12 })).connect(ctx.destination);
-      wind = createWind(ctx, master);
+      noise = createNoise(ctx);
+      wind = createWind(ctx, master, noise);
+      effects = createSoundEffects(ctx, master);
       footsteps = createFootsteps(ctx, master);
     }
     syncContext();
@@ -157,6 +164,10 @@ export function createAudio() {
   return {
     getSettings: () => ({ ...settings }),
     getState: () => (ctx ? ctx.state : 'none'),
+    /** Krótki dźwięk czynności, np. `door`. */
+    play(name) {
+      if (ctx && ctx.state === 'running') effects.play(name);
+    },
     setVolume: (volume) => change({ volume, isMuted: false }),
     toggleMute: () => change(settings.volume === 0 ? { volume: DEFAULT_VOLUME, isMuted: false } : { isMuted: !settings.isMuted }),
     /** Wołane co klatkę; brzmienie wiatru zmienia się najwyżej 10 razy na sekundę. */
@@ -166,7 +177,10 @@ export function createAudio() {
       footsteps.update(family, family[0].isMoving ? getSurface() : null);
       if (sinceUpdate < UPDATE_SEC) return;
       sinceUpdate = 0;
-      wind.set(getWindMix({ ...getScene(), sec: ctx.currentTime }), ctx.currentTime);
+      const scene = getScene();
+      wind.set(getWindMix({ ...scene, sec: ctx.currentTime }), ctx.currentTime);
+      if (!rain && scene.rain > 0) rain = createRain(ctx, master, noise); // dopiero, gdy naprawdę pada
+      if (rain) rain.set(getRainMix(scene), ctx.currentTime);
     }
   };
 }

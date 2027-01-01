@@ -75,7 +75,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.75';
+  const GAME_VERSION = 'v0.5.76';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -351,12 +351,12 @@ import { createInteractionController } from './interactions.js';
     const house = locationState.mode === 'interior' ? entryState.targetBuilding : null;
     return house ? getPowerHours(survivalState, house.generatorId, weatherState.gameHours) : 0;
   }
-  /** Skąd rodzina słucha wiatru. */
-  function getWindScene() {
+  /** Skąd rodzina słucha wiatru i deszczu. */
+  function getSoundScene() {
     const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
     let place = getForestDepth(WORLD_SEED_U32, family[0].x, family[0].y) > FOREST_LAYOUT.coreDepth ? 'forest' : 'open';
     if (interior) place = interior.shelterOnly ? 'shed' : { '-1': 'cellar', 2: 'attic' }[interior.currentFloor] || 'house';
-    return { speed: weatherState.wind.speed, place };
+    return { speed: weatherState.wind.speed, rain: weatherState.rain, place };
   }
   /** Po czym idzie rodzina; pod dachem `null`. */
   function getStepSurface() {
@@ -1440,6 +1440,7 @@ import { createInteractionController } from './interactions.js';
     return fallback;
   }
   const interactions = createInteractionController({
+    playSound: audio.play,
     shootDeer: hunt.shoot,
     family,
     familyByRole,
@@ -2171,7 +2172,7 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
-    audio.update(dt, getWindScene, family, getStepSurface);
+    audio.update(dt, getSoundScene, family, getStepSurface);
     presentLesson(dt);
     syncDialogueView();
     const canShoot = hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));

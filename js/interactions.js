@@ -52,6 +52,7 @@ const BOW_SPOTS = {
  */
 export function createInteractionController(ctx) {
   const {
+    playSound,
     shootDeer,
     family,
     familyByRole,
@@ -798,6 +799,7 @@ export function createInteractionController(ctx) {
       entryState.baseCamCenterY = baseCam.camY + WORLD_CONFIG.viewH / 2;
       entryState.targetBuilding = house;
       entryState.transition = 'entering';
+      if (!getShedRuin(house)) playSound('door'); // zawalona szopa nie ma drzwi
       const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, INTERIOR_TARGET_ANGLE, house);
       if (!interior.shelterOnly) placeFamilyAt(interior.spawn.x, interior.spawn.y, 'up', resolveActivePos, [[-7, 5], [7, 5]]);
     } else if (trigger.action === 'exit') {
@@ -807,6 +809,7 @@ export function createInteractionController(ctx) {
         entryState.baseCamCenterY = retCam.camY + WORLD_CONFIG.viewH / 2;
       }
       entryState.transition = 'exiting';
+      if (entryState.targetBuilding && !getShedRuin(entryState.targetBuilding)) playSound('door');
     }
     entryState.activeTrigger = null;
     hud.syncEntryPrompt();
