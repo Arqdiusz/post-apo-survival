@@ -323,8 +323,25 @@ const scenarios = {
     await page.waitForTimeout(400);
     const fueled = await saved(page);
     await shot(page, 'latarka');
+    const family = (await page.locator('#family-btn').boundingBox());
+    const light = (await page.locator('#mobile-light-btn').boundingBox());
+    assert.ok(light.y >= family.y + family.height && Math.abs(light.x + light.width - family.x - family.width) < 2, 'Latarka stoi pod „rodzina”');
     assert.deepEqual([fueled.inventory.fuel, fueled.inventory.parts, fueled.survivalState.flashlight.active], [0, 0, true]);
     await shot(page, 'agregat');
+
+    // Zapomniane światło w dzień: podpowiedź przy rodzinie, po zgaszeniu nic nie zostaje
+    await loadModified(page, (s) => {
+      placeFamily(s, 524, 205);
+      s.weather.gameHours = 12;
+      s.survivalState.flashlight.active = true;
+      Object.assign(s.survivalState.torch, { active: true, burnHoursLeft: 1 });
+    });
+    await page.locator('#torch-btn.is-forgotten').waitFor();
+    await shot(page, 'swiatlo-zapomniane');
+    await page.locator('#torch-btn').tap();
+    await page.locator('#mobile-light-btn').tap();
+    await page.waitForTimeout(200);
+    assert.ok(await page.locator('#mobile-light-btn').isHidden() && await page.locator('#torch-btn').isHidden());
 
     await loadModified(page, (s) => placeFamily(s, ...houseEntrance()));
     await action.tap();

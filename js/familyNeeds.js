@@ -335,7 +335,16 @@ export function rechargeFlashlight(survivalState, inventory) {
   };
 }
 
-/** Rozpala pochodnię awaryjną kosztem 1 Opału (pali się 1,5 h; nie odpala w ulewie na zewnątrz). */
+/** Gasi pochodnię. Niedopalona czeka: następne rozpalenie nic nie kosztuje i trwa tyle, ile zostało. */
+export function putOutTorch(survivalState) {
+  const { torch } = survivalState;
+  if (!torch.active) return { ok: false, active: false, message: 'Pochodnia już zgaszona.' };
+  torch.active = false;
+  torch.wetTimer = 0;
+  return { ok: true, active: false, message: 'Matka zgasiła pochodnię. Jeszcze się przyda.' };
+}
+
+/** Rozpala pochodnię awaryjną kosztem 1 Opału, a niedopaloną za darmo (pali się 1,5 h; nie odpala w ulewie na zewnątrz). */
 export function igniteTorch(survivalState, inventory, isDownpour = false, isInterior = false) {
   if (!survivalState || typeof survivalState !== 'object' || !inventory) {
     return { ok: false, active: false, message: 'Nie można rozpalić pochodni.' };
@@ -361,7 +370,8 @@ export function igniteTorch(survivalState, inventory, isDownpour = false, isInte
     };
   }
 
-  if (!spendResource(inventory, 'wood', LIGHT_CONFIG.torch.woodCost)) {
+  const isStub = torch.burnHoursLeft > 0;
+  if (!isStub && !spendResource(inventory, 'wood', LIGHT_CONFIG.torch.woodCost)) {
     return {
       ok: false,
       active: false,
@@ -371,14 +381,14 @@ export function igniteTorch(survivalState, inventory, isDownpour = false, isInte
   }
 
   torch.active = true;
-  torch.burnHoursLeft = LIGHT_CONFIG.torch.burnHours;
+  if (!isStub) torch.burnHoursLeft = LIGHT_CONFIG.torch.burnHours;
   torch.wetTimer = 0;
 
   return {
     ok: true,
     active: true,
     burnHoursLeft: torch.burnHoursLeft,
-    message: 'Matka rozpaliła pochodnię (-1 Opał).'
+    message: isStub ? 'Matka rozpaliła niedopaloną pochodnię.' : 'Matka rozpaliła pochodnię (-1 Opał).'
   };
 }
 
