@@ -1026,6 +1026,10 @@ const scenarios = {
     await tapOnce();
     await page.waitForTimeout(600);
     assert.equal(await isOpen(), false, 'Jedno dotknięcie rodziny nie otwiera panelu');
+    await shot(page, 'telefon-przycisk');
+    await page.tap('#family-btn');
+    assert.ok(await isOpen(), 'Przycisk „rodzina” otwiera panel');
+    await page.locator('[data-key="close"]').tap();
     await tapFamily();
     assert.match(await side.innerText(), /Jedzenie\s+bardzo głodni/);
     assert.equal(await page.locator('.cp-label .cp-btn').count(), 0, 'Przy postaciach są same statusy');

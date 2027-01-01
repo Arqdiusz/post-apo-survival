@@ -8,7 +8,7 @@
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background-color: #0b0b09; }
     #gameCanvas { image-rendering: -moz-crisp-edges; image-rendering: -webkit-crisp-edges; image-rendering: pixelated; image-rendering: crisp-edges; display: block; flex-shrink: 0; max-width: none; max-height: none; touch-action: none; }
-    #mobile-controls-deck, #mobile-action-btn, #mobile-light-btn, #mobile-mode-btn, #fullscreen-btn, #menu-btn, #entry-prompt, #game-menu-backdrop, #reset-save-btn { touch-action: none; }
+    #mobile-controls-deck, #mobile-action-btn, #mobile-light-btn, #mobile-mode-btn, #fullscreen-btn, #menu-btn, #family-btn, #entry-prompt, #game-menu-backdrop, #reset-save-btn { touch-action: none; }
     .joystick-base { background: rgba(16, 15, 11, 0.54); border: 1.5px solid rgba(196, 178, 132, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(0, 0, 0, 0.45); touch-action: none; }
     .joystick-knob { background: rgba(114, 86, 48, 0.85); border: 1.5px solid rgba(236, 203, 133, 0.88); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65); touch-action: none; will-change: transform; }
       /* Menu szopy: bez zasłony, z boku kadru (pionowo na dole), żeby było widać budynek i pogodę */
@@ -124,6 +124,7 @@
   <div id="clock-hud" class="fixed top-2.5 left-2.5 z-20 pointer-events-none flex flex-col items-start gap-1">
     <div id="clock-hud-statuses" class="hidden flex flex-wrap items-center gap-1 max-w-[55vw] sm:max-w-[320px]"></div>
   </div>
+  <button id="family-btn" type="button" data-ui-hit aria-label="Panel rodziny">rodzina</button>
   <button id="menu-btn" type="button" data-ui-hit aria-label="Menu" class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 w-8 h-8 flex items-center justify-center text-[#e2d5b5] bg-[#14120e]/85 border border-[#c4b284]/45 rounded-sm cursor-pointer active:scale-95" style="top: max(10px, env(safe-area-inset-top, 10px)); right: max(10px, env(safe-area-inset-right, 10px));">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <rect x="2" y="3" width="12" height="2" fill="currentColor" />
