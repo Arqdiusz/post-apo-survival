@@ -1,0 +1,450 @@
+// restScene.js — krótka scena upływu czasu: postój, wspólny posiłek, gotowanie i sen.
+// Kamera zbliża się do rodziny, pod spodem idzie pasek czasu ze zdaniem, a pora dnia zmienia się na oczach gracza.
+// Zasady i koszty policzyła już czynność (js/hud.js); scena tylko ją pokazuje. Style: css/ui.css (#rest-scene).
+
+import { drawCharacter } from './family.js';
+import { CHAR_INTERIOR_SCALE } from './interiors.js';
+
+const SCENE_SEC = { stop: 6.5, meal: 7.5, cook: 7.5, sleep: 8 };
+const ZOOM = { stop: 3.3, meal: 3.3, cook: 2.6, sleep: 3.3 };
+/** Kadr ciemnieje w tych chwilach (ułamek sceny); wtedy rodzina siada albo wraca na swoje miejsce. */
+const SIT_AT = 0.05;
+const LEAVE_AT = 0.95;
+const SENTENCES_AT = [0, 0.34, 0.67];
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ease = (t, a, b) => {
+  const q = clamp01((t - a) / (b - a));
+  return q * q * (3 - 2 * q);
+};
+
+const isDarkAt = (hours) => hours % 24 < 5.5 || hours % 24 >= 20.5;
+const DISHES = { broth: 'rosół', stew: 'zacierkę', groats: 'kaszę z warzywami' };
+const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', dinner: 'kolację' };
+
+/** Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo. */
+function getSentences({ kind, place, meal, dish, isWarm, isSnowy, from, to }) {
+  const pick = (...list) => list[Math.floor(from * 4) % list.length];
+  const isInside = place !== 'exterior';
+  const wakeHour = to % 24;
+  const morning = wakeHour >= 4 && wakeHour < 8 ? 'Na dworze robi się szaro. Pora wstawać.'
+    : isDarkAt(to) ? 'Budzą się. Na dworze ciągle ciemno.' : 'Budzą się. Na dworze jest już jasno.';
+  if (kind === 'sleep' && isWarm) {
+    return [
+      pick('Ojciec sprawdza drzwi. Dwa razy.', 'Matka dokłada do ognia i przykrywa Dziecko.', 'Buty schną przy ogniu, a rodzina kładzie się spać.'),
+      pick('Śpią razem. Słychać tylko wiatr.', 'Dziecko zasypia pierwsze. Ojciec jeszcze nasłuchuje.', 'Jest ciepło. Nikt się nie budzi.'),
+      morning
+    ];
+  }
+  if (kind === 'sleep') {
+    return [
+      pick('Nie ma ognia. Kładą się blisko siebie.', 'Matka okrywa Dziecko swoją kurtką.'),
+      pick('Zimno budzi ich co godzinę.', 'Ojciec rozciera Dziecku dłonie. Do rana daleko.'),
+      pick('Wstają zmarznięci, ale razem.', 'Wstają bez słowa. W ruchu będzie cieplej.')
+    ];
+  }
+  if (kind === 'cook') {
+    return [
+      pick('Matka stawia garnek na ogniu.', 'Matka odmierza wszystko po trochu, żeby starczyło.'),
+      `Matka gotuje ${DISHES[dish]}. Pachnie w całym domu.`,
+      pick('Siadają razem, jak kiedyś.', 'Miski są gorące. Nikt się nie spieszy.')
+    ];
+  }
+  if (kind === 'meal') {
+    const word = MEAL_WORDS[meal];
+    return [
+      isWarm && !isInside ? 'Ojciec rozpala ogień, a Dziecko znosi patyki.' : pick('Matka dzieli jedzenie na trzy równe części.', 'Dziecko rozkłada wszystko na trzy kupki.'),
+      isWarm ? `Matka szykuje dla wszystkich ciepły ${word}.` : pick(`Jedzą ${word} na zimno. I tak smakuje.`, `Matka szykuje ${word}. Ogień musi poczekać.`),
+      pick('Jedzą powoli. Przez chwilę nikt nie patrzy na drogę.', 'Dziecko wylizuje łyżkę. Ojciec udaje, że nie widzi.', 'Matka oddaje Dziecku kawałek swojej porcji.')
+    ];
+  }
+  return [
+    isInside ? pick('Zdejmują plecaki i siadają.', 'Ojciec zagląda przez okno i w końcu siada.')
+      : isSnowy ? 'Odgarniają śnieg i siadają na plecakach.' : pick('Zdejmują plecaki i siadają przy drodze.', 'Ojciec wybiera miejsce, z którego dobrze widać.'),
+    pick('Butelka krąży z rąk do rąk.', 'Matka podaje każdemu trochę wody.'),
+    pick('Nogi bolą mniej. Można iść dalej.', 'Jeszcze chwila ciszy i ruszają.')
+  ];
+}
+
+const rect = (g, x, y, w, h, color) => {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+};
+
+/** Postać siedząca bokiem. `dir` 1 patrzy w prawo, -1 w lewo. */
+function drawSitting(g, ch, dir, holds) {
+  const h = ch.scale === 'child' ? 5 : 7;
+  rect(g, -5, -1, 10, 2, 'rgba(0,0,0,.3)');
+  rect(g, -2, -h, 5, h, ch.jacket);
+  rect(g, dir > 0 ? -2 : 2, -h, 1, h, ch.jacketShade);
+  rect(g, dir > 0 ? 0 : -4, -2, 5, 2, ch.pants);
+  rect(g, dir > 0 ? 4 : -4, -2, 1, 2, ch.boots);
+  rect(g, -1, -h - 4, 4, 4, ch.skin);
+  rect(g, dir > 0 ? -2 : -1, -h - 5, 5, 2, ch.cap ?? ch.hair);
+  rect(g, dir > 0 ? -2 : 2, -h - 4, 1, 3, ch.hair);
+  if (!holds) return;
+  rect(g, dir > 0 ? 2 : -4, -h + 2, 3, 1, ch.jacket);
+  rect(g, dir > 0 ? 4 : -5, -h + (holds === 'bottle' ? 0 : 1), holds === 'bottle' ? 1 : 3, holds === 'bottle' ? 3 : 2, holds === 'bottle' ? '#8ba0a4' : '#c2b593');
+}
+
+/** Śpiąca osoba widziana z góry, głowa u góry. `breath` unosi koc o piksel. */
+function drawSleeping(g, ch, isOnFloor, breath) {
+  const length = ch.scale === 'child' ? 9 : 13;
+  if (isOnFloor) {
+    rect(g, -4, -length - 5, 9, length + 6, 'rgba(0,0,0,.28)');
+    rect(g, -3, -length - 5, 7, 5, '#8d8265');
+    rect(g, -3, -length, 7, length, ch.jacketShade);
+    rect(g, -3, -length + breath, 7, 2, ch.jacket);
+  }
+  rect(g, -2, -length - 4, 5, 4, ch.skin);
+  rect(g, -3, -length - 5, 7, 2, ch.hair);
+}
+
+/** Postać stojąca, w tej samej skali co siedząca. `step` to klatka chodu albo `null`. */
+function drawStanding(g, ch, facing, step) {
+  const isChild = ch.scale === 'child';
+  const body = isChild ? 5 : 7;
+  const leg = isChild ? 3 : 5;
+  const top = -leg - body;
+  const stride = step === null ? 0 : step % 2;
+  const isSide = facing === 'left' || facing === 'right';
+  const back = facing === 'left' ? 2 : -2;
+  rect(g, -4, -1, 9, 2, 'rgba(0,0,0,.3)');
+  rect(g, -2, -leg, 2, leg - stride, ch.pants);
+  rect(g, 1, -leg, 2, leg - (step === null ? 0 : 1 - stride), ch.pants);
+  rect(g, -2, top, 5, body, ch.jacket);
+  rect(g, isSide ? back : 2, top, 1, body, ch.jacketShade);
+  rect(g, -1, top - 4, 4, 4, facing === 'up' ? ch.hair : ch.skin);
+  rect(g, facing === 'left' ? -1 : -2, top - 5, 5, 2, ch.cap ?? ch.hair);
+  if (isSide) {
+    rect(g, back, top - 4, 1, 3, ch.hair);
+    rect(g, facing === 'left' ? -5 : 3, top + 2, 3, 2, ch.jacket);
+  }
+}
+
+function drawLog(g) {
+  rect(g, -6, -2, 12, 3, '#4f3825');
+  rect(g, -6, -2, 12, 1, '#6b4e34');
+}
+
+function drawPack(g) {
+  rect(g, -3, -6, 6, 7, '#5d5236');
+  rect(g, -2, -8, 4, 2, '#736745');
+}
+
+function drawFire(g, frame, isLit) {
+  rect(g, -5, -1, 11, 2, '#2a1d14');
+  rect(g, -4, -2, 9, 1, '#4a3020');
+  if (!isLit) return;
+  const sway = [0, 1, -1, 0][frame % 4];
+  for (const [w, h, color] of [[7, 7, '#b8481f'], [5, 9, '#d97f2a'], [3, 6, '#f0c560']]) {
+    for (let j = 0; j < h; j++) {
+      const q = Math.max(1, Math.round(w * (1 - j / h)));
+      rect(g, Math.round(-q / 2) + (j > h / 2 ? sway : 0), -2 - j, q, 1, color);
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const k = (frame * 2 + i * 9) % 34;
+    rect(g, Math.round(Math.sin(i * 5 + frame * 0.4) * 4), -10 - k, 1, 1, k < 20 ? '#e0953f' : '#7d4a2c');
+  }
+}
+
+function drawSteam(g, frame, count, strength) {
+  for (let i = 0; i < count; i++) {
+    const k = (frame + i * 7) % 42;
+    const size = 2 + Math.round(k / 9);
+    rect(g, Math.round(k * 0.4 + Math.sin(k * 0.3 + i) * 2), Math.round(-k * 0.9), size, Math.ceil(size * 0.7), `rgba(190,184,166,${(strength * (1 - k / 42)).toFixed(3)})`);
+  }
+}
+
+function drawPotOverFire(g) {
+  rect(g, -7, -15, 1, 16, '#332619');
+  rect(g, 7, -15, 1, 16, '#332619');
+  rect(g, -7, -15, 15, 1, '#332619');
+  rect(g, -3, -13, 7, 5, '#565b5e');
+  rect(g, -3, -13, 7, 1, '#7c8284');
+}
+
+/** Ditherowany krąg światła, rysowany raz. */
+function createGlow(radius, [r, green, b]) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = radius * 2;
+  const c = canvas.getContext('2d');
+  const image = c.createImageData(radius * 2, radius * 2);
+  for (let y = 0; y < radius * 2; y++) {
+    for (let x = 0; x < radius * 2; x++) {
+      const q = clamp01(1 - Math.hypot(x - radius, (y - radius) / 0.78) / radius);
+      const level = Math.floor(q * q * 10 + BAYER[(y % 4) * 4 + (x % 4)] / 16) / 10;
+      image.data.set([r, green, b, Math.round(level * 150)], (y * radius * 2 + x) * 4);
+    }
+  }
+  c.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** Miękki cień chmury o nierównym brzegu, rysowany raz. */
+function createCloudShadow() {
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas, { width: 420, height: 420 });
+  const c = canvas.getContext('2d');
+  const image = c.createImageData(420, 420);
+  for (let y = 0; y < 420; y++) {
+    const middle = 130 + y * 0.35 + Math.sin(y * 0.03) * 26 + Math.sin(y * 0.083) * 11;
+    for (let x = 0; x < 420; x++) {
+      const k = Math.min(1, clamp01(1 - Math.abs(x - middle) / 100) * 2.4);
+      image.data[(y * 420 + x) * 4 + 3] = Math.round((Math.floor(k * 5 + BAYER[(y % 4) * 4 + (x % 4)] / 16) / 5) * 62);
+    }
+  }
+  c.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** Miejsce na ognisko obok rodziny, w którym zmieszczą się trzy osoby. */
+function findCampSpot({ x, y, isFree }) {
+  const seats = [[0, 0], [-17, 0], [-26, -2], [17, 0], [29, 4]];
+  const around = [[0, 0], [0, 12], [-14, 4], [14, 4], [0, -12], [-28, 0], [28, 0], [0, 26], [0, -26]];
+  // Na szosie nikt nie siada, jeśli obok jest pobocze
+  for (const [dx, dy] of [...around, [-48, 0], [48, 0], [-64, 8], [64, 8], [-80, 0], [80, 0]]) {
+    if (seats.every(([sx, sy]) => isFree(x + dx + sx, y + dy + sy))) return { x: x + dx, y: y + dy };
+  }
+  return { x, y };
+}
+
+/**
+ * @param {{ family: object[], getPlace: () => { space: 'exterior'|'interior'|'shed', x: number, y: number, furniture: object[], isFree: (x: number, y: number) => boolean } }} options
+ */
+export function createRestScene({ family, getPlace }) {
+  const root = document.getElementById('rest-scene');
+  const byId = (id) => document.getElementById(id);
+  const els = { start: byId('rest-start'), end: byId('rest-end'), now: byId('rest-now'), bar: byId('rest-bar'), text: byId('rest-text') };
+  const [father, mother, child] = family;
+  let scene = null;
+  let glow = null;
+  let cloud = null;
+
+  const timeLabel = (hours) => {
+    const minutes = (Math.round((hours * 60) / 5) * 5) % 1440;
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  };
+
+  /** Układ sceny: `focus` to środek kadru, `light` źródło ciepła, `cast(t, frame)` to postacie i rzeczy. */
+  function createStage(options, place) {
+    const { kind, isWarm } = options;
+    if (place.space === 'shed') return { focus: place, light: isWarm && kind !== 'stop' ? place : null, cast: () => [] };
+    const find = (...kinds) => kinds.map((k) => place.furniture.find((f) => f.kind === k)).find(Boolean);
+    // W domu wnętrze powiększa postacie, a te są już narysowane w skali mebli
+    const scale = place.space === 'interior' ? 1 / CHAR_INTERIOR_SCALE : 1;
+    const at = (x, y, draw) => ({ x, y, scale, draw });
+    const stand = (ch, x, y, facing, step = null) => at(x, y, (g) => drawStanding(g, ch, facing, step));
+    const sit = (ch, x, y, dir, holds) => at(x, y, (g) => drawSitting(g, ch, dir, holds));
+
+    if (kind === 'sleep') {
+      const bed = find('double_bed');
+      const x = bed ? bed.x + bed.w / 2 : place.x;
+      const y = bed ? bed.y + bed.h + 0.1 : place.y + 8;
+      const people = [[father, -8], [child, 0], [mother, 8]];
+      return {
+        focus: { x, y: y - 10 },
+        light: isWarm ? { x, y: y - 8 } : null,
+        cast: (t, frame) => people.map(([ch, dx], i) => {
+          if (ch === father && t < 0.28) return stand(ch, x + 2 + ease(t, 0.05, 0.2) * 14, y + 14, 'right', t < 0.2 ? frame : null);
+          const breath = Math.sin(frame * 0.45 + i) > 0 ? 1 : 0;
+          return bed
+            ? at(x + dx, y + i * 0.01, (g) => { g.translate(0, -(bed.h - 11) + (ch === child ? 9 : 13)); drawSleeping(g, ch, false, breath); })
+            : at(x + dx * 1.4, y, (g) => drawSleeping(g, ch, true, breath));
+        })
+      };
+    }
+
+    const table = find('oilcloth_table', 'coffee_table');
+    const stove = kind === 'cook' ? find('stove') : null;
+    if (table && (stove || kind !== 'cook')) {
+      const x = table.x + table.w / 2;
+      const y = table.y + table.h;
+      const isCooking = (t) => kind === 'cook' && t < 0.66;
+      const holds = kind === 'stop' ? 'bottle' : 'bowl';
+      const stoveX = stove ? stove.x + stove.w / 2 : 0;
+      return {
+        focus: stove ? { x: (x + stoveX) / 2, y: (y + stove.y + stove.h) / 2 + 6 } : { x, y: y - 6 },
+        light: stove ? { x: stoveX, y: stove.y + stove.h } : null,
+        cast: (t, frame) => {
+          const isEating = !isCooking(t) && t > 0.3;
+          const list = [
+            sit(father, table.x - 5, y - 3, 1, isEating && holds),
+            sit(child, x + 2, y + 8, -1, isEating && holds),
+            isCooking(t) ? stand(mother, stoveX, stove.y + stove.h + 4, 'up') : sit(mother, table.x + table.w + 5, y - 4, -1, isEating && holds)
+          ];
+          if (stove) {
+            list.push(at(stoveX, stove.y + stove.h + 0.1, (g) => {
+              rect(g, -4, -stove.h + 3, 9, 5, '#63696c');
+              rect(g, -5, -stove.h + 3, 11, 1, '#878d8f');
+              g.translate(0, -stove.h + 1);
+              if (isCooking(t)) drawSteam(g, frame, 7, 0.34);
+            }));
+          }
+          if (kind !== 'stop' && !isCooking(t)) {
+            list.push(at(x, y + 0.1, (g) => {
+              rect(g, -3, -table.h + 4, 7, 4, options.isWarm ? '#63696c' : '#a98f5c');
+              g.translate(0, -table.h + 2);
+              if (options.isWarm) drawSteam(g, frame, 5, 0.3);
+            }));
+          }
+          return list;
+        }
+      };
+    }
+
+    // Ognisko w drodze albo miejsce na podłodze tam, gdzie nie ma stołu
+    const spot = place.space === 'exterior' ? findCampSpot(place) : place;
+    const { x, y } = spot;
+    const hasFire = isWarm && kind !== 'stop';
+    const hasPot = (t) => hasFire && t > 0.3 && t < 0.68;
+    return {
+      focus: { x: x + 4, y: y - 4 },
+      light: hasFire ? spot : null,
+      lightFrom: 0.16,
+      cast: (t, frame) => {
+        const isBusy = hasFire && t < 0.3;
+        const holds = t > 0.68 && kind !== 'stop' ? 'bowl' : null;
+        const drinks = (from) => (kind === 'stop' && t >= from && t < from + 0.2 ? 'bottle' : holds);
+        const walk = ease(t, 0.05, 0.28);
+        const list = [
+          at(x - 26, y - 2, drawPack),
+          sit(father, x - (isBusy ? 10 : 16), y, 1, drinks(0.3)),
+          hasPot(t) ? stand(mother, x + 11, y - 2, 'left') : sit(mother, x + 16, y - 1, -1, drinks(0.5)),
+          isBusy ? stand(child, x + 54 - walk * 26, y + 4, 'left', walk < 1 ? frame : null) : sit(child, x + 27, y + 4, -1, drinks(0.7))
+        ];
+        if (isBusy) list.push(at(x + 48 - walk * 26, y + 4.1, (g) => { rect(g, -3, -7, 8, 1, '#6b4a2e'); rect(g, -2, -8, 6, 1, '#7d5936'); }));
+        if (place.space === 'exterior') list.push(at(x - 16, y - 0.1, drawLog), at(x + 16, y - 1.1, drawLog));
+        if (hasFire) list.push(at(x, y + 0.2, (g) => {
+          if (hasPot(t)) drawPotOverFire(g);
+          drawFire(g, frame, t > 0.16);
+          g.translate(0, -14);
+          if (t > 0.16) drawSteam(g, frame, 7, 0.2);
+        }));
+        return list;
+      }
+    };
+  }
+
+  function finish() {
+    const { onEnd } = scene;
+    scene = null;
+    root.hidden = true;
+    document.body.classList.remove('is-resting');
+    onEnd?.();
+  }
+
+  /** Dotknięcie albo klawisz: od razu do końca sceny. */
+  function skip() {
+    if (scene && scene.t > 0.06) scene.t = Math.max(scene.t, 0.9);
+  }
+
+  root.addEventListener('click', skip);
+  // Skróty gry (Tab, P, F) nie mogą działać pod sceną
+  window.addEventListener('keydown', (e) => {
+    if (!scene) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (!e.repeat) skip();
+  }, true);
+
+  return {
+    isActive: () => Boolean(scene),
+    /**
+     * Pokazuje czynność, która już się udała. Gdy system prosi o ograniczenie ruchu, od razu woła `onEnd`.
+     * @param {{ kind: 'stop'|'meal'|'cook'|'sleep', from: number, to: number, isWarm: boolean, isSnowy: boolean, meal?: string, dish?: string, onEnd?: () => void }} options
+     */
+    play(options) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        queueMicrotask(() => options.onEnd?.()); // dopiero po komunikacie o wyniku czynności
+        return;
+      }
+      const place = getPlace();
+      scene = { ...options, t: 0, sec: 0, space: place.space, stage: createStage(options, place), sentences: getSentences({ ...options, place: place.space }) };
+      els.start.textContent = timeLabel(options.from);
+      els.end.textContent = timeLabel(options.to);
+      root.hidden = false;
+      document.body.classList.add('is-resting');
+      this.advance(0);
+    },
+    advance(dt) {
+      if (!scene) return;
+      scene.sec += dt;
+      scene.t += dt / SCENE_SEC[scene.kind];
+      const { t, from, to, sentences } = scene;
+      if (t >= 1) {
+        finish();
+        return;
+      }
+      const index = SENTENCES_AT.filter((start) => t >= start).length - 1;
+      const untilNext = (SENTENCES_AT[index + 1] ?? 2) - t;
+      const hours = this.getHours();
+      root.style.setProperty('--shown', (ease(t, 0.06, 0.16) * (1 - ease(t, 0.9, 0.96))).toFixed(3));
+      root.style.setProperty('--part', ((hours - from) / (to - from)).toFixed(4));
+      root.classList.toggle('is-night', isDarkAt(hours));
+      els.now.textContent = timeLabel(hours);
+      els.text.textContent = sentences[index];
+      els.text.style.opacity = Math.min(1, index ? (t - SENTENCES_AT[index]) / 0.04 : 1, untilNext / 0.03).toFixed(2);
+    },
+    /** Godzina gry pokazywana w tej chwili sceny. */
+    getHours: () => scene.from + (scene.to - scene.from) * ease(scene.t, 0.1, 0.92),
+    /** Kto i co stoi w kadrze zamiast zwykłej rodziny; `null`, gdy widać ją normalnie. */
+    getCast() {
+      if (!scene || scene.t < SIT_AT || scene.t >= LEAVE_AT) return null;
+      return scene.stage.cast(scene.t, Math.floor(scene.sec * 8));
+    },
+    drawPerson(g, ch, variant) {
+      if (!ch.draw) {
+        drawCharacter(g, ch, variant);
+        return;
+      }
+      g.save();
+      g.translate(Math.round(ch.x), Math.round(ch.y));
+      if (ch.scale !== 1) g.scale(ch.scale, ch.scale);
+      ch.draw(g);
+      g.restore();
+    },
+    getFocus: () => scene.stage.focus,
+    /** Ognisko, które ma rozjaśnić noc, albo `null`. */
+    getFire: () => (scene?.stage.light && scene.t >= Math.max(SIT_AT, scene.stage.lightFrom ?? 0) && scene.t < LEAVE_AT ? scene.stage.light : null),
+    /** Blask ognia i cienie chmur na gotowym kadrze, potem zbliżenie na rodzinę. */
+    present(ctx, buffer, toScreen, daylight) {
+      const { t, sec, space, stage } = scene;
+      const { width: w, height: h } = buffer;
+      const c = buffer.getContext('2d');
+      if (space === 'exterior' && daylight > 0.3) {
+        cloud ??= createCloudShadow();
+        c.globalAlpha = daylight;
+        for (const offset of [0, 430]) c.drawImage(cloud, Math.round(w / 2 - 560 - offset + t * 1000), Math.round(h / 2 - 210));
+        c.globalAlpha = 1;
+      }
+      const fire = this.getFire();
+      if (fire) {
+        glow ??= createGlow(80, [255, 150, 66]);
+        // Z szopy światło wychodzi tylko szparami przy drzwiach
+        const p = space === 'shed' ? { x: w / 2, y: h / 2 + 40 } : toScreen(fire);
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = (space === 'shed' ? 0.34 : space === 'interior' ? 0.3 : 0.5 + 0.35 * (1 - daylight)) * (1 + 0.07 * Math.sin(sec * 11));
+        c.drawImage(glow, Math.round(p.x - 80), Math.round(p.y - 84));
+        c.restore();
+      }
+      const near = ease(t, 0.03, 0.3) * (1 - ease(t, 0.88, 1));
+      const zoom = 1 + (ZOOM[scene.kind] - 1) * near;
+      const focus = toScreen(stage.focus);
+      const viewW = w / zoom;
+      const viewH = h / zoom;
+      const x = w / 2 + (focus.x - w / 2 - 14 + 28 * ease(t, 0, 1)) * near;
+      const y = h / 2 + (focus.y + 12 - h / 2) * near;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(buffer, Math.max(0, Math.min(w - viewW, x - viewW / 2)), Math.max(0, Math.min(h - viewH, y - viewH / 2)), viewW, viewH, 0, 0, w, h);
+      const dark = Math.max(1 - Math.abs(t - SIT_AT) / 0.05, 1 - Math.abs(t - LEAVE_AT) / 0.04, 0);
+      if (dark > 0) {
+        ctx.fillStyle = `rgba(8,8,6,${Math.min(1, dark * 1.15).toFixed(3)})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+  };
+}

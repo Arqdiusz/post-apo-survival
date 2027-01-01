@@ -821,6 +821,15 @@ Zakres:
 
 - Niedostępny posiłek pokazuje „już jedliście” albo godziny. Scenariusz `home`.
 
+### Scena upływu czasu (`v0.5.48`)
+
+**Status:** ukończone  
+**Pliki:** `js/restScene.js` (nowy), `js/game.js`, `js/hud.js`, `js/familyNeeds.js`, `js/weather.js`, `index.html`, `css/ui.css`
+
+- Po udanym postoju, posiłku, gotowaniu albo śnie gra staje na 6–8 s: kamera zbliża się do rodziny, pora dnia zmienia się na oczach gracza, pod spodem pasek czasu i trzy zdania. Ognisko tylko wtedy, gdy czynność daje ciepło. Szopa nie ma wnętrza, więc widać ją z zewnątrz.
+- Rodzina siada na poboczu, nie na szosie, a w domu przy stole, kuchni i łóżku z tego piętra; gdy ich brak, na podłodze.
+- Dotknięcie albo klawisz pomija resztę. Przy systemowym ograniczeniu ruchu sceny nie ma; tak działają też pozostałe scenariusze testów. Scenariusz `scene`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

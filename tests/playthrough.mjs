@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, stairs, scenario, risk, stop, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, power, floors, stairs, scenario, risk, stop, scene, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -42,8 +42,9 @@ const server = http.createServer((req, res) => {
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
+/** Sceny upływu czasu (js/restScene.js) gra pomija przy ograniczonym ruchu; ogląda je scenariusz `scene`. */
 async function openGame(browser, contextOptions) {
-  const context = await browser.newContext(contextOptions);
+  const context = await browser.newContext({ reducedMotion: 'reduce', ...contextOptions });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.problems = [];
@@ -644,6 +645,66 @@ const scenarios = {
       await page.waitForTimeout(250);
       await shot(page, `dom-${action.replace(':', '-')}`);
     }
+    return page;
+  },
+
+  async scene(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
+    const scene = page.locator('#rest-scene');
+    const sentence = page.locator('#rest-text');
+    /** Ogląda scenę do końca i zwraca zdania, które się pokazały. */
+    const watch = async (name) => {
+      await scene.waitFor();
+      assert.ok(!(await page.locator('#camp-panel-backdrop').isVisible()), 'Scena zasłania panel');
+      const seen = [];
+      while (await scene.isVisible()) {
+        const text = await sentence.textContent();
+        if (seen.at(-1) !== text) {
+          seen.push(text);
+          await page.waitForTimeout(1300);
+          await shot(page, `scena-${name}-${seen.length}`);
+        } else await page.waitForTimeout(100);
+      }
+      assert.equal(seen.length, 3, `${name}: trzy zdania`);
+      return seen.join(' ');
+    };
+    const prepare = (hour, change) => loadModified(page, (s) => {
+      s.weather.gameHours = hour;
+      Object.assign(s.inventory, { food: 9, water: 9, wood: 9 });
+      change?.(s);
+    });
+    const indoors = (s) => {
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      placeFamily(s, 148, 150);
+    };
+
+    // Obiad przy ognisku, a potem panel wraca
+    await prepare(13);
+    await openPanel(page, 'rest');
+    await page.locator('[data-key="eat-together"]').click();
+    assert.match(await watch('obiad'), /ognia?|ogień/);
+    assert.ok(await page.locator('#camp-panel-backdrop.is-open').isVisible(), 'Po scenie wraca panel');
+    assert.ok((await saved(page)).weather.gameHours > 14.4);
+
+    // Postój: dotknięcie pomija resztę sceny
+    await page.locator('[data-key="rest-short"]').click();
+    await scene.waitFor();
+    await page.waitForTimeout(900);
+    await shot(page, 'scena-postoj');
+    const from = Date.now();
+    await scene.tap();
+    await scene.waitFor({ state: 'hidden' });
+    assert.ok(Date.now() - from < 2500, 'Dotknięcie pomija scenę');
+
+    await prepare(17, indoors);
+    await openPanel(page, 'cook');
+    await page.locator('[data-key^="cook-"]:not(:disabled)').first().click();
+    await watch('gotowanie');
+    await prepare(23, indoors);
+    await openPanel(page, 'rest');
+    await page.locator('[data-key="rest-night"]').click();
+    assert.match(await watch('sen'), /szaro/);
     return page;
   },
 

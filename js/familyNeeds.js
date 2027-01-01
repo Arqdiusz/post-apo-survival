@@ -1486,7 +1486,7 @@ export function eatSharedMeal(survivalState, inventory, gameHours, env) {
     applyMealBuff(m, meal.buff);
   }
   survivalState.meals[meal.id] = gameHours;
-  return { ok: true, hours: meal.hours, message: `${meal.name}: ${isEnough ? 'cała rodzina zjadła razem' : 'zapasów nie starczyło, żeby wszyscy się najedli'} (-${cost.food} Jedz, -${cost.water} Woda${cost.wood ? `, -${cost.wood} Opał` : ''}).` };
+  return { ok: true, meal: meal.id, hasFire, hours: meal.hours, message: `${meal.name}: ${isEnough ? 'cała rodzina zjadła razem' : 'zapasów nie starczyło, żeby wszyscy się najedli'} (-${cost.food} Jedz, -${cost.water} Woda${cost.wood ? `, -${cost.wood} Opał` : ''}).` };
 }
 
 /**
