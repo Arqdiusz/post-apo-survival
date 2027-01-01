@@ -116,7 +116,8 @@ const MODULES = Object.freeze({
 });
 const MODULE_IDS = Object.keys(MODULES);
 /** Miejsce na podpisy i menu wokół postaci, w pikselach okna. */
-const AROUND = Object.freeze({ left: 168, right: 212, wide: 30, above: 178, below: 136, gap: 12 });
+/** `edge`: o tyle panel boczny stoi dalej od prawej krawędzi (css .cp-side), więc telefon go nie przycina. */
+const AROUND = Object.freeze({ left: 168, right: 212, wide: 30, above: 178, below: 136, gap: 12, edge: 20 });
 const SIDE_MIN_PORTRAIT_H = 300;
 /** Gdzie kreski dochodzą do podpisów, względem środka rodziny. */
 const LABEL_ENDS = Object.freeze({ father: [-50, -32], mother: [0, -72], child: [50, -32] });
@@ -409,7 +410,7 @@ export function createCampPanelUI(callbacks = {}) {
     backdrop.style.setProperty('--side-w', `${sideW}px`);
     return isPortrait
       ? { x: clampTo(mid('x'), AROUND.left, w - AROUND.left), y: clampTo(mid('y'), AROUND.above, h - AROUND.below - SIDE_MIN_PORTRAIT_H) }
-      : { x: clampTo(mid('x'), AROUND.left + extra, w - sideW - 2 * AROUND.gap - AROUND.right - extra), y: clampTo(mid('y'), AROUND.above, h - AROUND.below), isBeside: true };
+      : { x: clampTo(mid('x'), AROUND.left + extra, w - sideW - 2 * AROUND.gap - AROUND.edge - AROUND.right - extra), y: clampTo(mid('y'), AROUND.above, h - AROUND.below), isBeside: true };
   }
 
   /** W domu z prądem nic nie kosztuje Opału. */

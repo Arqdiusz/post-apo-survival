@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.98`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.99`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -248,6 +248,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.96` | Reszta misji z raportu: Ojciec, plecak, latarka, koc, rękawice i cztery misje domowe |
 | `v0.5.97` | Szopa bez wnętrza ma „Schronienie” z panelem rodziny; „ugotuj” jak zwykły przycisk |
 | `v0.5.98` | „i” w panelu rodziny: krótki poradnik przy pięciu widokach |
+| `v0.5.99` | Panel dalej od prawej krawędzi, numer wersji poza zaokrąglonym rogiem telefonu |
 
 ## 5. Znane braki
 

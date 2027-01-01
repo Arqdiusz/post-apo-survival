@@ -81,7 +81,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.98';
+  const GAME_VERSION = 'v0.5.99';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -91,7 +91,8 @@ import { createInteractionController } from './interactions.js';
   const VERSION_FONT = '10px monospace';
   const FAMILY_TAP_RADIUS_PX = 26;
   const DOUBLE_TAP = { ms: 450, px: 32 };
-  const VERSION_MARGIN = 8;
+  /** Odsunięcie numeru wersji od rogu: zaokrąglony ekran telefonu nie może go zakryć. */
+  const VERSION_MARGIN = Object.freeze({ x: 40, y: 14 });
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
   const buffer = document.createElement('canvas');
@@ -2008,8 +2009,8 @@ import { createInteractionController } from './interactions.js';
   /** Numer wersji w lewym dolnym rogu tego, co widać: na telefonie brzegi kadru są ucięte. */
   function drawVersion(c) {
     const view = getVisibleBufferRect();
-    const x = Math.round(view.x + VERSION_MARGIN);
-    const y = Math.round(view.y + view.h - VERSION_MARGIN);
+    const x = Math.round(view.x + VERSION_MARGIN.x);
+    const y = Math.round(view.y + view.h - VERSION_MARGIN.y);
     c.font = VERSION_FONT;
     c.textBaseline = 'alphabetic';
     c.fillStyle = 'rgba(11,11,9,0.8)';
