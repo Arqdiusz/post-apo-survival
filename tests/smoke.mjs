@@ -13,6 +13,8 @@ import { meltSnow, straightenCrowbar } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
+import { createDialogueState, queueDialogue } from '../js/dialogue.js';
+import { getControlHint } from '../js/controlHints.js';
 import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
@@ -1774,6 +1776,14 @@ runTest('Sklepik: półki, lada i zaplecze zamiast domowych mebli', () => {
     layouts.add(kinds.length + floor.furniture.map((f) => `${f.x},${f.y}`).join());
   }
   assert.equal(layouts.size, 80);
+});
+
+runTest('Rodzina nie mówi o klawiszach: podpowiedź jest osobno i nie trafia do Kroniki', () => {
+  const state = createDialogueState();
+  queueDialogue(state, { speakerRole: 'child', text: 'Ciemno.', hint: getControlHint('dark', 'mouse') });
+  assert.deepEqual([state.active.hint, state.chronicle[0].text], ['latarka: F', 'Ciemno.']);
+  for (const id of ['walk', 'house', 'dark', 'axe']) for (const c of ['touch', 'pad']) assert.doesNotMatch(getControlHint(id, c), /Tab|WSAD|: [EF]\b/);
+  for (const file of ['js/game.js', 'js/interactions.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'), /text: ['`][^'`]*(\[[A-Z][a-z]*\]|WSAD)/, file);
 });
 
 runTest('Zdania pasują do miejsca: szopa bez okien, prąd bez ognia, pod dachem sucho, jagody nie na śniegu', () => {

@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.71`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.73`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -144,7 +144,7 @@ Stan na `v0.5.71`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każd
 | ~~**1h. Statusy i zmienny los**~~ | Bez liczb skutków, wahania zmęczenia i potrzeb (`v0.5.63`) | Arek: gracz nie jest niewolnikiem liczb | gotowe |
 | **1i. Domy i wnętrza** | Układy domów (`v0.5.62`), sklepik (`v0.5.64`), meble, dachy i skarpy od nowa (`v0.5.66`), meble frontem do pokoju (`v0.5.70`). Zostały: wyposażenie piwnic i strychów w nowym stylu, ślady domowników (`HOUSE_LAYOUT_SPEC.md` §8). Rozmiary dużych pokoi na razie zostają (Arek) | Arek: jakość jak w dużym studiu | w toku |
 | ~~**1j. Pogoda w nocy**~~ | Wyczuwanie ciepłej nocy i załamania we śnie (`v0.5.67`) | Pomysł Arka | gotowe |
-| **1k. Fabuła, dialogi i teksty** | Powód przy każdym wejściu Dziecka, teksty zgodne z rzeczą na mapie (`v0.5.69`) oraz z miejscem i pogodą (`v0.5.71`). Zostały: podpowiedzi sterowania w ustach rodziny („sprawdzisz [E]”), czekają na decyzję Arka | Arek: dorosły wybiłby szybę albo rozwalił kanapę | w toku |
+| **1k. Fabuła, dialogi i teksty** | Powód przy każdym wejściu Dziecka, teksty zgodne z rzeczą na mapie (`v0.5.69`) oraz z miejscem i pogodą (`v0.5.71`), podpowiedzi sterowania jako drobny podpis (`v0.5.73`). Dalej: uwagi Arka z gry | Arek: dorosły wybiłby szybę albo rozwalił kanapę | w toku |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |
 | **3. Poprawki z testów** | Paczka uwag Arka, w tym bilans Leków i Opału po śniegu i urazach | Sprawdzić, czy da się przeżyć | — |
 | **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |

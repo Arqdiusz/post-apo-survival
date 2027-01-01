@@ -1398,6 +1398,27 @@ const scenarios = {
     return page;
   },
 
+  /** Podpowiedzi sterowania: drobny podpis pod kwestią, inny na komputerze i na telefonie. */
+  async hints(browser) {
+    const line = (page) => page.locator('#family-line');
+    const pc = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    await pc.locator('#family-line em', { hasText: 'WSAD' }).waitFor();
+    await shot(pc, 'podpis-komputer');
+    assert.deepEqual(pc.problems, []);
+    await pc.context().close();
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.locator('#family-line em', { hasText: 'dotknij ziemi' }).waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, 'podpis-telefon');
+    await loadModified(page, (s) => placeFamily(s, ...houseEntrance()));
+    await page.tap('#mobile-action-btn');
+    await page.locator('#family-line em', { hasText: 'szafki' }).waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, 'podpis-dom');
+    assert.doesNotMatch(await line(page).innerText(), /Tab|\[E\]/);
+    return page;
+  },
+
   /** Karty wyboru przy aucie, ciężarówce, skrzyniach i kontenerze: każda mówi o tym, co stoi na mapie. */
   async searchcards(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2 });
