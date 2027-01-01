@@ -40,9 +40,7 @@ body :is(#mobile-light-btn, #torch-btn).is-forgotten { left: var(--light-x, 50%)
 #family-line:not(.has-speaker) { max-width: min(520px, 62vw); }
 #family-line[hidden] { display: none; }
 #family-line small { margin-left: 7px; font-size: 9px; color: var(--dim); }
-#family-line small:empty, #family-line em:empty { display: none; }
-/* Sterowanie: drobno pod kwestią, żeby nikt z rodziny nie mówił o klawiszach */
-#family-line em { display: table; margin: 3px auto 0; font-style: normal; font-size: var(--fs-s); color: var(--act); }
+#family-line small:empty { display: none; }
 /* Rozmowa, którą zaczyna Dziecko: sama znika, nie zasłania dotyku, a kreska prowadzi do mówiącej osoby */
 #family-line.is-talk { pointer-events: none; }
 #family-line.is-talk.has-speaker::after { content: ''; position: absolute; left: var(--tail-x); top: 100%; width: 1px; height: var(--tail-h, 0); background: rgba(236, 227, 204, .6); }
@@ -196,5 +194,7 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 .is-cinematic :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #mobile-action-btn, #hunt-btn, #search-toast) { visibility: hidden; }
 .is-cinematic #family-line.is-talk { z-index: 26; font-size: calc(var(--fs) + 3px); }
 #lesson-hint { position: fixed; left: 50%; bottom: max(26px, calc(env(safe-area-inset-bottom, 0px) + 16px)); z-index: 20; transform: translate(-50%, 6px); max-width: 46vw; font: calc(var(--fs) + 1px)/1.4 monospace; color: var(--act); text-align: center; text-wrap: balance; text-shadow: var(--shadow); pointer-events: none; opacity: 0; transition: opacity .5s, transform .5s; }
+/* Sterowanie poza lekcjami: ciszej, żeby nie mieszało się z tym, co mówi rodzina */
+#lesson-hint.is-quiet { font-size: var(--fs-s); color: var(--dim); }
 #lesson-hint.is-shown { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #cine-bars::before, #cine-bars::after, #lesson-hint { transition: none; } }
