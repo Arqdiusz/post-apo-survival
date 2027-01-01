@@ -3,12 +3,26 @@
 
 /** @typedef {{ x: number, y: number, zoom: number, speed: number }} FilmPlan punkt w świecie, krotność i tempo dojazdu */
 
-/** @param {() => {x: number, y: number}} getStart skąd rusza kamera, gdy ujęcie się zaczyna */
-export function createFilm(getStart) {
+/**
+ * @param {() => {x: number, y: number}} getStart skąd rusza kamera, gdy ujęcie się zaczyna
+ * @param {() => void} onCloseQuiet krzyżyk przy cichej podpowiedzi sterowania
+ */
+export function createFilm(getStart, onCloseQuiet) {
   const bars = document.createElement('div');
   bars.id = 'cine-bars';
   const hint = document.createElement('div');
   hint.id = 'lesson-hint';
+  const hintText = document.createElement('span');
+  const hintClose = document.createElement('button');
+  Object.assign(hintClose, { type: 'button', className: 'note-x', ariaLabel: 'Zamknij' });
+  hintClose.setAttribute('data-ui-hit', 'true');
+  hint.append(hintText, hintClose);
+  /** Podpowiedź zamknięta krzyżykiem; wraca dopiero, gdy po drodze była inna. */
+  let closedText = '';
+  hintClose.addEventListener('click', () => {
+    if (hint.classList.contains('is-quiet')) onCloseQuiet();
+    else closedText = hintText.textContent;
+  });
   document.body.append(bars, hint);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let camera = null;
@@ -31,11 +45,15 @@ export function createFilm(getStart) {
 
   return {
     aim,
+    isClosed(text) {
+      if (text && text !== closedText) closedText = '';
+      return Boolean(text) && text === closedText;
+    },
     /** Pasy i podpowiedź. Zwraca wycinek bufora `{ x, y, zoom }` albo `null`. */
     present({ isCinematic, text, isQuiet = false, shakeX = 0 }, { camX, camY, w, h }) {
       document.body.classList.toggle('is-cinematic', isCinematic);
       if (text) {
-        if (hint.textContent !== text) hint.textContent = text;
+        if (hintText.textContent !== text) hintText.textContent = text;
         hint.classList.toggle('is-quiet', isQuiet);
       }
       hint.classList.toggle('is-shown', Boolean(text));

@@ -10,7 +10,6 @@ const DARK_HOUR = 21;
 const DAWN_HOUR = 3;
 const CALM_SEC = 2;
 const ROOF_SEC = 1;
-const HINT_SEC = 9;
 const HINT = 'znajdźcie na noc dom albo szopę';
 
 const say = (...lines) => ({ lines: lines.map(([speakerRole, text]) => ({ speakerRole, text })) });
@@ -97,8 +96,8 @@ export function createNightLesson({ film, flags, getFather, getGameHours, isClea
       } else if (phase === 'roof' && sec >= ROOF_SEC) enter('name', ROOF_TALK);
       else if (phase === 'name' && !talk.isActive()) enter('search');
     },
-    /** Ujęcie i podpowiedź dla js/film.js. Podpowiedź gaśnie sama po kilku sekundach. */
-    getView: (isHidden) => ({ isCinematic: isCinematic(), text: !isHidden && phase === 'search' && !talk.isActive() && sec < HINT_SEC ? HINT : '' }),
+    /** Ujęcie i podpowiedź dla js/film.js. Podpowiedź zostaje, aż rodzina znajdzie dach albo gracz ją zamknie. */
+    getView: (isHidden) => ({ isCinematic: isCinematic(), text: !isHidden && phase === 'search' && !talk.isActive() ? HINT : '' }),
     moveCamera(dt) {
       if (phase === 'roof' || phase === 'name') return film.aim({ x: roof.x, y: roof.y, zoom: 2, speed: 2.4 }, dt);
       const father = getFather();

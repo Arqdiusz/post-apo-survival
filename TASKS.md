@@ -1103,6 +1103,10 @@ Zakres:
 - [ ] Ocena Arka: czy jedzenia z polowania nie jest za dużo.
 - [ ] Małe misje (ubrania na zimę i inne): czekamy na raport `QUESTS_SPEC.md`.
 
+### Teksty z krzyżykiem (`v0.5.92`)
+- [x] Uwaga Arka: gasnące teksty można przegapić. Informacje, podpowiedzi i kwestie rodziny czekają na krzyżyk albo na następny tekst.
+- [x] Kreska rozmowy liczona od czubka głowy (także w zbliżeniu), a przy górnej krawędzi kwestia staje pod postacią.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

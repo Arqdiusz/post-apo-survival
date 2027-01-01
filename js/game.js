@@ -79,7 +79,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.91';
+  const GAME_VERSION = 'v0.5.92';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -301,7 +301,7 @@ import { createInteractionController } from './interactions.js';
   function announceDetour(path) {
     if (weatherState.gameHours < nextDetourLine || !path.some((p) => isNearScarp(p.x, p.y, 40))) return;
     nextDetourLine = weatherState.gameHours + 0.5;
-    queueDialogue(dialogueState, { speakerRole: 'mother', text: 'Skarpa. Obejdziemy ją.', duration: 3, priority: true });
+    queueDialogue(dialogueState, { speakerRole: 'mother', text: 'Skarpa. Obejdziemy ją.', priority: true });
   }
   /** Po dojściu przechodzi schodami albo włazem, w które stuknął gracz. */
   function finishNav() {
@@ -328,7 +328,6 @@ import { createInteractionController } from './interactions.js';
     queueDialogue(dialogueState, {
       speakerRole: 'father',
       text: 'Każdy zapas się liczy. Opał zbierajmy ze stert drewna — w ostateczności porąbię drzewo siekierą, ale stępi się i będzie wymagać Części.',
-      duration: 5.5
     });
   }
   let lastCamX = 0;
@@ -371,7 +370,7 @@ import { createInteractionController } from './interactions.js';
       isMoving: family[0].isMoving,
       // Muzyka schodzi w tło, gdy dzieje się coś ważnego
       isAction: Boolean(exteriorSearchState.activeEvent || hazardWatch.warning) || badDream.active || hunt.isBusy() || huntLesson.isActive() || childCrawl.isActive(),
-      canStart: !startScreen.isOpen() && !hud.isMenuOpen() && !restScene.isActive() && !dialogueState.active
+      canStart: !startScreen.isOpen() && !hud.isMenuOpen() && !restScene.isActive() && !isLineFresh()
     };
   }
   /** Po czym idzie rodzina: podłoże na dworze albo podłoga pokoju. */
@@ -635,7 +634,6 @@ import { createInteractionController } from './interactions.js';
     queueDialogue(dialogueState, {
       speakerRole: badDream.dreamerRole,
       text: BAD_DREAM_LINES[badDream.dreamerRole],
-      duration: 5.5
     });
     syncClockAndStatusHud();
     saveRest();
@@ -664,11 +662,25 @@ import { createInteractionController } from './interactions.js';
     return { x: ch.x - lastCamX, y: ch.y - lastCamY };
   }
   /** Gdzie na ekranie stoją postacie, w pikselach okna. */
+  const FIGURE_H = Object.freeze({ father: 10, mother: 9, child: 7 });
+  const FIGURE_HALF_W = 2;
   function getFamilyPoints() {
     return Object.fromEntries(Object.keys(familyByRole).map((role) => {
       const { x, y } = getSpeakerScreenPos(role);
       return [role, toWindowPoint(x, y)];
     }));
+  }
+  /** Stopy i czubek głowy mówiącej osoby. Gdy ktoś stoi tuż za nią, liczy się wyższa głowa, żeby kreska nie weszła na postać. */
+  function getSpeakerPoint(role) {
+    const points = getFamilyPoints();
+    const heads = Object.keys(points).map((who) => {
+      const { x, y } = familyByRole[who];
+      const head = toScreenPoint({ x, y: y - FIGURE_H[who] });
+      const side = toScreenPoint({ x: x + FIGURE_HALF_W * 2, y });
+      return { x: points[who].x, y: toWindowPoint(head.x, head.y).y, reach: toWindowPoint(side.x, side.y).x - points[who].x };
+    });
+    const { x, y } = points[role];
+    return { x, y, headY: Math.min(y, ...heads.filter((h) => Math.abs(h.x - x) <= Math.abs(h.reach) && h.y < y).map((h) => h.y)) };
   }
   /** Wycinek kadru pokazany z bliska w lekcji polowania, `null` w zwykłej grze. */
   let filmView = null;
@@ -696,16 +708,16 @@ import { createInteractionController } from './interactions.js';
     const lesson = getLesson();
     if (lesson) {
       const { view } = lesson.talk;
-      dialogueView.sync(view, view.active && getFamilyPoints()[view.active.speakerRole], hud.isMenuOpen() || hud.isCampOpen(), true);
+      dialogueView.sync(view, view.active && getSpeakerPoint(view.active.speakerRole), hud.isMenuOpen() || hud.isCampOpen(), true);
       return;
     }
     if (talkPlayer.isActive()) {
       const isHidden = hud.isMenuOpen() || hud.isCampOpen() || restScene.isActive() || entryState.transition !== 'idle' || Boolean(exteriorSearchState.activeEvent);
-      dialogueView.sync(talkPlayer.view, getFamilyPoints()[talkPlayer.view.active.speakerRole], isHidden, true);
+      dialogueView.sync(talkPlayer.view, getSpeakerPoint(talkPlayer.view.active.speakerRole), isHidden, true);
       return;
     }
     const { active } = dialogueState;
-    const speaker = active && locationState.mode === 'exterior' && active.speakerRole ? getFamilyPoints()[active.speakerRole] : null;
+    const speaker = active && locationState.mode === 'exterior' && active.speakerRole ? getSpeakerPoint(active.speakerRole) : null;
     dialogueView.sync(dialogueState, speaker, startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || entryState.transition !== 'idle');
   }
   function getVisibleBufferRect() {
@@ -807,7 +819,7 @@ import { createInteractionController } from './interactions.js';
     const level = getActiveFloodLevel() + getActiveSnowLevel();
     const [starts, eases, ends] = CONDITION_LINES[survivalState.worldCondition.type];
     const text = level > before ? starts : level === 0 ? ends : eases;
-    queueDialogue(dialogueState, { speakerRole: 'mother', text, duration: 5.5, priority: true });
+    queueDialogue(dialogueState, { speakerRole: 'mother', text, priority: true });
     recordChronicle(dialogueState, { kind: 'event', speakerRole: 'mother', text });
   }
   const isFrozen = () => getActiveSnowLevel() >= SNOW_WALK.iceLevel;
@@ -827,7 +839,7 @@ import { createInteractionController } from './interactions.js';
     const night = Math.floor((weatherState.gameHours + 12) / 24);
     if (!isSleepy || sleepyNight === night || entryState.transition !== 'idle' || nightLesson.isActive()) return;
     sleepyNight = night;
-    queueDialogue(dialogueState, { ...getSleepyLine(night), duration: 5.5 });
+    queueDialogue(dialogueState, { ...getSleepyLine(night) });
   }
   const getGroundHunger = () => (locationState.mode === 'exterior' && getActiveSnowLevel() > 0 ? SNOW_WALK.hungerMultiplier : 1);
   /** Tempo marszu w tym miejscu: droga, pole, las, woda albo śnieg. */
@@ -856,7 +868,7 @@ import { createInteractionController } from './interactions.js';
     const text = warnings.find((line) => !dialogueState.recentLines.includes(line));
     // Bez wypowiedzianego ostrzeżenia nie ma skutku
     if (!text) return;
-    queueDialogue(dialogueState, { speakerRole: 'mother', text, duration: 6, autoDismiss: true });
+    queueDialogue(dialogueState, { speakerRole: 'mother', text, isBrief: true });
     hazardWatch.warning = createWarning(threat, onPath);
   }
   function strikeHazard(threat) {
@@ -1392,7 +1404,6 @@ import { createInteractionController } from './interactions.js';
     syncClockAndStatusHud,
     syncMobileControlsUi,
     syncEntryPrompt,
-    updateSearchToast,
     toggleCampPanel
   } = hud;
   const hunt = createHunt({
@@ -1430,7 +1441,7 @@ import { createInteractionController } from './interactions.js';
       addStrain(father, 'father', fatigue, `polowanie:${survivalState.hunting.tries}`);
       recordChronicle(dialogueState, { kind: 'event', speakerRole: 'father', text: isHit ? 'Sarna upolowana. Trzeba po nią podejść.' : 'Strzał chybił, sarna uciekła.' });
       if (huntLesson.isActive()) huntLesson.onShotDone();
-      else queueDialogue(dialogueState, { speakerRole, text, duration: 4.5, autoDismiss: true });
+      else queueDialogue(dialogueState, { speakerRole, text, isBrief: true });
       passTime(minutes);
     }
   });
@@ -1451,7 +1462,7 @@ import { createInteractionController } from './interactions.js';
     clearNavPath();
     input.clearMoveTarget();
   };
-  const film = createFilm(() => ({ x: familyByRole.father.x, y: familyByRole.father.y - 6 }));
+  const film = createFilm(() => ({ x: familyByRole.father.x, y: familyByRole.father.y - 6 }), controlHints.clear);
   const childCrawl = createChildCrawl({ film, getFather: () => familyByRole.father, getChild: () => familyByRole.child, isBusy: () => Boolean(exteriorSearchState.activeEvent), onHold: holdFamily });
   /** Scena, która właśnie rządzi kadrem i rozmową. */
   const getLesson = () => (childCrawl.isActive() ? childCrawl : huntLesson.isActive() ? huntLesson : nightLesson.isActive() ? nightLesson : null);
@@ -1503,7 +1514,7 @@ import { createInteractionController } from './interactions.js';
       const powerHours = getHousePower();
       const wood = getNightWood(getNightKind(isSnowyHere(), getWeatherSeverityInfo(weatherState).coldMultiplier), powerHours);
       const text = getShelterLine({ mood: getNightSign(weatherState, isSnowyHere()).mood, hasPower: wood === 0, hasWood: inventory.wood >= wood });
-      queueDialogue(dialogueState, { speakerRole: 'mother', text, duration: 5.5 });
+      queueDialogue(dialogueState, { speakerRole: 'mother', text });
       controlHints.show('house');
     },
     onHold: holdFamily
@@ -1594,14 +1605,12 @@ import { createInteractionController } from './interactions.js';
     }
     if (startScreen.isOpen()) return;
     if (hud.isMenuOpen()) {
-      updateSearchToast(dt);
       return;
     }
     if (snap.panelPressed && !isFilming()) {
       toggleCampPanel();
     }
     if (hud.isCampOpen()) {
-      updateSearchToast(dt);
       return;
     }
     if (exteriorSearchState.activeEvent) {
@@ -1609,7 +1618,6 @@ import { createInteractionController } from './interactions.js';
       if (snap.choiceIndex >= 0) chooseMicroEventOption(snap.choiceIndex);
       if (!shelter) {
         if (snap.cancelPressed) dismissDialogue(dialogueState);
-        updateSearchToast(dt);
         return;
       }
     }
@@ -1630,7 +1638,6 @@ import { createInteractionController } from './interactions.js';
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
         text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci.',
-        duration: 5.5
       });
       controlHints.show('walk');
     }
@@ -1639,7 +1646,6 @@ import { createInteractionController } from './interactions.js';
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
         text: 'Mgła się podnosi… Za chwilę możemy nic nie widzieć.',
-        duration: 5.0
       });
     }
     if (severity.isDrizzle && weatherState.frontIndex !== lastDrizzleFrontIndex) {
@@ -1648,7 +1654,6 @@ import { createInteractionController } from './interactions.js';
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
         text: `Zaczyna kropić… To może być zapowiedź większej ulewy.${locationState.mode === 'interior' ? '' : ' Rozejrzyjmy się za dachem.'}`,
-        duration: 5.0
       });
     }
     if (severity.isDownpour && locationState.mode === 'exterior' && weatherState.frontIndex !== lastDownpourFrontIndex) {
@@ -1657,13 +1662,12 @@ import { createInteractionController } from './interactions.js';
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
         text: 'Rozpadało się na dobre, ledwo widać na kilka kroków! Musimy znaleźć dach.',
-        duration: 5.2,
         priority: true
       });
     }
     const weatherLine = getMotherWeatherLine(weatherState, 1, locationState.mode === 'interior');
     if (weatherLine) {
-      queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine, duration: 5.0 });
+      queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine });
     }
     const housePower = getHousePower();
     updateSleepyChild(severity);
@@ -1690,7 +1694,7 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     if (needSignal) {
-      queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text, duration: 4.8 });
+      queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text });
     }
     const dark = getDarknessHere(severity) > 0.5;
     // We mgle latarka się przydaje także w dzień
@@ -1702,7 +1706,7 @@ import { createInteractionController } from './interactions.js';
       prologFlags.firstDark = true;
       const { flashlightOn, torchOn } = getCurrentLightInfo();
       if (!flashlightOn && !torchOn) {
-        queueDialogue(dialogueState, { speakerRole: 'child', text: 'Nic nie widzę… Tato, zapal latarkę.', duration: 5.5 });
+        queueDialogue(dialogueState, { speakerRole: 'child', text: 'Nic nie widzę… Tato, zapal latarkę.' });
         controlHints.show('dark');
       }
     }
@@ -1934,7 +1938,8 @@ import { createInteractionController } from './interactions.js';
     sunShadows.draw(c, camX, camY, W, H, weatherState.gameHours, clarity, getShadowCasters);
     const sun = getSunShadow(weatherState.gameHours, clarity);
     setFigureSun(sun);
-    wildlifeState.carcasses = getCarcasses(survivalState.hunting, weatherState.gameHours);
+    survivalState.hunting.carcasses = getCarcasses(survivalState.hunting, weatherState.gameHours);
+    wildlifeState.carcasses = survivalState.hunting.carcasses;
     wildlifeState.sun = sun && clarity > 0.4 ? sun : null;
   }
   function renderExteriorZoomedBackground(c, house, ease, visibleFamily = []) {
@@ -2037,9 +2042,9 @@ import { createInteractionController } from './interactions.js';
       const p = getLurePoint(o);
       const glow = getLureGlow(o, Math.hypot(p.x - family[0].x, p.y - family[0].y), gameElapsedSec);
       renderLureLight(bctx, p.x - camX, p.y - camY, glow, severity.fogDensity, view);
-      if (glow > 0.6 && !prologFlags.firstLight && !dialogueState.active) {
+      if (glow > 0.6 && !prologFlags.firstLight && !isLineFresh()) {
         prologFlags.firstLight = true;
-        queueDialogue(dialogueState, { speakerRole: 'child', text: 'Widzieliście? Tam coś błysnęło…', duration: 4.5 });
+        queueDialogue(dialogueState, { speakerRole: 'child', text: 'Widzieliście? Tam coś błysnęło…' });
       }
     }
   }
@@ -2267,6 +2272,7 @@ import { createInteractionController } from './interactions.js';
     const lesson = childCrawl.isActive() || childCrawl.getView(false).text ? childCrawl : nightLesson.isCinematic() || (!huntLesson.isActive() && nightLesson.getView(false).text) ? nightLesson : huntLesson;
     lesson.moveCamera(dt);
     const view = lesson.getView(isHidden);
+    if (film.isClosed(view.text)) view.text = '';
     const quiet = controlHints.update(dt, isCovered || Boolean(view.text) || view.isCinematic || Boolean(exteriorSearchState.activeEvent));
     filmView = film.present(quiet ? { ...view, text: quiet, isQuiet: true } : view, { camX: lastCamX, camY: lastCamY, w: W, h: H });
     if (filmView && !isHidden) ctx.drawImage(buffer, filmView.x, filmView.y, W / filmView.zoom, H / filmView.zoom, 0, 0, W, H);

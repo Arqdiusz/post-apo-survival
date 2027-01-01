@@ -15,7 +15,6 @@ const READY_SEC = 3;      // spokój po znalezieniu łuku, zanim pojawi się sar
 const RETRY_SEC = 12;     // po przerwanej lekcji
 const TOO_FAR = 430;
 const LOOK_SEC = 3.2;
-const WRAP_SEC = 20;
 const LINE_DOTS = 130;
 const FILM_PHASES = ['spot', 'look', 'plan', 'shot', 'after'];
 
@@ -131,7 +130,7 @@ export function createHuntLesson({ film, getHunter, getHunting, isCalm, stageDee
       } else if (phase === 'aim' && distance > LESSON_REACH + 25) enter('approach', TALKS.approach);
     } else if (phase === 'after') {
       if (!talk.isActive()) enter('wrap');
-    } else if (phase === 'wrap' && (sec > WRAP_SEC || !getHunting().carcasses.length)) enter('idle');
+    } else if (phase === 'wrap' && !getHunting().carcasses.length) enter('idle');
   }
 
   return {

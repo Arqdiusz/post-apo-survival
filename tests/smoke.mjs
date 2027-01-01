@@ -16,6 +16,7 @@ import { sampleFloodDepth } from '../js/worldGeo.js';
 import { createControlHints } from '../js/controlHints.js';
 import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
+import { createDialogueState, queueDialogue, updateDialogue } from '../js/dialogue.js';
 import { createHuntingState, getCarcassInReach, getCarcasses, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { getDayTint, getSunShadow } from '../js/sunShadow.js';
 import { getNatureSigns } from '../js/natureSigns.js';
@@ -865,7 +866,7 @@ runTest('Interfejs: brak zewnętrznych skryptów, a lokalny CSS zna klasy z inde
   const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
   assert.equal(/<(script|link)[^>]+https?:/.test(html), false);
   const css = fs.readFileSync(path.join(ROOT_DIR, 'css/tailwind.css'), 'utf8').replace(/\\2c /g, ',').replace(/\\/g, '');
-  const own = new Set(['joystick-base', 'joystick-knob', 'camp-alert-dot']);
+  const own = new Set(['note-x', 'joystick-base', 'joystick-knob', 'camp-alert-dot']);
   const missing = new Set();
   for (const m of html.matchAll(/class="([^"]+)"/g)) {
     for (const c of m[1].split(/\s+/)) if (c && !own.has(c) && !css.includes(`.${c}`)) missing.add(c);
@@ -1503,7 +1504,7 @@ runTest('Pierwszy wieczór: scena na dworze, zdanie pod dachem i tylko raz', () 
   run(40);
   assert.ok(shots.has('77'), 'Kamera pokazuje dach');
   assert.equal(lesson.isActive(), false);
-  assert.equal(lesson.getView(false).text, '', 'Podpowiedź gaśnie sama');
+  assert.match(lesson.getView(false).text, /dom albo szop/, 'Podpowiedź nie gaśnie sama');
   assert.equal(flags.firstNight, false, 'Lekcja kończy się dopiero pod dachem');
   place = 'shelter';
   run(5);
@@ -1922,7 +1923,15 @@ runTest('Rodzina nie mówi o klawiszach: podpowiedź jest osobno, cicha, i nie z
   }
   const hints = createControlHints(() => 'mouse');
   hints.show('dark');
-  assert.deepEqual([hints.update(1, false), hints.update(60, true), hints.update(1, false), hints.update(5, false), hints.update(1, false)].map(Boolean), [false, false, true, true, false]);
+  assert.deepEqual([hints.update(1, false), hints.update(60, true), hints.update(1, false), hints.update(90, false)].map(Boolean), [false, false, true, true], 'Nie gaśnie sama');
+  hints.clear();
+  assert.equal(hints.update(1, false), '', 'Gaśnie po zamknięciu');
+  const talk = createDialogueState();
+  queueDialogue(talk, { text: 'drobna uwaga', isBrief: true });
+  updateDialogue(talk, 90);
+  assert.equal(talk.active.text, 'drobna uwaga', 'Kwestia czeka na zamknięcie');
+  queueDialogue(talk, { text: 'ważne' });
+  assert.deepEqual([talk.active.text, talk.queue.length], ['ważne', 0], 'Drobna uwaga nie wraca ze stosu');
   for (const file of ['js/game.js', 'js/interactions.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'), /text: ['`][^'`]*(\[[A-Z][a-z]*\]|WSAD)/, file);
 });
 

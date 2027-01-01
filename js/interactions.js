@@ -596,7 +596,7 @@ export function createInteractionController(ctx) {
     else if (survivalState.axe.state === AXE_STATE.BROKEN) {
       const text = 'Siekiera jest zniszczona. Bez Części jej nie naprawię.';
       hud.showSearchToast(text);
-      queueDialogue(dialogueState, { speakerRole: 'father', text, duration: 4.5 });
+      queueDialogue(dialogueState, { speakerRole: 'father', text });
       showControlHint('axe');
     } else isAxeHeld = true;
   }
@@ -632,7 +632,7 @@ export function createInteractionController(ctx) {
     survivalState.hunting.hasBow = true;
     spawnFloatingText(floatingTextState, { x, y: y - 22, text: 'Łuk', color: getResourceFloatColor('wood'), space: 'exterior' });
     recordChronicle(dialogueState, { kind: 'resource', speakerRole: 'father', text: `Znaleziono łuk (${label}).` });
-    queueDialogue(dialogueState, { speakerRole: 'father', text: 'Stary łuk. Cięciwa jeszcze trzyma.', duration: 4, autoDismiss: true });
+    queueDialogue(dialogueState, { speakerRole: 'father', text: 'Stary łuk. Cięciwa jeszcze trzyma.', isBrief: true });
   }
 
   function startEntryTransition(trigger) {
@@ -728,7 +728,6 @@ export function createInteractionController(ctx) {
         queueDialogue(dialogueState, {
           speakerRole: 'father',
           text: res.message,
-          duration: 4.5
         });
       }
       hud.syncEntryPrompt();
@@ -854,7 +853,6 @@ export function createInteractionController(ctx) {
   }
 
   function updateTrigger(dt) {
-    hud.updateSearchToast(dt);
     if (entryState.transition === 'entering') {
       entryState.interiorBlend = Math.min(1, entryState.interiorBlend + dt / INTERIOR_TRANSITION_SEC);
       if (entryState.interiorBlend >= 1) {
@@ -864,7 +862,6 @@ export function createInteractionController(ctx) {
           queueDialogue(dialogueState, {
             speakerRole: 'child',
             text: 'Wszystko pootwierane… Może ktoś coś pominął.',
-            duration: 5.5
           });
           showControlHint('house');
         }

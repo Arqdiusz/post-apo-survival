@@ -10,7 +10,6 @@ const HINTS = Object.freeze({
   axe: { mouse: 'siekierę naprawisz w panelu rodziny: Tab', touch: 'siekierę naprawisz w panelu „rodzina”', pad: 'siekierę naprawisz w panelu „rodzina”' }
 });
 const WAIT_SEC = 1.6; // najpierw gracz czyta, co ktoś powiedział
-const SHOW_SEC = 6;
 
 /** @param {() => 'mouse' | 'touch' | 'pad'} getControls */
 export function createControlHints(getControls) {
@@ -22,11 +21,13 @@ export function createControlHints(getControls) {
       text = HINTS[id][getControls()] ?? '';
       sec = 0;
     },
-    /** Tekst na teraz. Pod menu i w scenach czas stoi, żeby podpowiedź nie minęła niezauważona. */
+    clear() {
+      text = '';
+    },
+    /** Tekst na teraz. Nie gaśnie sam: zamyka go krzyżyk albo następna podpowiedź. */
     update(dt, isHidden) {
       if (!text || isHidden) return '';
       sec += dt;
-      if (sec > WAIT_SEC + SHOW_SEC) text = '';
       return sec > WAIT_SEC ? text : '';
     }
   };
