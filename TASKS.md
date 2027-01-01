@@ -948,6 +948,11 @@ Zakres:
 - [x] Dachy: zakłady blachy, zacieki rdzy, krokwie w dziurach, komin. Skarpa: warstwy ziemi, kępy i grudy.
 - [ ] Ocena Arka w grze; wyposażenie piwnic i strychów ma jeszcze stary rysunek.
 
+### Pogoda w nocy (`v0.5.67`)
+- [x] Pomysł Arka: wieczorem czuć, czy noc będzie ciepła; wtedy da się spać bez Opału (`js/nightWeather.js`).
+- [x] Pogoda czasem załamuje się w trakcie snu: rodzina się budzi i wybiera ogień albo zimno.
+- [ ] Ocena Arka: czy ciepłe noce nie trafiają się za rzadko albo za często.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

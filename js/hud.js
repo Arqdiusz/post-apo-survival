@@ -2,6 +2,7 @@
 // oraz integracja panelu Rodzina [Tab] (js/ui.js).
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
+import { getHoursAfterBreak, getNightSign, WAKE_WOOD } from './nightWeather.js';
 import { RESOURCE_LABELS, spendResource } from './inventory.js';
 import { recordChronicle } from './dialogue.js';
 import {
@@ -61,6 +62,7 @@ export function createHudController(ctx) {
     saveRest,
     getHousePower,
     onRoadStop,
+    onNightBreak,
     playRestScene,
     getFloodAtShelter,
     onTimeSkipped,
@@ -347,6 +349,7 @@ export function createHudController(ctx) {
       powerHours: getHousePower(),
       isSnowy: isSnowy(),
       nightKind: getCurrentNightKind(),
+      nightMood: getNightSign(weatherState, isSnowy()).mood,
       gameHours: weatherState.gameHours,
       weatherLabel: severity.label,
       isDownpour: severity.isDownpour,
@@ -372,14 +375,19 @@ export function createHudController(ctx) {
     return res;
   }
 
-  /** Potrzeby policzył już odpoczynek; tu rusza zegar z pogodą, Kronika i scena upływu czasu (js/restScene.js). */
-  function passRest(hours, message, kind, scene) {
-    const from = weatherState.gameHours;
-    const wasSnowy = isSnowy();
+  /** Przesuwa zegar z pogodą i stan świata. */
+  function skipHours(hours) {
     const cycleBefore = weatherState._cycle;
     advanceWeather(weatherState, (hours * 60) / gameTimeScale, gameTimeScale);
     onTimeSkipped(cycleBefore);
     syncClockAndStatusHud();
+  }
+
+  /** Potrzeby policzył już odpoczynek; tu rusza zegar z pogodą, Kronika i scena upływu czasu (js/restScene.js). */
+  function passRest(hours, message, kind, scene) {
+    const from = weatherState.gameHours;
+    const wasSnowy = isSnowy();
+    skipHours(hours);
     recordChronicle(dialogueState, { kind, speakerRole: 'mother', text: message });
     playRestScene({ ...scene, from, to: weatherState.gameHours, isSnowy: wasSnowy });
   }
@@ -399,19 +407,50 @@ export function createHudController(ctx) {
     return applyCampActionFeedback(res, null, 'rest');
   }
 
+  /**
+   * Pogoda załamała się w środku snu bez ognia. Zegar rusza dopiero po scenie, żeby nie było widać deszczu
+   * przed przebudzeniem, a potrzeby za całą noc liczą się po wyborze: rozpalić albo marznąć do rana.
+   */
+  function startBrokenNight(breaksIn) {
+    const evening = weatherState.gameHours;
+    const { type } = weatherState.nextFront;
+    const finish = (mode) => {
+      const res = restInShelter(survivalState, inventory, mode, 0, 'usual', evening, mode === 'night' ? WAKE_WOOD : null);
+      if (res.ok) {
+        passRest(getHoursAfterBreak(breaksIn), res.message, 'rest', { kind: 'sleep', isWarm: mode === 'night', isWoken: true });
+        saveRest();
+      }
+      applyCampActionFeedback(res, null, 'rest');
+    };
+    recordChronicle(dialogueState, { kind: 'rest', speakerRole: 'mother', text: 'Noc zapowiadała się ciepła, więc rodzina położyła się bez ognia.' });
+    playRestScene({
+      kind: 'sleep', isMild: true, isBroken: true, isWarm: false, isSnowy: false, from: evening, to: evening + breaksIn,
+      onEnd: () => {
+        skipHours(Math.max(0, evening + breaksIn - weatherState.gameHours));
+        onNightBreak({ type, canBurn: inventory.wood >= WAKE_WOOD, finish });
+      }
+    });
+    return { ok: true };
+  }
+
   /** `mode`: 'short', 'night' albo 'cold' (noc bez ognia); w drodze zawsze krótki postój. */
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
     // W zalanym domu da się spać na suchym piętrze albo poddaszu (zgoda Arka), ale nie gotować
     const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
     if (sheltered && getFloodAtShelter() && !isDryFloor) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
+    const sign = getNightSign(weatherState, isSnowy());
+    if (sheltered && mode === 'cold' && sign.mood === 'mild') {
+      if (sign.breaksIn) return startBrokenNight(sign.breaksIn);
+      mode = 'mild';
+    }
     const res = sheltered
       ? restInShelter(survivalState, inventory, mode, getHousePower(), getCurrentNightKind(), weatherState.gameHours)
       : restOnRoad(survivalState, inventory, getRoadWeather());
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;
       const kind = sheltered && mode !== 'short' ? 'sleep' : 'stop';
-      passRest(hours, res.message, 'rest', { kind, isWarm: mode === 'night', onEnd: sheltered ? null : onRoadStop });
+      passRest(hours, res.message, 'rest', { kind, isWarm: mode === 'night', isMild: mode === 'mild', onEnd: sheltered ? null : onRoadStop });
       if (sheltered) saveRest(); // zapis gry daje tylko odpoczynek pod dachem, także przy gotowaniu
     }
     applyCampActionFeedback(res, null, 'rest');

@@ -1511,11 +1511,14 @@ export function eatSharedMeal(survivalState, inventory, gameHours, env) {
 
 /**
  * Sen pod dachem, 6 h i zapis. Kosztuje tylko Opał; zimna noc (`isCold`) jest za darmo,
- * ale daje połowę sił, nie leczy i rodzina wstaje zmarznięta.
+ * ale daje połowę sił, nie leczy i rodzina wstaje zmarznięta. Łagodna noc (`mild`) też jest za darmo,
+ * a odpoczywa się w niej jak przy ogniu. `wakeWood`: ogień rozpalony dopiero po przebudzeniu (js/nightWeather.js).
  */
-function sleepNight(survivalState, inventory, isCold, powerHours, kind, gameHours) {
+function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours, wakeWood) {
+  const isCold = mode === 'cold';
+  const isMild = mode === 'mild';
   const { hours, coldFatigueRecovery, coldWarmth } = NIGHT_REST;
-  const wood = isCold ? 0 : getNightWood(kind, powerHours);
+  const wood = isCold || isMild ? 0 : wakeWood ?? getNightWood(kind, powerHours);
   if (!spendResource(inventory, 'wood', wood)) {
     return { ok: false, mode: 'night', hours: 0, timeMin: 0, savedCheckpoint: false, message: `Na ciepłą noc potrzeba ${wood} Opału.` };
   }
@@ -1540,7 +1543,7 @@ function sleepNight(survivalState, inventory, isCold, powerHours, kind, gameHour
       m.health = Math.max(m.health, Math.min(before.health, 20));
     } else {
       m.fatigue = clamp(m.fatigue - 10, 0, 100);
-      m.warmth = clamp(m.warmth + 15, 0, 95);
+      m.warmth = clamp(m.warmth + (isMild || wakeWood ? 0 : 15), 0, 95);
       m.health = clamp(m.health + (m.illness?.stage === 'acute' ? 6 : 12) * before.healing, 0, 100);
       m.morale = clamp(m.morale + 10, 0, 100);
     }
@@ -1548,6 +1551,8 @@ function sleepNight(survivalState, inventory, isCold, powerHours, kind, gameHour
   });
   let message = `Rodzina przespała noc w cieple (6 h, -${wood} Opał).`;
   if (isCold) message = 'Rodzina przespała noc bez ognia i zmarzła (6 h).';
+  else if (isMild) message = 'Noc była ciepła. Rodzina wyspała się bez ognia (6 h).';
+  else if (wakeWood) message = `Ojciec rozpalił ogień i do rana było ciepło (-${wood} Opał).`;
   else if (!wood) message = 'Rodzina przespała noc przy cieple z agregatu (6 h).';
   return {
     ok: true,
@@ -1562,13 +1567,13 @@ function sleepNight(survivalState, inventory, isCold, powerHours, kind, gameHour
 /**
  * Odpoczynek rodziny pod dachem, zawsze z zapisem:
  * - 'short': 2 h, 1 Woda na spółkę;
- * - 'night' albo 'cold': sen, patrz `sleepNight`.
+ * - 'night', 'cold' albo 'mild': sen, patrz `sleepNight`.
  */
-export function restInShelter(survivalState, inventory, mode = 'short', powerHours = 0, nightKind = 'usual', gameHours = 0) {
+export function restInShelter(survivalState, inventory, mode = 'short', powerHours = 0, nightKind = 'usual', gameHours = 0, wakeWood = null) {
   if (!survivalState || !survivalState.members || !inventory) {
     return { ok: false, hours: 0, timeMin: 0, savedCheckpoint: false, message: 'Nie można teraz odpocząć.' };
   }
-  if (mode !== 'short') return sleepNight(survivalState, inventory, mode === 'cold', powerHours, nightKind, gameHours);
+  if (mode !== 'short') return sleepNight(survivalState, inventory, mode, powerHours, nightKind, gameHours, wakeWood);
 
   // Tryb 'short' (2 h, koszt 1 Woda)
   if (!spendResource(inventory, 'water', 1)) {
