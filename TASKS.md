@@ -963,6 +963,7 @@ Zakres:
 - [ ] Ocena Arka: czy ciepłe noce nie trafiają się za rzadko albo za często.
 
 ### Dokumentacja zawsze na bieżąco (bez nowej wersji gry)
+- [x] Polecenie Arka: nie spieszymy się, praca powolna i dokładna (`AGENTS.md`, „Jakość przed tempem”).
 - [x] Polecenie Arka: każda zmiana ma być zapisana w repo, żeby wszyscy wszystko wiedzieli. Reguła jest w `AGENTS.md`, pilnuje jej test w `tests/smoke.mjs`.
 - [x] Przegląd `v0.5.7`–`v0.5.67` i uzupełnione braki w zasadach, roadmapie, `TASKS.md` i `ARCHITECTURE.md`.
 
