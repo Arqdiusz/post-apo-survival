@@ -837,6 +837,15 @@ Zakres:
 
 - Plama światła z szybami kładzie się rano w lewo, w południe krótko i prosto, wieczorem w prawo. Kolor idzie od ciepłego do jasnego. Deszcz i mgła ją gaszą, a nocą przy czystym niebie zostaje blada plama księżyca.
 
+### Pytania Dziecka (`v0.5.50`)
+
+**Status:** ukończone  
+**Pliki:** `js/childTalk.js` (nowy), `js/restScene.js`, `js/dialogueView.js`, `js/game.js`, `js/save.js`, `css/ui.css`
+
+- Krótkie rozmowy nad postaciami, kreska prowadzi do mówiącej osoby, kwestie same znikają i nie łapią dotyku. Najpierw pytania o to, co widać (śnieg, las, rzeka, sarna, głód), potem zwykłe. W scenie rozmowa zastępuje środkowe zdanie i scenę wydłuża.
+- Dziesięć odsłon tajemnicy w stałej kolejności, zapisywanych z grą. Przyjęty wariant A raportu: „sprawdzam” to słowo Matki, nikt nie wie, czy Ziemia jest świadoma.
+- Różnice od raportu: bez premii do morale (zmiana zasad, czeka na Arka), bez kota, auta, mapy i teczki, teksty bez rodzaju gramatycznego Dziecka. Testy: smoke i scenariusz `scene`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

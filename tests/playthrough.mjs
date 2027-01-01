@@ -655,18 +655,25 @@ const scenarios = {
     /** Ogląda scenę do końca i zwraca zdania, które się pokazały. */
     const watch = async (name) => {
       await scene.waitFor();
+      const talk = page.locator('#family-line.is-talk:not([hidden])');
+      const spoken = [];
       assert.ok(!(await page.locator('#camp-panel-backdrop').isVisible()), 'Scena zasłania panel');
       const seen = [];
       while (await scene.isVisible()) {
         const text = await sentence.textContent();
-        if (seen.at(-1) !== text) {
+        const line = await talk.count() ? await talk.textContent() : '';
+        if (line && spoken.at(-1) !== line) {
+          spoken.push(line);
+          await page.waitForTimeout(700);
+          await shot(page, `scena-${name}-rozmowa-${spoken.length}`);
+        } else if (text && seen.at(-1) !== text) {
           seen.push(text);
           await page.waitForTimeout(1300);
           await shot(page, `scena-${name}-${seen.length}`);
         } else await page.waitForTimeout(100);
       }
-      assert.equal(seen.length, 3, `${name}: trzy zdania`);
-      return seen.join(' ');
+      assert.equal(seen.length, spoken.length ? 2 : 3, `${name}: ${seen}`);
+      return { text: seen.join(' '), spoken };
     };
     const prepare = (hour, change) => loadModified(page, (s) => {
       s.weather.gameHours = hour;
@@ -683,7 +690,7 @@ const scenarios = {
     await prepare(13);
     await openPanel(page, 'rest');
     await page.locator('[data-key="eat-together"]').click();
-    assert.match(await watch('obiad'), /ognia?|ogień/);
+    assert.match((await watch('obiad')).text, /ogień/);
     assert.ok(await page.locator('#camp-panel-backdrop.is-open').isVisible(), 'Po scenie wraca panel');
     assert.ok((await saved(page)).weather.gameHours > 14.4);
 
@@ -700,11 +707,11 @@ const scenarios = {
     await prepare(17, indoors);
     await openPanel(page, 'cook');
     await page.locator('[data-key^="cook-"]:not(:disabled)').first().click();
-    await watch('gotowanie');
+    assert.equal((await watch('gotowanie')).spoken[0], 'Co się właściwie stało?', 'Pierwszy wieczór: pierwsza odsłona tajemnicy');
     await prepare(23, indoors);
     await openPanel(page, 'rest');
     await page.locator('[data-key="rest-night"]').click();
-    assert.match(await watch('sen'), /szaro/);
+    assert.match((await watch('sen')).text, /szaro/);
     return page;
   },
 

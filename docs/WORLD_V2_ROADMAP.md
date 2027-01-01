@@ -148,7 +148,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
 | `MEALS_SPEC.md` | Całość (`v0.5.40`). Świadome różnice: posiłki też poją (w raporcie Woda znikała), kolacja leczy we śnie, nagroda za rytm to samo morale, Popas nazywa się Obiad i kosztuje 1 Opał (decyzja Arka), obiad i kolacja nie kasują premii dania, okna przed snem nie ma, bo gra nie zna pory snu | Nic pilnego |
-| `CHILD_QUESTIONS_SPEC.md` | Nic, raport z 2027-01-01 | Całość, krok 1d. Do poprawienia przy wdrożeniu: kilka kwestii zdradza rodzaj Dziecka („szybszy”, „śnił”), literówka „rosółu”, kot, auto i dym z komina nie istnieją w grze |
+| `CHILD_QUESTIONS_SPEC.md` | Rozmowy w marszu i w scenach, dziesięć odsłon tajemnicy (`v0.5.50`) | +1 morale za rozmowę (decyzja Arka), więcej zdań do scen postoju (§7 raportu) |
 | `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
 
 ### 4.3. Plan od `v0.5.35`
@@ -161,7 +161,8 @@ Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden 
 | **1a. Wygląd interfejsu** | Został „Przy rodzinie” z panelem bocznym (`v0.5.43`), pozostałe usunięte | Arek: wygląd jest unikatowy | gotowe |
 | ~~**1b. Scena upływu czasu**~~ | Postój, posiłek, gotowanie i sen (`v0.5.48`) | Arek: czas ma płynąć na oczach gracza | gotowe |
 | **1c. Ruch światła** | Światło z okien i księżyc wędrują po podłodze (`v0.5.49`). Zostały cienie drzew, domów i postaci według pory dnia; dziś są wrysowane w teren, więc to osobny, większy krok | Arek: podświadomie buduje aurę | — |
-| **1d. Pytania Dziecka** | Krótkie rozmowy w marszu i na postoju, kreska do mówiącego, dziesięć odsłon tajemnicy | Życzenie Arka | — |
+| ~~**1d. Pytania Dziecka**~~ | `v0.5.50` | Życzenie Arka | gotowe |
+| **1e. Łuk i polowanie** | Jeden przedmiot fabularny, „Poluj” po dotknięciu zwierzęcia, rosnąca wprawa; najmniejszy zakres | Pomysł Arka | czeka na raport `HUNTING_SPEC.md` |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |
 | **3. Poprawki z testów** | Paczka uwag Arka, w tym bilans Leków i Opału po śniegu i urazach | Sprawdzić, czy da się przeżyć | — |
 | **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |

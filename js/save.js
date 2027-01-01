@@ -1,6 +1,7 @@
 // save.js — serializacja, walidacja i zapis stanu gry w localStorage.
 // Separacja warstw: wyłącznie Model / Persistence (zero zależności od Canvas/DOM).
 
+import { sanitizeChildTalk } from './childTalk.js';
 import { sanitizeWorldCondition } from './worldCondition.js';
 import { cleanVisitedRecord } from './interiors.js';
 import { sanitizeMealState } from './meals.js';
@@ -195,6 +196,7 @@ export function serializeGameState({
   chronicle,
   choppedTreeKeys,
   prologFlags,
+  childTalk,
   flags,
   worldMemory
 } = {}) {
@@ -300,6 +302,7 @@ export function serializeGameState({
     chronicle: sanitizeChronicle(chronicle),
     choppedTreeKeys: sanitizeChoppedTreeKeys(choppedTreeKeys),
     prologFlags: serializedPrologFlags,
+    childTalk: sanitizeChildTalk(childTalk),
     flags: serializedFlags
   };
 }
@@ -364,6 +367,7 @@ function normalizeLoadedSave(parsed) {
     chronicle: sanitizeChronicle(parsed.chronicle),
     choppedTreeKeys: sanitizeChoppedTreeKeys(parsed.choppedTreeKeys),
     prologFlags: normalizedPrologFlags,
+    childTalk: sanitizeChildTalk(parsed.childTalk),
     flags: {
       introPlayed: normalizedPrologFlags.intro,
       enteredHouseOnce: normalizedPrologFlags.firstHouse
