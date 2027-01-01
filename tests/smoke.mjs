@@ -13,6 +13,7 @@ import { meltSnow, straightenCrowbar } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
+import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { getDayTint, getSunShadow } from '../js/sunShadow.js';
@@ -119,6 +120,7 @@ import {
   createWeatherState,
   advanceWeather,
   getWeatherSeverityInfo,
+  getMotherWeatherLine,
   computeVisibilityLightParams,
   setWeatherPresetForDev,
   renderWeatherOutside,
@@ -1772,6 +1774,19 @@ runTest('Sklepik: półki, lada i zaplecze zamiast domowych mebli', () => {
     layouts.add(kinds.length + floor.furniture.map((f) => `${f.x},${f.y}`).join());
   }
   assert.equal(layouts.size, 80);
+});
+
+runTest('Zdania pasują do miejsca: szopa bez okien, prąd bez ognia, pod dachem sucho, jagody nie na śniegu', () => {
+  const scenes = (options) => Array.from({ length: 48 }, (_, i) => getSentences({ from: i / 4, to: i / 4 + 6, dish: 'broth', meal: 'lunch', ...options })).flat().join(' ');
+  for (const kind of ['sleep', 'stop', 'cook']) for (const isMild of [false, kind === 'sleep']) assert.doesNotMatch(scenes({ kind, isMild, isWarm: !isMild, place: 'shed' }), /okn|domu/, kind);
+  for (const kind of ['sleep', 'cook']) assert.doesNotMatch(scenes({ kind, isWarm: true, isPowered: true, place: 'interior' }), /ogni/, kind);
+  for (let frontIndex = 1; frontIndex < 40; frontIndex++) {
+    for (const type of ['rain', 'storm', 'windstorm', 'snow']) {
+      const line = getMotherWeatherLine({ weatherSeed: 7, frontIndex, phase: 'FRONT_ACTIVE', type, gameHours: 50 }, 1, true);
+      assert.doesNotMatch(line, /Przemokniemy|Szukajmy|oczy/);
+    }
+  }
+  assert.ok(!ROAD_EVENTS.find((e) => e.id === 'berries').when({ isSnowy: true }));
 });
 
 runTest('Przeszukiwanie na dworze: tekst pasuje do rzeczy, a dorośli mają powód, żeby dostać mniej', () => {

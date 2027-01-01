@@ -70,7 +70,7 @@ export const BLOCKERS = Object.freeze({
     minutes: 15, fatigue: 10, failChance: 0, failMinutes: 0, failFatigue: 0,
     done: 'Rygiel puścił. Można wejść.',
     failed: '',
-    halfText: 'Połowa szopy leży. Druga stoi, ale drzwi trzyma zardzewiały rygiel.'
+    halfText: 'Połowa szopy leży i zasypała bok. Druga stoi, ale drzwi trzyma zardzewiały rygiel.'
   })
 });
 

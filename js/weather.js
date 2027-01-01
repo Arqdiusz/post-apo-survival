@@ -956,12 +956,12 @@ function formatMotherApproachLine(state, level, predictedHours, rng) {
   return `${approxHours} zacznie padać. Wiatr już ciągnie ${fromDir}.`;
 }
 
-function formatMotherPhaseLine(state, rng) {
+function formatMotherPhaseLine(state, rng, isInside) {
   if (state.phase === 'FRONT_ACTIVE') {
     if (state.type === 'storm') {
       return pickFrom([
-        'Zaczęła się burza. Trzymajmy się blisko dachu.',
-        'Grzmi coraz bliżej. Lepiej przeczekać w środku.',
+        isInside ? 'Zaczęła się burza. Zostańmy w środku.' : 'Zaczęła się burza. Szukajmy dachu.',
+        'Grzmi coraz bliżej. Lepiej przeczekać to pod dachem.',
       ], rng);
     }
     if (state.type === 'snow') {
@@ -972,12 +972,12 @@ function formatMotherPhaseLine(state, rng) {
     }
     if (state.type === 'windstorm') {
       return pickFrom([
-        'Zerwała się wichura. Kurz gryzie w oczy.',
-        'Wiatr huczy po blasze. Trudno będzie iść pod wiatr.',
+        isInside ? 'Zerwała się wichura. Słyszycie, jak huczy?' : 'Zerwała się wichura. Kurz gryzie w oczy.',
+        'Ale wieje. Trudno będzie iść pod wiatr.',
       ], rng);
     }
     return pickFrom([
-      'Rozpadało się na dobre. Przemokniemy, jeśli tu zostaniemy.',
+      isInside ? 'Rozpadało się na dobre. Dobrze, że mamy dach.' : 'Rozpadało się na dobre. Przemokniemy, jeśli tu zostaniemy.',
       'Deszcz siąpi równo. Chwila pod dachem nie zaszkodzi.',
     ], rng);
   }
@@ -1016,9 +1016,10 @@ function formatMotherPhaseLine(state, rng) {
  *
  * @param {object} state
  * @param {number} [motherSkillLevel=1] poziom 0–3
+ * @param {boolean} [isInside] pod dachem nikt nie mówi, że zmoknie
  * @returns {string | null}
  */
-export function getMotherWeatherLine(state, motherSkillLevel = 1) {
+export function getMotherWeatherLine(state, motherSkillLevel = 1, isInside = false) {
   if (!state) return null;
 
   // Na samym starcie gry w spokojnym oknie nie spamujemy komunikatem
@@ -1071,7 +1072,7 @@ export function getMotherWeatherLine(state, motherSkillLevel = 1) {
       issuedAt: state.gameTimeMs,
     };
   } else {
-    line = formatMotherPhaseLine(state, rng);
+    line = formatMotherPhaseLine(state, rng, isInside);
   }
 
   state._lastAnnouncedFrontIndex = state.frontIndex;

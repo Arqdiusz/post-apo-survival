@@ -967,7 +967,14 @@ Zakres:
 - [x] Ten sam przegląd w zawalonej szopie, przejściu pod gruzem, szczelinach w domach, silosie, traktorze i kącie szopy. Komunikat mówi też, czemu Ojciec i Matka wyciągają mniej.
 - [x] Sterta skrzyń i ciężarówka pokazywały teksty o aucie (kanapa, bagażnik, pierwszy plecak), a kontener o szopie. Mają własne (`getSearchPlace`, `js/inventory.js`), szanse i nagrody bez zmian. Łuk leży tylko w aucie, ciężarówce albo szopie.
 - [x] Przestroga Matki nie nadaje już Dziecku płci.
-- [ ] Pozostałe luki w tekstach: druga paczka.
+- [x] Pozostałe luki w tekstach: druga paczka, niżej.
+
+### Zdania pasują do miejsca i pogody (`v0.5.71`)
+- [x] Sceny odpoczynku i gotowania rozróżniają dom, szopę i ogień od prądu (`getSentences` w `js/restScene.js`).
+- [x] Pogoda: pod dachem Matka nie mówi, że zmokną, a w drodze rodzina szuka dachu, nie „domu”.
+- [x] Zdarzenia na postoju: jagody nie trafiają się na śniegu, Matka rozpoznaje krzak (świdośliwa), pasek nie naprawia się sznurkiem, którego nikt wcześniej nie miał.
+- [x] Drobne: zima w agregacie i konserwach, butelka po wodzie, las po chybionym strzale na polu, „ścieżka znika” poza ścieżką.
+- [ ] Decyzja Arka: kwestie z podpowiedziami sterowania („sprawdzisz [E]”, „naciśnij [Tab]”) na początku gry.
 
 ### Dokumentacja zawsze na bieżąco (bez nowej wersji gry)
 - [x] Polecenie Arka: nie spieszymy się, praca powolna i dokładna (`AGENTS.md`, „Jakość przed tempem”).

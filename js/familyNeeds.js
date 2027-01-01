@@ -1286,7 +1286,7 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
     ok: true,
     recipe,
     hours: recipe.hours,
-    message: `Matka ugotowała: ${recipe.name}. Rodzina odpoczęła przy ogniu. Zapisano stan.`
+    message: `Matka ugotowała: ${recipe.name}. Rodzina odpoczęła ${powerHours > 0 ? 'w cieple' : 'przy ogniu'}. Zapisano stan.`
   };
 }
 
@@ -1567,6 +1567,7 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
   return {
     ok: true,
     mode: 'night',
+    wood,
     hours,
     timeMin: hours * 60,
     savedCheckpoint: true,

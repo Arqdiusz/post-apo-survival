@@ -466,7 +466,7 @@ export function createHudController(ctx) {
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;
       const kind = sheltered && mode !== 'short' ? 'sleep' : 'stop';
-      passRest(hours, res.message, 'rest', { kind, isWarm: mode === 'night', isMild: mode === 'mild', onEnd: sheltered ? null : onRoadStop });
+      passRest(hours, res.message, 'rest', { kind, isWarm: mode === 'night', isPowered: mode === 'night' && res.wood === 0, isMild: mode === 'mild', onEnd: sheltered ? null : onRoadStop });
       if (sheltered) saveRest(); // zapis gry daje tylko odpoczynek pod dachem, także przy gotowaniu
     }
     applyCampActionFeedback(res, null, 'rest');
@@ -496,7 +496,7 @@ export function createHudController(ctx) {
       if (locationState.mode === 'interior' && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'cook');
       const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower());
       if (res.ok) {
-        passRest(res.hours, res.message, 'cook', { kind: 'cook', dish: recipeId, isWarm: true });
+        passRest(res.hours, res.message, 'cook', { kind: 'cook', dish: recipeId, isWarm: true, isPowered: getHousePower() > 0 });
         saveRest();
       }
       return applyCampActionFeedback(res, null, 'cook');
