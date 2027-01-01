@@ -16,6 +16,9 @@ const FABRICS = ['#6b7051', '#7c4c3a', '#50646a'];
 const BLANKETS = ['#5f6b57', '#76503f', '#4f6068'];
 const BOOKS = ['#8c4a38', '#6b7a4a', '#a38a4e', '#55717a', '#9a9078'];
 
+/** Meble, którym przeszukanie wysuwa szufladę (`cabinet`); tylko przy nich ją słychać. */
+export const DRAWER_KINDS = new Set(['dresser', 'desk', 'cupboard', 'nightstand']);
+
 /** O tyle px rysunek wystaje na ścianę za meblem; przy niskiej ścianie działowej mieści się tylko `LOW_RISE`. */
 const RISE = { wall_unit: 7, wardrobe: 9, bookshelf: 8, fridge: 8, tv_crt: 5, stove: 2 };
 const LOW_RISE = 4;

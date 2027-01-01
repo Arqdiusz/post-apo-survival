@@ -26,6 +26,7 @@ import { advanceWeather, createWeatherState } from '../js/weather.js';
 import { getNightSign } from '../js/nightWeather.js';
 import { isShedJammed } from '../js/childCrawl.js';
 import { SEARCH_EVENTS, getSearchPlace, rollExteriorSearch } from '../js/inventory.js';
+import { DRAWER_KINDS } from '../js/homeFurniture.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
@@ -174,14 +175,15 @@ function houseEntrance() {
 const ranchHouse = () => createRanchBuildings(...RANCH_ORIGIN, Math.atan2(-0.27, 1)).find((b) => b.id === HOUSE);
 
 /** Miejsce w domu, z którego można przeszukać mebel. */
-function furnitureSpot(worldSeed) {
+function furnitureSpot(worldSeed, kinds = null) {
   const loc = createLocationState(worldSeed);
   enterInterior(loc, HOUSE, 0, 0, 0, ranchHouse());
   const floor = getActiveFloor(loc.activeInterior);
-  for (const f of floor.furniture.filter((item) => item.searchable)) {
+  for (const f of floor.furniture.filter((item) => item.searchable && (!kinds || kinds.has(item.kind)))) {
     const x = f.x + f.w / 2;
-    const y = f.y + f.h + 9;
-    if (getInteriorInteractionTrigger(loc.activeInterior, x, y)?.furniture === f) return [x, y];
+    for (const y of [f.y + f.h + 9, f.y - 9]) {
+      if (getInteriorInteractionTrigger(loc.activeInterior, x, y)?.furniture === f) return [x, y];
+    }
   }
   throw new Error('Brak mebla do przeszukania');
 }
@@ -1632,9 +1634,11 @@ const scenarios = {
     await page.addInitScript(() => {
       globalThis.__audio = [];
       globalThis.__steps = 0;
+      globalThis.__drawers = 0;
       const { start } = AudioBufferSourceNode.prototype;
       AudioBufferSourceNode.prototype.start = function (...args) {
         if (!this.loop) globalThis.__steps++;
+        if (this.buffer.duration > 0.6 && this.buffer.duration < 1.2) globalThis.__drawers++; // kroki to dłuższe pliki, drzwi też
         return start.apply(this, args);
       };
       globalThis.AudioContext = class extends AudioContext {
@@ -1701,7 +1705,7 @@ const scenarios = {
     await page.evaluate(() => { localStorage['postapo.audio.v1'] = JSON.stringify({ volume: 70, isMuted: false }); });
     await loadModified(page, (s) => placeFamily(s, ...houseEntrance()));
     await page.evaluate(() => document.querySelector('[data-dev-action="weather:downpour"]').click());
-    await page.touchscreen.tap(5, 418);
+    await page.keyboard.press('Shift'); // dotknięcie odprowadziłoby rodzinę od drzwi
     await page.waitForFunction(() => globalThis.__audio[0]?.state === 'running');
     await page.waitForTimeout(1500);
     const wet = await level();
@@ -1710,9 +1714,19 @@ const scenarios = {
     await page.keyboard.press('e');
     await page.waitForTimeout(700);
     assert.ok(await steps() > played, 'Drzwi skrzypią');
+    await page.waitForTimeout(700);
+    assert.equal((await saved(page)).mode, 'interior', 'Rodzina weszła do domu');
     const inside = await steps();
     await holdKey(page, 'w', 900);
     assert.ok(await steps() >= inside + 2, 'Kroki w domu');
+    await loadModified(page, (s) => placeFamily(s, ...furnitureSpot(s.worldSeed, DRAWER_KINDS)));
+    await page.keyboard.press('Shift');
+    await page.waitForFunction(() => globalThis.__audio[0]?.state === 'running');
+    await page.waitForTimeout(1000);
+    assert.equal(await page.evaluate(() => globalThis.__drawers), 0);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => globalThis.__drawers), 1, 'Szuflada wysuwa się raz');
     return page;
   },
 
