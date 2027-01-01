@@ -1369,7 +1369,10 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   assert.equal(getFamilyMoveSpeedMultiplier(s, inv, null, false), 1.05);
   assert.equal(eat(9).ok, false, 'Jedno śniadanie na dobę');
   tickSurvivalNeeds(s, 4, { isInterior: true }, null);
-  assert.equal(eat(12).ok, true);
+  const chilled = (father.warmth = 50);
+  assert.equal(eat(12, { isInterior: false, coldMultiplier: 1 }).ok, true);
+  assert.equal(inv.wood, 5, 'Obiad gotuje się na Opale');
+  assert.ok(father.warmth > chilled, 'Obiad grzeje także w drodze');
   assert.equal(father.buff.id, 'lunch');
   assert.ok(father.buff.hours > 10 && father.buff.hours <= 16, 'Posiłek przedłuża śniadanie');
   assert.equal(cookMealByMother(s, inv, 'broth', true).ok, true);
@@ -1382,6 +1385,9 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   const poor = createInventory({ food: 5, water: 0, wood: 0, meds: 0, fuel: 0, parts: 0 });
   assert.equal(eatSharedMeal(s, poor, 43, { isInterior: true }).ok, false);
   assert.equal(poor.food, 5, 'Bez Wody nie znika Jedzenie');
+  poor.water = 5;
+  assert.equal(eatSharedMeal(s, poor, 60, { isInterior: true }).ok, false, 'Obiad bez Opału tylko przy prądzie');
+  assert.equal(eatSharedMeal(s, poor, 60, { isInterior: true, hasFire: true, powerHours: 5 }).ok, true);
 });
 
 runTest('Śnieg: po śnieżycy przeczekanej pod dachem, woda z topienia kosztuje opał', () => {

@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.40`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.41`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -30,7 +30,7 @@ Zmienia je tylko Arek.
 | Trzymanie telefonu | Działa pion i poziom, a świat zawsze wypełnia cały ekran. Ekran startowy zaleca poziom, ale niczego nie wymusza. |
 | Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
 | Nocleg | Zużywa tylko Opał, więcej niż 1. Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
-| Śniadanie, Popas, kolacja | Dobrowolne, dla całej rodziny, tanie, z porami dnia i premią na 8 h. |
+| Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią na 8 h. |
 | Grafika | Zostajemy przy własnym stylu, bez zewnętrznych narzędzi do rysowania. |
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
 | Przycisk akcji | Mówi, co się robi („Przeszukaj”), nigdy nie zdradza, co tam leży. |
@@ -54,8 +54,8 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Ciepła noc | 6 h, tylko Opał: 2, przy deszczu i wichurze 3, na śniegu 4; 0, gdy prądu starczy na 6 h; zapis | `NIGHT_REST` |
 | Zimna noc | 6 h, za darmo, zapis; połowa odzysku sił, bez leczenia, ciepło najwyżej 35 | `NIGHT_REST` |
 | Śniadanie / kolacja | 6–10 (albo 2 h od pobudki) / 18–22, 45 min, 1 Jedzenie i 1 Woda na rodzinę; każdy +10 / +15 jedzenia i +20 wody | `meals.js` `MEALS` |
-| Popas | 11–15, 1,5 h, 2 Jedzenia i 1 Woda; każdy +25 jedzenia i +20 wody | `meals.js` `MEALS` |
-| Premia z jedzenia | jedna naraz, 8 h; posiłek w czasie premii śniadania dodaje 8 h (razem najwyżej 16) i zmienia ją na swoją; Popas i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
+| Obiad | 11–15, 1,5 h, 2 Jedzenia, 1 Woda i 1 Opał (z prądem bez Opału), pod dachem i w drodze, nie w ulewie; każdy +25 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
+| Premia z jedzenia | jedna naraz, 8 h; posiłek w czasie premii śniadania dodaje 8 h (razem najwyżej 16) i zmienia ją na swoją; obiad i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
 | Rytm dnia | śniadanie i kolacja przed noclegiem: +5 morale; za pominięty posiłek nie ma kary | `finishNight` |
 | Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis | `COOK_RECIPES` |
 | Woda z brzegu | przegotowana 20 min i 1 Opał; surowa 5 min, choroba 10–15% na osobę | `SHORE_WATER` |
@@ -141,6 +141,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.38` | Pion na cały ekran, ekran startowy z zachętą do poziomu |
 | `v0.5.39` | Ekran startowy pokazuje świat z większej odległości i zbliża się do rodziny |
 | `v0.5.40` | Nocleg za sam Opał, ciepła lub zimna noc, śniadanie, Popas, kolacja i premie z jedzenia |
+| `v0.5.41` | Popas nazywa się Obiad i jest ciepły, za 1 Opał |
 
 ## 5. Znane braki
 

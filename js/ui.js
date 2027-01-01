@@ -24,6 +24,7 @@ import {
   getRoadStopObstacle,
   NIGHT_REST,
   getNightWood,
+  getMealCost,
   getMealObstacle
 } from './familyNeeds.js';
 import { MEALS, describeMealBuff, getOpenMeal } from './meals.js';
@@ -474,11 +475,12 @@ export function createCampPanelUI(callbacks = {}) {
   function renderMeal(state, inv) {
     const meal = getOpenMeal(state.meals, snapshot.gameHours);
     if (!meal) return;
-    const obstacle = getMealObstacle(inv, meal, snapshot.isInterior, snapshot.isDownpour);
+    const cost = getMealCost(meal, snapshot.powerHours);
+    const obstacle = getMealObstacle(inv, cost, snapshot.isInterior, snapshot.isDownpour);
     addRow({
       key: 'meal',
       name: meal.name,
-      details: [obstacle || `${meal.hours * 60} min, cała rodzina`, costNode(meal.cost)],
+      details: [obstacle || `${meal.hours * 60} min, cała rodzina`, costNode(cost)],
       warn: Boolean(obstacle),
       action: actionButton('Jedzcie', 'eat-together', obstacle, cb.onEatTogether),
       more: () => moreBox(meal.desc)
