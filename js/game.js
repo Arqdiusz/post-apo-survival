@@ -43,6 +43,7 @@ import { getPropCollider, drawSearchedProp } from './searchedLook.js';
 import { FOREST_HAZARDS, rollForestHazard, pickVictim, applyHazard, createWarning, stepWarning, getHazardCard, getInjuryLine } from './forestHazards.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from './testScenario.js';
 import { createHudController } from './hud.js';
+import { PATCH_COLOR, takeColdLine } from './missions.js';
 import { createGameLog } from './gameLog.js';
 import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
 import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
@@ -80,7 +81,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.93';
+  const GAME_VERSION = 'v0.5.94';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1032,7 +1033,7 @@ import { createInteractionController } from './interactions.js';
     else if (dish === 'broth') tags = ['broth'];
     const hour = from % 24;
     const isIntimate = (hour >= 17 || hour < 4) && (isWarm || locationState.mode === 'interior');
-    restScene.play({ ...options, talk: restScene.isEnabled() && !options.isBroken && !options.isWoken ? askChild('scene', tags, isIntimate) : null });
+    restScene.play({ ...options, talk: restScene.isEnabled() && !options.isBroken && !options.isWoken && kind !== 'mend' ? askChild('scene', tags, isIntimate) : null });
   }
   function isWildlifeBlocked(x, y) {
     if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
@@ -1703,6 +1704,9 @@ import { createInteractionController } from './interactions.js';
     if (needSignal) {
       queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text });
     }
+    familyByRole.child.patch = survivalState.missions.clothes === 'patched' ? PATCH_COLOR : null;
+    const coldLine = locationState.mode === 'exterior' && takeColdLine(survivalState.missions);
+    if (coldLine) queueDialogue(dialogueState, { speakerRole: 'child', text: coldLine });
     const dark = getDarknessHere(severity) > 0.5;
     // We mgle latarka się przydaje także w dzień
     const isBright = getDarknessHere(severity) < 0.3 && !(severity.isHeavyFog && locationState.mode !== 'interior');

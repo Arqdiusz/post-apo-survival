@@ -32,6 +32,7 @@ import {
   getPotObstacle,
   getMealObstacle
 } from './familyNeeds.js';
+import { describeMission } from './missions.js';
 import { getHuntingSkill } from './hunting.js';
 import { MEALS, QUICK_LUNCH, getBuffHours, getMealWait, getOpenMeal, listBonuses } from './meals.js';
 
@@ -314,6 +315,17 @@ export function createCampPanelUI(callbacks = {}) {
   function renderOverview(state, inv) {
     const { cause } = getFamilyStatus(state);
     addWeather();
+    const mission = describeMission(state.missions, snapshot.isInterior);
+    if (mission) {
+      addRow({
+        key: 'mission',
+        name: mission.name,
+        details: [mission.word],
+        warn: mission.isLow,
+        action: mission.canMend ? actionButton('Napraw', 'mend', false, cb.onMendClothes) : null,
+        more: () => moreBox(mission.text)
+      });
+    }
     const { march } = snapshot;
     addRow({ key: 'march', name: 'Marsz', details: [march.word], warn: march.isLow, more: () => moreBox(march.text) });
     host.appendChild(el('p', cause ? 'cp-lead is-warn' : 'cp-lead', cause || 'Nikomu nic nie dolega.'));

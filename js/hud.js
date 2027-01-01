@@ -33,6 +33,7 @@ import {
   igniteTorch,
   putOutTorch
 } from './familyNeeds.js';
+import { mendClothes } from './missions.js';
 import { copyText } from './gameLog.js';
 import { createCampPanelUI } from './ui.js';
 import { clearSave, createNewWorldSeed } from './save.js';
@@ -521,6 +522,15 @@ export function createHudController(ctx) {
       const res = meltSnow(survivalState, inventory, getHousePower());
       if (res.ok) passTime(res.minutes);
       return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'cook');
+    },
+    onMendClothes() {
+      const res = mendClothes(survivalState.missions, locationState.mode === 'interior');
+      if (res.ok) {
+        const from = weatherState.gameHours;
+        passTime(res.minutes);
+        playRestScene({ kind: 'mend', from, to: weatherState.gameHours, isWarm: false, isSnowy: isSnowy() });
+      }
+      return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'craft');
     },
     onStraightenCrowbar() {
       const res = straightenCrowbar(survivalState, inventory);

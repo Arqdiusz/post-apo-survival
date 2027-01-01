@@ -1589,6 +1589,53 @@ const scenarios = {
     return page;
   },
 
+  /** Misja „Ubrania”: materiał z szafy lub komody, zimno przez dziurę, naprawa w domu i łata na rękawie. */
+  async clothes(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    // Pierwszy świat, w którym na parterze jest nieprzeszukana szafa albo komoda
+    const kinds = new Set(['wardrobe', 'dresser']);
+    const findSpot = (i = 0) => {
+      try { return [`ubrania-${i}`, furnitureSpot(`ubrania-${i}`, kinds)]; } catch { return findSpot(i + 1); }
+    };
+    const [seed, spot] = findSpot();
+    const [x, y] = houseEntrance();
+    await loadModified(page, (s) => {
+      s.worldSeed = seed;
+      s.worldMemory = null;
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x, y }, visited: {} });
+      s.weather.gameHours = 34;
+      s.survivalState.meals.wokeAt = 30;
+      placeFamily(s, ...spot);
+    });
+    const stock = (await saved(page)).inventory;
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => /rękaw/.test(document.querySelector('#family-line').textContent), null, { timeout: 15000 });
+    await shot(page, 'ubrania-start');
+    const found = await saved(page);
+    assert.deepEqual([found.survivalState.missions.clothes, found.survivalState.missions.spots.length], ['torn', 1]);
+    assert.deepEqual(Object.keys(found.inventory), Object.keys(stock), 'Materiał nie jest zasobem');
+    await openPanel(page);
+    assert.match(await page.locator('.cp-side').innerText(), /Ubrania\s+przetarty rękaw/);
+    assert.equal(await page.locator('[data-key="mend"]').count(), 0);
+
+    await loadModified(page, (s) => { Object.assign(s.survivalState.missions, { spots: ['a', 'b'], hours: 50 }); });
+    await openPanel(page);
+    await page.tap('[data-key="mission"]');
+    await shot(page, 'ubrania-panel');
+    assert.match(await page.locator('.cp-side').innerText(), /Dziecko szybciej marznie[\s\S]*szybciej traci ciepło/);
+    await page.tap('[data-key="mend"]');
+    await page.waitForTimeout(3300);
+    await shot(page, 'ubrania-szycie');
+    await page.locator('#rest-scene').waitFor({ state: 'hidden', timeout: 15000 });
+    assert.equal(await page.locator('[data-key="mission"]').count(), 0, 'Wiersz znika po naprawie');
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(700);
+    await shot(page, 'ubrania-lata');
+    assert.equal((await saved(page)).survivalState.missions.clothes, 'patched');
+    return page;
+  },
+
   /** Teksty na ekranie czekają na krzyżyk, a kreska rozmowy kończy się nad głową mówiącej osoby. */
   async notes(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

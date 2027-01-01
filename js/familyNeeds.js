@@ -13,6 +13,7 @@ import {
 } from './inventory.js';
 
 import { createHuntingState } from './hunting.js';
+import { createMissionState, getSleeveCold, tickMissions } from './missions.js';
 import { getSleepySpeed } from './nightMarch.js';
 import { describeWeatherSlowdown } from './weather.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
@@ -249,6 +250,8 @@ export function createSurvivalState() {
     meals: createMealState(),
     /** Łuk i wprawa (patrz js/hunting.js). */
     hunting: createHuntingState(),
+    /** Małe misje rodziny (patrz js/missions.js). */
+    missions: createMissionState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
     crowbar: createCrowbar(),
@@ -607,6 +610,8 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     }
   }
 
+  tickMissions(survivalState.missions, dtHours);
+
   const childMember = survivalState.members.child;
   const childCalmFactor =
     childMember && childMember.morale >= 50 && childMember.illness?.stage !== 'acute'
@@ -645,7 +650,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       const downpourBoost = safeEnv.isDownpour ? 1.8 : 1.0;
       const effectiveCold = Math.max(0.25, safeEnv.coldMultiplier) * downpourBoost;
       member.warmth = clamp(
-        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * (member.brew?.warmthLoss ?? 1) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
+        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * (member.brew?.warmthLoss ?? 1) * getSleeveCold(survivalState.missions, role) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
         0,
         100
       );

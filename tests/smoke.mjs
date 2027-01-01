@@ -17,6 +17,7 @@ import { createControlHints } from '../js/controlHints.js';
 import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createDialogueState, queueDialogue, updateDialogue } from '../js/dialogue.js';
+import { CLOTHES, createMissionState, describeMission, getSleeveCold, mendClothes, sanitizeMissions, searchForCloth, takeColdLine } from '../js/missions.js';
 import { createHuntingState, getCarcassInReach, getCarcasses, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { getDayTint, getSunShadow } from '../js/sunShadow.js';
 import { getNatureSigns } from '../js/natureSigns.js';
@@ -2195,6 +2196,44 @@ runTest('Czołówka: pojawia się i znika bez śladu, a gotowe logo jest czyste 
       if (x < 0 || y < 0 || x >= 166 || y >= 136) assert.equal(c, paper);
     });
   }
+});
+
+runTest('Misja „Ubrania”: dwa meble, naprawa pod dachem, kara po dwóch dniach i zapis', () => {
+  const s = createSurvivalState();
+  const look = (kind, spot, env = {}) => searchForCloth(s.missions, { kind, spot, gameHours: 32, hasSlept: true, ...env });
+  assert.equal(look('wardrobe', 'a', { gameHours: 20 }), null, 'Nie w pierwszej dobie');
+  assert.equal(look('wardrobe', 'a', { hasSlept: false }), null, 'Nie przed noclegiem pod dachem');
+  assert.equal(look('stove', 'a'), null);
+  assert.equal(look('trunk', 'a'), null, 'Misję zaczyna szafa albo komoda');
+  assert.equal(describeMission(s.missions, true), null);
+  assert.match(look('wardrobe', 'a').text, /rękaw/);
+  assert.equal(look('wardrobe', 'a'), null, 'Ten sam mebel się nie liczy');
+  assert.equal(mendClothes(s.missions, true).ok, false);
+
+  const cool = () => {
+    const m = s.members.child;
+    m.warmth = 90;
+    tickSurvivalNeeds(s, 1, { isInterior: false, coldMultiplier: 1, inventory: createInventory() }, null);
+    return 90 - m.warmth;
+  };
+  const before = cool();
+  assert.equal(s.missions.hours, 1);
+  assert.equal(takeColdLine(s.missions), null);
+  s.missions.hours = CLOTHES.coldAfter;
+  assert.ok(Math.abs(cool() / before - CLOTHES.coldFactor) < 0.02, 'Dziecko traci ciepło szybciej');
+  assert.equal(getSleeveCold(s.missions, 'mother'), 1);
+  assert.ok(takeColdLine(s.missions) && !takeColdLine(s.missions), 'Mówi o tym raz');
+
+  assert.ok(look('dresser', 'b'));
+  assert.equal(look('dresser', 'c'), null, 'Trzeciego kawałka nie ma');
+  assert.deepEqual(sanitizeMissions(JSON.parse(JSON.stringify(s.missions))), s.missions);
+  assert.deepEqual(sanitizeMissions({ clothes: 'x' }), createMissionState());
+  assert.ok(!/\d/.test(Object.values(describeMission(s.missions, true)).join(' ')), 'Słowa, nie liczby');
+  assert.equal(mendClothes(s.missions, false).ok, false, 'Tylko pod dachem');
+  assert.ok(mendClothes(s.missions, true).ok && !mendClothes(s.missions, true).ok);
+  assert.equal(getSleeveCold(s.missions, 'child'), 1);
+  assert.equal(describeMission(s.missions, true), null);
+  assert.equal(look('wardrobe', 'd'), null, 'Misja nie wraca');
 });
 
 runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {
