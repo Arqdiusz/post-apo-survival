@@ -2,6 +2,7 @@
 // obiektów zewnętrznych/POI, zbierania opału, rąbania drzew oraz kart mikro-eventów.
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
+import { getLook } from './looks.js';
 import { SNOW_WALK } from './worldCondition.js';
 import { WORLD_CONFIG, updateCamera } from './world.js';
 import { getActiveEntryTrigger } from './buildings.js';
@@ -636,7 +637,7 @@ export function createInteractionController(ctx) {
           prologFlags.firstHouse = true;
           queueDialogue(dialogueState, {
             speakerRole: 'child',
-            text: 'Wszystko pootwierane… Może ktoś coś pominął. Zamknięte szafki sprawdzisz [E], a przenocować można w panelu rodziny: dotknij paska zapasów albo naciśnij [Tab].',
+            text: `Wszystko pootwierane… Może ktoś coś pominął. Zamknięte szafki sprawdzisz [E], a przenocować można w panelu rodziny: ${getLook().id === 'family' ? 'dotknij rodziny' : 'dotknij paska zapasów'} albo naciśnij [Tab].`,
             duration: 5.5
           });
         }

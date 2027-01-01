@@ -726,6 +726,16 @@ Zakres:
 - Panel Testowy: „Losuj” i „Powtórz”. Numer wyznacza mapę, miejsce (szosa, las, brzeg, dom, skarpa), porę, pogodę, odmianę świata, zapasy, stan rodziny i czasem uraz. Widać go obok numeru wersji.
 - Scenariusz zaczyna grę od nowa, więc pierwsze losowanie wymaga drugiego stuknięcia. Numer odtwarza start tylko w tej samej wersji gry. Scenariusz Playwright: `scenario`.
 
+### Minimalistyczny interfejs w trzech wyglądach (`v0.5.37`)
+
+**Status:** do wyboru przez Arka  
+**Pliki:** `js/looks.js` i `css/looks.css` (nowe), `js/ui.js`, `js/hud.js`, `js/game.js`, `js/dialogue.js`, `index.html`
+
+- Menu: „Wygląd 1 z 3”. Szept (słowa wprost na krajobrazie), Przy rodzinie (dotknięcie postaci pokazuje podpisy i czynności wokół nich), Mały plecak (mała karta z czterema zakładkami). Wybór pamięta przeglądarka, a style działają przez `body[data-ui]`.
+- Kwestie rodziny są tekstem przeglądarki zamiast rysunku na canvasie, więc są ostre na telefonie. Dotknięcie zamyka kwestię.
+- Dolny panel w pionie przechodzi w ciemność bez krawędzi. Zasady gry się nie zmieniły.
+- Po wyborze usunąć pozostałe wyglądy i stare kolory z `PANEL_CSS`. Scenariusz Playwright: `phone`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

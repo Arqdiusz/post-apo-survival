@@ -33,8 +33,9 @@
     #mobile-light-btn[aria-pressed="true"] { background: #4a3d1c; border-color: #e0ba4c; }
   </style>
   <link rel="stylesheet" href="./css/tailwind.css" />
+  <link rel="stylesheet" href="./css/looks.css" />
 </head>
-<body class="relative w-full h-full flex flex-col items-center justify-center bg-[#0b0b09] overflow-hidden">
+<body data-ui="whisper" class="relative w-full h-full flex flex-col items-center justify-center bg-[#0b0b09] overflow-hidden">
   <div id="canvas-container" class="relative w-full h-full flex items-center justify-center overflow-hidden shrink-0">
     <canvas id="gameCanvas"></canvas>
   </div>
@@ -69,6 +70,7 @@
         <button id="menu-resume-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono font-bold tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/45 rounded-sm cursor-pointer">Wznów</button>
         <button id="fullscreen-btn" type="button" data-ui-hit aria-label="Pełny ekran" class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">[⛶] Pełny ekran</button>
         <button id="mobile-mode-btn" type="button" data-ui-hit aria-label="Przełącz tryb sterowania Dotyk lub Pad" class="hidden w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">Sterowanie: przełącz na Pad</button>
+        <button id="look-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer"></button>
         <button id="reset-save-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#d4cab0] hover:text-[#e2d5b5] bg-[#1d1a14]/70 hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/25 rounded-sm cursor-pointer">Nowa gra</button>
       </div>
       <div class="border-t border-[#c4b284]/20 pt-2">

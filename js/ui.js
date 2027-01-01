@@ -1,4 +1,4 @@
-// ui.js — panel „Rodzina” ([Tab] albo dotknięcie paska zapasów): zakładki Rodzina i Zasoby.
+// ui.js — panel „Rodzina” ([Tab], dotknięcie paska zapasów albo rodziny). Podział na zakładki zależy od wyglądu (js/looks.js).
 // Zasada układu: jeden wiersz na osobę, czynność i narzędzie; szczegóły dopiero po dotknięciu wiersza.
 // Warstwa View/DOM: brak zależności od fizyki świata i Canvasa; import bezpieczny w Node.js.
 
@@ -131,10 +131,22 @@ export function renderResourceHudHTML(inventory, carryStatus = null) {
 const STYLE_ID = 'camp-panel-styles';
 const BACKDROP_ID = 'camp-panel-backdrop';
 
-const TABS = Object.freeze([
-  Object.freeze({ id: 'family', label: 'Rodzina' }),
-  Object.freeze({ id: 'resources', label: 'Zasoby' })
-]);
+const TAB_LABELS = Object.freeze({
+  family: 'Rodzina',
+  rest: 'Postój',
+  cook: 'Gotuj',
+  tools: 'Światło',
+  resources: 'Zasoby',
+  chronicle: 'Kronika'
+});
+/** W wyglądzie „Przy rodzinie” zakładki są słowami pod postaciami, a `family` oznacza, że nic nie jest rozwinięte. */
+const LOOK_TABS = Object.freeze({
+  whisper: Object.freeze(['family', 'resources', 'chronicle']),
+  pack: Object.freeze(['family', 'rest', 'resources', 'chronicle']),
+  family: Object.freeze(['family', 'rest', 'cook', 'tools', 'resources', 'chronicle'])
+});
+/** Gdzie kreski dochodzą do podpisów, względem środka rodziny. */
+const LABEL_ENDS = Object.freeze({ father: [-50, -32], mother: [0, -72], child: [50, -32] });
 const CHRONICLE_LIMIT = 12;
 
 const CARE = Object.freeze([
@@ -163,6 +175,7 @@ const PANEL_CSS = `
 #${BACKDROP_ID}.is-open .cp-panel { transform: none; }
 #${BACKDROP_ID} .cp-header { display: flex; align-items: stretch; border-bottom: 1px solid rgba(196, 178, 132, 0.28); }
 #${BACKDROP_ID} .cp-tab { flex: 1; min-height: 48px; font-size: 14px; color: #a99d84; background: transparent; border: 0; border-bottom: 2px solid transparent; }
+#${BACKDROP_ID} .cp-tab[hidden] { display: none; }
 #${BACKDROP_ID} .cp-tab.is-active { color: #e8dec4; border-bottom-color: #b89a62; font-weight: 700; }
 #${BACKDROP_ID} .cp-close { width: 48px; font-size: 18px; background: transparent; border: 0; border-left: 1px solid rgba(196, 178, 132, 0.28); }
 #${BACKDROP_ID} .cp-feedback { display: none; padding: 7px 12px; font-size: 12px; line-height: 1.35; background: rgba(184, 154, 98, 0.14); border-bottom: 1px solid rgba(196, 178, 132, 0.3); }
@@ -253,7 +266,7 @@ const canPay = (inv, cost) => Object.entries(cost).every(([key, n]) => (inv[key]
 const formatKg = (kg, digits) => kg.toFixed(digits).replace('.', ',');
 
 /**
- * Tworzy panel „Rodzina” z dwiema zakładkami: Rodzina (stan, postój, narzędzia Ojca) i Zasoby (zapasy, Kronika).
+ * Tworzy panel „Rodzina”: stan rodziny, postój, gotowanie, narzędzia, zapasy i Kronika.
  *
  * @param {object} [callbacks]
  * @returns {{ open, close, toggle, isOpen, render, setFeedback }}
@@ -268,7 +281,8 @@ export function createCampPanelUI(callbacks = {}) {
   let expanded = '';
   let openRecipe = '';
   let selectedResource = '';
-  let chronicleOpen = false;
+  /** Element, do którego dopisują się kolejne wiersze. */
+  let host = null;
 
   ensureStylesInjected();
 
@@ -284,11 +298,11 @@ export function createCampPanelUI(callbacks = {}) {
   const header = el('div', 'cp-header');
   header.setAttribute('role', 'tablist');
   const tabButtons = new Map();
-  for (const t of TABS) {
-    const btn = button('cp-tab', t.label, `tab-${t.id}`, () => setTab(t.id));
+  for (const [id, label] of Object.entries(TAB_LABELS)) {
+    const btn = button('cp-tab', label, `tab-${id}`, () => setTab(id));
     btn.setAttribute('role', 'tab');
     header.appendChild(btn);
-    tabButtons.set(t.id, btn);
+    tabButtons.set(id, btn);
   }
   const closeBtn = button('cp-close', '×', 'close', () => close());
   closeBtn.setAttribute('aria-label', 'Zamknij panel');
@@ -302,7 +316,8 @@ export function createCampPanelUI(callbacks = {}) {
   document.body.appendChild(backdrop);
 
   function button(className, label, key, onClick) {
-    const btn = el('button', className, label);
+    const btn = el('button', className);
+    if (label) btn.appendChild(el('span', className === 'cp-row-main' ? 'cp-name' : '', label));
     btn.type = 'button';
     btn.dataset.key = key;
     btn.setAttribute('data-ui-hit', 'true');
@@ -328,21 +343,24 @@ export function createCampPanelUI(callbacks = {}) {
   function setTab(id) {
     if (id !== activeTab) {
       activeTab = id;
-      expanded = '';
-      bodyEl.scrollTop = 0;
+      expanded = id === 'cook' ? 'cook' : '';
+      getScroller().scrollTop = 0;
     }
     renderBody();
   }
 
+  const getScroller = () => bodyEl.querySelector('.cp-side') || bodyEl;
+
   /** Wiersz: nazwa i szczegół po lewej (dotknięcie rozwija `more`), najwyżej jeden przycisk po prawej. */
-  function addRow({ parent = bodyEl, key, name, details = [], warn = false, action = null, more = null, isOpen = expanded === key, onToggle = null }) {
+  function addRow({ parent = host, key, name, details = [], warn = false, action = null, more = null, isOpen = expanded === key, onToggle = null }) {
     const row = el('div', 'cp-row');
     const main = more
       ? button('cp-row-main', name, key, onToggle || (() => {
         expanded = expanded === key ? '' : key;
         renderBody();
       }))
-      : el('div', 'cp-row-main', name);
+      : el('div', 'cp-row-main');
+    if (!more) main.appendChild(el('span', 'cp-name', name));
     if (more) main.setAttribute('aria-expanded', String(isOpen));
     const detail = el('div', warn ? 'cp-detail is-warn' : 'cp-detail');
     for (const d of details) if (d) detail.append(typeof d === 'string' ? el('span', '', d) : d);
@@ -360,37 +378,87 @@ export function createCampPanelUI(callbacks = {}) {
     return box;
   }
 
+  function stockLine(inv) {
+    const stock = el('div', 'cp-stock');
+    stock.innerHTML = renderResourceHudHTML(inv);
+    return stock;
+  }
+
+  function describePerson(state, inv, role) {
+    const tags = getMemberQualitativeStatus(state, role);
+    const careButton = ({ kind, label, action }) => actionButton(label, `${role}-${kind}`, (inv[kind] ?? 0) < 1, cb[action], role);
+    // Przycisk obok imienia pokazuje się tylko wtedy, gdy zapas komuś naprawdę pomoże
+    const urgent = expanded === role ? null : CARE.find(({ kind }) => (inv[kind] ?? 0) > 0 && getNeedingMembers(state, kind).includes(role));
+    return {
+      key: role,
+      name: ROLE_LABELS[role],
+      details: [tags.join(', ')],
+      warn: tags.some(isWarnTag),
+      action: urgent ? careButton(urgent) : null,
+      more: () => moreBox('', ...CARE.map(careButton))
+    };
+  }
+
   function renderPeople(state, inv) {
     const status = getFamilyStatus(state);
     const line = el('div', 'cp-status');
     line.append(el('b', '', status.word));
     if (status.cause) line.append(el('span', 'cp-detail is-warn', status.cause));
-    bodyEl.appendChild(line);
-    const stock = el('div', 'cp-stock');
-    stock.innerHTML = renderResourceHudHTML(inv);
-    bodyEl.appendChild(stock);
+    host.append(line, stockLine(inv));
+    for (const role of FAMILY_ROLES) addRow(describePerson(state, inv, role));
+  }
 
+  /** Podpisy i czynności wokół postaci; rozwinięta czynność stoi z boku kadru. */
+  function renderAround(state, inv) {
+    const { points } = snapshot;
+    const center = getLabelCenter(points);
+    backdrop.style.setProperty('--fx', `${center.x}px`);
+    backdrop.style.setProperty('--fy', `${center.y}px`);
+    const around = el('div', 'cp-around');
     for (const role of FAMILY_ROLES) {
-      const tags = getMemberQualitativeStatus(state, role);
-      const careButton = ({ kind, label, action }) => actionButton(label, `${role}-${kind}`, (inv[kind] ?? 0) < 1, cb[action], role);
-      // Przycisk obok imienia pokazuje się tylko wtedy, gdy zapas komuś naprawdę pomoże
-      const urgent = expanded === role ? null : CARE.find(({ kind }) => (inv[kind] ?? 0) > 0 && getNeedingMembers(state, kind).includes(role));
-      addRow({
-        key: role,
-        name: ROLE_LABELS[role],
-        details: [tags.join(', ')],
-        warn: tags.some(isWarnTag),
-        action: urgent ? careButton(urgent) : null,
-        more: () => moreBox('', ...CARE.map(careButton))
-      });
+      const [dx, dy] = LABEL_ENDS[role];
+      const from = { x: points[role].x - center.x, y: points[role].y - center.y - 8 };
+      const line = el('div', 'cp-hair');
+      line.style.width = `${Math.hypot(dx - from.x, dy - from.y)}px`;
+      line.style.transform = `translate(${from.x}px, ${from.y}px) rotate(${Math.atan2(dy - from.y, dx - from.x)}rad)`;
+      const label = el('div', `cp-label is-${role}`);
+      addRow({ ...describePerson(state, inv, role), parent: label });
+      around.append(line, label);
     }
+    const hints = {
+      rest: snapshot.isInterior ? 'z zapisem' : '1 h',
+      cook: snapshot.isInterior ? '' : 'pod dachem',
+      resources: `${formatKg(getCarryStatus(state, inv).weight, 0)} kg`
+    };
+    const acts = el('div', 'cp-acts');
+    for (const id of LOOK_TABS.family.slice(1)) {
+      const btn = button('cp-act', TAB_LABELS[id], `act-${id}`, () => setTab(activeTab === id ? 'family' : id));
+      btn.appendChild(el('small', '', hints[id] || ''));
+      btn.setAttribute('aria-pressed', String(activeTab === id));
+      acts.appendChild(btn);
+    }
+    const foot = el('div', 'cp-foot');
+    foot.append(stockLine(inv), el('div', '', snapshot.clockLabel));
+    around.append(acts, foot);
+    bodyEl.appendChild(around);
+  }
+
+  /** Środek rodziny, odsunięty od brzegów na tyle, żeby podpisy się zmieściły. */
+  function getLabelCenter(points) {
+    const list = FAMILY_ROLES.map((role) => points[role]);
+    const mid = (axis) => list.reduce((sum, p) => sum + p[axis], 0) / list.length;
+    const clampTo = (value, min, max) => Math.round(Math.max(min, Math.min(max, value)));
+    return {
+      x: clampTo(mid('x'), 190, window.innerWidth - 190),
+      y: clampTo(mid('y'), 130, window.innerHeight - 140)
+    };
   }
 
   /** W domu z prądem nic nie kosztuje Opału. */
   const withPower = (cost) => (snapshot.powerHours > 0 ? withoutWood(cost) : cost);
 
   function renderRest(inv) {
-    bodyEl.appendChild(el('div', 'cp-section-title', 'Postój'));
+    host.appendChild(el('div', 'cp-section-title', 'Postój'));
     if (!snapshot.isInterior) {
       const obstacle = getRoadStopObstacle(inv, snapshot.isDownpour);
       addRow({
@@ -475,7 +543,7 @@ export function createCampPanelUI(callbacks = {}) {
   }
 
   function renderTools(state, inv) {
-    bodyEl.appendChild(el('div', 'cp-section-title', 'Ojciec'));
+    host.appendChild(el('div', 'cp-section-title', 'Ojciec'));
     const noParts = (inv.parts ?? 0) < 1;
     const { axe, flashlight, torch } = state;
 
@@ -511,7 +579,7 @@ export function createCampPanelUI(callbacks = {}) {
 
   function renderResources(state, inv) {
     const carry = getCarryStatus(state, inv);
-    bodyEl.appendChild(el('div', carry.tier === 'overloaded' ? 'cp-carry is-over' : 'cp-carry',
+    host.appendChild(el('div', carry.tier === 'overloaded' ? 'cp-carry is-over' : 'cp-carry',
       `${formatKg(carry.weight, 1)} / ${formatKg(carry.capacity, 0)} kg, ${CARRY_LABELS[carry.tier]}${carry.tier === 'overloaded' ? '. Trzeba coś zostawić.' : ''}`));
 
     const grid = el('div', 'cp-tiles');
@@ -524,55 +592,79 @@ export function createCampPanelUI(callbacks = {}) {
       tile.setAttribute('aria-pressed', String(selectedResource === key));
       grid.appendChild(tile);
     }
-    bodyEl.appendChild(grid);
+    host.appendChild(grid);
     if (selectedResource) {
       const key = selectedResource;
-      bodyEl.appendChild(moreBox(
+      host.appendChild(moreBox(
         `${RESOURCE_META[key].desc} Sztuka waży ${formatKg(RESOURCE_WEIGHTS[key], 2)} kg.`,
         actionButton('Zostaw 1', 'drop', (inv[key] ?? 0) < 1, cb.onDropResource, key)
       ));
     }
 
+  }
+
+  function renderChronicle() {
     const entries = (snapshot.chronicle || []).filter((e) => e && e.text).slice(-CHRONICLE_LIMIT).reverse();
-    const title = el('div', 'cp-row');
-    title.style.marginTop = '10px';
-    const toggleBtn = button('cp-row-main', `${chronicleOpen ? '▾' : '▸'} Kronika`, 'chronicle', () => {
-      chronicleOpen = !chronicleOpen;
-      renderBody();
-    });
-    toggleBtn.setAttribute('aria-expanded', String(chronicleOpen));
-    title.appendChild(toggleBtn);
-    bodyEl.appendChild(title);
-    if (!chronicleOpen) return;
-    if (!entries.length) bodyEl.appendChild(el('div', 'cp-entry', 'Jeszcze nic się nie wydarzyło.'));
-    for (const e of entries) bodyEl.appendChild(el('div', 'cp-entry', `${ROLE_LABELS[e.speakerRole] || 'Zdarzenie'}: ${e.text}`));
+    if (!entries.length) host.appendChild(el('div', 'cp-entry', 'Jeszcze nic się nie wydarzyło.'));
+    for (const e of entries) host.appendChild(el('div', 'cp-entry', `${ROLE_LABELS[e.speakerRole] || 'Zdarzenie'}: ${e.text}`));
   }
 
   function renderBody() {
     const { survivalState: state, inventory: inv } = snapshot;
     if (!state) return;
     const focusKey = backdrop.contains(document.activeElement) ? document.activeElement.dataset.key : '';
-    const { scrollTop } = bodyEl;
+    const { scrollTop } = getScroller();
     bodyEl.textContent = '';
+    const { look } = snapshot;
+    if (!LOOK_TABS[look].includes(activeTab)) activeTab = 'family';
     for (const [id, btn] of tabButtons) {
+      btn.hidden = !LOOK_TABS[look].includes(id);
       btn.classList.toggle('is-active', id === activeTab);
       btn.setAttribute('aria-selected', String(id === activeTab));
     }
-    if (activeTab === 'family') {
-      renderPeople(state, inv);
-      renderRest(inv);
+    host = bodyEl;
+    const cooking = () => {
       renderCooking(state, inv);
       if (snapshot.isSnowy) renderSnowWater(inv);
+    };
+    const sections = {
+      rest: () => {
+        renderRest(inv);
+        if (look === 'pack') cooking();
+      },
+      cook: cooking,
+      tools: () => renderTools(state, inv),
+      resources: () => renderResources(state, inv),
+      chronicle: renderChronicle
+    };
+    if (look === 'family') {
+      renderAround(state, inv);
+      if (activeTab !== 'family') {
+        host = el('div', 'cp-side');
+        bodyEl.appendChild(host);
+        sections[activeTab]();
+      }
+    } else if (activeTab === 'family') {
+      renderPeople(state, inv);
+      if (look === 'whisper') {
+        renderRest(inv);
+        cooking();
+      }
       renderTools(state, inv);
     } else {
-      renderResources(state, inv);
+      sections[activeTab]();
     }
-    bodyEl.scrollTop = scrollTop;
+    getScroller().scrollTop = scrollTop;
     if (focusKey) {
-      const again = panel.querySelector(`[data-key="${focusKey}"]:not(:disabled)`) || tabButtons.get(activeTab);
+      const again = panel.querySelector(`[data-key="${focusKey}"]:not(:disabled)`) || getTabButton();
       again.focus({ preventScroll: true });
     }
   }
+
+  /** Przycisk bieżącej zakładki; wokół rodziny jest nim słowo pod postaciami albo podpis Ojca. */
+  const getTabButton = () => (snapshot.look === 'family'
+    ? bodyEl.querySelector(activeTab === 'family' ? '[data-key="father"]' : `[data-key="act-${activeTab}"]`)
+    : tabButtons.get(activeTab));
 
   function open(tab) {
     if (!openState) {
@@ -582,7 +674,7 @@ export function createCampPanelUI(callbacks = {}) {
       backdrop.setAttribute('aria-hidden', 'false');
     }
     setTab(tabButtons.has(tab) ? tab : 'family');
-    tabButtons.get(activeTab).focus({ focusVisible: false });
+    getTabButton().focus({ focusVisible: false });
   }
 
   function close() {
@@ -610,11 +702,12 @@ export function createCampPanelUI(callbacks = {}) {
       close();
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      setTab(activeTab === 'family' ? 'resources' : 'family');
-      tabButtons.get(activeTab).focus();
+      const ids = LOOK_TABS[snapshot.look];
+      setTab(ids[(ids.indexOf(activeTab) + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length]);
+      getTabButton().focus();
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const list = [tabButtons.get(activeTab), ...bodyEl.querySelectorAll('button:not(:disabled)')];
+      const list = [getTabButton(), ...bodyEl.querySelectorAll('button:not(:disabled)')];
       const at = list.indexOf(document.activeElement);
       list[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus();
     }
