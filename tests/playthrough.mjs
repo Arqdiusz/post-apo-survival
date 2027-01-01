@@ -349,7 +349,7 @@ const scenarios = {
       s.location.floor = -1;
       placeFamily(s, item.x + item.w / 2, item.y + item.h + 5);
     });
-    assert.equal(await page.locator('#mobile-action-btn').innerText(), 'Przeszukaj');
+    assert.equal(await page.locator('#mobile-action-btn').textContent(), 'Przeszukaj');
     await page.tap('#mobile-action-btn');
     await page.waitForTimeout(250);
     await shot(page, 'piwnica-znalezisko');
@@ -933,6 +933,22 @@ const scenarios = {
     await page.locator('[data-key="res-water"]').tap();
     assert.equal(await page.locator('.cp-more').count(), 0, 'Drugie dotknięcie chowa opis');
     await page.keyboard.press('Escape');
+
+    // Przełącznik wyglądu: po kolei każdy z trzech otwiera panel i pokazuje stan rodziny
+    for (const look of ['family', 'pack', 'whisper']) {
+      await page.tap('#menu-btn');
+      await page.tap('#look-btn');
+      await page.tap('#menu-resume-btn');
+      assert.equal(await page.evaluate(() => document.body.dataset.ui), look);
+      if (look === 'family') await page.touchscreen.tap(...(await canvasPoint(page, 0, -4)));
+      else await page.tap('#inventory-hud');
+      for (const key of ['father', 'mother', 'child']) assert.ok(await page.locator(`[data-key="${key}"]`).isVisible(), `${look}: ${key}`);
+      await page.locator(look === 'family' ? '[data-key="act-resources"]' : '[data-key="tab-resources"]').tap();
+      assert.ok(await page.locator('[data-key="res-water"]').isVisible(), `${look}: zapasy`);
+      await shot(page, `telefon-${look}`);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#camp-panel-backdrop.is-open').count(), 0);
+    }
 
     await page.tap('#menu-btn');
     if (!(await page.locator('#joystick-base').isVisible())) await page.tap('#mobile-mode-btn');

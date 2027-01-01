@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.36`.
+- **Aktualna wersja gry:** `v0.5.37`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -41,8 +41,9 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/interiors.js` | 2363 | **Gameplay** | Wnętrza w **Stylu B** (`-3.5°`, wysoka ściana północna 22 px, cokoły 4 px, Aktywny Pokój, 6 wariantów + walidator BFS, wielokondygnacyjność `floors`) | `createLocationState`, `enterInterior`, `exitInterior`, `getInteriorInteractionTrigger`, `searchInteriorFurniture`, `renderInterior` |
 | `js/inventory.js` | 984 | **Gameplay** | 6 ogólnych pul zasobów (`food`, `water`, `wood`, `meds`, `fuel`, `parts`), realistyczny loot per pokój, mikro-eventy `[E] Przeszukaj`, przepisy gotowania | `createInventory`, `addResource`, `spendResource`, `COOK_RECIPES`, `rollExteriorSearch` |
 | `js/familyNeeds.js` | 1382 | **Gameplay** | Ukryte potrzeby `0–100`, 4-etapowa choroba, 3 progi udźwigu (`57 kg`), siekiera Ojca, latarka Ojca (`[F]`), pochodnia (`1 Opał`), gotowanie Matki, odpoczynek | `createSurvivalState`, `tickSurvivalNeeds`, `getCarryStatus`, `toggleFlashlight`, `rechargeFlashlight`, `igniteTorch`, `cookMealByMother`, `restInShelter` |
-| `js/ui.js` | ~600 | **Gameplay** | Ikony SVG zasobów na HUD, responsywny panel `Rodzina [Tab]` (zakładki Rodzina i Zasoby) | `renderResourceHudHTML`, `createCampPanelUI` |
-| `js/dialogue.js` | 545 | **Gameplay** | Dymki dialogowe *Robin Hood* (stos LIFO `4/4..1/4`, ręczne `[×]`, `visibleRect` bez ucinania na mobile) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle`, `renderDialogue` |
+| `js/ui.js` | ~600 | **Gameplay** | Ikony SVG zasobów na HUD, responsywny panel `Rodzina [Tab]` (podział na zakładki zależy od wyglądu) | `renderResourceHudHTML`, `createCampPanelUI` |
+| `js/dialogue.js` | ~230 | **Gameplay** | Kolejka kwestii rodziny (`4/4..1/4`) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle` |
+| `js/looks.js` | ~90 | **Gameplay / UI** | Trzy wyglądy interfejsu (`css/looks.css`) i kwestie rodziny jako tekst nad krajobrazem | `restoreLook`, `switchToNextLook`, `getLook`, `createDialogueView` |
 | `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |
 | `js/worldCondition.js` | ~50 | **World** | Odmiana świata po przeczekanej pogodzie: kiedy zaczynają się podtopienia albo śnieg, jak długo trwają i jak ustępują | `CONDITION`, `FLOOD`, `SNOW`, `getConditionLevel`, `tryStartCondition` |
 | `js/forestHazards.js` | ~260 | **Gameplay** | Zagrożenia w głębi lasu: szanse, limity, ostrzeżenie i czas na reakcję, karty. Czysta logika; pętla w `game.js` (`updateForestHazards`) | `rollForestHazard`, `stepWarning`, `applyHazard` |

@@ -10,7 +10,8 @@ import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWor
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
-import { createDialogueState, queueDialogue, dismissDialogue, hitTestDialogue, updateDialogue, renderDialogue, recordChronicle } from './dialogue.js';
+import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
+import { restoreLook, getLook, createDialogueView } from './looks.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
@@ -57,7 +58,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.36';
+  const GAME_VERSION = 'v0.5.37';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -65,6 +66,7 @@ import { createInteractionController } from './interactions.js';
   const VERSION_COLOR = '#b3a98f';
   const DARK_HINT = 'Nic nie widzę… Tato, zapal latarkę. (Klawisz [F] albo przycisk Latarka)';
   const VERSION_FONT = '10px monospace';
+  const FAMILY_TAP_RADIUS_PX = 26;
   const VERSION_MARGIN = 8;
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -587,6 +589,29 @@ import { createInteractionController } from './interactions.js';
     }
     return { x: ch.x - lastCamX, y: ch.y - lastCamY };
   }
+  /** Gdzie na ekranie stoją postacie, w pikselach okna. */
+  function getFamilyPoints() {
+    const rect = canvas.getBoundingClientRect();
+    return Object.fromEntries(Object.keys(familyByRole).map((role) => {
+      const { x, y } = getSpeakerScreenPos(role);
+      return [role, { x: rect.left + (x / W) * rect.width, y: rect.top + (y / H) * rect.height }];
+    }));
+  }
+  /** W wyglądzie „Przy rodzinie” dotknięcie którejś z postaci otwiera panel. */
+  function isFamilyTapped(bufX, bufY) {
+    if (getLook().id !== 'family') return false;
+    const reach = (FAMILY_TAP_RADIUS_PX * W) / canvas.clientWidth;
+    return Object.keys(familyByRole).some((role) => {
+      const { x, y } = getSpeakerScreenPos(role);
+      return Math.hypot(x - bufX, y - 8 - bufY) < reach;
+    });
+  }
+  /** Pod dachem kwestia stoi u góry kadru, żeby nie zasłaniała pokoi. */
+  function syncDialogueView() {
+    const { active } = dialogueState;
+    const speaker = active && locationState.mode === 'exterior' && active.speakerRole ? getFamilyPoints()[active.speakerRole] : null;
+    dialogueView.sync(dialogueState, speaker, hud.isMenuOpen() || hud.isCampOpen() || entryState.transition !== 'idle');
+  }
   function getVisibleBufferRect() {
     if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
       return { x: 0, y: 0, w: W, h: H };
@@ -613,35 +638,9 @@ import { createInteractionController } from './interactions.js';
     const y0 = ((visTop - cRect.top) / cRect.height) * H;
     const y1 = ((visBottom - cRect.top) / cRect.height) * H;
     const x = Math.max(0, Math.min(W, x0));
-    let y = Math.max(0, Math.min(H, y0));
-    let right = Math.max(x, Math.min(W, x1));
+    const y = Math.max(0, Math.min(H, y0));
+    const right = Math.max(x, Math.min(W, x1));
     const bottom = Math.max(y, Math.min(H, y1));
-    if (currentLayout.mode !== LayoutMode.DESKTOP) {
-      let topGuardPx = 0;
-      if (clockHudEl && typeof clockHudEl.getBoundingClientRect === 'function') {
-        const clkRect = clockHudEl.getBoundingClientRect();
-        if (clkRect && clkRect.height > 0) topGuardPx = Math.max(topGuardPx, clkRect.bottom);
-      }
-      if (menuBtn && typeof menuBtn.getBoundingClientRect === 'function') {
-        const mRect = menuBtn.getBoundingClientRect();
-        if (mRect && mRect.height > 0) topGuardPx = Math.max(topGuardPx, mRect.bottom);
-      }
-      if (topGuardPx > visTop) {
-        const guardBufY = ((topGuardPx + 4 - cRect.top) / cRect.height) * H;
-        y = Math.max(y, Math.min(bottom - 80, guardBufY));
-      }
-    } else if (menuBtn && typeof menuBtn.getBoundingClientRect === 'function') {
-      const mRect = menuBtn.getBoundingClientRect();
-      if (mRect && mRect.width > 0) {
-        const menuBufLeft = ((mRect.left - cRect.left) / cRect.width) * W;
-        const curW = right - x;
-        const estMaxBoxW = Math.min(540, Math.max(180, curW - 24));
-        const estBoxRight = x + (curW + estMaxBoxW) * 0.5;
-        if (menuBufLeft > x + 180 && estBoxRight > menuBufLeft - 6) {
-          right = Math.max(x, Math.min(right, menuBufLeft - 4));
-        }
-      }
-    }
     const w = right - x;
     const h = bottom - y;
     if (w <= 0 || h <= 0) {
@@ -1103,6 +1102,8 @@ import { createInteractionController } from './interactions.js';
       );
     }
   }
+  restoreLook();
+  const dialogueView = createDialogueView(() => dismissDialogue(dialogueState));
   const hud = createHudController({
     gameTimeScale: GAME_TIME_SCALE,
     inventory,
@@ -1126,6 +1127,7 @@ import { createInteractionController } from './interactions.js';
     isSnowy: () => getActiveSnowLevel() > 0,
     passTime,
     onResizeRequested: () => resizeCanvas(),
+    getFamilyPoints,
     onDevAction: handleDevAction
   });
   const {
@@ -1136,9 +1138,7 @@ import { createInteractionController } from './interactions.js';
     mobileModeBtn,
     bottomRightHudEl,
     inventoryHudEl,
-    searchToastEl,
-    clockHudEl,
-    menuBtn
+    searchToastEl
   } = hud.els;
   const {
     syncInventoryHud,
@@ -1519,7 +1519,6 @@ import { createInteractionController } from './interactions.js';
     // Bez kręgu widoczności: spod dachu widać okolicę i to, co się na niej dzieje
     if (ease < 1) renderWeatherAtmosphere(bctx, weatherState, W, H, false, { x: W / 2, y: H / 2 }, null);
     else renderWeatherOutside(bctx, weatherState, W, H);
-    renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
     drawVersion(bctx);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
@@ -1658,7 +1657,6 @@ import { createInteractionController } from './interactions.js';
         renderFloatingTexts(bctx, floatingTextState, 'interior');
         bctx.restore();
       }
-      renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
       drawVersion(bctx);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
@@ -1699,12 +1697,13 @@ import { createInteractionController } from './interactions.js';
     const severity = getWeatherSeverityInfo(weatherState);
     if (!isInterior) renderDarknessSensoryCues(bctx, focusPos, collectCues(camX, camY, severity.isLowVisibility), gameElapsedSec, W, H);
     if (!isInterior) renderLures(camX, camY, severity);
-    renderDialogue(bctx, dialogueState, W, getSpeakerScreenPos, getVisibleBufferRect());
     drawVersion(bctx);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
   }
   let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render();
+    syncDialogueView();
+    hud.placeActionNearFamily();
     if (badDream.active) renderBadDream(ctx, badDream, W, H);
     if (chunkManager && locationState.mode === 'exterior') chunkManager.prefetchAround(lastCamX, lastCamY);
     requestAnimationFrame(loop); }
@@ -1788,10 +1787,7 @@ import { createInteractionController } from './interactions.js';
     joystickKnob: joystickKnobEl,
     onCanvasTap(bufX, bufY, pointerType) {
       if (hud.isMenuOpen() || hud.isCampOpen()) return;
-      if (hitTestDialogue(dialogueState, bufX, bufY)) {
-        dismissDialogue(dialogueState);
-        return;
-      }
+      if (isFamilyTapped(bufX, bufY)) return;
       if (exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
       let targetX = lastCamX + bufX;
       let targetY = lastCamY + bufY;
@@ -1831,13 +1827,11 @@ import { createInteractionController } from './interactions.js';
       syncMobileControlsUi();
     }
   });
-  canvas.addEventListener('pointerup', (e) => {
-    if (!e || e.pointerType === 'mouse') return;
-    if (!input || input.state.mobileMode !== MobileControlMode.PAD || !dialogueState.active) return;
+  // Dopiero `click`: panel otwarty już przy uniesieniu palca zamknęłoby to samo dotknięcie
+  canvas.addEventListener('click', (e) => {
+    if (hud.isMenuOpen() || hud.isCampOpen()) return;
     const { bufX, bufY, inside } = clientToBufferCoords(canvas, e.clientX, e.clientY, W, H);
-    if (inside && hitTestDialogue(dialogueState, bufX, bufY)) {
-      dismissDialogue(dialogueState);
-    }
+    if (inside && isFamilyTapped(bufX, bufY)) hud.toggleCampPanel();
   });
   if (mobileModeBtn) {
     mobileModeBtn.addEventListener('click', () => {

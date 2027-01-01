@@ -29,6 +29,7 @@ import { FAMILY_ICON_SVG, createCampPanelUI, renderResourceHudHTML } from './ui.
 import { clearSave, createNewWorldSeed } from './save.js';
 import { seedToUint32 } from './world.js';
 import { getActiveScenario } from './testScenario.js';
+import { getLook, switchToNextLook, describeLook } from './looks.js';
 import { MobileControlMode, LayoutMode } from './input.js';
 
 /** Ściany domku na pasku zapasów: kolor dla kolejnych poziomów `getFamilyStatus`. */
@@ -67,6 +68,7 @@ export function createHudController(ctx) {
     isSnowy,
     passTime,
     onResizeRequested,
+    getFamilyPoints,
     onDevAction
   } = ctx;
 
@@ -79,6 +81,7 @@ export function createHudController(ctx) {
     joystickKnobEl: document.getElementById('joystick-knob'),
     mobileActionBtn: document.getElementById('mobile-action-btn'),
     mobileLightBtn: document.getElementById('mobile-light-btn'),
+    lookBtn: document.getElementById('look-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
     entryPromptBtn: document.getElementById('entry-prompt'),
     searchToastEl: document.getElementById('search-toast'),
@@ -250,7 +253,9 @@ export function createHudController(ctx) {
       els.mobileModeBtn.setAttribute('aria-pressed', mode === MobileControlMode.PAD ? 'true' : 'false');
     }
     if (els.joystickWrapEl) {
-      els.joystickWrapEl.classList.toggle('hidden', isDesktop || mode !== MobileControlMode.PAD);
+      const hasJoystick = !isDesktop && mode === MobileControlMode.PAD;
+      els.joystickWrapEl.classList.toggle('hidden', !hasJoystick);
+      document.body.dataset.pad = hasJoystick ? 'on' : 'off';
     }
     syncClockHudPosition();
   }
@@ -295,6 +300,18 @@ export function createHudController(ctx) {
     }
   }
 
+  /** W wyglądzie „Przy rodzinie” słowo czynności stoi tuż obok postaci i idzie razem z nimi. */
+  function placeActionNearFamily() {
+    if (getLook().id !== 'family') return;
+    const points = Object.values(getFamilyPoints());
+    const x = Math.round(Math.max(...points.map((p) => p.x)) + 10);
+    const y = Math.round(points.reduce((sum, p) => sum + p.y, 0) / points.length - 24);
+    for (const btn of [els.mobileActionBtn, els.entryPromptBtn]) {
+      btn.style.setProperty('--near-x', `${Math.min(x, window.innerWidth - 130)}px`);
+      btn.style.setProperty('--near-y', `${y}px`);
+    }
+  }
+
   /** Przycisk latarki na telefonie: tylko gdy jest ciemno albo latarka już świeci. */
   function syncLightButton(isDark) {
     const { active } = survivalState.flashlight;
@@ -315,6 +332,9 @@ export function createHudController(ctx) {
   function buildCampPanelSnapshot() {
     const severity = getWeatherSeverityInfo(weatherState);
     return {
+      look: getLook().id,
+      points: getFamilyPoints(),
+      clockLabel: getFormattedGameClock(weatherState).label,
       survivalState,
       inventory,
       isInterior: locationState.mode === 'interior',
@@ -539,6 +559,12 @@ export function createHudController(ctx) {
       else openGameMenu();
     });
   }
+  els.lookBtn.textContent = describeLook();
+  els.lookBtn.addEventListener('click', () => {
+    els.lookBtn.blur();
+    switchToNextLook();
+    els.lookBtn.textContent = describeLook();
+  });
   els.mobileLightBtn.addEventListener('click', () => {
     els.mobileLightBtn.blur();
     if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') switchFlashlight();
@@ -658,6 +684,7 @@ export function createHudController(ctx) {
     syncMobileControlsUi,
     syncEntryPrompt,
     syncLightButton,
+    placeActionNearFamily,
     syncFullscreenBtn,
     refreshCampPanel,
     showSearchToast,
