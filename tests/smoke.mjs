@@ -1534,7 +1534,7 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
   assert.equal(hiker.members.child.buff, null, 'Szybki lunch nie daje premii');
   assert.equal(eatSharedMeal(hiker, { ...bag, wood: 3 }, 14, { isInterior: false }, 'quickLunch').ok, false, 'Lunch raz na dobę');
   assert.equal(eatSharedMeal(hiker, { ...bag, wood: 3 }, 14, { isInterior: false }, 'lunch').ok, true, 'Po lunchu dalej jest obiad');
-  assert.equal(hiker.members.child.buff.hours, 6;
+  assert.equal(hiker.members.child.buff.hours, 6, 'Obiad w terenie działa 6 h');
   const wood = inv.wood;
   assert.doesNotMatch(cookMealByMother(s, inv, 'groats', true, 0, 14).message, /obiad/, 'Gotować można też po obiedzie');
   assert.equal(inv.wood, wood - 1);
