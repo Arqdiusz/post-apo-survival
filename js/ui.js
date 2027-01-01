@@ -28,7 +28,7 @@ import {
   getMealPlan,
   getMealObstacle
 } from './familyNeeds.js';
-import { MEALS, describeMealBuff, getOpenMeal } from './meals.js';
+import { MEALS, describeMealBuff, getMealWait, getOpenMeal } from './meals.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
   // Puszka / konserwa
@@ -366,24 +366,28 @@ export function createCampPanelUI(callbacks = {}) {
   /** W domu z prądem nic nie kosztuje Opału. */
   const withPower = (cost) => (snapshot.powerHours > 0 ? withoutWood(cost) : cost);
 
-  /** Widać go tylko wtedy, gdy jest pora na posiłek. */
-  function renderMeal(state, inv) {
-    const meal = getOpenMeal(state.meals, snapshot.gameHours);
-    if (!meal) return;
+  /** Wszystkie posiłki dnia są zawsze na liście; przy niedostępnym widać, czy już był, czy to nie ta pora. */
+  function renderMeal(meal, state, inv) {
+    const more = () => moreBox(`${meal.desc} Głodna rodzina zjada i wypija więcej porcji.`);
+    const wait = getMealWait(meal, state.meals, snapshot.gameHours);
+    if (wait) {
+      addRow({ key: `meal-${meal.id}`, name: meal.name, details: [wait], more });
+      return;
+    }
     const { cost, isEnough } = getMealPlan(meal, state, inv, snapshot.powerHours);
     const obstacle = getMealObstacle(inv, cost, snapshot.isInterior, snapshot.isDownpour);
     addRow({
-      key: 'meal',
+      key: `meal-${meal.id}`,
       name: meal.name,
       details: [obstacle || `${meal.hours * 60} min, ${isEnough ? 'cała rodzina' : 'nie starczy dla wszystkich'}`, costNode(cost)],
       warn: Boolean(obstacle) || !isEnough,
       action: actionButton('Jedzcie', 'eat-together', obstacle, cb.onEatTogether),
-      more: () => moreBox(`${meal.desc} Głodna rodzina zjada i wypija więcej porcji.`)
+      more
     });
   }
 
   function renderRest(state, inv) {
-    renderMeal(state, inv);
+    for (const meal of MEALS) renderMeal(meal, state, inv);
     if (!snapshot.isInterior) {
       const obstacle = getRoadStopObstacle(inv, snapshot.isDownpour);
       addRow({
