@@ -409,13 +409,13 @@ const scenarios = {
       await page.waitForTimeout(150);
     }
     // Drugi palec na przycisku, gdy pierwszy trzyma joystick
-    const button = { ...(await middle('#mobile-action-btn')), id: 2 };
+    const button = { ...(await middle('#pad-action-btn')), id: 2 };
     for (const level of [-1, 0]) {
       await touch('touchStart', [stick]);
       await touch('touchStart', [stick, button]);
       await touch('touchEnd', [stick]);
       await page.waitForTimeout(400);
-      assert.equal(await floor(), level, 'Przycisk akcji przy trzymanym joysticku');
+      assert.equal(await floor(), level, 'Przycisk pod prawym kciukiem przy trzymanym joysticku');
       await touch('touchEnd', []);
     }
     const item = interior.floors[-1].furniture.find((f) => f.searchable);
@@ -424,7 +424,8 @@ const scenarios = {
       placeFamily(s, item.x + item.w / 2, item.y + item.h + 5);
     });
     assert.equal(await page.locator('#mobile-action-btn').textContent(), 'Przeszukaj');
-    await page.tap('#mobile-action-btn');
+    await shot(page, 'pad-przeszukaj');
+    await page.tap('#pad-action-btn');
     await page.waitForTimeout(250);
     await shot(page, 'piwnica-znalezisko');
     return page;
@@ -991,6 +992,48 @@ const scenarios = {
     await openPanel(page);
     assert.ok(await page.getByText('skaleczona ręka').first().isVisible());
     await shot(page, 'uraz-panel');
+    return page;
+  },
+
+  /** Joystick: przycisk czynności pod prawym kciukiem, w obu orientacjach, także do polowania. */
+  async pad(browser) {
+    const size = { width: 919, height: 423 };
+    const page = await openGame(browser, { viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.route('**/js/wildlife.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('function updateDeers(state, dt, leaderX, leaderY, weather, isBlockedFn) {', '$& globalThis.__deers = { list: state.deers, x: leaderX, y: leaderY };');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    await loadModified(page, (s) => {
+      placeFamily(s, 524, 205);
+      s.survivalState.hunting = { hasBow: true, tries: 1, lastAt: null };
+    });
+    const button = page.locator('#pad-action-btn');
+    assert.ok(await button.isHidden(), 'W trybie Dotyk bez przycisku');
+    for (const id of ['#menu-btn', '#mobile-mode-btn', '#menu-resume-btn']) await page.tap(id);
+    for (const [name, viewport] of [['pion', { width: size.height, height: size.width }], ['poziom', size]]) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(400);
+      const box = await button.boundingBox();
+      assert.ok(box.x > viewport.width / 2 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, `Przycisk po prawej: ${name}`);
+      await shot(page, `pad-${name}`);
+    }
+    assert.equal(await button.textContent(), 'Przeszukaj');
+    await button.tap();
+    await page.locator('#micro-event-options button').first().waitFor();
+    assert.ok(await button.isHidden(), 'Karta zasłania przycisk');
+
+    await loadModified(page, (s) => placeFamily(s, 340 + 0.4 * 270, 270));
+    await page.evaluate(() => {
+      const { list, x, y } = globalThis.__deers;
+      list.length = 0;
+      list.push({ id: 1, x: x - 135, y: y + 40, state: 'graze', facing: 1, headDown: true, grazeTimer: 99, walkTimer: 0, animPhase: 0, alertTimer: 0, fleeAngle: 0, fleeBias: 0, fleeSpeed: 40 });
+    });
+    await button.waitFor();
+    assert.equal(await button.textContent(), 'Poluj');
+    await shot(page, 'pad-poluj');
+    await button.tap();
+    await page.waitForTimeout(2400);
+    assert.equal((await saved(page)).survivalState.hunting.tries, 2);
     return page;
   },
 

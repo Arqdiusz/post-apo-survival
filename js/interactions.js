@@ -42,6 +42,7 @@ const LINK_WALK_SEC = 0.25;
  */
 export function createInteractionController(ctx) {
   const {
+    shootDeer,
     family,
     familyByRole,
     TREES,
@@ -838,6 +839,11 @@ export function createInteractionController(ctx) {
   if (hud.els.mobileActionBtn) {
     onPress(hud.els.mobileActionBtn, () => startEntryTransition(entryState.activeTrigger));
   }
+
+  onPress(hud.els.padActionBtn, () => {
+    if (entryState.activeTrigger) startEntryTransition(entryState.activeTrigger);
+    else shootDeer();
+  });
 
   return {
     walkIntoLink,

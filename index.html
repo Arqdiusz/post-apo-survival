@@ -8,7 +8,7 @@
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background-color: #0b0b09; }
     #gameCanvas { image-rendering: -moz-crisp-edges; image-rendering: -webkit-crisp-edges; image-rendering: pixelated; image-rendering: crisp-edges; display: block; flex-shrink: 0; max-width: none; max-height: none; touch-action: none; }
-    #mobile-controls-deck, #mobile-action-btn, #mobile-light-btn, #torch-btn, #mobile-mode-btn, #fullscreen-btn, #menu-btn, #family-btn, #entry-prompt, #game-menu-backdrop, #reset-save-btn { touch-action: none; }
+    #mobile-controls-deck, #mobile-action-btn, #pad-action-btn, #mobile-light-btn, #torch-btn, #mobile-mode-btn, #fullscreen-btn, #menu-btn, #family-btn, #entry-prompt, #game-menu-backdrop, #reset-save-btn { touch-action: none; }
     .joystick-base { background: rgba(16, 15, 11, 0.54); border: 1.5px solid rgba(196, 178, 132, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(0, 0, 0, 0.45); touch-action: none; }
     .joystick-knob { background: rgba(114, 86, 48, 0.85); border: 1.5px solid rgba(236, 203, 133, 0.88); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65); touch-action: none; will-change: transform; }
       /* Menu szopy: bez zasłony, z boku kadru (pionowo na dole), żeby było widać budynek i pogodę */
@@ -41,6 +41,7 @@
     </div>
     <div class="ml-auto flex items-center gap-2 pointer-events-auto">
       <button id="mobile-action-btn" type="button" data-ui-hit aria-label="Akcja kontekstowa" class="rounded-sm flex items-center justify-center text-center text-[11px] leading-tight font-mono tracking-wide text-[#9c9278] bg-[#14120e]/80 border border-[#c4b284]/30 opacity-45 cursor-pointer active:scale-95">Akcja</button>
+      <button id="pad-action-btn" type="button" data-ui-hit hidden></button>
     </div>
   </div>
   <button id="mobile-light-btn" type="button" data-ui-hit aria-pressed="false" class="hidden"></button>
