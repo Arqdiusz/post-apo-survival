@@ -471,7 +471,7 @@ export function createCampPanelUI(callbacks = {}) {
   function renderMeals(state, inv) {
     const potObstacle = snapshot.isInterior ? getPotObstacle(state, snapshot.isFlooded) : '';
     const hasPot = snapshot.isInterior && !potObstacle;
-    host.appendChild(el('p', potObstacle ? 'cp-lead is-warn' : 'cp-lead', potObstacle || `${hasPot ? 'Pod dachem: obiad z garnka' : 'W terenie: obiad z ogniska'}, premia z posiłku na ${getBuffHours(hasPot)} h.`));
+    host.appendChild(el('p', potObstacle ? 'cp-lead is-warn' : 'cp-lead', potObstacle || `${hasPot ? 'Pod dachem: obiad z garnka' : 'W terenie: obiad z ogniska'}, premia z posiłku na ${getBuffHours(snapshot.isInterior)} h.`));
     const isLunchTime = !getMealWait(QUICK_LUNCH, state.meals, snapshot.gameHours);
     for (const meal of MEALS) {
       if (meal.id === 'lunch' && isLunchTime && !snapshot.isInterior) renderMeal(QUICK_LUNCH, state, inv);

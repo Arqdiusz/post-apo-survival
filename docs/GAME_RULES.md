@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.84`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.85`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -44,10 +44,10 @@ Zmienia je tylko Arek.
 | Czołówka twórcy | Przed ekranem startowym 5 s animacji ARQDIUSZ na białym tle: pad spada, czarne odpryski składają się w tabliczkę, pad staje jako U. Zasłania wczytywanie świata. Raz na otwarcie strony, dotknięcie albo klawisz pomija. Działa w pionie i w poziomie. Arek: bez pęknięć na podłodze i bez efektów przejścia. |
 | Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
 | Nocleg | Zużywa tylko Opał, więcej niż 1 (wyjątek: noc, która zapowiada się na ciepłą). Jedzenie i Woda nigdy nie znikają bez nakarmienia rodziny. |
-| Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią: 8 h w terenie, 10 h pod dachem (Arek: posiłek pod gołym niebem ma działać słabiej). |
+| Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią: 6 h w terenie, 10 h pod dachem (Arek: posiłek pod gołym niebem ma działać słabiej). |
 | Pogoda w panelu | „Pogoda” mówi wprost, co jest na dworze i czy jest zimno, a od 16:00 „Noc” mówi, jaka będzie i czy potrzebny jest ogień. Widać to w stanie rodziny i w „Postoju”, a pogodę także przy zegarze. Zdanie kogoś z rodziny jest pod spodem. |
 | Pierwszy wieczór | Po 18:20 na dworze krótka scena: rodzina mówi, że na noc trzeba dachu i opału, a kamera pokazuje dach, jeśli jest w kadrze. Pod dachem Matka ocenia nocleg, a podpowiedź mówi, gdzie jest sen. Raz na grę. |
-| Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest szybki lunch na zimno albo prosty obiad z ogniska. Pod dachem obiadem jest jedno z czterech dań z garnka. |
+| Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem obiadem jest jedno z czterech dań z garnka. |
 | Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, posiłki, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie „Postój” i „Posiłki” otwierają od razu swój widok, a × wraca do menu szopy. Nic na siebie nie nachodzi. |
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
@@ -82,10 +82,10 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Ciepła noc bez ognia | spokojne, pogodne okno bez śniegu; 6 h, za darmo, zapis, odpoczynek jak przy ogniu. Wieczorem ktoś z rodziny mówi, na co się zanosi | `nightWeather.js` |
 | Załamanie w nocy | front nadchodzi przed świtem, a rodzina go nie wyczuła (co trzeci taki front); budzą się i wybierają: 2 Opału albo marznięcie do rana | `getNightSign`, `WAKE_WOOD` |
 | Śniadanie / kolacja | 6–12 (albo 2 h od pobudki) / 16–2 w nocy, 45 min, 1 Jedzenie i 1 Woda na rodzinę; każdy +10 / +15 jedzenia i +20 wody | `meals.js` `MEALS` |
-| Szybki lunch | tylko w terenie, w porze obiadu i zamiast niego: 30 min, 1 Jedzenie, 1 Woda, bez ognia i bez premii; każdy +12 jedzenia i +20 wody | `QUICK_LUNCH` |
+| Szybki lunch | tylko w terenie, w porze obiadu i obok niego, raz na dobę: 30 min, 1 Jedzenie, 1 Woda, bez ognia i bez premii; każdy +12 jedzenia i +20 wody | `QUICK_LUNCH` |
 | Obiad | 11–17, 1,5 h, 2 Jedzenia, 1 Woda i 1 Opał (z prądem bez Opału), w terenie, nie w ulewie; pod dachem tylko wtedy, gdy Matka nie może gotować w garnku; każdy +25 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
 | Głodna rodzina przy posiłku | dokłada z zapasów tyle porcji, żeby każdy miał ok. 60 jedzenia i wody (1 Jedzenie = 30, 1 Woda = 60, jak „jedz” i „pij”); przy braku zapasów najwięcej dostaje najgłodniejsza osoba | `planMeal` |
-| Premia z jedzenia | jedna naraz, 8 h w terenie, 10 h pod dachem (także dania z garnka); posiłek w czasie premii śniadania dodaje swoje godziny (razem najwyżej 20) i zmienia ją na swoją; obiad i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
+| Premia z jedzenia | jedna naraz, 6 h w terenie, 10 h pod dachem (także dania z garnka); posiłek w czasie premii śniadania dodaje swoje godziny (razem najwyżej 20) i zmienia ją na swoją; obiad i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
 | Siła premii w marszu | obiad z ogniska: 10% mniej zmęczenia i 5% mniej wychłodzenia; każde danie z garnka: 20% i 10%, zacierka 30% i 10%, wywar 20% i 25%. Śniadanie: tempo +5% i 10% mniej zmęczenia. Rosół i kasza wzmacniają też sen | `MEALS`, `COOK_RECIPES` |
 | Rytm dnia | śniadanie i kolacja przed noclegiem: +5 morale; za pominięty posiłek nie ma kary | `finishNight` |
 | Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis; tylko pod dachem, o każdej porze. W porze posiłku danie liczy się jako ten posiłek. Każdy +20 wody, a głodna rodzina dokłada porcje jak przy posiłku | `COOK_RECIPES`, `getDishPlan` |
@@ -225,6 +225,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.82` | Dłuższe, zazębiające się pory posiłków; szybki lunch w terenie; dania z garnka wzmacniają też marsz, dwa razy mocniej niż obiad z ogniska; pogoda i noc wprost w panelu; scena pierwszego wieczoru |
 | `v0.5.83` | Teksty pierwszego wieczoru pasują też po zmroku, w ciepłą noc i bez opału |
 | `v0.5.84` | Czołówka twórcy ARQDIUSZ na czas wczytywania gry |
+| `v0.5.85` | Szybki lunch nie zabiera obiadu w terenie; premia z posiłku w terenie trwa 6 h |
 
 ## 5. Znane braki
 
