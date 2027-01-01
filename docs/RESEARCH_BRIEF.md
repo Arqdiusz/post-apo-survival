@@ -72,7 +72,7 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/FORESTS_SPEC.md` — rozkład, typy i wygląd lasów.
 - `docs/FOREST_HAZARDS_SPEC.md` — zagrożenia w lesie i urazy.
 - `docs/TERRAIN_BARRIERS_SPEC.md` — wzniesienia, skarpy, przepaście i wyrwy.
-- `docs/WORLD_V2_ROADMAP.md` §4.2 — co z tych raportów już działa, a co zostało.
+- `docs/README.md` — spis wszystkich raportów, co z tych raportów już działa, a co zostało.
 
 ## 7. Zamówione raporty (stan na `v0.5.28`)
 

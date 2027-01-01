@@ -1848,9 +1848,9 @@ runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.
   for (const file of fs.readdirSync(path.join(ROOT_DIR, 'js')).filter((f) => f.endsWith('.js'))) {
     assert.ok(architecture.includes(`js/${file}`), `Brak js/${file} w ARCHITECTURE.md`);
   }
-  const roadmap = read('docs/WORLD_V2_ROADMAP.md');
+  const index = read('docs/README.md');
   for (const file of fs.readdirSync(path.join(ROOT_DIR, 'docs')).filter((f) => f.endsWith('_SPEC.md'))) {
-    assert.ok(roadmap.includes(file), `Brak ${file} w roadmapie §4.2`);
+    assert.ok(index.includes(file), `Brak ${file} w spisie docs/README.md`);
   }
 });
 
