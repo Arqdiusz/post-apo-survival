@@ -801,6 +801,9 @@ const scenarios = {
     assert.equal(await page.locator('[data-key^="cook-"]').count(), 0, 'W terenie nie ma dań z garnka');
     assert.ok(await page.locator('[data-key="eat-quick"]').isVisible());
     await shot(page, 'posilki-teren');
+    await page.locator('[data-key="eat-quick"]').click();
+    await watch('lunch');
+    await page.locator('[data-key="eat-quick"]').waitFor({ state: 'detached' });
     await page.locator('[data-key="eat-together"]').click();
     assert.match((await watch('obiad')).text, /ogień/);
     assert.ok(await page.locator('#camp-panel-backdrop.is-open').isVisible(), 'Po scenie wraca panel');

@@ -1060,6 +1060,12 @@ Zakres:
 - [x] Rysunek liczy osobny wątek, więc ruch nie zacina się podczas układania świata. `startGame` rusza po pierwszej klatce czołówki (`introStarted`).
 - [ ] Sprawdzić płynność na prawdziwym telefonie.
 
+### Lunch obok obiadu, krótsza premia w terenie (`v0.5.85`)
+- [x] Uwaga Arka: obiad w terenie ma zostać, lunch jest dodatkiem. Każdy ma własną przerwę 12 h.
+- [x] Premia z posiłku w terenie: 6 h zamiast 8 h.
+- [x] Policzone na rodzinie (10 h marszu, noc): premie są mało odczuwalne. Obiad z ogniska oszczędza 1–2 punkty zmęczenia, danie z garnka 4–7 (zacierka do 11), a po ciepłej nocy i tak wszyscy wstają wypoczęci. Główna korzyść z posiłku to sytość, woda, ciepło i odpoczynek przy jedzeniu.
+- [ ] Decyzja Arka: wyraźniejsze premie i jedno zadanie dla każdego posiłku.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

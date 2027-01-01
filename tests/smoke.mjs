@@ -1523,7 +1523,7 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
     eatSharedMeal(t, { ...inv }, 19, { isInterior });
     return t.members.child.buff.hours;
   });
-  assert.deepEqual(fed, [10, 8], 'Posiłek pod dachem działa dłużej');
+  assert.deepEqual(fed, [10, 6], 'Posiłek pod dachem działa dłużej');
   const campfire = MEALS.find((meal) => meal.id === 'lunch').buff;
   for (const { id, effects } of COOK_RECIPES) {
     assert.ok(1 - effects.buff.fatigueRate > 1.9 * (1 - campfire.fatigueRate) && 1 - effects.buff.warmthLoss > 1.9 * (1 - campfire.warmthLoss), `${id} wzmacnia marsz mocniej niż obiad z ogniska`);
@@ -1532,7 +1532,9 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
   const bag = createInventory({ food: 5, water: 5, wood: 0, meds: 0, fuel: 0, parts: 0 });
   assert.equal(eatSharedMeal(hiker, bag, 13, { isInterior: false }, 'quickLunch').hours, 0.5, 'Szybki lunch bez Opału');
   assert.equal(hiker.members.child.buff, null, 'Szybki lunch nie daje premii');
-  assert.equal(eatSharedMeal(hiker, { ...bag, wood: 3 }, 14, { isInterior: false }, 'lunch').ok, false, 'Lunch zajmuje porę obiadu');
+  assert.equal(eatSharedMeal(hiker, { ...bag, wood: 3 }, 14, { isInterior: false }, 'quickLunch').ok, false, 'Lunch raz na dobę');
+  assert.equal(eatSharedMeal(hiker, { ...bag, wood: 3 }, 14, { isInterior: false }, 'lunch').ok, true, 'Po lunchu dalej jest obiad');
+  assert.equal(hiker.members.child.buff.hours, 6;
   const wood = inv.wood;
   assert.doesNotMatch(cookMealByMother(s, inv, 'groats', true, 0, 14).message, /obiad/, 'Gotować można też po obiedzie');
   assert.equal(inv.wood, wood - 1);

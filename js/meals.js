@@ -2,7 +2,7 @@
 // Czysta logika bez DOM; liczby i uzasadnienie: docs/GAME_RULES.md §2, raport docs/MEALS_SPEC.md.
 
 /** Premia po posiłku pod gołym niebem i pod dachem (decyzja Arka: dach daje więcej). Dania z garnka są zawsze pod dachem. */
-const BUFF_HOURS = 8;
+const BUFF_HOURS = 6;
 export const ROOF_BUFF_HOURS = 10;
 const MAX_BUFF_HOURS = 2 * ROOF_BUFF_HOURS;
 export const getBuffHours = (isUnderRoof) => (isUnderRoof ? ROOF_BUFF_HOURS : BUFF_HOURS);
@@ -37,13 +37,12 @@ export const MEALS = Object.freeze([
 ]);
 
 /**
- * W terenie obiad można też zjeść na szybko (pomysł Arka): bez ognia i bez premii, za to krótko.
- * Zajmuje porę obiadu (`slot`), więc obiad jest jeden na dobę.
+ * W terenie jest też szybki lunch (pomysł Arka): bez ognia i bez premii, za to krótko. To dodatek, obiad dalej czeka.
  */
 export const QUICK_LUNCH = Object.freeze({
-  id: 'quickLunch', slot: 'lunch', name: 'Szybki lunch', hours: 0.5, from: MEALS[1].from, to: MEALS[1].to,
+  id: 'quickLunch', name: 'Szybki lunch', hours: 0.5, from: MEALS[1].from, to: MEALS[1].to,
   cost: Object.freeze({ food: 1, water: 1 }), food: 12, water: 20, warmth: 0, buff: null,
-  desc: 'Na zimno i bez ogniska. Tylko syci, premii nie ma.'
+  desc: 'Na zimno i bez ogniska. Syci i gasi pragnienie, premii nie ma. Obiad możecie zjeść osobno.'
 });
 
 /** Ile daje jedna porcja, tak samo jak przy „jedz” i „pij”. */
@@ -79,7 +78,7 @@ const SMALL_MEALS = new Set(MEALS.map((meal) => meal.id));
 
 /** Godziny gry (od początku rozgrywki), w których rodzina ostatnio jadła, wstała i dostała nagrodę za rytm dnia. */
 export function createMealState() {
-  return { breakfast: null, lunch: null, dinner: null, wokeAt: null, rhythmAt: null };
+  return { breakfast: null, lunch: null, quickLunch: null, dinner: null, wokeAt: null, rhythmAt: null };
 }
 
 /** Posiłek, na który jest teraz pora, albo `null`. Gdy pora jest na dwa, pierwszy jest obiad, bo syci najmocniej. */
@@ -90,7 +89,7 @@ export function getOpenMeal(mealState, gameHours) {
 
 /** Powód, dla którego tego posiłku nie da się teraz zjeść, albo pusty tekst, gdy jest na niego pora. */
 export function getMealWait(meal, mealState, gameHours) {
-  const last = mealState[meal.slot ?? meal.id];
+  const last = mealState[meal.id];
   if (last !== null && gameHours - last < MEAL_GAP_HOURS) return 'już jedliście';
   const hour = gameHours % 24;
   const justWoke = mealState.wokeAt !== null && gameHours - mealState.wokeAt <= WAKE_GRACE_HOURS;
