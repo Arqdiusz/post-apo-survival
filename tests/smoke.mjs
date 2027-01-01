@@ -56,7 +56,7 @@ import {
 } from '../js/world.js';
 
 import { getWindMix } from '../js/audio.js';
-import { TRACKS, pickTrack } from '../js/music.js';
+import { TRACKS, createMusicClock, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
 import { COOK_RECIPES } from '../js/inventory.js';
 import { MEALS, getMealWait, listBonuses } from '../js/meals.js';
@@ -2095,18 +2095,41 @@ runTest('Kroki: Ojca słychać co krok, Matkę co drugi, a przy ścianie nikogo'
   }
 });
 
-runTest('Muzyka: utwór pasuje do pory i pogody, nigdy ten sam dwa razy z rzędu', () => {
-  for (const isHeavy of [false, true]) {
-    const heard = new Set();
-    let last = null;
-    for (let i = 0; i < 400; i++) {
-      const track = pickTrack(isHeavy, last, () => ((i * 37) % 400) / 400);
-      assert.notEqual(track.id, last);
-      assert.notEqual(track.mood, isHeavy ? 'calm' : 'heavy');
-      heard.add(last = track.id);
+runTest('Muzyka: utwór pasuje do miejsca, pory i pogody, nigdy ten sam dwa razy z rzędu', () => {
+  for (const place of ['home', 'road']) {
+    for (const isHeavy of [false, true]) {
+      const fits = (t) => [place, 'any'].includes(t.place) && t.mood !== (isHeavy ? 'calm' : 'heavy');
+      const heard = new Set();
+      let last = null;
+      for (let i = 0; i < 400; i++) {
+        const track = pickTrack(place, isHeavy, last, () => ((i * 37) % 400) / 400);
+        assert.ok(track.id !== last && fits(track), track.id);
+        heard.add(last = track.id);
+      }
+      assert.equal(heard.size, TRACKS.filter(fits).length);
     }
-    assert.equal(heard.size, TRACKS.filter((t) => t.mood !== (isHeavy ? 'calm' : 'heavy')).length);
   }
+});
+
+runTest('Muzyka: gra wkrótce po wejściu do domu i po wyruszeniu, a między utworami jest cisza', () => {
+  const clock = createMusicClock(() => 0.5);
+  /** Po ilu sekundach wchodzi utwór; `Infinity`, gdy przez 10 minut nic. */
+  const wait = (place, isMoving = false) => {
+    for (let sec = 1; sec <= 600; sec++) if (clock.tick(1, { place, isMoving })) return sec;
+    return Infinity;
+  };
+  assert.equal(wait('road'), Infinity, 'Stanie w miejscu nie włącza muzyki');
+  assert.ok(wait('road', true) <= 20, 'Rodzina ruszyła w drogę');
+  clock.onEnd();
+  assert.ok(wait('home') >= 45, 'Wejście do domu zaraz po utworze nie zabiera ciszy');
+  clock.onEnd();
+  const pause = wait('home');
+  assert.ok(pause >= 40 && pause <= 90, `W domu cisza ${pause} s`);
+  clock.onEnd();
+  assert.ok(wait('home') < 100 && wait('road', true) <= 20);
+  clock.onEnd();
+  const march = wait('road', true);
+  assert.ok(march >= 180 && march <= 300, `W drodze cisza ${march} s marszu`);
 });
 
 runTest('Czołówka: pojawia się i znika bez śladu, a gotowe logo jest czyste w pionie i w poziomie', () => {

@@ -1905,7 +1905,7 @@ const scenarios = {
     const requested = [];
     page.on('request', (r) => { if (r.url().includes('/assets/music/')) requested.push(r.url()); });
     await page.route('**/js/music.js', async (route) => {
-      const body = (await (await route.fetch()).text()).replace(/FIRST_WAIT_SEC = .*;/, 'FIRST_WAIT_SEC = [2, 2];');
+      const body = (await (await route.fetch()).text()).replace('first: [12, 20]', 'first: [1, 1]');
       await route.fulfill({ body, contentType: 'text/javascript' });
     });
     const isPlaying = () => page.evaluate(() => Boolean(globalThis.__player?.src) && !globalThis.__player.paused && globalThis.__player.currentTime > 0);
@@ -1914,7 +1914,11 @@ const scenarios = {
     await page.waitForTimeout(300);
     assert.deepEqual(requested, [], 'Plik pobiera się dopiero, gdy ma zagrać');
     await page.tap('#family-line'); // muzyka czeka, aż rodzina skończy mówić
+    await page.waitForTimeout(1500);
+    assert.deepEqual(requested, [], 'Rodzina stoi, więc jest cisza');
+    await page.keyboard.down('d');
     await page.waitForFunction(() => globalThis.__player?.currentTime > 0.5, null, { timeout: 25000 });
+    await page.keyboard.up('d');
     await page.tap('#menu-btn');
     await page.tap('#sound-btn');
     await page.waitForTimeout(200);
@@ -1926,6 +1930,11 @@ const scenarios = {
     const first = await page.evaluate(() => globalThis.__player.src);
     await page.evaluate(() => document.querySelector('[data-dev-action="music:next"]').click());
     await page.waitForFunction((src) => globalThis.__player.src !== src && globalThis.__player.currentTime > 0, first);
+    // W domu utwór wchodzi sam, kilka sekund po wejściu, bez chodzenia
+    await page.evaluate(() => { globalThis.__player = null; });
+    await loadModified(page, (s) => { s.mode = 'interior'; Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } }); placeFamily(s, 148, 150); });
+    await page.touchscreen.tap(5, 418);
+    await page.waitForFunction(() => globalThis.__player?.currentTime > 0.2, null, { timeout: 25000 });
     return page;
   },
 
