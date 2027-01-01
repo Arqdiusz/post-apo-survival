@@ -37,20 +37,37 @@ Projekt jest rozwijany w trybie modułowym z wyraźnym podziałem odpowiedzialno
 - Nie zmieniaj kanonu pogody, rodziny ani celu podróży bez wyraźnej decyzji użytkownika.
 - Nie rozstrzygaj samodzielnie otwartych decyzji z `PROJECT_BRIEF.md`.
 
+## Dokumentacja zawsze na bieżąco (obowiązkowe)
+
+Polecenie Arka z 2027-01-01: **wszyscy muszą wszystko wiedzieć**, niezależnie od tego, kto pracuje. Zmiana bez wpisu w dokumentach jest nieskończona i nie wolno jej scalić. Dotyczy to także drobnych poprawek.
+
+W tym samym pull requeście co kod:
+
+| Plik | Co wpisać | Kiedy |
+|---|---|---|
+| `docs/GAME_RULES.md` | wiersz wersji w §4; zmienione zasady, decyzje Arka i liczby w §1–§2; nowy albo usunięty brak w §5 | zawsze |
+| `docs/WORLD_V2_ROADMAP.md` | §4.3: co gotowe, co zostało, co czeka na ocenę Arka; §4.2, gdy zmiana pochodzi z raportu | zawsze |
+| `TASKS.md` | krótki wpis: o co prosił Arek, co zrobiono, co zostało | zawsze |
+| `ARCHITECTURE.md` | wiersz w tabeli modułów | nowy plik w `js/` |
+| `README.md`, `PROJECT_BRIEF.md`, ten plik | numer wersji | zawsze |
+
+Decyzję albo życzenie Arka zapisujemy od razu, nawet gdy kod powstanie później. `node tests/smoke.mjs` sprawdza, czy bieżąca wersja jest we wszystkich tych plikach, czy żadna wersja nie została pominięta i czy każdy moduł ma opis. Treści wpisów test nie oceni, za nią odpowiada autor zmiany.
+
 ## Obowiązek finalizacji zadania (Workflow Git)
 
 Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
 1. Zaktualizować stałą `GAME_VERSION` w kodzie (przy zmianach w grze; wyświetlaną w lewym dolnym rogu ekranu).
-2. Zweryfikować kod według zasad testowania poniżej.
-3. Zacommitować zmiany z czytelnym komunikatem. Wątki projektu pracują na własnej gałęzi i scalają przez pull request (patrz „Scalanie zmian”).
-4. Pozostawić krótki, zrozumiały raport końcowy według szablonu z `TASKS.md`.
+2. Zaktualizować dokumenty według tabeli powyżej.
+3. Zweryfikować kod według zasad testowania poniżej.
+4. Zacommitować zmiany z czytelnym komunikatem. Wątki projektu pracują na własnej gałęzi i scalają przez pull request (patrz „Scalanie zmian”).
+5. Pozostawić krótki, zrozumiały raport końcowy według szablonu z `TASKS.md`.
 
 ## Testy: tyle, ile trzeba
 
 Ustalone z Arkiem 2026-12-31. Testy nie mogą zjadać zasobów bez powodu.
 
 1. **Każda zmiana:** `node tests/smoke.mjs` raz, na końcu pracy (kilka sekund, bez przeglądarki).
-2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `floors` (poddasze i piwnica), `risk` (łom, szczelina, śmierć Dziecka i „Zły sen”), `stop` (postój w drodze, menu szopy, pogoda wokół domu), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `lesson`, `lessonkeys`, `lessonpad` (pierwsza lekcja polowania: dotyk, klawiatura, joystick), `crawl` (Dziecko w aucie i zawalonej szopie, odgruzowanie), `halfshed` (szopa leżąca w połowie, wygięty łom), `phone` (dotyk i joystick na emulowanym telefonie).
+2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `floors` (poddasze i piwnica), `risk` (łom, szczelina, śmierć Dziecka i „Zły sen”), `stop` (postój w drodze, menu szopy, pogoda wokół domu), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `lesson`, `lessonkeys`, `lessonpad` (pierwsza lekcja polowania: dotyk, klawiatura, joystick), `crawl` (Dziecko w aucie i zawalonej szopie, odgruzowanie), `halfshed` (szopa leżąca w połowie, wygięty łom), `nights` (ciepła noc i załamanie pogody we śnie), `phone` (dotyk i joystick na emulowanym telefonie). Pełna lista: `tests/playthrough.mjs`.
 3. **Przed większą wersją (np. `v0.6.0`):** całe `node tests/playthrough.mjs` (około minuty), a potem kilka minut gry na prawdziwym telefonie. Emulacja nie zastąpi oceny palcem ani płynności na prawdziwym sprzęcie.
 
 Po nieudanym teście powtarzaj tylko to, co nie przeszło.
@@ -71,7 +88,7 @@ Ustalone z Arkiem 2026-12-31.
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.67`** (`tests/smoke.mjs`: `56 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
+Aktualna wersja gry to **`v0.5.67`** (`tests/smoke.mjs`: `57 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
 
 Zgłoszenie „test 1234” odtworzysz adresem `index.html?test=1234` (kasuje bieżącą grę; `js/testScenario.js`).
 

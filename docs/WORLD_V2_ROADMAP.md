@@ -110,20 +110,20 @@ Każdy etap dotyka **1–2 plików**, kończy się testem `node tests/smoke.mjs`
 | **W2.4b** *(życzenie Arka, 2026-12-31)* | **Generator pomieszczeń i budynków w silniku gry** | `js/interiorPlan.js`, `js/interiors.js`, `js/buildings.js`, `js/poiPrefabs.js` | **UKOŃCZONY (`v0.5.9`).** Od 2 do 8 pokoi, z korytarzem lub bez; 4 rodzaje dachów, chatki, długie domy, przybudówki; wnętrze wynika z bryły domu; stare zapisy zachowują dawne układy | Zrobione |
 | **W2.4c** *(życzenie Arka, 2026-12-31)* | **Odmiany mebli, piętra, poddasza i piwnice** | `js/furniture.js`, `js/interiorPlan.js`, `js/interiors.js`, `js/buildings.js` | **UKOŃCZONY (`v0.5.10`).** 3 kształty i 5 wykończeń mebli, krótsze i przetarte chodniki, kondygnacje widoczne z zewnątrz, część wejść zablokowana | Zrobione |
 | **W2.4d** *(życzenie Arka, 2026-12-31)* | **Trudne wejścia: łom i ciasne przejścia dla dziecka** | `js/interactions.js`, `js/inventory.js` | **UKOŃCZONY (`v0.5.13`).** Łom od początku gry, szczeliny dla Dziecka z przestrogą Matki, zapis tylko przy odpoczynku pod dachem, „Zły sen” zostawia znany świat i losuje resztę, bilans jedzenia i wody | Zrobione |
-| **W2.5** | **Głębszy mrok bez latarki + gwiazdki zmysłowe i „szum” rzeki** | `js/weather.js`, `js/game.js` | Bardzo ciemna noc i MEGA ulewa (ciasny, ciemny pierścień wokół rodziny — realna widoczność daje dopiero latarka/pochodnia); rezygnacja z napisu „trzask” we mgle na rzecz dyskretnych **gwiazdek/iskiereczek** (także w nocy i za dnia); napis **„szum”** zarezerwowany dla rzeki/wody | Bez latarki w nocy/ulewie ledwo widać pod nogi; gwiazdki subtelnie sygnalizują kierunek POI, a „szum” prowadzi do rzeki |
-| **W2.6** | **Odmiana Świata po schronieniu (`snow` / `flooded` / `scorched`)** | `js/world.js`, `js/worldGeo.js`, `js/weather.js`, `js/save.js` | Rzadka, niespodziewana zmiana `worldCondition` po przeczekaniu silnego frontu w domu (śnieg, podtopienia z wyższym poziomem wody, spalona ziemia z popiołem) + zapis stanu w `save.js` + przełącznik w Panelu Testowym | Wychodzisz rano ze znanego domu — ten sam teren, ale pod śniegiem / pod wodą / w popiele; działa po `F5` |
+| **W2.5** | **Głębszy mrok bez latarki + gwiazdki zmysłowe i „szum” rzeki** | `js/weather.js`, `js/game.js` | **UKOŃCZONY (`v0.5.23`–`v0.5.24`).** Bardzo ciemna noc i MEGA ulewa (ciasny, ciemny pierścień wokół rodziny — realna widoczność daje dopiero latarka/pochodnia); rezygnacja z napisu „trzask” we mgle na rzecz dyskretnych **gwiazdek/iskiereczek** (także w nocy i za dnia); napis **„szum”** zarezerwowany dla rzeki/wody | Bez latarki w nocy/ulewie ledwo widać pod nogi; gwiazdki subtelnie sygnalizują kierunek POI, a „szum” prowadzi do rzeki |
+| **W2.6** | **Odmiana Świata po schronieniu (`snow` / `flooded` / `scorched`)** | `js/world.js`, `js/worldGeo.js`, `js/weather.js`, `js/save.js` | **CZĘŚCIOWO:** podtopienia (`v0.5.27`) i śnieg (`v0.5.29`) są w grze, zostaje spalona ziemia (krok 9 w §4.3). Rzadka, niespodziewana zmiana `worldCondition` po przeczekaniu silnego frontu w domu (śnieg, podtopienia z wyższym poziomem wody, spalona ziemia z popiołem) + zapis stanu w `save.js` + przełącznik w Panelu Testowym | Wychodzisz rano ze znanego domu — ten sam teren, ale pod śniegiem / pod wodą / w popiele; działa po `F5` |
 
 ### 4.1. Pomysły i poprawki dopisane do wdrożenia po `W2.3` (w kolejce UX / Nawigacja / Klimat)
-- **Zalewanie dróg i domów przez jeziora / anomalie (poprawka efektu „rozcinania jeziora” z `v0.5.6`):**
+- **(Zrobione w `v0.5.27`, poza wyrwami w asfalcie)** **Zalewanie dróg i domów przez jeziora / anomalie (poprawka efektu „rozcinania jeziora” z `v0.5.6`):**
   - **NIE wycinać prostego korytarza z jeziora wzdłuż szosy** (usuwa to sztuczny „efekt Mojżesza”, gdzie droga z polami rozcina jezioro na dwie proste połówki — obecnie `smoothstep(55, 145, distMainRoad)` w `js/worldGeo.js`).
   - Zamiast tego **jezioro / wylew naturalnie zalewa główną szosę i pobliskie domy** (na płyciźnie droga jest widoczna pod wodą i przechodnia; w głębszej wodzie urywa się i wyłania dopiero na drugim brzegu — jak w przypadku dróg gruntowych, plus rzadkie wyrwy/zapadliska w asfalcie).
   - **Podtopione domy** (stojące na skraju zalania / w płytkiej wodzie) **można przeszukać**, ale **nie nadają się na schronisko / nocleg** (odmowa noclegu z komunikatem o wodzie w środku).
   - `blendPoiGround` w `js/world.js` nie może malować żwirowych padów po pikselach wody (`waterSigned > 0`).
-- **Szopy jako kryjówki: zrobione w `v0.5.16`**: zbliżenie na budynek i menu, bez wnętrza (decyzja Arka). Do zrobienia później: losowe zdarzenia podczas postoju w drodze (Arek, 2026-12-31; razem z reżyserem zdarzeń).
+- **Szopy jako kryjówki: zrobione w `v0.5.16`**: zbliżenie na budynek i menu, bez wnętrza (decyzja Arka). Losowe zdarzenia podczas postoju w drodze działają od `v0.5.26`.
 - **Rysowana na bieżąco odręczna Mapa / Szkic podróży** (zakładka w `Plecak [Tab]`, bez minimapy z ikonami na HUD): odkrywa w trakcie marszu przebytą szosę, rzeki, ranczo `(0,0)` i napotkane farmy/wioski, żeby gracz nigdy nie czuł się bezradnie zagubiony szukając odwiedzonej farmy.
 - **Opisy aktywnych statusów i ogólny stan / morale rodziny** w zakładce `Rodzina` w `Plecak [Tab]` (każdy status typu `Zmoknięci` / `Ciężki plecak` ma krótki opis wpływu na grupę + ogólne, jakościowe morale/kondycja rodziny).
 
-### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.34`)
+### 4.2. Co z raportów już działa, a co zostało (stan na `v0.5.67`)
 
 Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdrażamy dopiero wtedy, gdy trafią do kolejki w §4.3.
 
@@ -134,7 +134,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `WEATHER_SPEC.md` | Fronty i okna pogodowe, prognoza Matki, znaki w terenie | Spalona ziemia (`W2.6`) |
 | `FAMILY_MODEL_SPEC.md` | Potrzeby, morale, choroba z inkubacją, zadania Dziecka przy przeszukiwaniu, ciasne przejścia | Nic pilnego |
 | `RESOURCE_ECONOMY_SPEC.md` | Sześć pul zasobów, gotowanie, wybór roli przy przeszukiwaniu | Pojazdy (Paliwo zasila agregaty od `v0.5.23`) |
-| `UI_CONTROLS_SPEC.md` | WASD, kliknięcie, Dotyk i Pad, plecak, pełny ekran | Mapa podróży i opisy statusów (§4.1) |
+| `UI_CONTROLS_SPEC.md` | WASD, kliknięcie, Dotyk i Pad, plecak, pełny ekran | Mapa podróży (krok 5 w §4.3) |
 | `VISIBILITY_CARRY_SPEC.md` | Udźwig i wagi, latarka z ładowaniem, pochodnia, mgła | Dźwięk (mrok i światło w domach działają od `v0.5.23`) |
 | `VERTICAL_ACCESS_SPEC.md` | Piętra, poddasza i piwnice, otwieranie blokad łomem, ciasne przejścia | Nic pilnego |
 | `WORLD_CONDITION_SPEC.md` | Podtopienia (`v0.5.27`) i śnieg (`v0.5.29`). Świadome różnice: wylew zależy od pogody bez dodatkowego losowania (inaczej zdarzałby się raz na kilkadziesiąt dni), a rozlana woda nie blokuje drogi | Skrytka po wodzie, głębokie rozlewiska, tropy na śniegu, spalona ziemia |
@@ -144,19 +144,19 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `FOREST_HAZARDS_SPEC.md` | Sześć zagrożeń, urazy, leczenie odpoczynkiem (`v0.5.34`) | Nagrody lasu (§6): osłona od wiatru, opał z wiatrołomów, jagody; ranny nie wykonuje ciężkich prac |
 | `TERRAIN_BARRIERS_SPEC.md` | Szybszy marsz drogami (`v0.5.28`), łagodne wzniesienia (`v0.5.30`), skarpy (`v0.5.32`) | Etapy `T3`–`T4` (§4.3) |
 | `AUDIO_SPEC.md` | Nic, gra nie ma dźwięku | Całość; pierwszy krok to wiatr z kodu i wyciszenie w menu |
-| `EVENTS_SPEC.md` | Tylko pojedyncze zdarzenia przy przeszukiwaniu | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
+| `EVENTS_SPEC.md` | Zdarzenia przy przeszukiwaniu i pięć zdarzeń na postoju (`v0.5.26`) | Reżyser zdarzeń i karty zdarzeń drogowych, postojowych i rodzinnych |
 | `ENCOUNTERS_TURN_SPEC.md` | Nic poza „Złym snem” | Całość (`v0.6.0`) |
 | `MANAGEMENT_PANEL_SPEC.md` | Panel „Rodzina”, dwie zakładki, opis zasobu po dotknięciu, ogólny stan z przyczyną | Stos zostawionych rzeczy |
 | `MEALS_SPEC.md` | Całość (`v0.5.40`). Świadome różnice: posiłki też poją (w raporcie Woda znikała), kolacja leczy we śnie, nagroda za rytm to samo morale, Popas nazywa się Obiad i kosztuje 1 Opał (decyzja Arka), obiad i kolacja nie kasują premii dania, okna przed snem nie ma, bo gra nie zna pory snu | Nic pilnego |
 | `CHILD_QUESTIONS_SPEC.md` | Rozmowy w marszu i w scenach, dziesięć odsłon tajemnicy (`v0.5.50`) | +1 morale za rozmowę (decyzja Arka), więcej zdań do scen postoju (§7 raportu) |
 | `LIVING_LIGHT_SPEC.md` | Kroki 1–3: cienie, barwy, chmury (`v0.5.53`). Różnice: cienie na południową stronę, krótsze, jedna warstwa kadru zamiast warstwy na kawałek terenu | Krok 4 w `v0.5.54`, bez kręgów na kałużach (są rozbryzgi deszczu). Zostaje ocena Arka na telefonie |
 | `HOUSE_LAYOUT_SPEC.md` | Udziały pokoi, reguły drzwi i korytarz (`v0.5.62`). Różnice: bez shotguna, bo prowadzi przez sypialnię; chatka ma osobną sypialnię, bo rodzina musi gdzie spać; udziały są szersze niż w raporcie, bo pokoje muszą pomieścić meble | Ślady domowników (§8), okna z boków i komin zgodne z pokojami (§6), więcej typów bryły (§4) |
-| `HUNTING_SPEC.md` | Łuk, „poluj”, wprawa (`v0.5.51`) | Płoszenie przez hałas i kierunek wiatru, tylko jeśli Arek będzie chciał |
+| `HUNTING_SPEC.md` | Łuk, „poluj”, wprawa (`v0.5.51`), pierwsza lekcja i łuk w drodze (`v0.5.59`) | Płoszenie przez hałas i kierunek wiatru, tylko jeśli Arek będzie chciał |
 | `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
 
 ### 4.3. Plan od `v0.5.35`
 
-Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.67`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -166,6 +166,11 @@ Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden 
 | **1c. Ruch światła** | Okna i księżyc (`v0.5.49`), cienie za słońcem, barwy dnia i chmury (`v0.5.53`). Rosa, mgiełka, ptaki wieczorem i świetliki (`v0.5.54`) | Arek: „musimy czuć, że natura jest obok nas, czas płynie” | gotowe |
 | ~~**1d. Pytania Dziecka**~~ | `v0.5.50` | Życzenie Arka | gotowe |
 | ~~**1e. Łuk i polowanie**~~ | `v0.5.51`, razem z łomem i nożem w Sprzęcie. Jeden przedmiot fabularny, „Poluj” po dotknięciu zwierzęcia, rosnąca wprawa; najmniejszy zakres | Pomysł Arka | gotowe |
+| ~~**1f. Uwagi Arka z gry**~~ | Szafki ścienne (`v0.5.52`), przycisk czynności przy joysticku (`v0.5.55`), usterki agregatów (`v0.5.56`), tylko poziom i czarny teren (`v0.5.57`), rzeczy w sensownych miejscach (`v0.5.58`), jeden „Postój” w szopie (`v0.5.65`) | Uwagi z gry na telefonie | gotowe |
+| ~~**1g. Początek gry**~~ | Łuk po drodze i lekcja polowania (`v0.5.59`), Dziecko w aucie i zawalonej szopie (`v0.5.60`), zrujnowane szopy, odgruzowanie i wygięty łom (`v0.5.61`) | Życzenia Arka | gotowe |
+| ~~**1h. Statusy i zmienny los**~~ | Bez liczb skutków, wahania zmęczenia i potrzeb (`v0.5.63`) | Arek: gracz nie jest niewolnikiem liczb | gotowe |
+| **1i. Domy i wnętrza** | Układy domów (`v0.5.62`), sklepik (`v0.5.64`), meble, dachy i skarpy od nowa (`v0.5.66`). Zostały: wyposażenie piwnic i strychów w nowym stylu, ślady domowników (`HOUSE_LAYOUT_SPEC.md` §8). Rozmiary dużych pokoi na razie zostają (Arek) | Arek: jakość jak w dużym studiu | w toku |
+| ~~**1j. Pogoda w nocy**~~ | Wyczuwanie ciepłej nocy i załamania we śnie (`v0.5.67`) | Pomysł Arka | gotowe |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |
 | **3. Poprawki z testów** | Paczka uwag Arka, w tym bilans Leków i Opału po śniegu i urazach | Sprawdzić, czy da się przeżyć | — |
 | **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |
@@ -178,6 +183,14 @@ Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden 
 | **11. Pojazdy** | Pierwszy sprawny pojazd (`VEHICLES_SPEC.md`), po przeliczeniu Paliwa | Drugi cel dla Paliwa | D5 |
 
 Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa) i przed bilansem w kroku 3. Pozostałe kroki mają raporty.
+
+**Czeka na ocenę Arka w grze**
+
+- Nowe wnętrza, domy i skarpy na telefonie (`v0.5.66`), układy domów (`v0.5.62`).
+- Czy ciepłe noce nie trafiają się za rzadko albo za często (`v0.5.67`).
+- Zmęczenie i zmienny los (`v0.5.61`, `v0.5.63`): czy nie jest za ciężko albo za lekko.
+- Czy czarny teren po powrocie z innej aplikacji zniknął (`v0.5.57`), płynność lekcji polowania, widoczność rosy i świetlików.
+- Czy rozmowa z Dzieckiem ma dawać +1 morale (`CHILD_QUESTIONS_SPEC.md`).
 
 **Decyzje dla Arka**
 
@@ -241,4 +254,4 @@ Jeśli nad którymkolwiek etapem `W2.x` będzie pracował inny agent (np. Claude
 2. **Nie łam rancza `(0,0)`** — strefa startowa `0..960 × 0..540` musi pozostać spójna z nowymi biomami (gładkie przejście na wszystkich 4 granicach).
 3. **Zero `Math.random()`** — wyłącznie deterministyczne funkcje haszujące / `mulberry32` oparte o `WORLD_CONFIG.seed` i współrzędne świata.
 4. **Każdy nowy prefab POI musi przejść automatyczny test reguł przyczynowych** (dodany w `tests/smoke.mjs` na etapie `W2.3`).
-5. **Po każdym etapie:** `node tests/smoke.mjs` + podgląd w przeglądarce Desktop (`1280×720`) i Mobile (`390×844`) + aktualizacja `GAME_VERSION`, `ARCHITECTURE.md` i `TASKS.md`.
+5. **Po każdym etapie:** `node tests/smoke.mjs` + podgląd w przeglądarce Desktop (`1280×720`) i Mobile (`390×844`) + aktualizacja dokumentów według `AGENTS.md` („Dokumentacja zawsze na bieżąco”).

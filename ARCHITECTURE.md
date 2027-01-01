@@ -54,6 +54,10 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/natureSigns.js` | ~130 | **Engine** | Rosa, poranna mgiełka i świetliki liczone z pory dnia i pogody, bez zapisywanego stanu | `getNatureSigns`, `renderDew`, `renderGroundMist`, `renderFireflies` |
 | `js/sunShadow.js` | ~220 | **Engine** | Kierunek i siła cieni, barwa dnia, warstwa cieni pod postaciami | `getSunShadow`, `getDayTint`, `createSunShadowLayer` |
 | `js/nightWeather.js` | ~75 | **Gameplay** | Ocena nadchodzącej nocy, zdania na wieczór i karty po załamaniu pogody we śnie | `getNightSign`, `getEveningLine`, `NIGHT_BREAKS`, `WAKE_WOOD` |
+| `js/generator.js` | ~170 | **Gameplay** | Żółte agregaty: usterki, naprawa za Części, prąd z Paliwa, rysunek | `GENERATOR`, `GENERATOR_FAULTS`, `getPowerHours`, `drawGenerator` |
+| `js/meals.js` | ~120 | **Gameplay** | Śniadanie, obiad i kolacja: pory, porcje, premie, rytm dnia | `MEALS`, `planMeal`, `applyMealBuff`, `finishNight` |
+| `js/roadEvents.js` | ~220 | **Gameplay** | Losowe zdarzenia na postoju w drodze | `ROAD_EVENTS`, `rollRoadEvent` |
+| `js/lure.js` | ~50 | **World** | Błysk w oddali: drzwi szop i blacha kontenerów w mroku | `LURE`, `isLure`, `getLureGlow` |
 | `js/restScene.js` | ~400 | **Gameplay / UI** | Scena upływu czasu: układ postaci i rzeczy, zdania, pasek czasu, zbliżenie | `createRestScene` |
 | `js/skyLight.js` | ~45 | **World** | Słońce i księżyc według godziny, światło z okien | `getWindowLight` |
 | `js/startScreen.js` | ~80 | **Gameplay / UI** | Ekran startowy: dalej, nowa droga, zachęta do poziomu | `createStartScreen` |
