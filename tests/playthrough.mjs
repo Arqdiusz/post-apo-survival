@@ -264,6 +264,7 @@ const scenarios = {
     await page.click('[data-key="eat-together"]');
     await shot(page, 'posilek');
     assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obiad\s+w godz\. 11–17[\s\S]*Kolacja/);
+    await page.click('[data-key="pot-toggle"]');
     await page.click('[data-key="cook-broth"]');
     const cooked = await stored(page);
     assert.ok(cooked.weather.gameHours - before.weather.gameHours >= 2.5, 'Gotowanie zabiera czas');
@@ -665,6 +666,7 @@ const scenarios = {
     assert.ok((await saved(page)).weather.gameHours > t0, 'W szopie czas płynie');
     await shot(page, 'szopa-menu');
     await card.getByText('Posiłki').click();
+    await page.locator('[data-key="pot-toggle"]').click();
     await page.locator('[data-key="cook-broth"]').waitFor();
     await page.locator('[data-key="close"]').click();
     await page.waitForTimeout(200);
@@ -822,11 +824,15 @@ const scenarios = {
 
     await prepare(12, (s) => { indoors(s); s.survivalState.meals = null; });
     await openPanel(page, 'cook');
-    assert.equal(await page.locator('[data-key="eat-together"]').count(), 0, 'Pod dachem obiad jest z garnka');
-    assert.match(await page.locator('.cp-side').innerText(), /premia z posiłku na 10 h[\s\S]*wybierzcie danie niżej[\s\S]*Obiad z garnka/);
-    await shot(page, 'posilki-dom');
+    await page.locator('[data-key="meal-lunch"]').waitFor();
+    assert.match(await page.locator('.cp-side').innerText(), /trwa tu 10 h[\s\S]*Ciepły posiłek[\s\S]*Obiad/i);
+    assert.equal(await page.locator('[data-key^="cook-"]').count(), 0, 'Dania są zwinięte');
+    await shot(page, 'posilki-zwiniete');
+    await page.locator('[data-key="pot-toggle"]').click();
+    await shot(page, 'posilki-rozwiniete');
     await prepare(17, indoors);
     await openPanel(page, 'cook');
+    await page.locator('[data-key="pot"]').click();
     await page.locator('[data-key^="cook-"]:not(:disabled)').first().click();
     assert.equal((await watch('gotowanie')).spoken[0], 'Co się właściwie stało?', 'Pierwszy wieczór: pierwsza odsłona tajemnicy');
     await prepare(23, indoors);

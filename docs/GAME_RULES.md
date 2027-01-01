@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.86`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.87`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -47,13 +47,13 @@ Zmienia je tylko Arek.
 | Śniadanie, obiad, kolacja | Obiad jest ciepły, więc zużywa Opał. Wszystkie dobrowolne, dla całej rodziny, tanie, z porami dnia i premią: 6 h w terenie, 10 h pod dachem (Arek: posiłek pod gołym niebem ma działać słabiej). |
 | Pogoda w panelu | „Pogoda” mówi wprost, co jest na dworze i czy jest zimno, a od 16:00 „Noc” mówi, jaka będzie i czy potrzebny jest ogień. Widać to w stanie rodziny i w „Postoju”, a pogodę także przy zegarze. Zdanie kogoś z rodziny jest pod spodem. |
 | Pierwszy wieczór | Po 18:20 na dworze krótka scena: rodzina mówi, że na noc trzeba dachu i opału, a kamera pokazuje dach, jeśli jest w kadrze. Pod dachem Matka ocenia nocleg, a podpowiedź mówi, gdzie jest sen. Raz na grę. |
-| Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem obiadem jest jedno z czterech dań z garnka. |
+| Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem na górze jest „Ciepły posiłek” (Arek: bursztynowy, rozwijany, „ugotuj” przy każdym daniu), a niżej zwykłe śniadanie, obiad i kolacja w swoich porach. Obiad to tańsza i słabsza opcja. |
 | Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, posiłki, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie „Postój” i „Posiłki” otwierają od razu swój widok, a × wraca do menu szopy. Nic na siebie nie nachodzi. |
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
 | Bałagan na podłodze | Gazety, książki i ubrania to ślad po kimś, kto szukał tu przed rodziną. Leżą od początku przy części splądrowanych mebli. Rodzina niczego nie wyrzuca na podłogę. |
 | Ustawienie mebli | Front zawsze w stronę pokoju. Mebel pod ścianą na dole obrazu widać od tyłu (blat i plecy), pod boczną stoi bokiem. |
-| Dźwięk | Podstawą są cisza, wiatr i natura. Muzyka tylko co jakiś czas, nigdy bez przerwy w tle: pierwszy utwór po 3–5 min gry, następne co 12–20 min. Nie zaczyna się, gdy ktoś mówi albo gracz wybiera. Sześć utworów wybrał Arek: „Lonely Night” tylko w nocy i ciężkiej pogodzie, gitara tylko w spokojny dzień, „Desolation” wraca częściej. Wiatr robi sama gra: słaby to pojedyncze podmuchy i cisza, w wichurze dochodzi świst, pod dachem jest ciszej, w piwnicy prawie nic. Na dworze słychać kroki: Ojca co krok, Matkę i Dziecko co drugi, ciszej; inaczej na żwirze, asfalcie, trawie i śniegu. W domu kroki stukają o deski, ciszej i inaczej na linoleum, kafelkach i betonie. Drzwi skrzypią przy wejściu i wyjściu (zawalona szopa drzwi nie ma). Przy przeszukaniu komody, biurka, kredensu i stolika nocnego słychać szufladę. Deszcz szumi i kapie na dworze, na strychu i w szopie dudni o dach, na parterze jest cichy, w piwnicy prawie go nie ma. W menu są wyciszenie i suwak głośności, ustawienie zostaje na stałe. W tle gra milknie. |
+| Dźwięk | Podstawą są cisza, wiatr i natura. Muzyka tylko co jakiś czas, nigdy bez przerwy w tle: pierwszy utwór po 2–3,5 min gry, następne co 7–12 min (Arek: troszkę częściej). Nie zaczyna się, gdy ktoś mówi albo gracz wybiera. Sześć utworów wybrał Arek: „Lonely Night” tylko w nocy i ciężkiej pogodzie, gitara tylko w spokojny dzień, „Desolation” wraca częściej. Wiatr robi sama gra: słaby to pojedyncze podmuchy i cisza, w wichurze dochodzi świst, pod dachem jest ciszej, w piwnicy prawie nic. Na dworze słychać kroki: Ojca co krok, Matkę i Dziecko co drugi, ciszej; inaczej na żwirze, asfalcie, trawie i śniegu. W domu kroki stukają o deski, ciszej i inaczej na linoleum, kafelkach i betonie. Drzwi skrzypią przy wejściu i wyjściu (zawalona szopa drzwi nie ma). Przy przeszukaniu komody, biurka, kredensu i stolika nocnego słychać szufladę. Deszcz szumi i kapie na dworze, na strychu i w szopie dudni o dach, na parterze jest cichy, w piwnicy prawie go nie ma. W menu są wyciszenie i suwak głośności, ustawienie zostaje na stałe. W tle gra milknie. |
 | Gdzie leżą rzeczy | Przedmiot leży tam, gdzie ktoś naprawdę by go trzymał. |
 | Rozmiar gry | Jakość jak w dużym studiu, ale w wydaniu indie. Nie dokładamy setek mechanik i przedmiotów. Bez samouczków i opisów zasad. |
 | Noc na dworze | Arek wybrał „Zimno i senność”: nocą na dworze szybciej się marznie i męczy, a Dziecko zasypia i idzie się wolniej, więc opłaca się szukać dachu. Pochodnia łagodzi zimno. Nikt nie umiera nagle i zawsze można iść dalej. |
@@ -85,7 +85,7 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Załamanie w nocy | front nadchodzi przed świtem, a rodzina go nie wyczuła (co trzeci taki front); budzą się i wybierają: 2 Opału albo marznięcie do rana | `getNightSign`, `WAKE_WOOD` |
 | Śniadanie / kolacja | 6–12 (albo 2 h od pobudki) / 16–2 w nocy, 45 min, 1 Jedzenie i 1 Woda na rodzinę; każdy +10 / +15 jedzenia i +20 wody | `meals.js` `MEALS` |
 | Szybki lunch | tylko w terenie, w porze obiadu i obok niego, raz na dobę: 30 min, 1 Jedzenie, 1 Woda, bez ognia i bez premii; każdy +12 jedzenia i +20 wody | `QUICK_LUNCH` |
-| Obiad | 11–17, 1,5 h, 2 Jedzenia, 1 Woda i 1 Opał (z prądem bez Opału), w terenie, nie w ulewie; pod dachem tylko wtedy, gdy Matka nie może gotować w garnku; każdy +25 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
+| Obiad | 11–17, 1,5 h, 1 Jedzenie, 1 Woda i 1 Opał (z prądem bez Opału), w terenie (nie w ulewie) i pod dachem; każdy +18 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
 | Głodna rodzina przy posiłku | dokłada z zapasów tyle porcji, żeby każdy miał ok. 60 jedzenia i wody (1 Jedzenie = 30, 1 Woda = 60, jak „jedz” i „pij”); przy braku zapasów najwięcej dostaje najgłodniejsza osoba | `planMeal` |
 | Premia z jedzenia | jedna naraz, 6 h w terenie, 10 h pod dachem (także dania z garnka); posiłek w czasie premii śniadania dodaje swoje godziny (razem najwyżej 20) i zmienia ją na swoją; obiad i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
 | Siła premii w marszu | obiad z ogniska: 10% mniej zmęczenia i 5% mniej wychłodzenia; każde danie z garnka: 20% i 10%, zacierka 30% i 10%, wywar 20% i 25%. Śniadanie: tempo +5% i 10% mniej zmęczenia. Rosół i kasza wzmacniają też sen | `MEALS`, `COOK_RECIPES` |
@@ -229,6 +229,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.84` | Czołówka twórcy ARQDIUSZ na czas wczytywania gry |
 | `v0.5.85` | Szybki lunch nie zabiera obiadu w terenie; premia z posiłku w terenie trwa 6 h |
 | `v0.5.86` | Noc na dworze: zimniej, marsz bardziej męczy, Dziecko robi się senne; pochodnia łagodzi zimno |
+| `v0.5.87` | „Ciepły posiłek” rozwijany, z wyraźnym „ugotuj” przy daniach; obiad wraca pod dach jako tańsza opcja, 1 Jedzenie zamiast 2; muzyka troszkę częściej |
 
 ## 5. Znane braki
 

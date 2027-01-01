@@ -11,8 +11,8 @@ export const TRACKS = Object.freeze([
   { id: 'solo-guitar', mood: 'calm', weight: 1 },
   { id: 'lonely-night', mood: 'heavy', weight: 3 }
 ]);
-const FIRST_WAIT_SEC = [180, 300];
-const WAIT_SEC = [720, 1200];
+const FIRST_WAIT_SEC = [120, 210];
+const WAIT_SEC = [420, 720];
 const RETRY_SEC = 120;
 const FADE_IN_SEC = 5;
 const MUSIC_GAIN = 0.5;

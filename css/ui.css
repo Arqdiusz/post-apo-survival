@@ -139,8 +139,15 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 .cp-omen { margin-top: 6px; font-style: italic; }
 .cp-side .cp-name { flex: 0 0 6.6em; }
 .cp-side .cp-row-main .cp-detail { flex: 1; }
+/* „Ciepły posiłek”: bursztynowy nagłówek, a „ugotuj” jak prawdziwy przycisk */
+.cp-pot { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid rgba(224, 178, 96, .5); }
+#camp-panel-backdrop .cp-pot-title { flex: 1; min-height: 46px; text-align: left; font-size: calc(var(--fs) + 2px); color: #f2c26b; }
+.cp-pot-title small { display: block; margin-top: 2px; font-size: var(--fs-s); color: var(--dim); }
+#camp-panel-backdrop .cp-btn.is-strong { min-width: 74px; min-height: 34px; margin: 3px 0; padding: 0 8px; text-align: center; color: #ffe2a8; background: rgba(224, 178, 96, .26); border-radius: 3px; }
+.cp-btn.is-strong span { padding: 0; border: 0; }
 /* Nagłówek grupy wierszy */
 .cp-section { margin: 6px 0 2px; padding-top: 8px; border-top: 1px solid var(--hair); font-size: var(--fs-s); color: var(--act); }
+.cp-pot + .cp-section { border-top: 0; }
 /* Nazwy dań są długie, więc mają własny wiersz */
 .cp-side[data-module="cook"] .cp-row-main { flex-wrap: wrap; gap: 0; }
 .cp-side[data-module="cook"] .cp-name { flex-basis: 100%; }
