@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.48`.
+- **Aktualna wersja gry:** `v0.5.49`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -45,6 +45,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/dialogue.js` | ~230 | **Gameplay** | Kolejka kwestii rodziny (`4/4..1/4`) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle` |
 | `js/gameLog.js` | ~100 | **Gameplay / narzędzia** | Dziennik diagnostyczny: stan rodziny i zapasów przed czynnością i po niej z ostatnich 8 h gry, kopiowany z menu | `createGameLog`, `copyText` |
 | `js/restScene.js` | ~400 | **Gameplay / UI** | Scena upływu czasu: układ postaci i rzeczy, zdania, pasek czasu, zbliżenie | `createRestScene` |
+| `js/skyLight.js` | ~45 | **World** | Słońce i księżyc według godziny, światło z okien | `getWindowLight` |
 | `js/startScreen.js` | ~80 | **Gameplay / UI** | Ekran startowy: dalej, nowa droga, zachęta do poziomu | `createStartScreen` |
 | `js/dialogueView.js` | ~50 | **Gameplay / UI** | Kwestie rodziny jako tekst nad krajobrazem. Style całego interfejsu: `css/ui.css` | `createDialogueView` |
 | `js/floatingText.js` | 152 | **Gameplay** | Krótkie unoszące się etykiety nad obiektami (`+1 Woda`, `+1 Opał`, `Pusto`) | `createFloatingTextState`, `spawnFloatingText`, `renderFloatingTexts` |

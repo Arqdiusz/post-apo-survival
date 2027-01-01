@@ -9,13 +9,14 @@ import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuil
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
-import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
+import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, drawWindowLight, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
+import { getWindowLight } from './skyLight.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
-import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
+import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
@@ -62,7 +63,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.48';
+  const GAME_VERSION = 'v0.5.49';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1698,6 +1699,7 @@ import { createInteractionController } from './interactions.js';
         entryState.activeTrigger.furniture
           ? entryState.activeTrigger.furniture.id
           : null;
+      const windowLight = getWindowLight(weatherState.gameHours, getSkyClarity(weatherState));
       renderInterior(bctx, interior, restScene.getCast() ?? family, DEFAULT_FAMILY_VARIANT, restScene.drawPerson, {
         centerX: W / 2,
         centerY: H / 2,
@@ -1706,7 +1708,7 @@ import { createInteractionController } from './interactions.js';
         alpha: interiorAlpha,
         powered: getHousePower() > 0,
         flooded: getFloodAtShelter(),
-        daylight: 1 - getWeatherSeverityInfo(weatherState).nightFactor,
+        sunlight: windowLight && !windowLight.isMoon ? windowLight : null,
         highlightedFurnitureId
       });
       if (interior.switchFade > 0) {
@@ -1743,6 +1745,8 @@ import { createInteractionController } from './interactions.js';
       // Napisy nad ciemnością: znalezisko trzeba przeczytać także w piwnicy
       if (interiorAlpha > 0.01) {
         useRoomSpace();
+        // Księżyc kładzie się na podłodze nad ciemnością, ale pokoju nie rozjaśnia
+        if (windowLight?.isMoon && getHousePower() <= 0) drawWindowLight(bctx, interior.floors[interior.currentFloor], windowLight);
         renderFloatingTexts(bctx, floatingTextState, 'interior');
         bctx.restore();
       }

@@ -682,6 +682,13 @@ function computeNightInfo(gameHours) {
   };
 }
 
+/** Jak czyste jest niebo (0..1): w deszczu, śniegu i mgle słońce i księżyc prawie nie rzucają światła. */
+export function getSkyClarity(state) {
+  const CLOUDY = 0.2;
+  if (state.phase === 'FRONT_APPROACH' || state.phase === 'FRONT_DECAY') return lerp(1, CLOUDY, clamp(state.approachProgress || 0, 0, 1));
+  return ['clear', 'heat', 'silence'].includes(state.type) ? 1 : CLOUDY;
+}
+
 /**
  * Zwraca ustrukturyzowaną ocenę dotkliwości bieżącej pogody (lekki deszczyk,
  * ulewa/burza, gęsta mgła, noc, przemoczenie, ograniczona widoczność, mnożnik prędkości ruchu,
