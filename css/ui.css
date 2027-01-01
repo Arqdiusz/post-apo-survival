@@ -174,3 +174,15 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #rest-text { min-height: 3em; max-width: min(560px, 88vw); font-size: calc(var(--fs) + 3px); text-wrap: balance; }
 .is-resting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #mobile-action-btn, #search-toast, #micro-event-backdrop, #family-line, #camp-panel-backdrop) { visibility: hidden; }
 .is-resting #gameCanvas { translate: none; }
+
+/* ── Lekcja polowania: pasy filmowe i jedna podpowiedź na dole ── */
+#cine-bars { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
+#cine-bars::before, #cine-bars::after { content: ''; position: absolute; left: 0; right: 0; height: 11vh; background: #0a0907; transition: transform .9s cubic-bezier(.3, 0, .2, 1); }
+#cine-bars::before { top: 0; transform: translateY(-101%); }
+#cine-bars::after { bottom: 0; transform: translateY(101%); }
+.is-cinematic #cine-bars::before, .is-cinematic #cine-bars::after { transform: none; }
+.is-cinematic :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #mobile-action-btn, #hunt-btn, #search-toast) { visibility: hidden; }
+.is-cinematic #family-line.is-talk { z-index: 26; font-size: calc(var(--fs) + 3px); }
+#lesson-hint { position: fixed; left: 50%; bottom: max(26px, calc(env(safe-area-inset-bottom, 0px) + 16px)); z-index: 20; transform: translate(-50%, 6px); max-width: 46vw; font: calc(var(--fs) + 1px)/1.4 monospace; color: var(--act); text-align: center; text-wrap: balance; text-shadow: var(--shadow); pointer-events: none; opacity: 0; transition: opacity .5s, transform .5s; }
+#lesson-hint.is-shown { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { #cine-bars::before, #cine-bars::after, #lesson-hint { transition: none; } }

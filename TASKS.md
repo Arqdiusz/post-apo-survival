@@ -902,6 +902,13 @@ Zakres:
 - Przegląd znalezisk: leki nie leżą już w sofie, zabawkach, łóżku dziecka ani na poddaszu (częściej są w łazience i sypialni), a w silosie nie ma wody. Piwnica, poddasze i spiżarnia mają własne opisy.
 - Zasada na przyszłość: przedmiot leży tam, gdzie ktoś naprawdę by go trzymał.
 
+### Łuk w drodze i pierwsza lekcja polowania (`v0.5.59`)
+
+- Życzenie Arka: łuk znaleziony w aucie albo szopie, a zaraz potem mała lekcja polowania w okolicy.
+- `js/huntLesson.js`: Dziecko zauważa sarnę, zbliżenie na nią, podejście do kropkowanej linii, strzał śledzony kamerą i krótka rozmowa. Spłoszona sarna staje dalej i lekcja trwa. Dotknięcie albo E przewija.
+- Bez otwartego miejsca, w nocy, ulewie i gęstej mgle lekcja czeka. Panel testowy ma przycisk „Lekcja polowania”.
+- Pierwszy strzał w lekcji zawsze trafia; później obowiązują zwykłe szanse.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

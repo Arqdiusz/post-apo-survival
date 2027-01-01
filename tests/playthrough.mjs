@@ -20,7 +20,7 @@ import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInterior
 import { WORLD_CONFIG, buildChunkData, getScarpsInBounds, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
 import { getForestDepth, getForestTrailDistance, getForestType, getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
-import { getHuntingSkill, isBowFurniture, resolveHunt } from '../js/hunting.js';
+import { getHuntingSkill, isBowPlace, resolveHunt } from '../js/hunting.js';
 import { isShedLocked } from '../js/verticalAccess.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -102,6 +102,27 @@ async function loadModified(page, change, checkpoint = null) {
 }
 function placeFamily(state, x, y) {
   state.family.forEach((m, i) => Object.assign(m, { x: x + (i ? i * 2 : 0), y }));
+}
+
+/** Lekcja polowania z panelu testowego, na otwartym polu przy aucie. */
+async function startLessonFromPanel(page, press, isPad = false) {
+    await page.route('**/js/wildlife.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('function updateDeers(state, dt, leaderX, leaderY, weather, isBlockedFn) {', '$& globalThis.__deers = { list: state.deers, x: leaderX, y: leaderY };');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    await loadModified(page, (s) => {
+    setActiveWorldSeed(s.worldSeed);
+    for (let c = 0; ; c++) {
+      const wreck = buildChunkData(c % 20, Math.floor(c / 20), WORLD_CONFIG).props.find((p) => p.kind === 'wreck' && isBowPlace(p));
+      if (wreck) return placeFamily(s, wreck.x, wreck.y + 24);
+    }
+  });
+  if (isPad) for (const id of ['#menu-btn', '#mobile-mode-btn', '#menu-resume-btn']) await page[press](id);
+  await page.waitForTimeout(300);
+  await page[press]('#menu-btn');
+  await page[press]('#dev-panel-toggle-btn');
+  await page[press]('[data-dev-action="lesson:hunt"]');
+  await page.waitForFunction(() => document.body.classList.contains('is-cinematic'), null, { timeout: 15000 });
 }
 
 async function shot(page, name) {
@@ -419,7 +440,7 @@ const scenarios = {
       assert.equal(await floor(), level, 'Przycisk pod prawym kciukiem przy trzymanym joysticku');
       await touch('touchEnd', []);
     }
-    const item = interior.floors[-1].furniture.find((f, _, all) => isBowFurniture(f, -1, all));
+    const item = interior.floors[-1].furniture.find((f) => f.searchable);
     await loadModified(page, (s) => {
       s.location.floor = -1;
       placeFamily(s, item.x + item.w / 2, item.y + item.h + 5);
@@ -428,8 +449,7 @@ const scenarios = {
     await shot(page, 'pad-przeszukaj');
     await page.tap('#pad-action-btn');
     await page.waitForTimeout(250);
-    await shot(page, 'piwnica-znalezisko');
-    assert.ok((await saved(page)).survivalState.hunting.hasBow, 'Łuk wisi w piwnicy');
+    assert.ok(!(await saved(page)).survivalState.hunting.hasBow, 'Łuku nie ma na ranczu');
     return page;
   },
 
@@ -1079,6 +1099,144 @@ const scenarios = {
     return page;
   },
 
+  /** Ta sama lekcja z przycisku w panelu testowym: klawiatura z myszą i joystick z przyciskiem. */
+  async lessonkeys(browser) {
+    const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    await startLessonFromPanel(page, 'click');
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => /kropkowanej/.test(document.querySelector('#lesson-hint').textContent), null, { timeout: 20000 });
+    const dir = await page.evaluate(() => globalThis.__deers.list.find((d) => d.isStaged).x > globalThis.__deers.x ? 'd' : 'a');
+    await page.keyboard.down(dir);
+    await page.waitForFunction(() => /kliknij sarnę/.test(document.querySelector('#lesson-hint').textContent), null, { timeout: 15000 });
+    await page.keyboard.up(dir);
+    const k = (await page.locator('#gameCanvas').boundingBox()).width / 960;
+    const [dx, dy] = await page.evaluate(() => {
+      const { list, x, y } = globalThis.__deers;
+      const deer = list.find((d) => d.isStaged);
+      return [deer.x - x, deer.y - y];
+    });
+    await page.mouse.click(...(await canvasPoint(page, dx * k, (dy - 2) * k)));
+    await page.waitForFunction(() => /albo E/.test(document.querySelector('#lesson-hint').textContent));
+    await shot(page, 'lekcja-klawisze');
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => /Dziękujemy/.test(document.querySelector('#family-line').textContent), null, { timeout: 15000 });
+    assert.equal((await saved(page)).survivalState.hunting.lesson, 'done');
+    return page;
+  },
+
+  async lessonpad(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await startLessonFromPanel(page, 'tap', true);
+    const stick = await page.locator('#joystick-base').boundingBox();
+    const from = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2, id: 1 };
+    await page.waitForFunction(() => /kropkowanej/.test(document.querySelector('#lesson-hint').textContent), null, { timeout: 25000 });
+    await shot(page, 'lekcja-pad-podejscie');
+    const side = await page.evaluate(() => Math.sign(globalThis.__deers.list.find((d) => d.isStaged).x - globalThis.__deers.x));
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [from]);
+    await touch('touchMove', [{ ...from, x: from.x + side * 40 }]);
+    await page.waitForFunction(() => /kciukiem/.test(document.querySelector('#lesson-hint').textContent), null, { timeout: 15000 });
+    await touch('touchEnd', []);
+    const button = page.locator('#pad-action-btn');
+    assert.equal(await button.textContent(), 'Poluj');
+    await shot(page, 'lekcja-pad-cel');
+    await button.tap();
+    await page.waitForTimeout(800);
+    assert.ok(await button.isHidden(), 'W ujęciu filmowym bez przycisków');
+    await page.waitForFunction(() => /Dziękujemy/.test(document.querySelector('#family-line').textContent), null, { timeout: 15000 });
+    assert.equal((await saved(page)).survivalState.hunting.lesson, 'done');
+    return page;
+  },
+
+  /** Od znalezienia łuku w aucie po rozmowę po strzale, dotykiem. */
+  async lesson(browser) {
+    const size = { width: 919, height: 423 };
+    const page = await openGame(browser, { viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
+    await page.route('**/js/wildlife.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('function updateDeers(state, dt, leaderX, leaderY, weather, isBlockedFn) {', '$& globalThis.__deers = { list: state.deers, x: leaderX, y: leaderY };');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    const worldSeed = (await saved(page)).worldSeed;
+    setActiveWorldSeed(worldSeed);
+    const wrecks = [];
+    for (let cx = -14; cx <= 14; cx++) for (let cy = -14; cy <= 14; cy++) wrecks.push(...buildChunkData(cx, cy, WORLD_CONFIG).props.filter((p) => p.kind === 'wreck' && isBowPlace(p)));
+    const line = page.locator('#family-line');
+    const hint = page.locator('#lesson-hint');
+    const isFilm = () => page.evaluate(() => document.body.classList.contains('is-cinematic'));
+    const deerNow = () => page.evaluate(() => {
+      const { list, x, y } = globalThis.__deers;
+      const deer = list.find((d) => d.isStaged);
+      return deer && { dx: deer.x - x, dy: deer.y - y, distance: Math.hypot(deer.x - x, deer.y - y) };
+    });
+    const k = (await page.locator('#gameCanvas').boundingBox()).width / 960;
+    const tapDeer = async () => {
+      const { dx, dy } = await deerNow();
+      await page.touchscreen.tap(...(await canvasPoint(page, dx * k, (dy - 2) * k)));
+    };
+
+    await loadModified(page, (s) => placeFamily(s, wrecks[0].x, wrecks[0].y + 24));
+    await page.tap('#mobile-action-btn');
+    await page.waitForTimeout(300);
+    await shot(page, 'lekcja-0-znalezisko');
+    assert.ok((await saved(page)).survivalState.hunting.hasBow, 'Łuk leży w pierwszym aucie');
+    const choice = page.locator('#micro-event-options button');
+    if (await choice.count() && await choice.first().isVisible()) await choice.last().tap();
+    await page.waitForFunction(() => document.body.classList.contains('is-cinematic'), null, { timeout: 20000 });
+    assert.ok(Math.abs((await deerNow()).distance - 235) < 25);
+    await page.waitForTimeout(1300);
+    await shot(page, 'lekcja-1-sarna');
+    assert.match(await line.textContent(), /Cicho/);
+    await page.waitForTimeout(3200);
+    await shot(page, 'lekcja-1b-z-bliska');
+    
+    await hint.and(page.locator('.is-shown')).waitFor({ timeout: 12000 });
+    await page.waitForTimeout(900);
+    await shot(page, 'lekcja-2-podejscie');
+    assert.ok(!(await isFilm()) && /kropkowanej/.test(await hint.textContent()));
+
+    // Spłoszona staje dalej, a lekcja trwa
+    await page.evaluate(() => {
+      const deer = globalThis.__deers.list.find((d) => d.isStaged);
+      deer.state = 'flee';
+      deer.fleeAngle = Math.atan2(deer.y - globalThis.__deers.y, deer.x - globalThis.__deers.x);
+    });
+    await page.waitForTimeout(700);
+    assert.match(await line.textContent(), /Uciekła/);
+    await page.waitForTimeout(1800);
+    await tapDeer();
+    await page.waitForFunction(() => /dotknij/.test(document.querySelector('#lesson-hint').textContent), null, { timeout: 15000 });
+    await page.waitForTimeout(500);
+    const { distance } = await deerNow();
+    assert.ok(distance > 115 && distance <= 151, `Rodzina staje w porę: ${distance}`);
+    await shot(page, 'lekcja-3-cel');
+    const before = await saved(page);
+    await tapDeer();
+    await page.locator('#hunt-btn').waitFor();
+    await page.waitForTimeout(150);
+    await shot(page, 'lekcja-4-poluj');
+    await page.tap('#hunt-btn');
+    await page.waitForTimeout(1100);
+    await shot(page, 'lekcja-5-luk');
+    assert.ok(await isFilm());
+    await page.waitForTimeout(900);
+    await shot(page, 'lekcja-6-strzala');
+    await page.waitForFunction(() => /Dziękujemy/.test(document.querySelector('#family-line').textContent), null, { timeout: 15000 });
+    await page.waitForTimeout(900);
+    await shot(page, 'lekcja-7-po');
+    const after = await saved(page);
+    assert.deepEqual([after.survivalState.hunting.lesson, after.survivalState.hunting.tries], ['done', 1]);
+    assert.ok(after.inventory.food > before.inventory.food, 'Pierwszy strzał z bliska trafia');
+    for (let i = 0; i < 6 && await isFilm(); i++) {
+      await page.touchscreen.tap(size.width / 2, size.height / 2);
+      await page.waitForTimeout(250);
+    }
+    assert.ok(!(await isFilm()), 'Dotknięcie przewija rozmowę');
+    await page.waitForTimeout(700);
+    await shot(page, 'lekcja-8-koniec');
+    return page;
+  },
+
   async hunt(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2 });
     // Podgląd stanu zwierząt: gra go nie zapisuje
@@ -1154,7 +1312,7 @@ const scenarios = {
     const opened = await saved(page);
     assert.equal(opened.mode, 'interior');
     assert.ok(opened.exteriorSearch.searchedIds.includes(`${shed.id}:open`));
-    assert.ok(opened.survivalState.hunting.hasBow, 'Kto nie znalazł łuku w piwnicy, znajdzie go w szopie');
+    assert.ok(opened.survivalState.hunting.hasBow, 'Łuk wisi w pierwszej szopie w drodze');
     await shot(page, 'luk-szopa');
     return page;
   },
