@@ -121,8 +121,6 @@ const PALETTE = {
   wallAOSoft: 'rgba(0,0,0,0.11)',
   wallCastShadow: 'rgba(0,0,0,0.18)',
   furnitureShadow: 'rgba(0,0,0,0.34)',
-  sunlightBeam: 'rgba(234,218,174,0.15)',
-  sunlightCore: 'rgba(246,232,190,0.11)',
 
   doorFrame: '#362b21',
   doorFrameHi: '#544333',
@@ -1627,32 +1625,45 @@ function drawFloorProps(ctx, floor) {
   }
 }
 
-/** Rysuje skośne smugi bladego światła dziennego wpadające z północnych okien w dół na podłogę. */
-function drawWindowLightBeams(ctx, floor) {
-  const { windows } = floor;
-  for (let i = 0; i < windows.length; i++) {
-    const win = windows[i];
-    const topY = win.floorY !== undefined ? win.floorY : 4;
-    const botY = Math.min(win.roomYMax, topY + win.beamLen);
-    const slant = -Math.round((botY - topY) * 0.34);
-
-    ctx.fillStyle = PALETTE.sunlightBeam;
+/** Plamy światła z północnych okien: cztery szyby na podłodze i słaba smuga od okna. `light` pochodzi z js/skyLight.js. */
+export function drawWindowLight(ctx, floor, light) {
+  const color = light.color.join(',');
+  for (const win of floor.windows) {
+    const room = floor.rooms.find((r) => r.id === win.roomId);
+    const top = win.floorY ?? 4;
+    const bottom = Math.min(win.roomYMax, top + Math.round(win.beamLen * light.reach));
+    const near = top + Math.round((bottom - top) * 0.22);
+    const middle = Math.round((near + bottom) / 2);
+    const half = Math.floor(win.w / 2) - 1;
+    /** Równoległobok od `x0` do `x1` na szerokości okna; jeden kształt, bo paski po 1 px mają przy zbliżeniu widoczne szwy. */
+    const addPart = (x0, x1, y0, y1) => {
+      const shift0 = win.x + (y0 - top) * light.slant;
+      const shift1 = win.x + (y1 - top) * light.slant;
+      ctx.moveTo(shift0 + x0, y0);
+      ctx.lineTo(shift0 + x1, y0);
+      ctx.lineTo(shift1 + x1, y1);
+      ctx.lineTo(shift1 + x0, y1);
+      ctx.closePath();
+    };
+    ctx.save();
+    if (room) {
+      // Światło nie przechodzi przez ściany działowe
+      ctx.beginPath();
+      ctx.rect(room.x, room.y, room.w, room.h);
+      ctx.clip();
+    }
+    ctx.fillStyle = `rgba(${color},${(light.alpha * 0.4).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(win.x, topY);
-    ctx.lineTo(win.x + win.w, topY);
-    ctx.lineTo(win.x + win.w + slant, botY);
-    ctx.lineTo(win.x + slant, botY);
-    ctx.closePath();
+    addPart(0, win.w, top, bottom);
     ctx.fill();
-
-    ctx.fillStyle = PALETTE.sunlightCore;
+    ctx.fillStyle = `rgba(${color},${light.alpha.toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(win.x + 3, topY);
-    ctx.lineTo(win.x + win.w - 3, topY);
-    ctx.lineTo(win.x + win.w - 3 + Math.round(slant * 0.72), topY + Math.round((botY - topY) * 0.72));
-    ctx.lineTo(win.x + 3 + Math.round(slant * 0.72), topY + Math.round((botY - topY) * 0.72));
-    ctx.closePath();
+    for (const [y0, y1] of [[near, middle], [middle + 2, bottom]]) {
+      addPart(1, half, y0, y1);
+      addPart(win.w - half, win.w - 1, y0, y1);
+    }
     ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -1906,12 +1917,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   if (opts.flooded && interior.currentFloor === 0) drawFloodedFloor(ctx, floor);
   drawNorthBackWallAndPartitions(ctx, floor);
   if (floor.gap) drawChildGap(ctx, floor.gap);
-  if (opts.daylight === undefined || opts.daylight > 0.02) {
-    ctx.save();
-    ctx.globalAlpha *= opts.daylight === undefined ? 1 : opts.daylight; // nocą przez okna nie wpada słońce
-    drawWindowLightBeams(ctx, floor);
-    ctx.restore();
-  }
+  if (opts.sunlight) drawWindowLight(ctx, floor, opts.sunlight);
 
   // Y-sorting brył mebli razem z 3 członkami rodziny w ludzkiej skali CHAR_INTERIOR_SCALE (1.32×)
   const renderList = [];

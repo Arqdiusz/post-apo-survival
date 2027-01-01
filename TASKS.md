@@ -830,6 +830,13 @@ Zakres:
 - Rodzina siada na poboczu, nie na szosie, a w domu przy stole, kuchni i łóżku z tego piętra; gdy ich brak, na podłodze.
 - Dotknięcie albo klawisz pomija resztę. Przy systemowym ograniczeniu ruchu sceny nie ma; tak działają też pozostałe scenariusze testów. Scenariusz `scene`.
 
+### Wędrujące światło z okien (`v0.5.49`)
+
+**Status:** ukończone  
+**Pliki:** `js/skyLight.js` (nowy), `js/interiors.js`, `js/game.js`, `js/weather.js`
+
+- Plama światła z szybami kładzie się rano w lewo, w południe krótko i prosto, wieczorem w prawo. Kolor idzie od ciepłego do jasnego. Deszcz i mgła ją gaszą, a nocą przy czystym niebie zostaje blada plama księżyca.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

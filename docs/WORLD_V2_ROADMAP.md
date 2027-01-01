@@ -160,7 +160,7 @@ Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden 
 | ~~**1. Pomoc w testach**~~ | Losowane scenariusze z numerem (`v0.5.36`) | Arek testuje od Nowego Roku | zgoda |
 | **1a. Wygląd interfejsu** | Został „Przy rodzinie” z panelem bocznym (`v0.5.43`), pozostałe usunięte | Arek: wygląd jest unikatowy | gotowe |
 | ~~**1b. Scena upływu czasu**~~ | Postój, posiłek, gotowanie i sen (`v0.5.48`) | Arek: czas ma płynąć na oczach gracza | gotowe |
-| **1c. Ruch światła** | Najpierw światło z okien, które wędruje po podłodze, a nocą księżyc. Potem cienie drzew, domów i postaci według pory dnia; dziś są wrysowane w teren, więc to osobny, większy krok | Arek: podświadomie buduje aurę | — |
+| **1c. Ruch światła** | Światło z okien i księżyc wędrują po podłodze (`v0.5.49`). Zostały cienie drzew, domów i postaci według pory dnia; dziś są wrysowane w teren, więc to osobny, większy krok | Arek: podświadomie buduje aurę | — |
 | **1d. Pytania Dziecka** | Krótkie rozmowy w marszu i na postoju, kreska do mówiącego, dziesięć odsłon tajemnicy | Życzenie Arka | — |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |
 | **3. Poprawki z testów** | Paczka uwag Arka, w tym bilans Leków i Opału po śniegu i urazach | Sprawdzić, czy da się przeżyć | — |

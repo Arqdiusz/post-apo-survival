@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { getWindowLight } from '../js/skyLight.js';
 import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from '../js/testScenario.js';
 import { FOREST_HAZARDS, applyHazard, createWarning, getInjuryLine, hazardChance, rollForestHazard, stepWarning } from '../js/forestHazards.js';
@@ -1583,6 +1584,14 @@ runTest('Scenariusze testowe: numer wyznacza wszystko, miejsce stoi na suchym', 
   }
   setActiveWorldSeed(before);
   assert.equal(seen.size, 5, `Miejsca: ${[...seen]}`);
+});
+
+runTest('Światło z okien: rano w lewo, wieczorem w prawo, nocą księżyc', () => {
+  const [morning, noon, evening, moon] = [7, 13, 19, 25].map((h) => getWindowLight(h));
+  assert.ok(morning.slant < 0 && evening.slant > 0 && Math.abs(noon.slant) < 0.1);
+  assert.ok(morning.reach > noon.reach && !noon.isMoon && moon.isMoon);
+  assert.equal(getWindowLight(20.7), null, 'Po zachodzie, przed księżycem');
+  assert.ok(getWindowLight(13, 0.2).alpha < noon.alpha / 2, 'Chmury gaszą plamę');
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);
