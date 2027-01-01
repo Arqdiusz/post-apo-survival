@@ -972,6 +972,10 @@ Zakres:
 - [x] Po uwadze Arka: spis wszystkich raportów w `docs/README.md` i zasada, że najpierw szukamy w nich, a dopiero potem pytamy Perplexity.
 - [ ] Krótki raport o wyprawie jednej osoby: `docs/SOLO_TRIP_SPEC.md`.
 
+### Schody tylko po kliknięciu (`v0.5.68`)
+- [x] Decyzja Arka: bez samoczynnego schodzenia i wchodzenia. Usunięte `walkIntoLink` z `v0.5.35`; zostaje dotknięcie schodów i przycisk (także `E`).
+- [x] Dotknięcie podłogi obok schodów tylko prowadzi rodzinę (mniejszy zapas pod palcem).
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
