@@ -1051,7 +1051,7 @@ Zakres:
 - [x] Scena pierwszego wieczoru (`js/nightLesson.js`), do powtórzenia w trybie testowym: „Lekcja: wieczór”.
 - [ ] Do decyzji Arka: co nocą pcha rodzinę do schronienia. Dziś noc na dworze nie jest zimniejsza niż dzień.
 
-### Czołówka twórcy ARQDIUSZ (`v0.5.83`)
+### Czołówka twórcy ARQDIUSZ (`v0.5.84`)
 - [x] Prośba Arka: animacja z jego logo na czas wczytywania. Pad spada, odpryski składają się w litery, pad zastępuje U.
 - [x] Uwagi Arka: wszystko na białym tle, w pionie i w poziomie; bez pęknięć na podłodze; białe tło zwyczajnie się pojawia i znika.
 - [x] Rysunek liczy osobny wątek, więc ruch nie zacina się podczas układania świata. `startGame` rusza po pierwszej klatce czołówki (`introStarted`).

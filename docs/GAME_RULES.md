@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.83`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.84`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -223,7 +223,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.80` | „Porąb” dopiero po wzięciu siekiery do ręki, żółty przycisk po prawej |
 | `v0.5.81` | Posiłki w jednym panelu: w terenie obiad z ogniska, pod dachem danie z garnka; premia pod dachem 10 h, w terenie 8 h |
 | `v0.5.82` | Dłuższe, zazębiające się pory posiłków; szybki lunch w terenie; dania z garnka wzmacniają też marsz, dwa razy mocniej niż obiad z ogniska; pogoda i noc wprost w panelu; scena pierwszego wieczoru |
-| `v0.5.83` | Czołówka twórcy ARQDIUSZ na czas wczytywania gry |
+| `v0.5.84` | Czołówka twórcy ARQDIUSZ na czas wczytywania gry |
 
 ## 5. Znane braki
 

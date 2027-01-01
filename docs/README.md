@@ -1,6 +1,6 @@
 # Spis raportów
 
-Stan na `v0.5.83`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
+Stan na `v0.5.84`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
 
 Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_V2_ROADMAP.md](WORLD_V2_ROADMAP.md) §4.3. Raport jest propozycją, nie zleceniem.
 

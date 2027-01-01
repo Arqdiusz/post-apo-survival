@@ -98,7 +98,7 @@ Ustalone z Arkiem 2026-12-31.
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.83`** (`tests/smoke.mjs`: `70 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
+Aktualna wersja gry to **`v0.5.84`** (`tests/smoke.mjs`: `70 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
 
 Zgłoszenie „test 1234” odtworzysz adresem `index.html?test=1234` (kasuje bieżącą grę; `js/testScenario.js`).
 
