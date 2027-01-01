@@ -1089,9 +1089,11 @@ runTest('S7: przy gotowaniu rodzina odpoczywa, a rosół wzmacnia następny nocl
 });
 
 runTest('W2.5: agregat zamienia Paliwo w prąd, a prąd zastępuje Opał i ładuje latarkę', () => {
-  const broken = { id: 'gen_test', broken: true };
+  const broken = { id: 'gen_test', fault: 2 };
   const s = createSurvivalState();
   const inv = createInventory({ food: 5, water: 5, wood: 0, meds: 0, fuel: 1, parts: 1 });
+  assert.equal(fixGenerator(s, inv, broken).ok, false, 'Za mało Części');
+  addResource(inv, 'parts', 1);
   assert.equal(fuelGenerator(s, inv, broken, 10).ok, false, 'Zepsuty agregat nie ruszy');
   assert.equal(fixGenerator(s, inv, broken).ok, true);
   assert.equal(fuelGenerator(s, inv, broken, 10).ok, true);
@@ -1105,6 +1107,7 @@ runTest('W2.5: agregat zamienia Paliwo w prąd, a prąd zastępuje Opał i ładu
   assert.equal(cookMealByMother(s, inv, 'groats', true, 2).ok, true);
 
   let generators = 0;
+  const faults = [0, 0, 0, 0];
   let houses = 0;
   for (let cy = -60; cy < 60; cy++) {
     const cx = Math.floor(getGlobalMainRoadX(cy * WORLD_CONFIG.chunkH + 270) / WORLD_CONFIG.chunkW);
@@ -1112,11 +1115,13 @@ runTest('W2.5: agregat zamienia Paliwo w prąd, a prąd zastępuje Opał i ładu
     houses += buildings.filter((b) => b.entryZone && !b.shelterOnly).length;
     for (const g of props.filter((p) => p.kind === 'generator')) {
       generators++;
+      faults[g.fault]++;
       assert.ok(buildings.some((b) => b.generatorId === g.id));
       assert.ok(Math.abs(g.x - getGlobalMainRoadX(g.y)) > 30, `${g.id} stoi na szosie`);
     }
   }
   assert.ok(generators > houses * 0.15 && generators < houses * 0.7, `agregaty: ${generators}/${houses}`);
+  assert.ok(faults.every((n) => n > 0) && faults[0] < generators * 0.35, `usterki: ${faults}`);
 });
 
 runTest('Błysk w oddali: szopy i kontenery migają z daleka, a z bliska i poza zasięgiem nie', () => {

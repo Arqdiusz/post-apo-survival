@@ -886,6 +886,11 @@ Zakres:
 - Życzenie Arka z gry na telefonie: przy joysticku po prawej stronie ekranu jest okrągły przycisk z tą samą czynnością, co słowo przy rodzinie. Pojawia się tylko wtedy, gdy jest co zrobić. Reszta zostaje bez zmian.
 - Joystick nie dotyka świata, więc nie dało się nim wybrać sarny. Teraz bliska, spokojna sarna zaznacza się sama, a przycisk mówi „Poluj”.
 
+### Usterki agregatów (`v0.5.56`)
+
+- Życzenie Arka: przy agregacie przycisk mówi „Sprawdź”, a agregaty są zwykle zepsute, raz mniej, raz bardziej.
+- Naprawa kosztuje 1, 2 albo 3 Części i 30, 60 albo 90 minut. Około 15% jest sprawnych. Stan wynika z numeru świata (`GENERATOR_FAULTS` w `js/generator.js`).
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

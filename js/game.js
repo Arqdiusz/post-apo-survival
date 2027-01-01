@@ -67,7 +67,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.55';
+  const GAME_VERSION = 'v0.5.56';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -91,8 +91,8 @@ import { createInteractionController } from './interactions.js';
   const CROSS_ANGLE = Math.atan2(-0.27, 1);
   const RANCH_BUILDINGS = createRanchBuildings(OX, OY, CROSS_ANGLE);
   const RANCH_PROPS = createRanchProps(OX, OY);
-  // Pierwszy agregat stoi na ranczu: zepsuty, więc od razu uczy, do czego są Części i Paliwo
-  RANCH_PROPS.push(createGeneratorProp(RANCH_BUILDINGS[0], OX + 375, OY + 95, true));
+  // Pierwszy agregat stoi na ranczu: z drobną usterką, więc od razu uczy, do czego są Części i Paliwo
+  RANCH_PROPS.push(createGeneratorProp(RANCH_BUILDINGS[0], OX + 375, OY + 95, 1));
   const RANCH_FENCE = createRanchFence(OX, OY, getGlobalMainRoadX, getRanchDirtRoadY);
   const COLLIDERS = [
     ...getBuildingColliders(RANCH_BUILDINGS),
