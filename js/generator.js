@@ -21,7 +21,7 @@ export const GENERATOR_FAULTS = Object.freeze([
   { to: 0.15 },
   { to: 0.5, minutes: 30, title: 'Agregat z drobną usterką', text: 'Przewód paliwowy sparciał i pękł. Reszta wygląda dobrze.' },
   { to: 0.8, minutes: 60, title: 'Zepsuty agregat', text: 'Gaźnik zarósł rdzą, a linka rozrusznika została w dłoni.' },
-  { to: 1, minutes: 90, title: 'Mocno zepsuty agregat', text: 'Woda stała w silniku całą zimę. Trzeba rozebrać go prawie do końca.' }
+  { to: 1, minutes: 90, title: 'Mocno zepsuty agregat', text: 'Woda stała w silniku całe lata. Trzeba rozebrać go prawie do końca.' }
 ]);
 
 const HALF_W = 7;

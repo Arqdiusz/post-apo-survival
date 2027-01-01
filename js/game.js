@@ -64,7 +64,7 @@ import { createInteractionController } from './interactions.js';
   const CONDITION_LINES = {
     flooded: [
       'Słyszycie? Woda wyszła z brzegów. Na zewnątrz wszystko wygląda inaczej.',
-      'Woda powoli opada. Widać już ślady na ścianach.',
+      'Woda powoli opada. Widać już, dokąd sięgała.',
       'Woda zeszła. Zostało błoto i cisza.'
     ],
     snow: [
@@ -73,7 +73,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.69';
+  const GAME_VERSION = 'v0.5.71';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1518,7 +1518,7 @@ import { createInteractionController } from './interactions.js';
       prologFlags.firstRainHint = true;
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
-        text: 'Zaczyna kropić… To może być zapowiedź większej ulewy. Trzymajmy się blisko domu.',
+        text: `Zaczyna kropić… To może być zapowiedź większej ulewy.${locationState.mode === 'interior' ? '' : ' Rozejrzyjmy się za dachem.'}`,
         duration: 5.0
       });
     }
@@ -1527,12 +1527,12 @@ import { createInteractionController } from './interactions.js';
       prologFlags.firstRainHint = true;
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
-        text: 'Rozpadało się na dobre, ledwo widać na kilka kroków! Musimy schować się w domu.',
+        text: 'Rozpadało się na dobre, ledwo widać na kilka kroków! Musimy znaleźć dach.',
         duration: 5.2,
         priority: true
       });
     }
-    const weatherLine = getMotherWeatherLine(weatherState, 1);
+    const weatherLine = getMotherWeatherLine(weatherState, 1, locationState.mode === 'interior');
     if (weatherLine) {
       queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine, duration: 5.0 });
     }

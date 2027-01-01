@@ -27,10 +27,14 @@ const isDarkAt = (hours) => hours % 24 < 5.5 || hours % 24 >= 20.5;
 const DISHES = { broth: 'rosół', stew: 'zacierkę', groats: 'kaszę z warzywami' };
 const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', dinner: 'kolację' };
 
-/** Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo. */
-function getSentences({ kind, place, meal, dish, isWarm, isMild, isBroken, isWoken, isSnowy, from, to }) {
+/**
+ * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.
+ * `place`: szopa nie ma okien ani kuchni; `isPowered`: grzeje prąd z agregatu, więc nikt nie pali ognia.
+ */
+export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, from, to }) {
   const pick = (...list) => list[Math.floor(from * 4) % list.length];
   const isInside = place !== 'exterior';
+  const isHouse = place === 'interior';
   const wakeHour = to % 24;
   const morning = wakeHour >= 4 && wakeHour < 8 ? 'Na dworze robi się szaro. Pora wstawać.'
     : isDarkAt(to) ? 'Budzą się. Na dworze ciągle ciemno.' : 'Budzą się. Na dworze jest już jasno.';
@@ -39,14 +43,15 @@ function getSentences({ kind, place, meal, dish, isWarm, isMild, isBroken, isWok
   }
   if (isMild) {
     return [
-      pick('Kładą się bez ognia. Jest ciepło.', 'Matka zostawia uchylone okno.'),
+      pick('Kładą się bez ognia. Jest ciepło.', isHouse ? 'Matka zostawia uchylone okno.' : 'Matka zostawia uchylone drzwi.'),
       pick('Śpią spokojnie. Gdzieś daleko szczeka lis.', 'Dziecko odkopuje koc. Nikt się nie budzi.'),
       isBroken ? 'Ojciec otwiera oczy. Coś się zmieniło.' : morning
     ];
   }
   if (kind === 'sleep' && isWarm) {
     return [
-      pick('Ojciec sprawdza drzwi. Dwa razy.', 'Matka dokłada do ognia i przykrywa Dziecko.', 'Buty schną przy ogniu, a rodzina kładzie się spać.'),
+      isPowered ? pick('Ojciec sprawdza drzwi. Dwa razy.', 'Grzejnik cicho trzeszczy. Matka przykrywa Dziecko.', 'Matka gasi światło jednym pstryknięciem.')
+        : pick('Ojciec sprawdza drzwi. Dwa razy.', 'Matka dokłada do ognia i przykrywa Dziecko.', 'Buty schną przy ogniu, a rodzina kładzie się spać.'),
       pick('Śpią razem. Słychać tylko wiatr.', 'Dziecko zasypia pierwsze. Ojciec jeszcze nasłuchuje.', 'Jest ciepło. Nikt się nie budzi.'),
       morning
     ];
@@ -60,8 +65,8 @@ function getSentences({ kind, place, meal, dish, isWarm, isMild, isBroken, isWok
   }
   if (kind === 'cook') {
     return [
-      pick('Matka stawia garnek na ogniu.', 'Matka odmierza wszystko po trochu, żeby starczyło.'),
-      `Matka gotuje ${DISHES[dish]}. Pachnie w całym domu.`,
+      pick(isPowered ? 'Matka stawia garnek na kuchence.' : 'Matka stawia garnek na ogniu.', 'Matka odmierza wszystko po trochu, żeby starczyło.'),
+      `Matka gotuje ${DISHES[dish]}. Pachnie w ${isHouse ? 'całym domu' : 'całej szopie'}.`,
       pick('Siadają razem, jak kiedyś.', 'Miski są gorące. Nikt się nie spieszy.')
     ];
   }
@@ -74,8 +79,8 @@ function getSentences({ kind, place, meal, dish, isWarm, isMild, isBroken, isWok
     ];
   }
   return [
-    isInside ? pick('Zdejmują plecaki i siadają.', 'Ojciec zagląda przez okno i w końcu siada.')
-      : isSnowy ? 'Odgarniają śnieg i siadają na plecakach.' : pick('Zdejmują plecaki i siadają przy drodze.', 'Ojciec wybiera miejsce, z którego dobrze widać.'),
+    isInside ? pick('Zdejmują plecaki i siadają.', isHouse ? 'Ojciec wygląda przez okno i w końcu siada.' : 'Ojciec uchyla drzwi, wygląda i w końcu siada.')
+      : isSnowy ? 'Odgarniają śnieg i siadają na plecakach.' : pick('Zdejmują plecaki i siadają blisko siebie.', 'Ojciec wybiera miejsce osłonięte od wiatru.'),
     pick('Butelka krąży z rąk do rąk.', 'Matka podaje każdemu trochę wody.'),
     pick('Nogi bolą mniej. Można iść dalej.', 'Jeszcze chwila ciszy i ruszają.')
   ];

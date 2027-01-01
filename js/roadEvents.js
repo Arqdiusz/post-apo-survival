@@ -32,14 +32,14 @@ function heaviest(inventory) {
 const LEFT_BEHIND = { wood: 'Opału', meds: 'Leków', fuel: 'Paliwa', parts: 'Części' };
 
 /**
- * `when(ctx)` sprawdza warunek, a `options(ctx)` buduje wybory. `ctx`: { inventory, survivalState, hoursToRain }.
+ * `when(ctx)` sprawdza warunek, a `options(ctx)` buduje wybory. `ctx`: { inventory, survivalState, hoursToRain, isSnowy }.
  * `run(ctx, rng)` wprowadza skutki i zwraca { message, minutes }.
  */
 export const ROAD_EVENTS = Object.freeze([
   {
     id: 'rustle',
     title: 'Szelest przy plecaku',
-    text: 'W trawie tuż obok plecaka coś szeleści. Milknie, gdy ktoś się poruszy, i zaraz zaczyna znowu.',
+    text: 'Tuż obok plecaka coś szeleści. Milknie, gdy ktoś się poruszy, i zaraz zaczyna znowu.',
     when: ({ inventory }) => inventory.food >= 1,
     options: () => [
       {
@@ -49,9 +49,9 @@ export const ROAD_EVENTS = Object.freeze([
           const roll = rng();
           if (roll < 0.15) {
             spendResource(inventory, 'food', 1);
-            return { minutes: 5, message: 'Lis był szybszy. Zniknął w trawie z zawiniątkiem w zębach (-1 Jedzenie).' };
+            return { minutes: 5, message: 'Lis był szybszy. Zniknął z zawiniątkiem w zębach (-1 Jedzenie).' };
           }
-          return { minutes: 5, message: roll < 0.7 ? 'Z trawy wyskakuje lis i znika za wzniesieniem. Nic nie zabrał.' : 'To tylko wiatr szarpał folią. Ojciec wraca i siada ciężko.' };
+          return { minutes: 5, message: roll < 0.7 ? 'Zza plecaka wyskakuje lis i ucieka. Nic nie zabrał.' : 'To tylko wiatr szarpał folią. Ojciec wraca i siada ciężko.' };
         }
       },
       {
@@ -60,7 +60,7 @@ export const ROAD_EVENTS = Object.freeze([
           spendResource(inventory, 'food', 1);
           shift(survivalState, ['child'], { morale: 8 });
           shift(survivalState, ['mother', 'father'], { morale: 2 });
-          return { minutes: 5, message: 'Z trawy wychodzi chudy lis. Bierze kawałek i długo patrzy na Dziecko, zanim odejdzie.' };
+          return { minutes: 5, message: 'Zza plecaka wychodzi chudy lis. Bierze kawałek i długo patrzy na Dziecko, zanim odejdzie.' };
         }
       },
       {
@@ -74,7 +74,7 @@ export const ROAD_EVENTS = Object.freeze([
           }
           if (roll < 0.7) {
             shift(survivalState, ['child'], { morale: 3 });
-            return { minutes: 0, message: 'Zza plecaka wytacza się jeż. Dziecko wstrzymuje oddech, żeby go nie spłoszyć.' };
+            return { minutes: 0, message: 'Na plecak wspina się mysz. Dziecko wstrzymuje oddech, żeby jej nie spłoszyć.' };
           }
           return { minutes: 0, message: 'Szelest cichnie. To był tylko wiatr.' };
         }
@@ -84,8 +84,8 @@ export const ROAD_EVENTS = Object.freeze([
   {
     id: 'berries',
     title: 'Garść jagód',
-    text: 'Dziecko przynosi garść ciemnych jagód. Pachną słodko, ale nikt nie zna tego krzaka.',
-    when: () => true,
+    text: 'Dziecko przynosi garść ciemnych jagód. Pachną słodko, ale nikt nie jest pewien, co to za krzak.',
+    when: ({ isSnowy }) => !isSnowy,
     options: () => [
       {
         label: 'Zjadacie od razu',
@@ -104,7 +104,7 @@ export const ROAD_EVENTS = Object.freeze([
           if (rng() < 0.6) {
             addResource(inventory, 'food', 1);
             shift(survivalState, ['child'], { morale: 4 });
-            return { minutes: 20, message: 'Matka rozpoznała czarny bez. Uzbierało się na później (+1 Jedzenie).' };
+            return { minutes: 20, message: 'Matka długo ogląda liście i poznaje świdośliwę. Uzbierało się na później (+1 Jedzenie).' };
           }
           return { minutes: 20, message: 'Matka kręci głową i wyrzuca jagody. Lepiej nie ryzykować.' };
         }
@@ -145,7 +145,7 @@ export const ROAD_EVENTS = Object.freeze([
           label: 'Ojciec niesie go w rękach (zmęczy się)',
           run({ survivalState }) {
             shift(survivalState, ['father'], { fatigue: 15 });
-            return { minutes: 0, message: 'Ojciec bierze plecak pod pachę. Po chwili związał go sznurkiem, ale ręce już bolą.' };
+            return { minutes: 0, message: 'Ojciec niesie plecak pod pachą, aż znajduje po drodze kawałek drutu. Pasek trzyma, ale ręce bolą.' };
           }
         }
       ];

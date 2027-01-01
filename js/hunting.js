@@ -27,11 +27,11 @@ export const HIT_LINES = [
   ['father', 'Dobry strzał. Będzie co jeść.'],
   ['mother', 'Dziękujemy, sarno.'],
   ['child', 'Trafione! A nie bolało jej?'],
-  ['mother', 'Będzie z tego kolacja.'],
+  ['mother', 'Ugotuję z tego coś ciepłego.'],
   ['father', 'Nic się nie zmarnuje.']
 ];
 export const MISS_LINES = [
-  ['father', 'Poszła w las.'],
+  ['father', 'Już jej nie ma.'],
   ['mother', 'Nie szkodzi. Spróbujemy jutro.'],
   ['child', 'Uciekła? Tak szybko?'],
   ['father', 'Źle wymierzyłem. Moja wina.'],

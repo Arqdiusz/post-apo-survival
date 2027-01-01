@@ -84,6 +84,7 @@ export function createInteractionController(ctx) {
     getShorePoint,
     getFloodAtShelter,
     isDownpour,
+    isSnowy,
     playCrawl,
     hud
   } = ctx;
@@ -349,7 +350,7 @@ export function createInteractionController(ctx) {
 
   /** Po postoju w drodze czasem coś się dzieje; karta zastępuje otwarty panel rodziny. */
   function openRoadEvent() {
-    const eventCtx = { inventory, survivalState, hoursToRain: getHoursToRain() };
+    const eventCtx = { inventory, survivalState, hoursToRain: getHoursToRain(), isSnowy: isSnowy() };
     const event = rollRoadEvent(eventCtx, survivalRng);
     if (event) openEventCard(event);
   }

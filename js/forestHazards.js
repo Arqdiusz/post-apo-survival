@@ -53,7 +53,7 @@ export const FOREST_HAZARDS = Object.freeze([
     when: () => true,
     warnings: ['Gałęzie szarpią za rękawy. Stańmy i poszukajmy przejścia.', 'Gęsto tu. Nie pchajmy się na siłę, zatrzymajmy się.', 'Coś ostrego w tych krzakach. Stójcie.'],
     title: 'Skaleczenie',
-    text: (who) => `${who} rozcina rękę o złamaną gałąź. Rana jest płytka, ale weszła w nią ziemia.`
+    text: (who) => `${who} rozcina rękę o złamaną gałąź. Rana jest płytka, ale brudna.`
   },
   {
     id: 'tick',
@@ -80,7 +80,7 @@ export const FOREST_HAZARDS = Object.freeze([
     roles: ['mother'],
     when: ({ onPath, isDark, isFoggy }) => !onPath && (isDark || isFoggy),
     warnings: [],
-    title: 'Ścieżka znika',
+    title: 'Zgubiona droga',
     text: () => 'Między drzewami nie ma już żadnego znajomego kształtu. Każdy kierunek wygląda tak samo.'
   },
   {
@@ -212,7 +212,7 @@ export function getHazardCard({ hazard, role }) {
             run() {
               inventory.water -= WASH_WATER;
               if (member.injury) member.injury.infected = false;
-              return { minutes: 5, message: 'Matka wypłukuje ziemię i zawiązuje czystą szmatkę. Teraz tylko nie zabrudzić.' };
+              return { minutes: 5, message: 'Matka wypłukuje brud i zawiązuje czystą szmatkę. Teraz tylko nie zabrudzić.' };
             }
           },
           { label: 'Zawiązać i iść dalej (może się zakazić)', run: () => ({ minutes: 1, message: 'Szmatka zaraz przesiąka. Jutro trzeba będzie na to popatrzeć.' }) }

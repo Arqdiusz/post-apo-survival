@@ -51,6 +51,6 @@ export function getEveningLine(mood, gameHours) {
 export const NIGHT_BREAKS = Object.freeze({
   rain: { title: 'W nocy zaczęło padać', text: 'Ojciec budzi się pierwszy. Deszcz bębni o dach i robi się przenikliwie zimno. Dziecko drży przez sen.' },
   storm: { title: 'Burza w środku nocy', text: 'Grzmot budzi wszystkich. Wiatr wciska zimno każdą szparą, a Dziecko szuka po ciemku ręki Matki.' },
-  snow: { title: 'Za oknem pada śnieg', text: 'Matkę budzi cisza. Widać oddech, a na parapecie leży już biała warstwa.' },
+  snow: { title: 'W nocy spadł śnieg', text: 'Matkę budzi cisza. Widać oddech, a pod drzwiami leży już biała smuga.' },
   windstorm: { title: 'Zerwał się wiatr', text: 'Coś łomocze o ścianę. Ojciec wstaje sprawdzić drzwi i czuje, że całe ciepło uciekło.' }
 });

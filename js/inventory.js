@@ -135,7 +135,7 @@ export const FLAVOR = Object.freeze({
   }),
   water: Object.freeze({
     find: Object.freeze([
-      'Butelka po wodzie mineralnej. Metka odpadła dawno temu.',
+      'Butelka wody mineralnej. Etykieta odpadła dawno temu.',
       'Kanister z resztką czystej wody.',
       'Nienaruszona butelka niegazowanej wody.'
     ]),
@@ -366,7 +366,7 @@ const FOUND_FLAVORS = {
       'marchew i buraki w suchym piasku'
     ],
     default: [
-      'puszka konserw z zeszłej zimy',
+      'zapomniana puszka konserw',
       'puszka fasoli z zatartą etykietą'
     ]
   },
