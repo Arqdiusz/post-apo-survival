@@ -150,6 +150,7 @@ Raport jest propozycją, nie zleceniem. Pozycje z kolumny „Zostało” wdraża
 | `MEALS_SPEC.md` | Całość (`v0.5.40`). Świadome różnice: posiłki też poją (w raporcie Woda znikała), kolacja leczy we śnie, nagroda za rytm to samo morale, Popas nazywa się Obiad i kosztuje 1 Opał (decyzja Arka), obiad i kolacja nie kasują premii dania, okna przed snem nie ma, bo gra nie zna pory snu | Nic pilnego |
 | `CHILD_QUESTIONS_SPEC.md` | Rozmowy w marszu i w scenach, dziesięć odsłon tajemnicy (`v0.5.50`) | +1 morale za rozmowę (decyzja Arka), więcej zdań do scen postoju (§7 raportu) |
 | `LIVING_LIGHT_SPEC.md` | Kroki 1–3: cienie, barwy, chmury (`v0.5.53`). Różnice: cienie na południową stronę, krótsze, jedna warstwa kadru zamiast warstwy na kawałek terenu | Krok 4 w `v0.5.54`, bez kręgów na kałużach (są rozbryzgi deszczu). Zostaje ocena Arka na telefonie |
+| `HOUSE_LAYOUT_SPEC.md` | Udziały pokoi, reguły drzwi i korytarz (`v0.5.62`). Różnice: bez shotguna, bo prowadzi przez sypialnię; chatka ma osobną sypialnię, bo rodzina musi gdzie spać; udziały są szersze niż w raporcie, bo pokoje muszą pomieścić meble | Ślady domowników (§8), okna z boków i komin zgodne z pokojami (§6), więcej typów bryły (§4) |
 | `HUNTING_SPEC.md` | Łuk, „poluj”, wprawa (`v0.5.51`) | Płoszenie przez hałas i kierunek wiatru, tylko jeśli Arek będzie chciał |
 | `GAME_RULES_SPEC.md` | Koszty odpoczynku, zapis pod dachem, „Zły sen”, gwarancja po 3 pustych obiektach na zewnątrz, powrót do przerwanego marszu, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
 

@@ -922,6 +922,13 @@ Zakres:
 - Odgruzowanie, przejście pod gruzem, wygięty łom (`survivalState.crowbar`), większe zmęczenie przy łomie, 20 minut rąbania. Komunikaty pokazują zmęczenie.
 - Czeka: raport Perplexity o domach i wnętrzach (`docs/HOUSE_LAYOUT_SPEC.md`), zgłoszenie Arka o za dużych łazienkach.
 
+### Domy i wnętrza jak prawdziwe (`v0.5.62`)
+- [x] `js/interiorPlan.js`: zamiast losowego cięcia cztery układy domu, role pokoi znane od początku.
+- [x] Łazienka (średnio 7% domu) tylko z korytarza, spiżarnia przy kuchni albo korytarzu, salon największy.
+- [x] Piętro: korytarz przy schodach, sypialnie po bokach.
+- [x] Test w `tests/smoke.mjs`: drzwi łazienki i sypialni, proporcje, przechodniość.
+- [ ] Ślady domowników (`docs/HOUSE_LAYOUT_SPEC.md` §8).
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
