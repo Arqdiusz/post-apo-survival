@@ -934,6 +934,11 @@ Zakres:
 - [x] `js/bodyLuck.js`: zmęczenie po pracy i tempo potrzeb w widełkach, przesuwane troską o rodzinę.
 - [x] Krótkie zdanie, gdy praca poszła lżej albo ciężej niż zwykle.
 
+### Sklepik jak sklep (`v0.5.64`)
+- [x] „Stary sklepik” w wioskach ma `use: 'shop'`: sala, zaplecze, cztery ustawienia półek, bez pięter.
+- [x] Regały, lada, lodówka, skrzynki, wózek i śmieci na podłodze (`js/shopFurniture.js`).
+- [ ] Ocena Arka: czy meble w domach też przerysować według próby w wet-pixels.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

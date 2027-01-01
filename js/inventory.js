@@ -337,6 +337,17 @@ const FOUND_FLAVORS = {
       'torebka kaszy za kubkami',
       'puszka groszku na górnej półce'
     ],
+    shop_gondola: [
+      'puszka fasoli, która potoczyła się w głąb półki',
+      'zgnieciona paczka sucharów'
+    ],
+    shop_rack: [
+      'konserwa za pustymi kartonami',
+      'kasza w papierowej torbie'
+    ],
+    store_boxes: [
+      'zgrzewka konserw, której nikt nie znalazł'
+    ],
     pantry_shelf: [
       'słoik fasolki i puszka mielonki',
       'zawekowane gruszki'
@@ -667,6 +678,18 @@ const FURNITURE_LOOT_TABLE = {
   cellar_barrel:    { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'water', weight: 1.00 }] },
 
   wall_cabinet:     { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.70 }, { type: 'water', weight: 0.30 }] },
+
+  // Sklepik: jedzenie i picie na półkach, drobiazgi pod ladą
+  shop_rack:        { findChance: 0.46, doubleChance: 0.10, weights: [{ type: 'food', weight: 0.80 }, { type: 'water', weight: 0.20 }] },
+  shop_rack_2:      { findChance: 0.46, doubleChance: 0.10, weights: [{ type: 'food', weight: 0.60 }, { type: 'parts', weight: 0.40 }] },
+  shop_gondola:     { findChance: 0.46, doubleChance: 0.10, weights: [{ type: 'food', weight: 0.75 }, { type: 'water', weight: 0.25 }] },
+  shop_gondola_2:   { findChance: 0.42, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.60 }, { type: 'parts', weight: 0.40 }] },
+  shop_cooler:      { findChance: 0.50, doubleChance: 0.00, weights: [{ type: 'water', weight: 1.00 }] },
+  shop_counter:     { findChance: 0.48, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.60 }, { type: 'parts', weight: 0.40 }] },
+  store_boxes:      { findChance: 0.50, doubleChance: 0.20, weights: [{ type: 'food', weight: 0.70 }, { type: 'water', weight: 0.30 }] },
+  store_rack:       { findChance: 0.46, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.60 }, { type: 'food', weight: 0.40 }] },
+  store_table:      { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.75 }, { type: 'meds', weight: 0.25 }] },
+  store_crates:     { findChance: 0.42, doubleChance: 0.00, weights: [{ type: 'water', weight: 0.50 }, { type: 'parts', weight: 0.50 }] },
 
   // Pokoje spotykane tylko w części domów (generator układów)
   pantry_shelf:     { findChance: 0.55, doubleChance: 0.16, weights: [{ type: 'food', weight: 0.70 }, { type: 'water', weight: 0.30 }] },

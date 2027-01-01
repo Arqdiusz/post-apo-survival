@@ -432,6 +432,16 @@ function createCompositionalHouse(id, x, y, angle, seedU32, salt, poiType, label
   };
 }
 
+/** Sklepik: ta sama bryła co dom, ale bez pięter i piwnicy, a w środku półki i lada (`planShop` w interiorPlan.js). */
+function turnIntoShop(b) {
+  b.use = 'shop';
+  b.levels = { upper: null, attic: null, cellar: null };
+  b.dormerX = null;
+  b.cellarHatch = null;
+  b.wallH = WALL_H_TOP_DOWN;
+  b.entryZone = { ...b.entryZone, label: '[E] Wejdź do sklepu' };
+}
+
 /** Budynek gospodarczy (stodoła / warsztat — bez pełnego wnętrza, urozmaica kompozycję farm i wiosek). */
 function createCompositionalBarn(id, x, y, angle, seedU32, salt, poiType, label = 'Stodoła') {
   const pal = BARN_PALETTES[Math.floor(rand2D(seedU32, x, y, salt + 1) * BARN_PALETTES.length)];
@@ -617,7 +627,7 @@ function tryPlaceOutbackVillage(out, ctx) {
     { side: -1, dy: -92, role: 'house', label: 'Dom we wsi' },
     { side: 1, dy: -74, role: 'house', label: 'Dom przy szosie' },
     { side: -1, dy: 68, role: 'barn', label: 'Warsztat wiejski' },
-    { side: 1, dy: 82, role: 'house', label: 'Stary sklepik' },
+    { side: 1, dy: 82, role: 'shop', label: 'Stary sklepik' },
     { side: -1, dy: -12, role: 'barn', label: 'Szopa gospodarcza' }
   ];
 
@@ -649,10 +659,11 @@ function tryPlaceOutbackVillage(out, ctx) {
 
     const slope = getGlobalMainRoadSlope(by);
     const bAngle = normalizeBuildingAngle(Math.atan2(-slope * 0.68, 1));
-    const b = sl.role === 'house'
+    const b = sl.role !== 'barn'
       ? createCompositionalHouse(`poi_village_house_${cx}_${cy}_${i}`, bx, by, bAngle, seedU32, 1040 + i * 11, 'outback_village', sl.label)
       : createCompositionalBarn(`poi_village_barn_${cx}_${cy}_${i}`, bx, by, bAngle, seedU32, 1040 + i * 11, 'outback_village', sl.label);
 
+    if (sl.role === 'shop') turnIntoShop(b);
     placedBuildings.push({ ...b, _side: sl.side, _rx: rx });
   }
 

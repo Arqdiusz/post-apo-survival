@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.63`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.64`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -29,6 +29,7 @@ Zmienia je tylko Arek.
 | Liczby | Gracz nie jest niewolnikiem liczb (Arek): gra nie pokazuje „+14 zmęczenia” ani „-8 zdrowia”, tylko statusy słowami. W liczbach zostają czas i zapasy. Nie ma tłumaczenia tych zasad w grze. |
 | Zmienny los | Zmęczenie po pracy, głód, pragnienie i chłód wahają się od–do. Posiłek, sen, ciepło i praca za dnia przesuwają los na korzyść rodziny. |
 | Domy w środku | Układ jak w prawdziwym domu: mała łazienka z wejściem z korytarza, największy salon (w chatce izba), do sypialni nie wchodzi się przez inne pokoje niż korytarz i izba. Domy mogą się powtarzać, ale bez przesady. |
+| Sklepik | W środku jest sala z półkami i ladą oraz zaplecze, bez domowych mebli. Splądrowany jak domy. |
 | Szopy i stodoły | Schronienie bez wnętrz: zbliżenie i menu. |
 | Drogi i teren | Drogą idzie się szybciej niż na przełaj. Wzniesienia i skarpy to naturalne przeszkody, które zawsze da się obejść. |
 | Śnieg | Kosztuje więcej Opału i jedzenia. |
@@ -183,6 +184,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.61` | Zrujnowane szopy w dwóch odmianach, odgruzowanie, łom się wygina, rąbanie drzewa trwa 20 min |
 | `v0.5.62` | Domy układane jak prawdziwe: strefa dzienna i nocna, korytarz, małe łazienki, cztery układy |
 | `v0.5.63` | Statusy zamiast liczb skutków, zmienny los zmęczenia, głodu, pragnienia i chłodu |
+| `v0.5.64` | Sklepik ma wnętrze sklepu: regały, lada, lodówka na napoje i zaplecze |
 
 ## 5. Znane braki
 
