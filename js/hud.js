@@ -383,6 +383,7 @@ export function createHudController(ctx) {
       inventory,
       isInterior: locationState.mode === 'interior',
       powerHours: getHousePower(),
+      isFlooded: locationState.mode === 'interior' && Boolean(getFloodAtShelter()),
       isSnowy: isSnowy(),
       nightKind: getCurrentNightKind(),
       nightMood: getNightSign(weatherState, isSnowy()).mood,
@@ -435,10 +436,10 @@ export function createHudController(ctx) {
 
   const getCurrentNightKind = () => getNightKind(isSnowy(), getWeatherSeverityInfo(weatherState).coldMultiplier);
 
-  function eatTogether() {
+  function eatTogether(mealId) {
     const powerHours = getHousePower();
     const env = locationState.mode === 'interior' ? { isInterior: true, hasFire: powerHours > 0, powerHours } : { ...getRoadWeather(), isInterior: false };
-    const res = eatSharedMeal(survivalState, inventory, weatherState.gameHours, env);
+    const res = eatSharedMeal(survivalState, inventory, weatherState.gameHours, env, mealId);
     if (res.ok) passRest(res.hours, res.message, 'rest', { kind: 'meal', meal: res.meal, isWarm: res.hasFire });
     return applyCampActionFeedback(res, null, 'rest');
   }
@@ -514,7 +515,7 @@ export function createHudController(ctx) {
     },
     onCook(recipeId) {
       if (locationState.mode === 'interior' && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'cook');
-      const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower());
+      const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower(), weatherState.gameHours);
       if (res.ok) {
         passRest(res.hours, res.message, 'cook', { kind: 'cook', dish: recipeId, isWarm: true, isPowered: getHousePower() > 0 });
         saveRest();
@@ -567,7 +568,7 @@ export function createHudController(ctx) {
   /** Karta wyboru zatrzymuje grę; menu szopy nie, więc przy nim działa panel rodziny i menu gry. */
   const isCardBlocking = () => Boolean(exteriorSearchState.activeEvent && !exteriorSearchState.activeEvent.shelter);
 
-  /** `module`: widok, od którego panel się zaczyna i na którym × go zamyka (szopa otwiera od razu „Postój”). */
+  /** `module`: widok, od którego panel się zaczyna i na którym × go zamyka (szopa otwiera od razu „Postój” albo „Posiłki”). */
   function toggleCampPanel(module = 'family') {
     if (!campPanelUI) return;
     if (campPanelUI.isOpen()) {

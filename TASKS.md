@@ -1037,6 +1037,12 @@ Zakres:
 ### Siekiera na żądanie (`v0.5.80`)
 - [x] Zgłoszenie Arka: „porąb” przy każdym drzewie przeszkadzało. Teraz przy drzewach po prawej stoi żółta „siekiera”, a „porąb” pojawia się dopiero, gdy Ojciec ją trzyma.
 
+### Posiłki w jednym miejscu (`v0.5.81`)
+- [x] Zgłoszenie Arka: jedzenie było w „Postoju” i w „Gotuj”. Teraz jest widok „Posiłki”, a „Postój” to odpoczynek i sen.
+- [x] W terenie obiad z ogniska, pod dachem jedno z czterech dań. Danie w porze posiłku liczy się jako ten posiłek, poi i syci głodną rodzinę.
+- [x] Na życzenie Arka premia po posiłku pod dachem trwa 10 h, w terenie dalej 8 h.
+- [x] Naprawione: po późnej pobudce przycisk przy obiedzie podawał śniadanie.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

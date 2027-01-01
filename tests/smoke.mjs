@@ -1112,8 +1112,8 @@ runTest('S7: przy gotowaniu rodzina odpoczywa, a rosół wzmacnia następny nocl
   const res = cookMealByMother(cooked, pot, 'broth', true);
   assert.deepEqual([res.ok, res.hours, pot.food, pot.water, pot.wood], [true, 2.5, 4, 5, 5]);
   const { father } = cooked.members;
-  assert.ok(father.fatigue < 60 && father.food > 70 && father.water < 60, 'Odpoczęli, zjedli, a czas minął');
-  assert.equal(father.buff.hours, 8, 'Bonus liczy się od posiłku');
+  assert.ok(father.fatigue < 60 && father.food > 70 && father.water > 60 && father.water < 80, 'Odpoczęli, zjedli, napili się, a czas minął');
+  assert.equal(father.buff.hours, 10, 'Bonus liczy się od posiłku');
   const plain = tired();
   plain.members.father.fatigue = father.fatigue = 100;
   restInShelter(cooked, pot, 'night');
@@ -1440,7 +1440,7 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   assert.equal(father.buff.id, 'lunch');
   assert.ok(father.buff.hours > 10 && father.buff.hours <= 16, 'Posiłek przedłuża śniadanie');
   assert.equal(cookMealByMother(s, inv, 'broth', true).ok, true);
-  assert.deepEqual([father.buff.id, father.buff.hours], ['warm_meal', 8], 'Drugi raz już nie przedłuża');
+  assert.deepEqual([father.buff.id, father.buff.hours], ['warm_meal', 10], 'Drugi raz już nie przedłuża');
   assert.equal(eat(18).ok, true);
   assert.equal(father.buff.id, 'warm_meal', 'Kolacja nie kasuje premii rosołu');
   assert.match(restInShelter(s, inv, 'night', 0, 'usual', 21).message, /spokojny dzień/);
@@ -1467,6 +1467,29 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   poor.water = 5;
   assert.equal(eatSharedMeal(s, poor, 60, { isInterior: true }).ok, false, 'Obiad bez Opału tylko przy prądzie');
   assert.equal(eatSharedMeal(s, poor, 60, { isInterior: true, hasFire: true, powerHours: 5 }).ok, true);
+});
+
+runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną rodzinę', () => {
+  const s = createSurvivalState();
+  const inv = createInventory({ food: 20, water: 12, wood: 6, meds: 0, fuel: 0, parts: 0 });
+  for (const m of Object.values(s.members)) Object.assign(m, { food: 5, water: 10 });
+  assert.match(cookMealByMother(s, inv, 'herbal', true, 0, 12).message, /ugotowała obiad/);
+  assert.ok(Object.values(s.members).every((m) => m.food >= 50 && m.water >= 50), 'Po obiedzie nikt nie jest głodny');
+  assert.equal(eatSharedMeal(s, inv, 13, { isInterior: false }).ok, false, 'Jeden obiad na dobę');
+  const fed = [true, false].map((isInterior) => {
+    const t = createSurvivalState();
+    eatSharedMeal(t, { ...inv }, 19, { isInterior });
+    return t.members.child.buff.hours;
+  });
+  assert.deepEqual(fed, [10, 8], 'Posiłek pod dachem działa dłużej');
+  const wood = inv.wood;
+  assert.doesNotMatch(cookMealByMother(s, inv, 'groats', true, 0, 16).message, /obiad/, 'Gotować można też między posiłkami');
+  assert.equal(inv.wood, wood - 1);
+  s.meals.wokeAt = 36;
+  assert.equal(eatSharedMeal(s, inv, 36, { isInterior: false }, 'breakfast').meal, 'breakfast', 'Po późnej pobudce każdy przycisk daje swój posiłek');
+  assert.equal(eatSharedMeal(s, inv, 36.8, { isInterior: false }, 'lunch').meal, 'lunch');
+  s.members.mother.health = 10;
+  assert.equal(cookMealByMother(s, inv, 'broth', true, 0, 60).ok, false);
 });
 
 runTest('Śnieg: po śnieżycy przeczekanej pod dachem, woda z topienia kosztuje opał', () => {

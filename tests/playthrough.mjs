@@ -258,12 +258,11 @@ const scenarios = {
     await shot(page, 'mebel-po');
 
     const before = await saved(page);
-    await openPanel(page, 'rest');
+    await openPanel(page, 'cook');
     // Wspólne śniadanie, potem rosół: 2,5 h przy ogniu, posiłek i zapis
     await page.click('[data-key="eat-together"]');
     await shot(page, 'posilek');
     assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obiad\s+w godz\. 11–15[\s\S]*Kolacja/);
-    await openPanel(page, 'cook');
     await page.click('[data-key="cook-broth"]');
     const cooked = await stored(page);
     assert.ok(cooked.weather.gameHours - before.weather.gameHours >= 2.5, 'Gotowanie zabiera czas');
@@ -291,7 +290,7 @@ const scenarios = {
       s.weather.gameHours = 31;
       for (const m of Object.values(s.survivalState.members)) Object.assign(m, { food: 30, water: 30 });
     });
-    await openPanel(page, 'rest');
+    await openPanel(page, 'cook');
     await shot(page, 'sniadanie-glodni');
     await page.click('[data-key="eat-together"]');
     await reload(page);
@@ -301,7 +300,7 @@ const scenarios = {
     await shot(page, 'menu-dziennik');
     const log = await page.evaluate(() => navigator.clipboard.readText());
     if (process.env.SHOTS) console.log(log);
-    assert.match(log, /przed: EatTogether \| O w30 j30/);
+    assert.match(log, /przed: EatTogether breakfast \| O w30 j30/);
     assert.match(log, /cała rodzina zjadła razem/);
     return page;
   },
@@ -663,6 +662,11 @@ const scenarios = {
     const t0 = (await saved(page)).weather.gameHours;
     await page.waitForTimeout(1500);
     assert.ok((await saved(page)).weather.gameHours > t0, 'W szopie czas płynie');
+    await shot(page, 'szopa-menu');
+    await card.getByText('Posiłki').click();
+    await page.locator('[data-key="cook-broth"]').waitFor();
+    await page.locator('[data-key="close"]').click();
+    await page.waitForTimeout(200);
     await card.getByText('Postój').click();
     await shot(page, 'szopa-postoj');
     await page.locator('[data-key="rest-short"]').click();
@@ -765,7 +769,7 @@ const scenarios = {
       const seen = [];
       while (await scene.isVisible()) {
         const text = await sentence.textContent();
-        const line = await talk.count() ? await talk.textContent() : '';
+        const line = await talk.evaluateAll((list) => list[0]?.textContent ?? ''); // kwestia może zniknąć w każdej chwili
         if (line && spoken.at(-1) !== line) {
           spoken.push(line);
           await page.waitForTimeout(700);
@@ -792,13 +796,15 @@ const scenarios = {
 
     // Obiad przy ognisku, a potem panel wraca
     await prepare(13);
-    await openPanel(page, 'rest');
+    await openPanel(page, 'cook');
+    assert.equal(await page.locator('[data-key^="cook-"]').count(), 0, 'W terenie nie ma dań z garnka');
     await page.locator('[data-key="eat-together"]').click();
     assert.match((await watch('obiad')).text, /ogień/);
     assert.ok(await page.locator('#camp-panel-backdrop.is-open').isVisible(), 'Po scenie wraca panel');
     assert.ok((await saved(page)).weather.gameHours > 14.4);
 
     // Postój: dotknięcie pomija resztę sceny
+    await openPanel(page, 'rest');
     await page.locator('[data-key="rest-short"]').click();
     await scene.waitFor();
     await page.waitForTimeout(900);
@@ -808,6 +814,11 @@ const scenarios = {
     await scene.waitFor({ state: 'hidden' });
     assert.ok(Date.now() - from < 2500, 'Dotknięcie pomija scenę');
 
+    await prepare(12, (s) => { indoors(s); s.survivalState.meals = null; });
+    await openPanel(page, 'cook');
+    assert.equal(await page.locator('[data-key="eat-together"]').count(), 0, 'Pod dachem obiad jest z garnka');
+    assert.match(await page.locator('.cp-side').innerText(), /premia z posiłku na 10 h[\s\S]*wybierzcie danie niżej[\s\S]*Obiad z garnka/);
+    await shot(page, 'posilki-dom');
     await prepare(17, indoors);
     await openPanel(page, 'cook');
     await page.locator('[data-key^="cook-"]:not(:disabled)').first().click();
