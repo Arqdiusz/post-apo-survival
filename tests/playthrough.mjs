@@ -227,6 +227,7 @@ const scenarios = {
     // Wspólne śniadanie, potem rosół: 2,5 h przy ogniu, posiłek i zapis
     await page.click('[data-key="eat-together"]');
     await shot(page, 'posilek');
+    assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obiad\s+w godz\. 11–15[\s\S]*Kolacja/);
     await openPanel(page, 'cook');
     await page.click('[data-key="cook-broth"]');
     const cooked = await stored(page);

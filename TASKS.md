@@ -814,6 +814,13 @@ Zakres:
 - Śniadanie dawało stałe +10 jedzenia i +20 wody, więc głodna osoba zostawała głodna. Teraz posiłek dokłada porcje z zapasów, aż nikt nie jest głodny ani spragniony. Koszt widać przed zjedzeniem.
 - Menu, „Kopiuj dziennik”: ostatnie 8 h gry, stan przed każdą czynnością i po niej, zmiany statusów, błędy, wersja i numer świata. Zostaje w przeglądarce, znika przy nowej grze. Scenariusz `home`.
 
+### Posiłki zawsze na liście postoju (`v0.5.47`)
+
+**Status:** ukończone  
+**Pliki:** `js/meals.js`, `js/ui.js`
+
+- Niedostępny posiłek pokazuje „już jedliście” albo godziny. Scenariusz `home`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

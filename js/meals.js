@@ -70,13 +70,17 @@ export function createMealState() {
 
 /** Posiłek, na który jest teraz pora, albo `null`. */
 export function getOpenMeal(mealState, gameHours) {
+  return MEALS.find((meal) => !getMealWait(meal, mealState, gameHours)) ?? null;
+}
+
+/** Powód, dla którego tego posiłku nie da się teraz zjeść, albo pusty tekst, gdy jest na niego pora. */
+export function getMealWait(meal, mealState, gameHours) {
+  const last = mealState[meal.id];
+  if (last !== null && gameHours - last < MEAL_GAP_HOURS) return 'już jedliście';
   const hour = gameHours % 24;
   const justWoke = mealState.wokeAt !== null && gameHours - mealState.wokeAt <= WAKE_GRACE_HOURS;
-  return MEALS.find((meal) => {
-    const isTime = (hour >= meal.from && hour < meal.to) || (meal.id === 'breakfast' && justWoke);
-    const last = mealState[meal.id];
-    return isTime && (last === null || gameHours - last >= MEAL_GAP_HOURS);
-  }) ?? null;
+  const isTime = (hour >= meal.from && hour < meal.to) || (meal.id === 'breakfast' && justWoke);
+  return isTime ? '' : `w godz. ${meal.from}–${meal.to}`;
 }
 
 /**

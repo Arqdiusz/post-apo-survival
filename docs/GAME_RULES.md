@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.46`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.47`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -151,6 +151,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.44` | Panel rodziny i przeszukiwanie po podwójnym dotknięciu |
 | `v0.5.45` | Przycisk „rodzina” pod menu |
 | `v0.5.46` | Wspólny posiłek naprawdę syci głodną rodzinę, dziennik gry do skopiowania z menu |
+| `v0.5.47` | Śniadanie, obiad i kolacja zawsze widoczne w postoju |
 
 ## 5. Znane braki
 
