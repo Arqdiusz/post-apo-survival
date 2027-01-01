@@ -461,8 +461,8 @@ export function createInteractionController(ctx) {
   const getTearRng = (key) => mulberry32(hashLocationSeed(`tear:${key}`, WORLD_CONFIG.seed));
   /** Dziecko mogło coś na sobie podrzeć (js/missions.js). `key` to miejsce, więc wynik nie zależy od wczytania gry. */
   function checkClothes(how, key) {
-    const text = tearClothes(survivalState.missions, survivalState.members.child, how, getGameHours(), getTearRng(key));
-    if (text) queueDialogue(dialogueState, { speakerRole: 'mother', text });
+    const text = tearClothes(survivalState.missions, survivalState.members, how, getGameHours(), getTearRng(key));
+    if (text) queueDialogue(dialogueState, text);
   }
 
   function openBlockerCard(link) {
@@ -657,19 +657,19 @@ export function createInteractionController(ctx) {
         const loot = result.loot;
         if (DRAWER_KINDS.has(item.kind)) playSound('drawer');
         const spot = `${locationState.activeInterior.locationId}:${item.id}`;
-        const find = searchForMaterial(survivalState.missions, survivalState.members.child, {
+        const find = searchForMaterial(survivalState.missions, survivalState.members, {
           kind: item.kind,
           spot,
           rng: getTearRng(spot),
           gameHours: getGameHours(),
           hasSlept: survivalState.meals.wokeAt !== null
         });
-        const isOnlyCloth = find && (!loot || loot.empty);
-        hud.showSearchToast(isOnlyCloth ? `${item.label}: ${find.cloth}.` : find ? `${result.message} Jest też ${find.cloth}.` : result.message);
-        if (find) queueDialogue(dialogueState, { speakerRole: 'mother', text: find.text });
+        const isOnlyCloth = find?.cloth && (!loot || loot.empty);
+        hud.showSearchToast(isOnlyCloth ? `${item.label}: ${find.cloth}.` : find?.cloth ? `${result.message} Jest też ${find.cloth}.` : result.message);
+        if (find) queueDialogue(dialogueState, { speakerRole: find.speakerRole, text: find.text });
         const resKey = (!loot || loot.empty) ? 'empty' : loot.resource;
         const lootLabel = (!loot || loot.empty)
-          ? (find ? 'Materiał' : 'Pusto')
+          ? (find?.cloth ? 'Znalezisko' : 'Pusto')
           : `+${loot.amount} ${RESOURCE_LABELS[loot.resource] || loot.resource}`;
         spawnFloatingText(floatingTextState, {
           x: item.x + item.w / 2,

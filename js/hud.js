@@ -4,7 +4,7 @@
 
 import { getHoursAfterBreak, getNightSign, WAKE_WOOD } from './nightWeather.js';
 import { RESOURCE_LABELS, spendResource } from './inventory.js';
-import { recordChronicle } from './dialogue.js';
+import { queueDialogue, recordChronicle } from './dialogue.js';
 import {
   advanceWeather,
   getFormattedGameClock,
@@ -33,7 +33,7 @@ import {
   igniteTorch,
   putOutTorch
 } from './familyNeeds.js';
-import { mendClothes } from './missions.js';
+import { mendMission, startOnRest } from './missions.js';
 import { copyText } from './gameLog.js';
 import { createCampPanelUI } from './ui.js';
 import { clearSave, createNewWorldSeed } from './save.js';
@@ -451,6 +451,7 @@ export function createHudController(ctx) {
       const res = restInShelter(survivalState, inventory, mode, 0, 'usual', evening, mode === 'night' ? WAKE_WOOD : null);
       if (res.ok) {
         passRest(getHoursAfterBreak(breaksIn), res.message, 'rest', { kind: 'sleep', isWarm: mode === 'night', isWoken: true });
+        wakeWithMission();
         saveRest();
       }
       applyCampActionFeedback(res, null, 'rest');
@@ -467,6 +468,13 @@ export function createHudController(ctx) {
   }
 
   /** `mode`: 'short', 'night' albo 'cold' (noc bez ognia); w drodze zawsze krótki postój. */
+  /** Po nocy pod dachem coś może się popsuć (js/missions.js). W szopie nie ma okien ani komina. */
+  function wakeWithMission() {
+    const isHouse = locationState.mode === 'interior' && !locationState.activeInterior?.shelterOnly;
+    const line = startOnRest(survivalState.missions, survivalState.members, { gameHours: weatherState.gameHours, house: isHouse ? locationState.locationId : null, rng: survivalRng });
+    if (line) queueDialogue(dialogueState, line);
+  }
+
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
     // W zalanym domu da się spać na suchym piętrze albo poddaszu (zgoda Arka), ale nie gotować
@@ -484,6 +492,7 @@ export function createHudController(ctx) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;
       const kind = sheltered && mode !== 'short' ? 'sleep' : 'stop';
       passRest(hours, res.message, 'rest', { kind, isWarm: mode === 'night', isPowered: mode === 'night' && res.wood === 0, isMild: mode === 'mild', onEnd: sheltered ? null : onRoadStop });
+      if (sheltered && mode !== 'short') wakeWithMission();
       if (sheltered) saveRest(); // zapis gry daje tylko odpoczynek pod dachem, także przy gotowaniu
     }
     applyCampActionFeedback(res, null, 'rest');
@@ -524,7 +533,7 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'cook');
     },
     onMendClothes() {
-      const res = mendClothes(survivalState.missions, locationState.mode === 'interior', weatherState.gameHours);
+      const res = mendMission(survivalState.missions, { inventory, members: survivalState.members, isSheltered: locationState.mode === 'interior', gameHours: weatherState.gameHours });
       if (res.ok) {
         const from = weatherState.gameHours;
         passTime(res.minutes);

@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.95`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.96`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -19,7 +19,7 @@ Zmienia je tylko Arek.
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
 | Pierwsze wejścia Dziecka | Pierwsze przeszukane auto (nie ciężarówka ani skrzynie): dach wgnieciony na fotele, przez okno wciśnie się tylko Dziecko, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem ma zapadnięty dach: wejdzie Dziecko na zwykłych zasadach szczeliny albo rodzice odgruzują wejście (2 h, Ojciec +25, Matka +15 zmęczenia, bez ryzyka, to samo znalezisko). Schronienia tam nie ma. |
-| Małe misje: ubrania | Gdy Dziecko się przeciska, może coś na sobie podrzeć: po zadrapaniach w 60% przypadków (za pierwszym razem zawsze, wtedy rękaw), po spokojnym wejściu w 35%, przy zwykłym przeszukaniu na dworze w 10%. Gdy długo nic się nie dzieje (72 h), dziurę widać przy szafie albo komodzie. Skutek czuć od razu i trwa do naprawy: rękaw, Dziecko traci ciepło 1,8 raza szybciej; nogawka, męczy się 1,7 raza szybciej; but, cała rodzina idzie o 22% wolniej. Nie ma terminu i nic nie jest zablokowane (Arek). Potrzebne są dwa znaleziska z różnych mebli, nie są zasobem; „Napraw” w stanie rodziny działa pod dachem, 20 min. Jedna misja naraz, 24 h przerwy po naprawie, nigdy dwa razy z rzędu to samo (liczby to wybór Claude). |
+| Małe misje | Jedna naraz, bez terminu, skutek od razu i do naprawy (Arek). Do naprawy dwa znaleziska z różnych mebli (nie są zasobem) i dach; część kosztuje też Części albo Opał, a bez nich naprawa jest prowizoryczna (godzina dłużej, rodzice bardziej zmęczeni). Dziecko: kurtka (szybciej marznie), spodnie (męczy się), buty (wolniejszy marsz), rękawice (marznie). Rodzice: buty Ojca (wolniej), plecak (Ojciec się męczy), latarka (bateria ucieka), mokry koc (słabszy sen). Dom, tylko w tym budynku i znika po wyjściu: okno (+1 Opał na noc), dach (nastrój spada), komin (dłuższe gotowanie), zasłona (Dziecko słabo śpi). Start: przeciskanie się Dziecka, przeszukiwanie na dworze albo pobudka pod dachem (35%, po 72 h ciszy na pewno). Pięć ostatnich nie wraca, po naprawie doba spokoju (liczby to wybór Claude). |
 | Powód, żeby posłać Dziecko | Tekst zawsze mówi jednym zdaniem, czemu dorosły tam nie wejdzie i czemu łom nie pomoże (uwaga Arka). Gdy Ojciec albo Matka mogą spróbować inaczej, a dostają mniej, komunikat mówi dlaczego. Opis pasuje do rzeczy na mapie: ciężarówka, skrzynie i kontener mają własne teksty. |
 | Podpowiedzi sterowania | Rodzina nie mówi o klawiszach ani przyciskach. Przy pierwszej okazji na dole ekranu pojawia się na kilka sekund jedno ciche zdanie, zależne od urządzenia. Gdy przycisk i tak widać, podpowiedzi nie ma (wybór i uwaga Arka). |
 | Zdania w świecie gry | Nie mogą przeczyć temu, co widać: szopa nie ma okien ani kuchni, przy prądzie nikt nie dokłada do ognia, na śniegu nikt nie zbiera jagód, a z dala od domu nikt nie mówi „schowajmy się w domu”. |
@@ -245,6 +245,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.93` | Podwórze startowej farmy inne w każdej grze, „znam już drogę” bez lekcji |
 | `v0.5.94` | Pierwsza mała misja „Ubrania”: materiał, naprawa pod dachem, łata; bez naprawy Dziecko szybciej marznie |
 | `v0.5.95` | Kreator małych misji: kurtka, spodnie albo buty Dziecka, skutek od razu, bez terminu, misje wracają |
+| `v0.5.96` | Reszta misji z raportu: Ojciec, plecak, latarka, koc, rękawice i cztery misje domowe |
 
 ## 5. Znane braki
 

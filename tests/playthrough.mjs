@@ -1624,7 +1624,7 @@ const scenarios = {
     await openPanel(page);
     await page.tap('[data-key="mission"]');
     await shot(page, 'ubrania-panel');
-    assert.match(await page.locator('.cp-side').innerText(), /Buty\s+odpada podeszwa[\s\S]*jego tempem/);
+    assert.match(await page.locator('.cp-side').innerText(), /Buty Dziecka\s+odpada podeszwa[\s\S]*jego tempem/);
     await page.tap('[data-key="mend"]');
     await page.waitForTimeout(3300);
     await shot(page, 'ubrania-szycie');
@@ -1635,6 +1635,21 @@ const scenarios = {
     await shot(page, 'ubrania-lata');
     const mended = (await saved(page)).survivalState.missions;
     assert.deepEqual([mended.active, mended.patches], [null, ['shoes']]);
+
+    // Misja domowa: dach, naprawia Ojciec za dwie Części
+    await loadModified(page, (s) => {
+      Object.assign(s.survivalState.missions, { active: 'roof', spots: ['a', 'b'], house: `interior:${HOUSE}` });
+      s.inventory.parts = 2;
+    });
+    await openPanel(page);
+    await page.tap('[data-key="mission"]');
+    await shot(page, 'dach-panel');
+    assert.match(await page.locator('.cp-side').innerText(), /Dach[\s\S]*dwie Części/);
+    await page.tap('[data-key="mend"]');
+    await page.waitForTimeout(3300);
+    await shot(page, 'dach-naprawa');
+    await page.locator('#rest-scene').waitFor({ state: 'hidden', timeout: 15000 });
+    assert.equal((await saved(page)).inventory.parts, 0);
     return page;
   },
 

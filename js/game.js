@@ -43,7 +43,7 @@ import { getPropCollider, drawSearchedProp } from './searchedLook.js';
 import { FOREST_HAZARDS, rollForestHazard, pickVictim, applyHazard, createWarning, stepWarning, getHazardCard, getInjuryLine } from './forestHazards.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from './testScenario.js';
 import { createHudController } from './hud.js';
-import { getClothesMarks } from './missions.js';
+import { getClothesMarks, leaveHouse } from './missions.js';
 import { createGameLog } from './gameLog.js';
 import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
 import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
@@ -81,7 +81,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.95';
+  const GAME_VERSION = 'v0.5.96';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1704,6 +1704,7 @@ import { createInteractionController } from './interactions.js';
     if (needSignal) {
       queueDialogue(dialogueState, { speakerRole: needSignal.speakerRole, text: needSignal.text });
     }
+    leaveHouse(survivalState.missions, locationState.mode === 'interior' ? locationState.locationId : null, weatherState.gameHours);
     familyByRole.child.marks = getClothesMarks(survivalState.missions);
     const dark = getDarknessHere(severity) > 0.5;
     // We mgle latarka się przydaje także w dzień
