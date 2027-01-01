@@ -67,7 +67,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.54';
+  const GAME_VERSION = 'v0.5.55';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1284,6 +1284,8 @@ import { createInteractionController } from './interactions.js';
   const hunt = createHunt({
     getDeers: () => wildlifeState.deers,
     getHunter: () => familyByRole.father,
+    isAutoAim: () => document.body.dataset.pad === 'on' && locationState.mode === 'exterior' && survivalState.hunting.hasBow
+      && !getHuntObstacle(survivalState.hunting, survivalState.members.father, weatherState.gameHours, getWeatherSeverityInfo(weatherState).nightFactor),
     onShoot(deer, distance) {
       const { hunting, members } = survivalState;
       const severity = getWeatherSeverityInfo(weatherState);
@@ -1316,6 +1318,7 @@ import { createInteractionController } from './interactions.js';
     }
   });
   const interactions = createInteractionController({
+    shootDeer: hunt.shoot,
     family,
     familyByRole,
     TREES,
@@ -2014,7 +2017,8 @@ import { createInteractionController } from './interactions.js';
   }
   let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
     syncDialogueView();
-    hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));
+    const canShoot = hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));
+    hud.syncPadAction(canShoot);
     const huntDarkness = hunt.getDarkness();
     if (huntDarkness > 0) {
       ctx.fillStyle = `rgba(8,8,6,${huntDarkness.toFixed(3)})`;

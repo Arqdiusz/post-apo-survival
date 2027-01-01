@@ -85,10 +85,10 @@ const TAP_RADIUS_PX = 26;
 
 /**
  * Wybór sarny dotknięciem, przycisk „poluj” przy niej i lot strzały.
- * @param {{ getDeers: () => object[], getHunter: () => {x: number, y: number}, onShoot: (deer: object, distance: number) => object, onDone: (deer: object, result: object) => void }} options
+ * @param {{ getDeers: () => object[], getHunter: () => {x: number, y: number}, isAutoAim: () => boolean, onShoot: (deer: object, distance: number) => object, onDone: (deer: object, result: object) => void }} options
  *   `onShoot` zwraca wynik z `resolveHunt`, `onDone` rozlicza go, gdy strzała doleci (po trafieniu: w ciemności)
  */
-export function createHunt({ getDeers, getHunter, onShoot, onDone }) {
+export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) {
   const btn = document.createElement('button');
   btn.id = 'hunt-btn';
   btn.type = 'button';
@@ -124,7 +124,14 @@ export function createHunt({ getDeers, getHunter, onShoot, onDone }) {
     },
     update(dt) {
       if (target && (target.state === 'flee' || !getDeers().includes(target))) target = null;
-      if (!shot) return;
+      if (!shot) {
+        // Joystick nie dotyka świata, więc bliska sarna zaznacza się sama
+        if (isAutoAim()) {
+          target = getDeers().filter((d) => d.state !== 'flee' && getDistance(d) <= RANGES[0].to)
+            .sort((a, b) => getDistance(a) - getDistance(b))[0] ?? null;
+        }
+        return;
+      }
       shot.sec += dt;
       if (!shot.isDone && shot.sec >= ARROW_SEC + (shot.result.isHit ? DARK_SEC / 2 : 0)) {
         shot.isDone = true;
@@ -132,16 +139,20 @@ export function createHunt({ getDeers, getHunter, onShoot, onDone }) {
       }
       if (shot.sec >= ARROW_SEC + (shot.result.isHit ? DARK_SEC : 0)) shot = null;
     },
-    /** @param {(p: {x: number, y: number}) => {x: number, y: number}} toWindow punkt świata w pikselach okna */
+    /**
+     * @param {(p: {x: number, y: number}) => {x: number, y: number}} toWindow punkt świata w pikselach okna
+     * @returns {boolean} czy można teraz strzelić
+     */
     sync(toWindow, isHidden) {
       btn.hidden = !target || isHidden;
-      if (btn.hidden) return;
+      if (btn.hidden) return false;
       const label = `poluj · ${getHuntingRange(getDistance(target)).label}`;
       if (btn.textContent !== label) btn.textContent = label;
       const p = toWindow(target);
       const x = Math.max(8, Math.min(window.innerWidth - btn.offsetWidth - 8, p.x - btn.offsetWidth / 2));
       const y = Math.max(8, Math.min(window.innerHeight - 60, p.y + 8));
       btn.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      return true;
     },
     /** Strzała w świecie gry. */
     renderArrow(c) {

@@ -82,6 +82,7 @@ export function createHudController(ctx) {
     joystickBaseEl: document.getElementById('joystick-base'),
     joystickKnobEl: document.getElementById('joystick-knob'),
     mobileActionBtn: document.getElementById('mobile-action-btn'),
+    padActionBtn: document.getElementById('pad-action-btn'),
     mobileLightBtn: document.getElementById('mobile-light-btn'),
     torchBtn: document.getElementById('torch-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
@@ -278,6 +279,15 @@ export function createHudController(ctx) {
         els.mobileActionBtn.setAttribute('aria-disabled', 'true');
       }
     }
+  }
+
+  /** Przycisk pod prawym kciukiem przy joysticku: ta sama czynność, co przy rodzinie, albo strzał do wybranej sarny. */
+  function syncPadAction(hasHuntTarget) {
+    const btn = els.padActionBtn;
+    const isReady = els.mobileActionBtn.getAttribute('aria-disabled') === 'false';
+    btn.hidden = document.body.dataset.pad !== 'on' || !(isReady || hasHuntTarget);
+    const label = isReady ? els.mobileActionBtn.textContent : 'Poluj';
+    if (!btn.hidden && btn.textContent !== label) btn.textContent = label;
   }
 
   /** Słowo czynności stoi tuż obok postaci i idzie razem z nimi. */
@@ -694,6 +704,7 @@ export function createHudController(ctx) {
     syncClockHudPosition,
     syncMobileControlsUi,
     syncEntryPrompt,
+    syncPadAction,
     syncLightButton,
     placeActionNearFamily,
     syncFullscreenBtn,

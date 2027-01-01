@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.54`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.55`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -14,7 +14,7 @@ Zmienia je tylko Arek.
 | Ślady ludzi | Żadnych porzuconych obozowisk, ognisk ani innych znaków, że ktoś jest w pobliżu. Kusić może błysk drzwi szopy albo kontenera. |
 | Domy | Dawno splądrowane, służą głównie jako schronienie. Nietknięta bywa zamknięta piwnica, piętro albo poddasze. |
 | Łom i nóż | Rodzina ma je od początku, widać je w Sprzęcie. Łom otwiera piwnice, zabite klapy i część szop, nóż służy do oprawiania zwierzyny. Nie zużywają się. |
-| Łuk i polowanie | Jeden przedmiot fabularny z pierwszego przeszukanego domu. „Poluj” po dotknięciu sarny, losowy wynik, chybiona ucieka, wprawa rośnie z każdą próbą. Bez strzał, skór, osobnego mięsa i minigry. Łuk nie działa na wilka. |
+| Łuk i polowanie | Jeden przedmiot fabularny z pierwszego przeszukanego domu. „Poluj” po dotknięciu sarny (przy joysticku bliska sarna zaznacza się sama), losowy wynik, chybiona ucieka, wprawa rośnie z każdą próbą. Bez strzał, skór, osobnego mięsa i minigry. Łuk nie działa na wilka. |
 | Pytania Dziecka | Zabawne i takie, które powoli odkrywają, co się stało. Najwyżej 3 rozmowy na dobę, w marszu co najmniej 5 h od poprzedniej, w scenie 3 h. Odsłona tajemnicy raz na 20 h, wieczorem przy ogniu albo pod dachem. Cisza przy chorobie, urazie, morale poniżej 25 i w ulewie. Nie dają morale. |
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
@@ -167,6 +167,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.52` | Część szafek ściennych do przeszukania, „zapal latarkę” przy rodzinie |
 | `v0.5.53` | Cienie na dworze idą za słońcem i chmurami, barwy świtu i zmierzchu, pochodnia obok latarki |
 | `v0.5.54` | Drobne znaki natury (sam wygląd): rosa i mgiełka o świcie, wieczorne loty ptaków, świetliki po zmroku |
+| `v0.5.55` | Przy joysticku przycisk czynności pod prawym kciukiem; bliską sarnę można nim upolować |
 
 ## 5. Znane braki
 

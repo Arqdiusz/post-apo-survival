@@ -881,6 +881,11 @@ Zakres:
 - Po zmroku, przy ciepłej i cichej pogodzie, nad trawą mrugają pojedyncze świetliki. Nie dają światła.
 - Nic z tego nie zmienia zasad gry ani zapisu (`js/natureSigns.js`).
 
+### Przycisk czynności przy joysticku (`v0.5.55`)
+
+- Życzenie Arka z gry na telefonie: przy joysticku po prawej stronie ekranu jest okrągły przycisk z tą samą czynnością, co słowo przy rodzinie. Pojawia się tylko wtedy, gdy jest co zrobić. Reszta zostaje bez zmian.
+- Joystick nie dotyka świata, więc nie dało się nim wybrać sarny. Teraz bliska, spokojna sarna zaznacza się sama, a przycisk mówi „Poluj”.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
