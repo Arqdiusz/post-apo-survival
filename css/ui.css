@@ -8,9 +8,9 @@ body {
 @media (min-width: 1100px) { body { --fs: 13px; --fs-s: 12px; } }
 
 /* ── Ekran gry ── */
-:is(#clock-hud, #entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #torch-btn, #family-line, #micro-event-card, #game-menu-card, #camp-panel-backdrop) { text-shadow: var(--shadow); }
+:is(#clock-hud, #entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #torch-btn, #axe-btn, #family-line, #micro-event-card, #game-menu-card, #camp-panel-backdrop) { text-shadow: var(--shadow); }
 :is(#clock-hud, #mobile-action-btn, #mobile-light-btn, #entry-prompt, .cp-btn, .cp-act) { text-transform: lowercase; }
-body :is(#entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #torch-btn, #menu-btn) { color: var(--ink); background: none; border-color: transparent; font-size: var(--fs-s); }
+body :is(#entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #torch-btn, #axe-btn, #menu-btn) { color: var(--ink); background: none; border-color: transparent; font-size: var(--fs-s); }
 #clock-hud-statuses { gap: 2px 10px; }
 #clock-hud-statuses span { padding-left: 0; padding-right: 0; font-size: var(--fs-s); color: var(--warn); background: none; border-color: transparent; }
 #menu-btn { opacity: .5; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .7)); }
@@ -30,10 +30,12 @@ body :is(#mobile-action-btn, #entry-prompt) { position: fixed; left: var(--near-
 #pad-action-btn:active { background: rgba(236, 227, 204, .24); }
 #pad-action-btn::after { content: ''; position: fixed; right: 0; bottom: 0; width: 34vw; height: 44vh; }
 /* Po prawej pod „rodzina”. Zapomniane w jasnym miejscu staje po lewej stronie rodziny, bo po prawej jest słowo czynności. */
-body :is(#mobile-light-btn, #torch-btn) { position: fixed; z-index: 20; top: calc(max(10px, env(safe-area-inset-top, 10px)) + 80px); right: max(10px, env(safe-area-inset-right, 10px)); height: 44px; padding: 0 7px; font-family: monospace; line-height: 1; white-space: nowrap; color: #f0cf78; border: 0; cursor: pointer; }
+body :is(#mobile-light-btn, #torch-btn, #axe-btn) { position: fixed; z-index: 20; top: calc(max(10px, env(safe-area-inset-top, 10px)) + 80px); right: max(10px, env(safe-area-inset-right, 10px)); height: 44px; padding: 0 7px; font-family: monospace; line-height: 1; white-space: nowrap; color: #f0cf78; border: 0; cursor: pointer; }
 body #torch-btn { margin-top: 44px; }
 body #mobile-light-btn.hidden + #torch-btn { margin-top: 0; }
-body :is(#mobile-light-btn, #torch-btn)[aria-pressed="true"]:not(.is-forgotten) { color: var(--ink); opacity: .6; }
+body :is(#mobile-light-btn, #torch-btn):not(.hidden, .is-forgotten) ~ #axe-btn { margin-top: 44px; }
+body #mobile-light-btn:not(.hidden, .is-forgotten) + #torch-btn:not(.hidden, .is-forgotten) + #axe-btn { margin-top: 88px; }
+body :is(#mobile-light-btn, #torch-btn, #axe-btn)[aria-pressed="true"]:not(.is-forgotten) { color: var(--ink); opacity: .6; }
 body :is(#mobile-light-btn, #torch-btn).is-forgotten { left: var(--light-x, 50%); top: var(--light-y, 50%); right: auto; transform: translateX(-100%); }
 
 #family-line { position: fixed; left: 0; top: 0; z-index: 15; max-width: min(340px, 86vw); font: var(--fs)/1.45 monospace; color: var(--ink); text-align: center; text-wrap: balance; cursor: pointer; padding: 4px 9px; }
@@ -87,7 +89,7 @@ body #dev-panel-toggle-btn { min-height: 36px; padding-left: 0; background: none
 #camp-panel-backdrop button:focus-visible { outline: 1px solid #b89a62; outline-offset: -1px; }
 #camp-panel-backdrop button:disabled { opacity: .42; cursor: not-allowed; }
 /* Panel sam pokazuje ten komunikat, a jego × stoi na miejscu menu */
-body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn, #entry-prompt, #mobile-light-btn, #torch-btn, #mobile-controls-deck) { visibility: hidden; }
+body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn, #entry-prompt, #mobile-light-btn, #torch-btn, #axe-btn, #mobile-controls-deck) { visibility: hidden; }
 #gameCanvas { translate: calc(-1 * var(--panel-shift, 0px)) 0; transition: translate 180ms ease-out; }
 
 .res-hud-item { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-s); line-height: 1; }
@@ -165,7 +167,7 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 /* Zarys telefonu kładzie się na bok; w środku jaśnieje pas drogi */
 #rotate-screen i { flex: none; width: 46px; height: 84px; border: 1px solid rgba(236, 227, 204, .75); border-radius: 4px; background: linear-gradient(90deg, transparent 46%, rgba(224, 194, 133, .6) 46% 54%, transparent 54%); animation: start-turn 5s ease-in-out infinite; }
 @keyframes start-turn { 0%, 25% { transform: none; } 50%, 85% { transform: rotate(90deg); } 100% { transform: none; } }
-.is-starting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #search-toast, #micro-event-backdrop) { visibility: hidden; }
+.is-starting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #axe-btn, #search-toast, #micro-event-backdrop) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #rotate-screen i { animation: none; transform: rotate(90deg); } }
 
 /* ── Scena upływu czasu: postój, posiłek, gotowanie, sen ── */
@@ -182,7 +184,7 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #rest-scene.is-night #rest-bar b::after { background: #cfd3cb; }
 #rest-now { font-size: 19px; line-height: 1.2; }
 #rest-text { min-height: 3em; max-width: min(560px, 88vw); font-size: calc(var(--fs) + 3px); text-wrap: balance; }
-.is-resting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #mobile-action-btn, #search-toast, #micro-event-backdrop, #family-line, #camp-panel-backdrop) { visibility: hidden; }
+.is-resting :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #axe-btn, #mobile-action-btn, #search-toast, #micro-event-backdrop, #family-line, #camp-panel-backdrop) { visibility: hidden; }
 .is-resting #gameCanvas { translate: none; }
 
 /* ── Lekcja polowania: pasy filmowe i jedna podpowiedź na dole ── */
@@ -191,7 +193,7 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #cine-bars::before { top: 0; transform: translateY(-101%); }
 #cine-bars::after { bottom: 0; transform: translateY(101%); }
 .is-cinematic #cine-bars::before, .is-cinematic #cine-bars::after { transform: none; }
-.is-cinematic :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #mobile-action-btn, #hunt-btn, #search-toast) { visibility: hidden; }
+.is-cinematic :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #entry-prompt, #mobile-light-btn, #torch-btn, #axe-btn, #mobile-action-btn, #hunt-btn, #search-toast) { visibility: hidden; }
 .is-cinematic #family-line.is-talk { z-index: 26; font-size: calc(var(--fs) + 3px); }
 #lesson-hint { position: fixed; left: 50%; bottom: max(26px, calc(env(safe-area-inset-bottom, 0px) + 16px)); z-index: 20; transform: translate(-50%, 6px); max-width: 46vw; font: calc(var(--fs) + 1px)/1.4 monospace; color: var(--act); text-align: center; text-wrap: balance; text-shadow: var(--shadow); pointer-events: none; opacity: 0; transition: opacity .5s, transform .5s; }
 /* Sterowanie poza lekcjami: ciszej, żeby nie mieszało się z tym, co mówi rodzina */
