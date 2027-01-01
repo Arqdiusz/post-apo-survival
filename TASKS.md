@@ -1006,7 +1006,7 @@ Zakres:
 - [x] `js/audio.js`: wiatr z szumu robionego w kodzie, bez plików. Siłę bierze z pogody, tłumienie z miejsca (pole, las, szopa, poddasze, parter, piwnica).
 - [x] W menu wyciszenie i suwak głośności. Dźwięk rusza po pierwszym dotknięciu i milknie, gdy gra jest w tle.
 - [x] Sprawdzone licencje ElevenLabs i Pixabay (roadmapa, krok 7).
-- [ ] Arek wybiera utwory. Muzyka ma pojawiać się tylko co jakiś czas.
+- [x] Arek wybrał sześć utworów (`v0.5.77`).
 
 ### Kroki na dworze (`v0.5.75`)
 - [x] Nagranie Arka (Stable Audio 3.0) pocięte na 9 pojedynczych kroków, 1 plik około 15 KB.
@@ -1018,6 +1018,11 @@ Zakres:
 - [x] Trzy nagrania drzwi od Arka, złagodzone wysokie tony; skrzypią przy wejściu i wyjściu z budynku.
 - [x] Deszcz bez plików: szum i osobne krople, inaczej na dworze, w lesie, w szopie, na strychu, parterze i w piwnicy.
 - [ ] Brzmienie do oceny przez Arka.
+
+### Muzyka co jakiś czas (`v0.5.77`)
+- [x] Sześć utworów z Pixabay skróconych do najlepszego miejsca na zakończenie, wyrównanych do jednej głośności i przytłumionych; razem około 5 MB, pobierane pojedynczo.
+- [x] Pod muzyką wiatr i deszcz cichną, ale nie znikają. Panel testowy: „Muzyka (następna)”.
+- [ ] Głośność i częstość do oceny przez Arka.
 
 ## Kolejność pracy
 
