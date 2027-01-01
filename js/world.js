@@ -13,7 +13,7 @@ import {
   drawForestCrown,
   drawTreeTrunk,
   drawBush,
-  drawTreeShadow,
+  drawTreeContact,
 } from './trees.js';
 import { makeCircle, makeObb, makeSegment } from './engine.js';
 import {
@@ -38,7 +38,7 @@ import {
 import { generateChunkCausalPois } from './poiPrefabs.js';
 import {
   WALL_H_TOP_DOWN,
-  drawBuildingShadow,
+  drawBuildingContact,
   getBuildingColliders,
   isBuildingVisible,
 } from './buildings.js';
@@ -918,11 +918,11 @@ function createPoiWreckProp(id, x, y, angle, color) {
     angle,
     sortY: y + 4,
     collider: makeObb(x, y, angle, -9, -5, 9, 5),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.48)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.48)';
+      c.fillStyle = color;
       c.fillRect(-9, -3, 19, 10);
       c.restore();
     },
@@ -963,11 +963,11 @@ function createPoiContainerProp(id, x, y, angle, pal) {
     angle,
     sortY: y + 4,
     collider: makeObb(x, y, angle, -13, -6, 13, 6),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.44)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.44)';
+      c.fillStyle = color;
       c.fillRect(-14, -4, 28, 12);
       c.restore();
     },
@@ -1019,11 +1019,11 @@ function createPoiJunkProp(id, x, y, angle, variant) {
     angle,
     sortY: y + 4,
     collider: makeObb(x, y, angle, -8, -5, 8, 6),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.42)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.42)';
+      c.fillStyle = color;
       c.fillRect(-9, -3, 18, 10);
       c.restore();
     },
@@ -1078,11 +1078,11 @@ function createPoiWoodpileProp(id, x, y, angle) {
     angle,
     sortY: y + 4,
     collider: makeObb(x, y, angle, -7, -4, 7, 4),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.42)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.42)';
+      c.fillStyle = color;
       c.fillRect(-8, -2, 16, 7);
       c.restore();
     },
@@ -1996,7 +1996,7 @@ function drawPowerLinesOnChunk(ctx, poles, x0, y0) {
     const px = Math.round(p.x);
     const py = Math.round(p.y);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(px - 8, py + 3, 12, 2);
+    ctx.fillRect(px - 2, py + 3, 5, 1);
     ctx.fillStyle = '#473a2d';
     ctx.fillRect(px - 6, py - 1, 12, 2);
     ctx.fillRect(px - 1, py - 2, 2, 5);
@@ -2676,6 +2676,9 @@ function drawScarps(ctx, x0, y0, seed, scarps, colors) {
   }
 }
 
+const PROP_CONTACT_COLOR = 'rgba(0,0,0,0.26)';
+export const drawPropContact = (ctx, prop) => prop.drawShadow(ctx, PROP_CONTACT_COLOR);
+
 function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   const { chunkW, chunkH, seed } = config;
   const { x0, y0, x1, y1 } = chunkData.bounds;
@@ -2735,8 +2738,8 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
       ctx.strokeStyle = 'rgba(22, 20, 14, 0.28)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(f.x1 + 2, f.y1 + 2);
-      ctx.lineTo(f.x2 + 2, f.y2 + 2);
+      ctx.moveTo(f.x1, f.y1 + 2);
+      ctx.lineTo(f.x2, f.y2 + 2);
       ctx.stroke();
       // Dwie wyblakłe drewniane żerdzie
       ctx.strokeStyle = '#62523d';
@@ -2765,21 +2768,21 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
     overlay.onCanvas(ctx, chunkData);
   }
 
-  // Cienie budynków POI, propsów POI, krzaki na obrzeżach zagajników + cienie drzew (globalne współrzędne)
+  // Cienie przy samej ziemi, niezależne od słońca; te długie rysuje co jakiś czas js/sunShadow.js
   ctx.save();
   ctx.translate(-x0, -y0);
   for (let i = 0; i < buildings.length; i++) {
-    drawBuildingShadow(ctx, buildings[i]);
+    drawBuildingContact(ctx, buildings[i]);
   }
   for (let i = 0; i < props.length; i++) {
-    props[i].drawShadow(ctx);
+    drawPropContact(ctx, props[i]);
   }
   for (let i = 0; i < forestBushes.length; i++) {
     const fb = forestBushes[i];
     drawBush(ctx, fb.x, fb.y, fb.r);
   }
   for (let i = 0; i < shadowTrees.length; i++) {
-    drawTreeShadow(ctx, shadowTrees[i]);
+    drawTreeContact(ctx, shadowTrees[i]);
   }
   ctx.restore();
 
@@ -2799,6 +2802,8 @@ function drawChunkDetails({ chunkData, config, overlay, ctx, img }) {
   // Słupy energetyczne i zwisające przewody (na samej górze, ciągłe przez granice chunków)
   drawPowerLinesOnChunk(ctx, poles, x0, y0);
 }
+
+let chunkSerial = 0;
 
 export class ChunkManager {
   /**
@@ -2830,6 +2835,7 @@ export class ChunkManager {
   storeJob(key, job) {
     const { chunkData: data } = job;
     const record = {
+      serial: ++chunkSerial,
       canvas: finishChunkRenderJob(job),
       canopy: renderCanopy(data, this.config),
       cx: data.cx,
@@ -2841,6 +2847,7 @@ export class ChunkManager {
       colliders: data.colliders,
       poles: data.poles,
       sideRoads: data.sideRoads,
+      fences: data.fieldFences,
     };
     this.pending.delete(key);
     this.cache.set(key, record);
@@ -2973,6 +2980,12 @@ export class ChunkManager {
       }
     }
     return out;
+  }
+
+  /** Gotowy teren w prostokącie, dla cieni: niczego nie generuje, a `key` zmienia się, gdy teren dojdzie albo zbuduje się od nowa. */
+  getCasters(x, y, w, h) {
+    const casters = [...this.cache.values()].filter(({ bounds: b }) => b.x0 < x + w && b.x1 > x && b.y0 < y + h && b.y1 > y);
+    return { key: casters.map((rec) => rec.serial).sort().join(), casters };
   }
 
   /** Zbiera widoczne budynki POI z aktywnych chunków (poza (0,0)). */

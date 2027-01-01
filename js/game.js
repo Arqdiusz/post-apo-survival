@@ -1,11 +1,11 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, setViewSize, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, isNearScarp, getScarpsInBounds, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
+import { WORLD_CONFIG, setViewSize, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, isNearScarp, getScarpsInBounds, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, drawPropContact, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
 import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './worldCondition.js';
 import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt, FOREST_LAYOUT, getForestDepth, getForestTrailDistance, getForestType, isForestGlade } from './worldGeo.js';
-import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, setSnowOnTrees } from './trees.js';
-import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter } from './family.js';
-import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingShadow, drawBuilding, setSnowOnRoofs } from './buildings.js';
+import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeContact, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, setSnowOnTrees } from './trees.js';
+import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter, setFigureSun } from './family.js';
+import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, setSnowOnRoofs } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
@@ -13,6 +13,7 @@ import { createLocationState, hashLocationSeed, enterInterior, exitInterior, swi
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
+import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow } from './sunShadow.js';
 import { createHunt, getHuntObstacle, resolveHunt } from './hunting.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
@@ -65,7 +66,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.52';
+  const GAME_VERSION = 'v0.5.53';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -177,10 +178,10 @@ import { createInteractionController } from './interactions.js';
       tctx.quadraticCurveTo(OX + 330, OY + 147, OX + 384, OY + 125);
       tctx.stroke();
       tctx.lineWidth = 1;
-      for (const p of RANCH_PROPS) p.drawShadow(tctx);
+      for (const p of RANCH_PROPS) drawPropContact(tctx, p);
       for (const b of RANCH_BUSHES) drawBush(tctx, b.x, b.y, b.r);
-      for (const t of TREES) drawTreeShadow(tctx, t);
-      for (const b of RANCH_BUILDINGS) drawBuildingShadow(tctx, b);
+      for (const t of TREES) drawTreeContact(tctx, t);
+      for (const b of RANCH_BUILDINGS) drawBuildingContact(tctx, b);
     }
   };
   const family = createFamily(OX + 312, OY + 298);
@@ -1640,6 +1641,36 @@ import { createInteractionController } from './interactions.js';
     g.globalCompositeOperation = 'source-over';
     c.drawImage(canopyCanvas, camX, camY);
   }
+  const sunShadows = createSunShadowLayer();
+  const RANCH_CASTERS = { trees: TREES, buildings: RANCH_BUILDINGS, props: RANCH_PROPS, fences: RANCH_FENCE.segments, poles: [] };
+  function getShadowCasters(x, y, w, h) {
+    const ground = chunkManager.getCasters(x, y, w, h);
+    return { key: ground.key, casters: [RANCH_CASTERS, ...ground.casters] };
+  }
+  /** Ile słońca dochodzi do ziemi: pogoda, a przy ładnym niebie także pojedyncze chmury. */
+  const getSunClarity = () => getSkyClarity(weatherState) * lerp(0.55, 1, getSunBreak(weatherState.visualTime));
+  /** Barwa pory dnia na całym kadrze. */
+  function renderDayTint(c) {
+    const tint = getDayTint(weatherState.gameHours, getSunClarity());
+    if (tint.every((v) => v > 250)) return;
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = `rgb(${tint.join(',')})`;
+    c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+  /** Teren i cienie, które kładzie na nim słońce. */
+  function drawGround(c, camX, camY) {
+    if (!chunkManager) {
+      c.fillStyle = '#111';
+      c.fillRect(0, 0, W, H);
+      return;
+    }
+    chunkManager.renderVisible(c, camX, camY);
+    const clarity = getSunClarity();
+    sunShadows.draw(c, camX, camY, W, H, weatherState.gameHours, clarity, getShadowCasters);
+    setFigureSun(getSunShadow(weatherState.gameHours, clarity));
+  }
   function renderExteriorZoomedBackground(c, house, ease, visibleFamily = []) {
     const cx = lerp(entryState.baseCamCenterX, house.x, ease);
     const cy = lerp(entryState.baseCamCenterY, house.y, ease);
@@ -1671,8 +1702,7 @@ import { createInteractionController } from './interactions.js';
     c.scale(extZoom, extZoom);
     c.translate(-W / 2, -H / 2);
     c.imageSmoothingEnabled = false;
-    if (chunkManager) chunkManager.renderVisible(c, camX, camY);
-    else { c.fillStyle = '#111'; c.fillRect(0, 0, W, H); }
+    drawGround(c, camX, camY);
     renderWeatherGroundEffects(c, weatherState, camX, camY, W, H);
     c.save();
     c.translate(-camX, -camY);
@@ -1682,6 +1712,7 @@ import { createInteractionController } from './interactions.js';
     renderFloatingTexts(c, floatingTextState, 'exterior');
     c.restore();
     c.restore();
+    renderDayTint(c);
   }
   /** Schronienie bez wnętrza: zbliżenie na szopę w prawdziwej pogodzie, rodzina siedzi w środku. */
   function renderShelterView(shed, ease) {
@@ -1822,6 +1853,7 @@ import { createInteractionController } from './interactions.js';
           ? entryState.activeTrigger.furniture.id
           : null;
       const windowLight = getWindowLight(weatherState.gameHours, getSkyClarity(weatherState));
+      setFigureSun(null);
       renderInterior(bctx, interior, restScene.getCast() ?? family, DEFAULT_FAMILY_VARIANT, restScene.drawPerson, {
         centerX: W / 2,
         centerY: H / 2,
@@ -1887,8 +1919,7 @@ import { createInteractionController } from './interactions.js';
     worldScene.trees = nearTrees.length ? TREES.concat(nearTrees) : TREES;
     worldScene.drawCanopy = chunkManager ? (g) => drawCanopy(g, camX, camY, nearTrees) : null;
     worldScene.family = restScene.getCast() ?? family;
-    if (chunkManager) chunkManager.renderVisible(bctx, camX, camY);
-    else { bctx.fillStyle = '#111'; bctx.fillRect(0, 0, W, H); }
+    drawGround(bctx, camX, camY);
     renderWeatherGroundEffects(bctx, weatherState, camX, camY, W, H);
     bctx.save();
     bctx.translate(-camX, -camY);
@@ -1904,6 +1935,7 @@ import { createInteractionController } from './interactions.js';
       bctx.fillStyle = `rgba(232,220,185,${m.alpha.toFixed(2)})`;
       bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
     }
+    renderDayTint(bctx);
     const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
     renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), lamps: getLamps(camX, camY).concat(getFireLamp(camX, camY)) });
     bctx.save();

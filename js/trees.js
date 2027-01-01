@@ -18,11 +18,11 @@ const BUSH_PALETTES = [
   { dark: '#2b3420', mid: '#3f4d2d', light: '#56663d' }, // wyblakła oliwka
   { dark: '#312e1f', mid: '#47422a', light: '#5f5737' }, // podsuszony krzak
 ];
-const BUSH_SHADOW_DX = -2;
-const BUSH_SHADOW_DY = 1;
+const BUSH_SHADOW_DX = 0;
+const BUSH_SHADOW_DY = 2;
 const BUSH_RY_SCALE = 0.74;
 
-const TREE_SHADOW_COLOR = 'rgba(0,0,0,0.34)';
+const TREE_CONTACT_COLOR = 'rgba(0,0,0,0.24)';
 const TRUNK_SHADE = '#2b2018';
 const TRUNK_DARK = '#3b2d22';
 const TRUNK_MID = '#544030';
@@ -50,10 +50,7 @@ export function setSnowOnTrees(isOn) {
 }
 
 const CROWN_RY_SCALE = 0.7;
-const SHADOW_TRUNK_DX = 1.0;
-const SHADOW_TRUNK_DY = 0.45;
-const SHADOW_CROWN_DX = 0.45;
-const SHADOW_CROWN_DY = 0.2;
+const SHADOW_CROWN_HEIGHT = 0.45;
 const SHADOW_RY_SCALE = 0.64;
 
 const CHAR_BODY_MID_OFFSET_Y = 4;
@@ -546,7 +543,7 @@ export function drawBush(c, x, y, r) {
     }
   }
 
-  // 1. Płaski, rozbity cień krzaka przesunięty w lewo-dół (bez nakładania alfa)
+  // 1. Płaski, rozbity cień krzaka tuż pod nim (bez nakładania alfa)
   c.fillStyle = BUSH_SHADOW_COLOR;
   for (let gy = 0; gy < height; gy++) {
     const sy = oy + (gy - halfH) + BUSH_SHADOW_DY;
@@ -584,86 +581,55 @@ export function drawBush(c, x, y, r) {
   }
 }
 
-/** Cień drzewa (r >= 6) — lekko rozbity cień z 2–3 plam dopasowanych do korony + smuga pnia w lewo-dół. */
-export function drawTreeShadow(c, t) {
-  const { x, y, r, trunkH } = t;
-  const ox = Math.round(x);
-  const oy = Math.round(y);
-  const dx = trunkH * SHADOW_TRUNK_DX + r * SHADOW_CROWN_DX;
-  const dy = trunkH * SHADOW_TRUNK_DY + r * SHADOW_CROWN_DY;
-  const sx = Math.round(ox - dx);
-  const sy = Math.round(oy + dy);
-
-  // Wybierz 3 reprezentatywne plamy cienia z kęp korony (lub fallback jeśli brak lobes)
+/** Cień korony jako poziome odcinki pikseli względem jej środka. Liczy się raz na drzewo, bo słońce tylko go przesuwa. */
+function createCrownShadowRuns({ r, lobes }) {
   const blobs = [];
-  if (t.lobes && t.lobes.length > 0) {
-    const step = Math.max(1, Math.floor(t.lobes.length / 3));
-    for (let i = 0; i < t.lobes.length && blobs.length < 3; i += step) {
-      const l = t.lobes[i];
-      blobs.push({
-        dx: l.dx * 1.02 - l.dy * 0.25,
-        dy: l.dy * 0.88 + l.dx * 0.14,
-        rx: Math.max(2.5, l.rx * 1.15),
-        ry: Math.max(1.8, l.ry * 0.96),
-      });
-    }
-  } else {
-    blobs.push({ dx: 0, dy: 0, rx: r * 1.0, ry: r * SHADOW_RY_SCALE });
+  const step = Math.max(1, Math.floor((lobes?.length ?? 0) / 3));
+  for (let i = 0; i < (lobes?.length ?? 0) && blobs.length < 3; i += step) {
+    const l = lobes[i];
+    blobs.push({
+      dx: l.dx * 1.02 - l.dy * 0.25,
+      dy: l.dy * 0.88 + l.dx * 0.14,
+      rx: Math.max(2.5, l.rx * 1.15),
+      ry: Math.max(1.8, l.ry * 0.96)
+    });
   }
-
-  // Złóż plamy w jednolitą maskę pikselową (bez brzydkich podwójnych nakładek alfa)
+  if (!blobs.length) blobs.push({ dx: 0, dy: 0, rx: r, ry: r * SHADOW_RY_SCALE });
   const halfW = Math.ceil(r * 1.35) + 2;
   const halfH = Math.ceil(r * SHADOW_RY_SCALE * 1.35) + 2;
-  const width = halfW * 2 + 1;
-  const height = halfH * 2 + 1;
-  const mask = new Uint8Array(width * height);
-
-  for (let gy = 0; gy < height; gy++) {
-    const py = gy - halfH;
-    for (let gx = 0; gx < width; gx++) {
-      const px = gx - halfW;
-      for (let i = 0; i < blobs.length; i++) {
-        const b = blobs[i];
-        const nx = (px - b.dx) / b.rx;
-        const ny = (py - b.dy) / b.ry;
-        if (nx * nx + ny * ny <= 1.0) {
-          mask[gy * width + gx] = 1;
-          break;
-        }
-      }
+  const isInside = (px, py) => blobs.some((b) => ((px - b.dx) / b.rx) ** 2 + ((py - b.dy) / b.ry) ** 2 <= 1);
+  const runs = [];
+  for (let py = -halfH; py <= halfH; py++) {
+    for (let px = -halfW; px <= halfW; px++) {
+      const from = px;
+      while (px <= halfW && isInside(px, py)) px++;
+      if (px > from) runs.push([from, py, px - from]);
     }
   }
+  return runs;
+}
 
-  c.fillStyle = TREE_SHADOW_COLOR;
+const crownShadows = new WeakMap();
 
-  // Rysowanie plam cienia korony w pełnych pikselach
-  for (let gy = 0; gy < height; gy++) {
-    const py = sy + (gy - halfH);
-    const rowOff = gy * width;
-    let gx = 0;
-    while (gx < width) {
-      if (mask[rowOff + gx] === 0) {
-        gx++;
-        continue;
-      }
-      const startX = gx;
-      while (gx < width && mask[rowOff + gx] === 1) gx++;
-      c.fillRect(sx + (startX - halfW), py, gx - startX, 1);
-    }
-  }
+/** Cień drzewa (r >= 6) w kierunku słońca: rozbita plama korony i smuga pnia, w bieżącym kolorze kontekstu. */
+export function drawTreeShadow(c, t, sun) {
+  const ox = Math.round(t.x);
+  const oy = Math.round(t.y);
+  const height = t.trunkH + t.r * SHADOW_CROWN_HEIGHT;
+  const dx = Math.round(sun.x * height);
+  const dy = Math.round(sun.y * height);
+  let runs = crownShadows.get(t);
+  if (!runs) crownShadows.set(t, (runs = createCrownShadowRuns(t)));
+  for (const [x, y, w] of runs) c.fillRect(ox + dx + x, oy + dy + y, w, 1);
+  const steps = Math.max(1, Math.abs(dx), dy);
+  for (let s = 0; s <= steps; s++) c.fillRect(Math.round(ox + (dx * s) / steps), Math.round(oy + (dy * s) / steps), 2, 1);
+}
 
-  // Smuga cienia pnia z (ox, oy) w stronę cienia korony (tylko piksele spoza maski korony)
-  const steps = Math.max(1, Math.round(Math.max(Math.abs(dx), Math.abs(dy))));
-  for (let s = 0; s <= steps; s++) {
-    const px = Math.round(ox - (dx * s) / steps);
-    const py = Math.round(oy + (dy * s) / steps);
-    const gx = px - sx + halfW;
-    const gy = py - sy + halfH;
-    const insideCrownShadow = gx >= 0 && gx < width && gy >= 0 && gy < height && mask[gy * width + gx] === 1;
-    if (!insideCrownShadow) {
-      c.fillRect(px, py, 2, 1);
-    }
-  }
+/** Stały cień przy samym pniu: w deszczu i nocą drzewo nie wisi w powietrzu. */
+export function drawTreeContact(c, t) {
+  c.fillStyle = TREE_CONTACT_COLOR;
+  c.fillRect(Math.round(t.x) - 4, Math.round(t.y), 9, 2);
+  c.fillRect(Math.round(t.x) - 2, Math.round(t.y) + 2, 6, 1);
 }
 
 /** Pień drzewa łączący podstawę (x, y) z uniesioną koroną (x, y - trunkH), z delikatnym korzeniem u ziemi. */

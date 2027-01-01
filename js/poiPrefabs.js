@@ -82,11 +82,11 @@ function createRoadsideTruckProp(id, x, y, angle, variant) {
     angle,
     sortY: y + 8,
     collider: makeObb(x, y, angle, -21, -7, 21, 7),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.40)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.40)';
+      c.fillStyle = color;
       c.fillRect(-20, -4, 42, 13);
       c.restore();
     },
@@ -149,11 +149,11 @@ function createCarWithTrailerProp(id, x, y, angle, variant) {
     angle,
     sortY: y + 6,
     collider: makeObb(x, y, angle, -16, -6, 15, 6),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.38)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.38)';
+      c.fillStyle = color;
       c.fillRect(-15, -3, 31, 10);
       c.restore();
     },
@@ -206,11 +206,11 @@ function createYardContainerProp(id, x, y, angle, variant) {
     angle,
     sortY: y + 7,
     collider: makeObb(x, y, angle, -15, -6, 15, 6),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.40)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.40)';
+      c.fillStyle = color;
       c.fillRect(-14, -3, 31, 12);
       c.restore();
     },
@@ -253,11 +253,11 @@ function createCrateStackProp(id, x, y, angle, poiType, anchorType) {
     angle,
     sortY: y + 4,
     collider: makeObb(x, y, angle, -6, -4, 6, 4),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.36)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.36)';
+      c.fillStyle = color;
       c.fillRect(-5, -2, 13, 8);
       c.restore();
     },
@@ -331,11 +331,11 @@ function createShedWoodpileProp(id, x, y, angle) {
     angle,
     sortY: y + 4,
     collider: makeObb(x, y, angle, -6, -3, 6, 3),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.36)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.36)';
+      c.fillStyle = color;
       c.fillRect(-6, -1, 13, 6);
       c.restore();
     },
@@ -376,11 +376,11 @@ function createFallenLogProp(id, x, y, angle, variant) {
     angle,
     sortY: y + 2,
     collider: makeObb(x, y, angle, -half, -2, half, 2),
-    drawShadow(c) {
+    drawShadow(c, color = 'rgba(0,0,0,0.32)') {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = 'rgba(0,0,0,0.32)';
+      c.fillStyle = color;
       c.fillRect(-half, 1, len + 1, 3);
       c.restore();
     },

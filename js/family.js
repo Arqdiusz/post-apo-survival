@@ -424,8 +424,27 @@ export function updateFamily(family, mx, my, dt, resolvePos) {
   return anyMoving;
 }
 
+let figureSun = null;
+
+/** Słońce, które wydłuża cienie postaci (js/sunShadow.js); `null` pod dachem i w nocy. */
+export function setFigureSun(sun) {
+  figureSun = sun;
+}
+
+/** Wąski cień postaci w kierunku słońca, rzędami pikseli. */
+function drawFigureShadow(c, px, py, height) {
+  const dx = figureSun.x * height;
+  const dy = figureSun.y * height;
+  const steps = Math.max(2, Math.round(Math.max(Math.abs(dx), dy)));
+  c.fillStyle = `rgba(0,0,0,${figureSun.alpha.toFixed(3)})`;
+  c.beginPath();
+  for (let i = 1; i <= steps; i++) c.rect(Math.round(px + (dx * i) / steps) - 1, Math.round(py + (dy * i) / steps), 3, 1);
+  c.fill();
+}
+
 /** Rysuje dopasowany mikro-cień pod stopami postaci (elipsa 4–5 px). */
 function drawFootShadow(c, px, py, isChild) {
+  if (figureSun) drawFigureShadow(c, px, py, isChild ? 7 : 10);
   c.fillStyle = SHADOW_SOFT;
   c.beginPath();
   if (isChild) {

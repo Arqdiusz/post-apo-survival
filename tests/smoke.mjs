@@ -14,6 +14,7 @@ import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, s
 import { sampleFloodDepth } from '../js/worldGeo.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, resolveHunt, sanitizeHunting } from '../js/hunting.js';
+import { getDayTint, getSunShadow } from '../js/sunShadow.js';
 import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
 import { GENERATOR, fixGenerator, fuelGenerator, getPowerHours } from '../js/generator.js';
 import assert from 'node:assert/strict';
@@ -1630,6 +1631,21 @@ runTest('Pytania Dziecka: teksty, rytm i kolejność tajemnicy', () => {
   }
   assert.deepEqual(mysteries, Array.from({ length: 10 }, (_, i) => `mystery${i + 1}`));
   assert.ok(new Set(ids.slice(0, 15)).size === 15, 'Bez powtórek na początku');
+});
+
+runTest('Słońce: cień obchodzi dom od zachodu na wschód, blednie pod chmurami i znika w nocy', () => {
+  const hours = Array.from({ length: 29 }, (_, i) => 6 + i * 0.5);
+  const sun = hours.map((h) => getSunShadow(h));
+  for (let i = 1; i < sun.length; i++) assert.ok(sun[i].x > sun[i - 1].x && sun[i].x - sun[i - 1].x < 0.25, `skok o ${hours[i]}`);
+  assert.ok(sun[0].x < -1.5 && Math.abs(getSunShadow(13).x) < 0.01 && sun.at(-1).x > 1.5);
+  assert.ok(getSunShadow(13, 0.2).alpha < getSunShadow(13).alpha / 4);
+  assert.equal(getSunShadow(23), null);
+  assert.equal(getSunShadow(24 + 4), null);
+  for (let h = 0; h < 24; h += 0.1) {
+    const [a, b] = [getDayTint(h), getDayTint(h + 0.1)];
+    assert.ok(a.every((v, i) => v >= 140 && v <= 255 && Math.abs(v - b[i]) <= 9), `barwa o ${h.toFixed(1)}: ${a} ${b}`);
+  }
+  assert.ok(getDayTint(18.5)[2] < getDayTint(18.5)[0] - 40, 'Złota godzina jest ciepła');
 });
 
 runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () => {

@@ -85,11 +85,11 @@ function createWreckProp(id, x, y, angle, color) {
     angle,
     sortY: y + ROTATED_PROP_SORT_Y_OFFSET,
     collider: makeObb(x, y, angle, -9, -5, 9, 4 + PROP_SOUTH_FOOT_BUFFER),
-    drawShadow(c) {
+    drawShadow(c, color = SHADOW_WRECK) {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = SHADOW_WRECK;
+      c.fillStyle = color;
       c.fillRect(-9, -3, 19, 10);
       c.restore();
     },
@@ -119,11 +119,11 @@ function createTractorProp(id, x, y, angle) {
     angle,
     sortY: y + ROTATED_PROP_SORT_Y_OFFSET,
     collider: makeObb(x, y, angle, -6, -5, 6, 5 + PROP_SOUTH_FOOT_BUFFER),
-    drawShadow(c) {
+    drawShadow(c, color = SHADOW_TRACTOR) {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = SHADOW_TRACTOR;
+      c.fillStyle = color;
       c.fillRect(-7, -3, 14, 9);
       c.restore();
     },
@@ -155,11 +155,11 @@ function createMachineryProp(id, x, y, angle) {
     angle,
     sortY: y + ROTATED_PROP_SORT_Y_OFFSET,
     collider: makeObb(x, y, angle, -7, -4, 7, 3 + PROP_SOUTH_FOOT_BUFFER),
-    drawShadow(c) {
+    drawShadow(c, color = SHADOW_PROP) {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = SHADOW_PROP;
+      c.fillStyle = color;
       c.fillRect(-8, -3, 16, 8);
       c.restore();
     },
@@ -185,8 +185,8 @@ function createCrateProp(id, x, y, w, h, color) {
     y,
     sortY: y + h,
     collider: makeObb(x, y, 0, 0, 0, w, h + PROP_SOUTH_FOOT_BUFFER),
-    drawShadow(c) {
-      c.fillStyle = SHADOW_PROP;
+    drawShadow(c, color = SHADOW_PROP) {
+      c.fillStyle = color;
       c.fillRect(x - 1, y + 2, w, h);
     },
     draw(c) {
@@ -210,11 +210,11 @@ function createWoodpileProp(id, x, y, angle = RANCH_CROSS_ANGLE) {
     angle,
     sortY: y + ROTATED_PROP_SORT_Y_OFFSET,
     collider: makeObb(x, y, angle, -7, -4, 7, 3 + PROP_SOUTH_FOOT_BUFFER),
-    drawShadow(c) {
+    drawShadow(c, color = SHADOW_PROP) {
       c.save();
       c.translate(x, y);
       c.rotate(angle);
-      c.fillStyle = SHADOW_PROP;
+      c.fillStyle = color;
       c.fillRect(-8, -2, 16, 7);
       c.restore();
     },

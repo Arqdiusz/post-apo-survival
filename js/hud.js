@@ -83,6 +83,7 @@ export function createHudController(ctx) {
     joystickKnobEl: document.getElementById('joystick-knob'),
     mobileActionBtn: document.getElementById('mobile-action-btn'),
     mobileLightBtn: document.getElementById('mobile-light-btn'),
+    torchBtn: document.getElementById('torch-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
     entryPromptBtn: document.getElementById('entry-prompt'),
     searchToastEl: document.getElementById('search-toast'),
@@ -289,14 +290,18 @@ export function createHudController(ctx) {
       btn.style.setProperty('--near-y', `${y}px`);
     }
     const left = Math.min(...points.map((p) => p.x)) - 8;
-    els.mobileLightBtn.style.setProperty('--light-x', `${Math.max(Math.round(left), 130)}px`);
-    els.mobileLightBtn.style.setProperty('--light-y', `${y + 2}px`);
+    for (const btn of [els.mobileLightBtn, els.torchBtn]) {
+      btn.style.setProperty('--light-x', `${Math.max(Math.round(left), 130)}px`);
+      btn.style.setProperty('--light-y', `${y + 2}px`);
+    }
   }
 
-  /** Przycisk latarki obok rodziny: tylko gdy jest ciemno albo latarka już świeci. */
+  /** Światło obok rodziny: latarka, gdy jest ciemno albo już świeci, a pod nią pochodnia, póki nic nie świeci. */
   function syncLightButton(isDark) {
-    const { active } = survivalState.flashlight;
-    els.mobileLightBtn.classList.toggle('hidden', !isDark && !active);
+    const { flashlight: { active }, torch } = survivalState;
+    els.mobileLightBtn.classList.toggle('hidden', !active && (!isDark || torch.active));
+    const isTooWet = locationState.mode !== 'interior' && getWeatherSeverityInfo(weatherState).isDownpour;
+    els.torchBtn.classList.toggle('hidden', !isDark || active || torch.active || inventory.wood < 1 || isTooWet);
     els.mobileLightBtn.setAttribute('aria-pressed', String(active));
     const label = active ? 'zgaś latarkę' : 'zapal latarkę';
     if (els.mobileLightBtn.textContent !== label) els.mobileLightBtn.textContent = label;
@@ -573,6 +578,13 @@ export function createHudController(ctx) {
   els.mobileLightBtn.addEventListener('click', () => {
     els.mobileLightBtn.blur();
     if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') switchFlashlight();
+  });
+  els.torchBtn.addEventListener('click', () => {
+    els.torchBtn.blur();
+    if (menuOpen || isCardBlocking() || entryState.transition !== 'idle') return;
+    const res = igniteTorch(survivalState, inventory, getWeatherSeverityInfo(weatherState).isDownpour, locationState.mode === 'interior');
+    showSearchToast(res.message);
+    syncClockAndStatusHud();
   });
   if (els.menuResumeBtn) {
     els.menuResumeBtn.addEventListener('click', () => {
