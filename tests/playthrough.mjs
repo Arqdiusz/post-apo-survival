@@ -70,6 +70,12 @@ async function reload(page) {
   await start(page);
 }
 
+/** Otwiera panel rodziny i moduł z menu pod postaciami. */
+async function openPanel(page, module) {
+  if (!(await page.locator('#camp-panel-backdrop.is-open').count())) await page.keyboard.press('Tab');
+  if (module) await page.locator(`[data-key="act-${module}"]`).click();
+}
+
 const stored = (page, key = SAVE) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
 
 /** Zapisuje grę przyciskiem z menu i zwraca stan. */
@@ -217,15 +223,16 @@ const scenarios = {
     await shot(page, 'mebel-po');
 
     const before = await saved(page);
-    await page.click('#inventory-hud');
+    await openPanel(page, 'rest');
     // Wspólne śniadanie, potem rosół: 2,5 h przy ogniu, posiłek i zapis
     await page.click('[data-key="eat-together"]');
     await shot(page, 'posilek');
-    await page.click('[data-key="cook-toggle"]');
+    await openPanel(page, 'cook');
     await page.click('[data-key="cook-broth"]');
     const cooked = await stored(page);
     assert.ok(cooked.weather.gameHours - before.weather.gameHours >= 2.5, 'Gotowanie zabiera czas');
     assert.equal(cooked.inventory.food, before.inventory.food - 3, 'Śniadanie i rosół');
+    await openPanel(page, 'rest');
     await page.locator('[data-key="rest-night"]').click();
     await page.waitForTimeout(3000);
     const after = await saved(page);
@@ -252,6 +259,8 @@ const scenarios = {
     const action = page.locator('#mobile-action-btn');
     assert.equal(await action.textContent(), 'Przeszukaj');
     await action.tap();
+    await page.waitForTimeout(300);
+    assert.match(await page.locator('#micro-event-options button').first().textContent(), /naprawia/, 'Dotknięcie przycisku akcji nie wybiera od razu opcji karty');
     await page.locator('#micro-event-options button').first().tap(); // naprawa
     await page.locator('#micro-event-options button').first().tap(); // paliwo
     await page.locator('#mobile-light-btn').tap();
@@ -264,7 +273,7 @@ const scenarios = {
     await action.tap();
     await page.waitForTimeout(1300);
     await shot(page, 'dom-z-pradem');
-    await page.tap('#inventory-hud');
+    await openPanel(page, 'rest');
     await shot(page, 'panel-z-pradem');
     await page.tap('[data-key="rest-night"]');
     const slept = await stored(page);
@@ -406,7 +415,19 @@ const scenarios = {
       placeFamily(s, ...spot);
     });
     const cardText = () => page.locator('#micro-event-card').innerText();
-    const gapOf = (seed, level) => enterInterior(createLocationState(seed), HOUSE, 0, 0, 0, ranchHouse()).floors[level].gap;
+    /** Szczelina z dala od schodów, bo tuż przy nich przycisk akcji wybiera zejście. */
+    const gapOf = (seed, level) => {
+      const { gap, links } = enterInterior(createLocationState(seed), HOUSE, 0, 0, 0, ranchHouse()).floors[level];
+      return gap && links.every((l) => Math.abs(l.x + l.w / 2 - gap.x - 7) > 50) ? gap : null;
+    };
+    /** Pierwszy numer świata z pasującą szczeliną, więc zmiany generatora nie psują scenariusza. */
+    const findGap = (level, fits) => {
+      for (let i = 0; i < 400; i++) {
+        const gap = gapOf(`ryzyko-${i}`, level);
+        if (gap && fits(gap)) return [`ryzyko-${i}`, gap];
+      }
+      throw new Error(`Brak szczeliny na poziomie ${level}`);
+    };
     const ranchDoor = { x: houseEntrance()[0], y: houseEntrance()[1] };
 
     // Zablokowane wejście w domu przy szosie: łom, koszt czasu, przejście otwarte
@@ -436,8 +457,8 @@ const scenarios = {
     assert.equal((await saved(page)).location.floor, -1, 'Otwartym włazem da się zejść');
 
     // Zadrapania i leki
-    let gap = gapOf('ryzyko-8', -1);
-    await enterAt('ryzyko-8', { id: HOUSE }, ranchDoor, -1, [gap.x + 7, gap.y + 7]);
+    let [seed, gap] = findGap(-1, (g) => g.kind === 'scratch' && !g.worry);
+    await enterAt(seed, { id: HOUSE }, ranchDoor, -1, [gap.x + 7, gap.y + 7]);
     await shot(page, 'szczelina');
     await page.keyboard.press('e');
     await page.waitForTimeout(300);
@@ -449,8 +470,8 @@ const scenarios = {
     assert.ok((await saved(page)).survivalState.members.child.health > 90);
 
     // Przestroga Matki, śmierć, „Zły sen”
-    gap = gapOf('ryzyko-4', 2);
-    await enterAt('ryzyko-4', { id: HOUSE }, ranchDoor, 2, [gap.x + 7, gap.y + 7]);
+    [seed, gap] = findGap(2, (g) => g.kind === 'deadly' && g.fate < 0.5);
+    await enterAt(seed, { id: HOUSE }, ranchDoor, 2, [gap.x + 7, gap.y + 7]);
     const rested = await saved(page); // odpoczynek, do którego wróci „Zły sen”
     assert.ok(rested.worldMemory.known.length > 0, 'Zapis pamięta poznane miejsca');
     await page.keyboard.press('e');
@@ -463,7 +484,7 @@ const scenarios = {
     await page.waitForTimeout(4000);
     const woke = await saved(page);
     assert.ok(woke.survivalState.members.child.health > 0 && woke.worldMemory.epoch > 0, 'Pobudka ze zmienionym światem');
-    assert.equal(woke.worldSeed, 'ryzyko-4');
+    assert.equal(woke.worldSeed, seed);
     return page;
   },
 
@@ -471,7 +492,7 @@ const scenarios = {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
     // Postój w drodze: czas i woda, bez zapisu
     const before = await saved(page);
-    await page.click('#inventory-hud');
+    await openPanel(page, 'rest');
     await shot(page, 'postoj-panel');
     await page.locator('[data-key="rest-short"]').click();
     const stored = await page.evaluate((k) => JSON.parse(localStorage[k]).weather.gameHours, SAVE);
@@ -489,7 +510,7 @@ const scenarios = {
     // Zdarzenie na postoju: po kilku próbach musi się trafić, pokazuje wybór i skutek
     await loadModified(page, (s) => Object.assign(s.inventory, { food: 5, water: 12, wood: 3, parts: 2 }));
     for (let i = 0; i < 12 && !(await eventCard.isVisible()); i++) {
-      if (!(await page.locator('[data-key="rest-short"]').isVisible())) await page.click('#inventory-hud');
+      if (!(await page.locator('[data-key="rest-short"]').isVisible())) await openPanel(page, 'rest');
       await page.locator('[data-key="rest-short"]').click();
     }
     assert.ok(await eventCard.isVisible(), 'Na postoju trafia się zdarzenie');
@@ -551,8 +572,9 @@ const scenarios = {
     await page.waitForTimeout(900);
     assert.match(await card.innerText(), /Szopa narzędziowa/, 'Zapis wraca do szopy');
     await card.getByText('Rodzina i posiłki').click();
+    await openPanel(page, 'rest');
     assert.ok(await page.locator('[data-key="rest-night"]').isVisible());
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Tab');
     await page.waitForTimeout(200);
     await card.getByText('Przeszukujemy').click();
     await page.waitForTimeout(300);
@@ -681,7 +703,7 @@ const scenarios = {
 
     // Topienie śniegu w panelu rodziny
     const before = (await saved(page)).inventory;
-    await page.keyboard.press('Tab');
+    await openPanel(page, 'cook');
     await page.locator('[data-key="melt-snow"]').click();
     await shot(page, 'snieg-panel');
     await page.keyboard.press('Tab');
@@ -697,7 +719,7 @@ const scenarios = {
         placeFamily(s, 148, 150);
         Object.assign(s.inventory, { food: 4, water: 4, wood });
       });
-      await page.click('#inventory-hud');
+      await openPanel(page, 'rest');
       await shot(page, `snieg-nocleg-${wood}`);
       await page.locator(`[data-key="${wood === 1 ? 'rest-cold' : 'rest-night'}"]`).click();
       await page.waitForTimeout(500);
@@ -708,7 +730,7 @@ const scenarios = {
 
     // Odwilż podczas postoju na lodzie: rodzina schodzi na brzeg
     await loadModified(page, (s) => { snowy(3.5)(s); s.mode = 'exterior'; placeFamily(s, ...ice); });
-    await page.click('#inventory-hud');
+    await openPanel(page, 'rest');
     await page.locator('[data-key="rest-short"]').click();
     const thawed = father(await saved(page));
     assert.ok(sampleWaterSignedDepth(seedU32, thawed.x, thawed.y) <= 0.15, 'Po odwilży stoją na brzegu');
@@ -848,7 +870,7 @@ const scenarios = {
     const hurt = Object.values(members).find((m) => m.injury);
     assert.equal(hurt.injury.id, 'cut');
     assert.equal(hurt.injury.infected, false, 'Przemyta rana się nie zakazi');
-    await page.locator('#inventory-hud').tap();
+    await openPanel(page);
     assert.ok(await page.getByText('skaleczona ręka').first().isVisible());
     await shot(page, 'uraz-panel');
     return page;
@@ -950,37 +972,81 @@ const scenarios = {
       placeFamily(state, 340 + 0.4 * 270, 270);
     });
 
-    // Panel „Rodzina”: pasek zapasów, stała kolejność, opis zasobu po dotknięciu
-    await page.tap('#inventory-hud');
+    // Panel rodziny: dotknięcie postaci, stan rodziny z boku, moduły z menu i powrót przez ×
+    const tapFamily = async () => page.touchscreen.tap(...(await canvasPoint(page, 0, -4)));
+    const isOpen = async () => (await page.locator('#camp-panel-backdrop.is-open').count()) > 0;
+    const side = page.locator('.cp-side');
+    /** Podpisy, menu i zapasy przy rodzinie nie mogą wchodzić na panel boczny ani za brzeg ekranu. */
+    const assertApart = async (label) => {
+      const hits = await page.evaluate(() => {
+        const box = document.querySelector('.cp-side').getBoundingClientRect();
+        const crosses = (a, b) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+        // Same słowa i przyciski, bo ramki mogą być szersze niż napis
+        const nodes = [...document.querySelectorAll('.cp-label :is(.cp-name, .cp-detail > span, .cp-btn), .cp-act, .cp-foot')];
+        const group = (node) => node.closest('.cp-label, .cp-acts, .cp-foot');
+        return nodes.filter((node) => {
+          const r = node.getBoundingClientRect();
+          const isCovered = nodes.some((other) => group(other) !== group(node) && crosses(r, other.getBoundingClientRect()));
+          return crosses(r, box) || isCovered || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+        }).map((node) => node.textContent);
+      });
+      assert.deepEqual(hits, [], label);
+    };
+    const weaken = (s) => {
+      s.mode = 'exterior';
+      placeFamily(s, 340 + 0.4 * 270, 270);
+      for (const m of Object.values(s.survivalState.members)) Object.assign(m, { water: 20, food: 20, warmth: 30, fatigue: 90 });
+    };
+    await loadModified(page, weaken);
+    await tapFamily();
+    assert.match(await side.innerText(), /Jedzenie\s+bardzo głodni/);
+    assert.equal(await page.locator('.cp-label .cp-btn').count(), 0, 'Przy postaciach są same statusy');
+    await page.waitForTimeout(250);
     await shot(page, 'telefon-rodzina');
-    const names = await page.locator('.cp-row-main').allInnerTexts();
-    assert.deepEqual(names.map((t) => t.split('\n')[0]), ['Ojciec', 'Matka', 'Dziecko', 'Śniadanie', 'Postój w drodze', 'Gotowanie Matki', 'Siekiera', 'Latarka', 'Pochodnia Matki']);
-    await page.locator('.cp-tab', { hasText: 'Zasoby' }).tap();
-    assert.equal(await page.locator('.cp-more').count(), 0, 'Opis zasobu jest ukryty');
+    await assertApart('pion');
+    await page.locator('[data-key="father"]').tap();
+    assert.equal(await page.locator('.cp-label .cp-btn').count(), 3, 'Dotknięcie osoby rozwija opcje');
+    await shot(page, 'telefon-opcje');
+    await assertApart('pion, rozwinięta osoba');
+    await page.locator('[data-key="act-resources"]').tap();
     await page.locator('[data-key="res-water"]').tap();
     await shot(page, 'telefon-zasoby');
     const water = (await saved(page)).inventory.water;
     await page.locator('[data-key="drop"]').tap();
     assert.equal((await saved(page)).inventory.water, water - 1);
-    await page.locator('[data-key="res-water"]').tap();
-    assert.equal(await page.locator('.cp-more').count(), 0, 'Drugie dotknięcie chowa opis');
-    await page.keyboard.press('Escape');
-
-    // Przełącznik wyglądu: po kolei każdy z trzech otwiera panel i pokazuje stan rodziny
-    for (const look of ['family', 'pack', 'whisper']) {
-      await page.tap('#menu-btn');
-      await page.tap('#look-btn');
-      await page.tap('#menu-resume-btn');
-      assert.equal(await page.evaluate(() => document.body.dataset.ui), look);
-      if (look === 'family') await page.touchscreen.tap(...(await canvasPoint(page, 0, -4)));
-      else await page.tap('#inventory-hud');
-      for (const key of ['father', 'mother', 'child']) assert.ok(await page.locator(`[data-key="${key}"]`).isVisible(), `${look}: ${key}`);
-      await page.locator(look === 'family' ? '[data-key="act-resources"]' : '[data-key="tab-resources"]').tap();
-      assert.ok(await page.locator('[data-key="res-water"]').isVisible(), `${look}: zapasy`);
-      await shot(page, `telefon-${look}`);
-      await page.keyboard.press('Escape');
-      assert.equal(await page.locator('#camp-panel-backdrop.is-open').count(), 0);
+    await page.locator('[data-key="close"]').tap();
+    assert.ok(await isOpen(), '× w module wraca do stanu rodziny');
+    assert.match(await side.innerText(), /Nastrój/);
+    await page.setViewportSize({ width: height, height: width });
+    await page.waitForTimeout(300);
+    await assertApart('poziom po obróceniu');
+    for (const module of ['rest', 'cook', 'tools', 'chronicle']) {
+      await page.locator(`[data-key="act-${module}"]`).tap();
+      await assertApart(`poziom, ${module}`);
+      await shot(page, `telefon-${module}`);
     }
+    await page.locator('[data-key="close"]').tap();
+    await page.locator('[data-key="mother"]').tap();
+    await assertApart('poziom, rozwinięta Matka');
+    await page.locator('[data-key="child"]').tap();
+    await shot(page, 'telefon-poziom');
+    await assertApart('poziom, rozwinięte Dziecko');
+    await page.locator('[data-key="close"]').tap();
+    assert.equal(await isOpen(), false);
+
+    // Rodzina przy prawej ścianie domu: podpisy odsuwają się od panelu
+    await loadModified(page, (s) => {
+      weaken(s);
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      placeFamily(s, 262, 150);
+    });
+    await openPanel(page, 'rest');
+    await assertApart('w domu');
+    await shot(page, 'telefon-dom-panel');
+    await page.keyboard.press('Tab');
+    await page.setViewportSize({ width, height });
+    await loadModified(page, (s) => { s.mode = 'exterior'; placeFamily(s, 340 + 0.4 * 270, 270); });
 
     await page.tap('#menu-btn');
     if (!(await page.locator('#joystick-base').isVisible())) await page.tap('#mobile-mode-btn');

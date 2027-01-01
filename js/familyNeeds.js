@@ -14,7 +14,7 @@ import {
 
 import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal } from './meals.js';
 
-/** Poniżej tych wartości przy osobie pojawia się status, a z nim przycisk pomocy. */
+/** Poniżej tych wartości przy osobie pojawia się status. */
 const THIRSTY_BELOW = 50;
 const HUNGRY_BELOW = 50;
 const WEAK_BELOW = 75;
@@ -948,34 +948,6 @@ export function getGroupActiveStatuses(
   return statuses.slice(0, 4);
 }
 
-/**
- * Role osób, przy których widać już status danej potrzeby ('food' | 'water' | 'meds'), np. „spragniony”.
- * Skrytego początku choroby nie zdradza.
- */
-export function getNeedingMembers(survivalState, kind) {
-  const members = survivalState?.members;
-  if (!members) return [];
-
-  const result = [];
-  for (let i = 0; i < FAMILY_ROLES.length; i++) {
-    const role = FAMILY_ROLES[i];
-    const m = members[role];
-    if (!m) continue;
-
-    if (kind === 'food' && m.food < HUNGRY_BELOW) {
-      result.push(role);
-    } else if (kind === 'water' && m.water < THIRSTY_BELOW) {
-      result.push(role);
-    } else if (
-      kind === 'meds' &&
-      (m.health < WEAK_BELOW || injuryNeedsMeds(m) || !['healthy', 'incubation'].includes(m.illness.stage))
-    ) {
-      result.push(role);
-    }
-  }
-  return result;
-}
-
 /** Zwraca rolę osoby, której zdrowie spadło do zera, albo `null`. */
 export function getCollapsedRole(survivalState) {
   const members = survivalState && survivalState.members;
@@ -1035,6 +1007,27 @@ export function getFamilyStatus(survivalState) {
     }
   });
   return { level: worst.level, word: FAMILY_STATUS_WORDS[worst.level], cause: worst.cause };
+}
+
+/** Słowa dla średniej całej rodziny, od najlepszego; progi jak w statusach osób. */
+const OVERVIEW = Object.freeze([
+  Object.freeze({ need: 'water', name: 'Woda', words: ['napojeni', 'przydałby się łyk', 'spragnieni', 'odwodnieni'] }),
+  Object.freeze({ need: 'food', name: 'Jedzenie', words: ['najedzeni', 'coś by zjedli', 'głodni', 'bardzo głodni'] }),
+  Object.freeze({ need: 'warmth', name: 'Ciepło', words: ['jest im ciepło', 'trochę chłodno', 'marzną', 'wyziębieni'] }),
+  Object.freeze({ need: 'rest', name: 'Siły', words: ['wypoczęci', 'trochę zmęczeni', 'zmęczeni', 'wyczerpani'] }),
+  Object.freeze({ need: 'health', name: 'Zdrowie', words: ['dobre', 'mogło być lepiej', 'słabe', 'bardzo słabe'] }),
+  Object.freeze({ need: 'morale', name: 'Nastrój', words: ['dobry', 'trzymają się', 'ciężki', 'bardzo zły'] })
+]);
+const OVERVIEW_LIMITS = [75, 50, 25];
+
+/** Potrzeby całej rodziny słowami, bez liczb; `isLow` to wartości poniżej progu statusu. */
+export function getFamilyOverview(survivalState) {
+  const members = FAMILY_ROLES.map((role) => survivalState.members[role]);
+  return OVERVIEW.map(({ need, name, words }) => {
+    const average = members.reduce((sum, m) => sum + (need === 'rest' ? 100 - m.fatigue : m[need]), 0) / members.length;
+    const level = OVERVIEW_LIMITS.filter((limit) => average < limit).length;
+    return { name, word: words[level], isLow: level >= 2 };
+  });
 }
 
 /** Sprawdza, czy ekwipunek pokrywa koszt danego przepisu. */

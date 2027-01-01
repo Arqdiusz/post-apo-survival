@@ -2,7 +2,7 @@
 // Separacja warstw:
 // - State:    createDialogueState()
 // - Logic:    queueDialogue(), dismissDialogue(), recordChronicle(), updateDialogue()
-// - View:  createDialogueView() w js/looks.js
+// - View:  createDialogueView() w js/dialogueView.js
 
 const VALID_ROLES = new Set(['father', 'mother', 'child']);
 const RECENT_LINES_LIMIT = 5;

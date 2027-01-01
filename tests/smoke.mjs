@@ -5,7 +5,7 @@
 import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from '../js/testScenario.js';
 import { FOREST_HAZARDS, applyHazard, createWarning, getInjuryLine, hazardChance, rollForestHazard, stepWarning } from '../js/forestHazards.js';
-import { getNeedingMembers, getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
+import { getFamilyOverview, getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
 import { meltSnow } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
@@ -1355,15 +1355,13 @@ runTest('Nocleg: sam Opał zależnie od pogody, zimna noc za darmo, głód na ś
   assert.equal(hunger({ isInterior: true, hungerMultiplier: 1.2 }), hunger({ isInterior: true }), 'Pod dachem bez zmian');
 });
 
-runTest('Przycisk pomocy przy osobie pojawia się razem ze statusem', () => {
+runTest('Ogólny stan rodziny mówi słowami o średniej całej trójki', () => {
   const s = createSurvivalState();
-  const { father, mother } = s.members;
-  Object.assign(father, { water: 50, food: 50, health: 80 });
-  mother.illness.stage = 'incubation';
-  for (const kind of ['water', 'food', 'meds']) assert.deepEqual(getNeedingMembers(s, kind), [], kind);
-  Object.assign(father, { water: 49, food: 49, health: 74 });
-  for (const kind of ['water', 'food', 'meds']) assert.deepEqual(getNeedingMembers(s, kind), ['father'], kind);
-  assert.deepEqual(getMemberQualitativeStatus(s, 'father').slice(0, 2), ['spragniony', 'głodny']);
+  const words = () => Object.fromEntries(getFamilyOverview(s).map(({ name, word, isLow }) => [name, isLow ? `${word}!` : word]));
+  for (const m of Object.values(s.members)) Object.assign(m, { water: 80, food: 60, fatigue: 90 });
+  assert.deepEqual([words().Woda, words().Jedzenie, words()['Siły']], ['napojeni', 'coś by zjedli', 'wyczerpani!']);
+  s.members.father.water = 0;
+  assert.equal(words().Woda, 'przydałby się łyk', 'Jedna osoba nie czyni całej rodziny spragnioną');
 });
 
 runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dnia', () => {

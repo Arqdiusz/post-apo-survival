@@ -13,19 +13,19 @@ export const RHYTHM_MORALE = 5;
 /** Efekt dla każdej osoby. Woda jest dzielona na troje tak jak przy postoju w drodze. */
 export const MEALS = Object.freeze([
   Object.freeze({
-    id: 'breakfast', name: 'Śniadanie', hours: 0.75, from: 6, to: 10,
+    id: 'breakfast', name: 'Śniadanie', accusative: 'śniadanie', hours: 0.75, from: 6, to: 10,
     cost: Object.freeze({ food: 1, water: 1 }), food: 10, water: 20, warmth: 2,
     desc: 'Marsz jest trochę szybszy i mniej męczy przez 8 h. Następny wspólny posiłek w tym czasie przedłuży premię i zmieni ją na swoją.',
     buff: Object.freeze({ id: 'breakfast', label: 'Rozbudzeni', hours: BUFF_HOURS, moveSpeed: 1.05, fatigueRate: 0.9 })
   }),
   Object.freeze({
-    id: 'lunch', name: 'Obiad', hours: 1.5, from: 11, to: 15,
+    id: 'lunch', name: 'Obiad', accusative: 'obiad', hours: 1.5, from: 11, to: 15,
     cost: Object.freeze({ food: 2, water: 1, wood: 1 }), food: 25, water: 20, warmth: 7,
     desc: 'Ciepły posiłek z ogniska, także w drodze. Z prądem nie trzeba Opału. Przez 8 h marsz mniej męczy i wolniej marzniecie.',
     buff: Object.freeze({ id: 'lunch', label: 'Ciepły obiad', hours: BUFF_HOURS, fatigueRate: 0.9, warmthLoss: 0.95 })
   }),
   Object.freeze({
-    id: 'dinner', name: 'Kolacja', hours: 0.75, from: 18, to: 22,
+    id: 'dinner', name: 'Kolacja', accusative: 'kolację', hours: 0.75, from: 18, to: 22,
     cost: Object.freeze({ food: 1, water: 1 }), food: 15, water: 20, warmth: 4,
     desc: 'Nocleg w ciągu 8 h daje więcej sił i lepiej leczy. Śniadanie i kolacja przed noclegiem poprawiają też morale.',
     buff: Object.freeze({ id: 'dinner', label: 'Ciepły wieczór', hours: BUFF_HOURS, restEfficiency: 1.15, sleepHealing: 1.5, warmthLoss: 0.9 })

@@ -157,7 +157,7 @@ Co już weszło: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
 | ~~**1. Pomoc w testach**~~ | Losowane scenariusze z numerem (`v0.5.36`) | Arek testuje od Nowego Roku | zgoda |
-| **1a. Wybór wyglądu interfejsu** | Trzy wyglądy w menu (`v0.5.37`): Szept, Przy rodzinie, Mały plecak. Po wyborze usunąć pozostałe razem ze starymi kolorami w `PANEL_CSS` | Arek: interfejs ma być minimalistyczny, a rodzina malutka wobec natury | czeka na Arka |
+| **1a. Wygląd interfejsu** | Został „Przy rodzinie” z panelem bocznym (`v0.5.43`), pozostałe usunięte | Arek: wygląd jest unikatowy | gotowe |
 | **2. Las, część 3** | Osłona od wiatru i deszczu, szybsza ścieżka, wolniejszy młodnik i podmokły, wiatrołomy z Opałem. Ścięte drzewo znika, podpowiedź „Porąb” tylko z bliska | Las ma już ryzyko, brakuje mu nagrody | — |
 | **3. Poprawki z testów** | Paczka uwag Arka, w tym bilans Leków i Opału po śniegu i urazach | Sprawdzić, czy da się przeżyć | — |
 | **4. Wyrwy w drogach (`T3`)** | Po podtopieniach i burzach wyrwa w szosie lub drodze, zawsze z obejściem do ok. 40 s, najwyżej 12 w okolicy | Pomysł Arka: naturalne blokady | D2 |
