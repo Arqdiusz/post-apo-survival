@@ -1398,24 +1398,35 @@ const scenarios = {
     return page;
   },
 
-  /** Podpowiedzi sterowania: drobny podpis pod kwestią, inny na komputerze i na telefonie. */
+  /** Podpowiedzi sterowania: ciche zdanie na dole ekranu, inne na komputerze i na telefonie. */
   async hints(browser) {
-    const line = (page) => page.locator('#family-line');
+    const hint = (page, text) => page.locator('#lesson-hint.is-shown.is-quiet', { hasText: text }).waitFor();
     const pc = await openGame(browser, { viewport: { width: 1280, height: 720 } });
-    await pc.locator('#family-line em', { hasText: 'WSAD' }).waitFor();
-    await shot(pc, 'podpis-komputer');
+    await hint(pc, 'WSAD');
+    await pc.waitForTimeout(600);
+    await shot(pc, 'podpowiedz-komputer');
+    await loadModified(pc, (s) => { s.weather.gameHours = 23; s.prologFlags.firstDark = false; });
+    await pc.waitForTimeout(6000); // Dziecko prosi o światło dopiero po chwili gry
+    await hint(pc, 'latarkę zapala F');
+    await pc.waitForTimeout(600);
+    await shot(pc, 'podpowiedz-ciemno');
     assert.deepEqual(pc.problems, []);
     await pc.context().close();
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await page.locator('#family-line em', { hasText: 'dotknij ziemi' }).waitFor();
-    await page.waitForTimeout(400);
-    await shot(page, 'podpis-telefon');
+    await hint(page, 'dotknij ziemi');
+    await page.waitForTimeout(600);
+    await shot(page, 'podpowiedz-telefon');
+    // Joystick i przycisk nie mogą wejść na podpowiedź
+    await page.evaluate((key) => { localStorage[key] = 'pad'; }, 'ui.mobileControlMode');
     await loadModified(page, (s) => placeFamily(s, ...houseEntrance()));
     await page.tap('#mobile-action-btn');
-    await page.locator('#family-line em', { hasText: 'szafki' }).waitFor();
-    await page.waitForTimeout(400);
-    await shot(page, 'podpis-dom');
-    assert.doesNotMatch(await line(page).innerText(), /Tab|\[E\]/);
+    await hint(page, 'przenocujesz');
+    await page.waitForTimeout(600);
+    await shot(page, 'podpowiedz-joystick');
+    assert.doesNotMatch(await page.locator('#family-line').innerText(), /Tab|\[E\]|rodzina/);
+    const box = (id) => page.locator(id).boundingBox();
+    const [words, stick] = [await box('#lesson-hint'), await box('#joystick-base')];
+    assert.ok(stick.x + stick.width <= words.x, 'Joystick obok podpowiedzi');
     return page;
   },
 

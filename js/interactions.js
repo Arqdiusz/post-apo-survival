@@ -29,7 +29,6 @@ import {
   applySearchOption,
   getSearchPlace
 } from './inventory.js';
-import { getControlHint } from './controlHints.js';
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { AXE_STATE, CHOPPING, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
@@ -87,7 +86,7 @@ export function createInteractionController(ctx) {
     isDownpour,
     isSnowy,
     playCrawl,
-    getControls,
+    showControlHint,
     hud
   } = ctx;
 
@@ -697,9 +696,9 @@ export function createInteractionController(ctx) {
         queueDialogue(dialogueState, {
           speakerRole: 'father',
           text: brokenMsg,
-          hint: isBroken ? getControlHint('axe', getControls()) : '',
           duration: 4.5
         });
+        if (isBroken) showControlHint('axe');
       }
       hud.syncEntryPrompt();
       return;
@@ -824,9 +823,9 @@ export function createInteractionController(ctx) {
           queueDialogue(dialogueState, {
             speakerRole: 'child',
             text: 'Wszystko pootwierane… Może ktoś coś pominął.',
-            hint: getControlHint('house', getControls()),
             duration: 5.5
           });
+          showControlHint('house');
         }
       }
       return;

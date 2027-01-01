@@ -13,8 +13,7 @@ import { meltSnow, straightenCrowbar } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
-import { createDialogueState, queueDialogue } from '../js/dialogue.js';
-import { getControlHint } from '../js/controlHints.js';
+import { createControlHints } from '../js/controlHints.js';
 import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, isBowPlace, resolveHunt, sanitizeHunting } from '../js/hunting.js';
@@ -1780,11 +1779,17 @@ runTest('Sklepik: półki, lada i zaplecze zamiast domowych mebli', () => {
   assert.equal(layouts.size, 80);
 });
 
-runTest('Rodzina nie mówi o klawiszach: podpowiedź jest osobno i nie trafia do Kroniki', () => {
-  const state = createDialogueState();
-  queueDialogue(state, { speakerRole: 'child', text: 'Ciemno.', hint: getControlHint('dark', 'mouse') });
-  assert.deepEqual([state.active.hint, state.chronicle[0].text], ['latarka: F', 'Ciemno.']);
-  for (const id of ['walk', 'house', 'dark', 'axe']) for (const c of ['touch', 'pad']) assert.doesNotMatch(getControlHint(id, c), /Tab|WSAD|: [EF]\b/);
+runTest('Rodzina nie mówi o klawiszach: podpowiedź jest osobno, cicha, i nie znika pod menu', () => {
+  for (const controls of ['touch', 'pad']) {
+    const hints = createControlHints(() => controls);
+    for (const id of ['walk', 'house', 'dark', 'axe']) {
+      hints.show(id);
+      assert.doesNotMatch(hints.update(2, false), /Tab|WSAD|\bF\b/);
+    }
+  }
+  const hints = createControlHints(() => 'mouse');
+  hints.show('dark');
+  assert.deepEqual([hints.update(1, false), hints.update(60, true), hints.update(1, false), hints.update(5, false), hints.update(1, false)].map(Boolean), [false, false, true, true, false]);
   for (const file of ['js/game.js', 'js/interactions.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'), /text: ['`][^'`]*(\[[A-Z][a-z]*\]|WSAD)/, file);
 });
 

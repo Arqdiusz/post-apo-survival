@@ -13,8 +13,7 @@ export function createDialogueView(onDismiss) {
   box.setAttribute('data-ui-hit', 'true');
   const text = document.createElement('span');
   const count = document.createElement('small');
-  const hint = document.createElement('em');
-  box.append(text, count, hint);
+  box.append(text, count);
   box.addEventListener('click', onDismiss);
   document.body.appendChild(box);
 
@@ -27,15 +26,13 @@ export function createDialogueView(onDismiss) {
       if (!isShown) return;
       const total = 1 + state.queue.length;
       const label = Math.max(state.stackPeak, total) > 1 ? `${total}/${Math.max(state.stackPeak, total)}` : '';
-      const hintText = active.hint ?? '';
-      if (text.textContent !== active.text || count.textContent !== label || hint.textContent !== hintText) {
+      if (text.textContent !== active.text || count.textContent !== label) {
         text.textContent = active.text;
-        hint.textContent = hintText;
         count.textContent = label;
         // Ramka ma objąć same słowa, a nie całą dozwoloną szerokość wiersza
         box.style.width = '';
         box.classList.toggle('has-speaker', Boolean(speaker));
-        const parts = [text, count, hint].map((node) => node.getBoundingClientRect()).filter((r) => r.width > 0);
+        const parts = [text, count].map((node) => node.getBoundingClientRect()).filter((r) => r.width > 0);
         const width = Math.max(...parts.map((r) => r.right)) - Math.min(...parts.map((r) => r.left));
         box.style.width = `${Math.ceil(width) + 20}px`;
       }

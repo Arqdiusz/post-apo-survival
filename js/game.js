@@ -24,7 +24,7 @@ import { forgetShedRuins } from './shedRuin.js';
 import { createChildCrawl, createCrawlState } from './childCrawl.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
-import { getControlHint } from './controlHints.js';
+import { createControlHints } from './controlHints.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
@@ -75,7 +75,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.73';
+  const GAME_VERSION = 'v0.5.74';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -315,6 +315,7 @@ import { createInteractionController } from './interactions.js';
   }
   /** Czym gra ten gracz: od tego zależą podpowiedzi. */
   const getControls = () => (currentLayout.mode === LayoutMode.DESKTOP ? 'mouse' : document.body.dataset.pad === 'on' ? 'pad' : 'touch');
+  const controlHints = createControlHints(getControls);
   function maybeTriggerFirstResourceProlog() {
     if (prologFlags.firstResource) return;
     prologFlags.firstResource = true;
@@ -1470,7 +1471,7 @@ import { createInteractionController } from './interactions.js';
     getFloodAtShelter,
     isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
     playCrawl: childCrawl.play,
-    getControls,
+    showControlHint: controlHints.show,
     hud
   });
   setShedRuins(interactions.getShedRuin);
@@ -1523,9 +1524,9 @@ import { createInteractionController } from './interactions.js';
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
         text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci.',
-        hint: getControlHint('walk', getControls()),
         duration: 5.5
       });
+      controlHints.show('walk');
     }
     if (severity.isFogRising && weatherState.frontIndex !== lastFogRiseFrontIndex) {
       lastFogRiseFrontIndex = weatherState.frontIndex;
@@ -1592,7 +1593,10 @@ import { createInteractionController } from './interactions.js';
     if (dark && !prologFlags.firstDark && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
       prologFlags.firstDark = true;
       const { flashlightOn, torchOn } = getCurrentLightInfo();
-      if (!flashlightOn && !torchOn) queueDialogue(dialogueState, { speakerRole: 'child', text: 'Nic nie widzę… Tato, zapal latarkę.', hint: getControlHint('dark', getControls()), duration: 5.5 });
+      if (!flashlightOn && !torchOn) {
+        queueDialogue(dialogueState, { speakerRole: 'child', text: 'Nic nie widzę… Tato, zapal latarkę.', duration: 5.5 });
+        controlHints.show('dark');
+      }
     }
     updateEntryState(dt);
     syncClockAndStatusHud(severity);
@@ -2147,10 +2151,13 @@ import { createInteractionController } from './interactions.js';
     else farView = null;
   }
   function presentLesson(dt) {
-    const isHidden = startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || locationState.mode !== 'exterior';
+    const isCovered = startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen();
+    const isHidden = isCovered || locationState.mode !== 'exterior';
     const lesson = childCrawl.isActive() || childCrawl.getView(false).text ? childCrawl : huntLesson;
     lesson.moveCamera(dt);
-    filmView = film.present(lesson.getView(isHidden), { camX: lastCamX, camY: lastCamY, w: W, h: H });
+    const view = lesson.getView(isHidden);
+    const quiet = controlHints.update(dt, isCovered || Boolean(view.text) || view.isCinematic || Boolean(exteriorSearchState.activeEvent));
+    filmView = film.present(quiet ? { ...view, text: quiet, isQuiet: true } : view, { camX: lastCamX, camY: lastCamY, w: W, h: H });
     if (filmView && !isHidden) ctx.drawImage(buffer, filmView.x, filmView.y, W / filmView.zoom, H / filmView.zoom, 0, 0, W, H);
   }
   let lastTs=0; function loop(ts){

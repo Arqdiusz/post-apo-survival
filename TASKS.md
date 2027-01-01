@@ -978,6 +978,10 @@ Zakres:
 ### Podpowiedzi sterowania pod kwestią (`v0.5.73`)
 - [x] Wybór Arka: rodzina mówi zwykłe zdania, a sterowanie stoi raz, drobno pod spodem, zależnie od urządzenia (`js/controlHints.js`). Start gry, pierwszy dom, pierwsza ciemność, zepsuta siekiera.
 
+### Podpowiedzi osobno od kwestii (`v0.5.74`)
+- [x] Uwaga Arka: podpowiedzi pod kwestią wyglądają dziwnie. Teraz to jedno krótkie zdanie na dole ekranu, przygaszone, na 6 sekund. Nie powtarza przycisków, które już widać.
+- [ ] Ocena Arka na telefonie.
+
 ### Dokumentacja zawsze na bieżąco (bez nowej wersji gry)
 - [x] Polecenie Arka: nie spieszymy się, praca powolna i dokładna (`AGENTS.md`, „Jakość przed tempem”).
 - [x] Polecenie Arka: każda zmiana ma być zapisana w repo, żeby wszyscy wszystko wiedzieli. Reguła jest w `AGENTS.md`, pilnuje jej test w `tests/smoke.mjs`.
