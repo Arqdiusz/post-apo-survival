@@ -14,6 +14,11 @@ import {
 
 import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal } from './meals.js';
 
+/** Poniżej tych wartości przy osobie pojawia się status, a z nim przycisk pomocy. */
+const THIRSTY_BELOW = 50;
+const HUNGRY_BELOW = 50;
+const WEAK_BELOW = 75;
+
 export const AXE_STATE = Object.freeze({
   SHARP: 'sharp',
   DULL: 'dull',
@@ -731,14 +736,14 @@ export function getMemberQualitativeStatus(survivalState, role) {
   // Woda
   if (member.water < 25) {
     tags.push(form('odwodniony', 'odwodniona', 'odwodnione'));
-  } else if (member.water < 50) {
+  } else if (member.water < THIRSTY_BELOW) {
     tags.push(form('spragniony', 'spragniona', 'spragnione'));
   }
 
   // Jedzenie
   if (member.food < 25) {
     tags.push(form('bardzo głodny', 'bardzo głodna', 'bardzo głodne'));
-  } else if (member.food < 50) {
+  } else if (member.food < HUNGRY_BELOW) {
     tags.push(form('głodny', 'głodna', 'głodne'));
   }
 
@@ -754,7 +759,7 @@ export function getMemberQualitativeStatus(survivalState, role) {
   // Morale / Zdrowie
   if (member.health < 40) {
     tags.push(form('poważnie osłabiony', 'poważnie osłabiona', 'poważnie osłabione'));
-  } else if (member.health < 75 && tags.length < 3) {
+  } else if (member.health < WEAK_BELOW && tags.length < 3) {
     tags.push(form('osłabiony', 'osłabiona', 'osłabione'));
   }
 
@@ -944,7 +949,8 @@ export function getGroupActiveStatuses(
 }
 
 /**
- * Zwraca role członków rodziny faktycznie potrzebujących danego zasobu ('food' | 'water' | 'meds').
+ * Role osób, przy których widać już status danej potrzeby ('food' | 'water' | 'meds'), np. „spragniony”.
+ * Skrytego początku choroby nie zdradza.
  */
 export function getNeedingMembers(survivalState, kind) {
   const members = survivalState?.members;
@@ -956,13 +962,13 @@ export function getNeedingMembers(survivalState, kind) {
     const m = members[role];
     if (!m) continue;
 
-    if (kind === 'food' && m.food < 75) {
+    if (kind === 'food' && m.food < HUNGRY_BELOW) {
       result.push(role);
-    } else if (kind === 'water' && m.water < 75) {
+    } else if (kind === 'water' && m.water < THIRSTY_BELOW) {
       result.push(role);
     } else if (
       kind === 'meds' &&
-      (m.health < 85 || injuryNeedsMeds(m) || (m.illness && m.illness.stage !== 'healthy'))
+      (m.health < WEAK_BELOW || injuryNeedsMeds(m) || !['healthy', 'incubation'].includes(m.illness.stage))
     ) {
       result.push(role);
     }

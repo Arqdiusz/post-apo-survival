@@ -399,7 +399,7 @@ export function createCampPanelUI(callbacks = {}) {
   function describePerson(state, inv, role) {
     const tags = getMemberQualitativeStatus(state, role);
     const careButton = ({ kind, label, action }) => actionButton(label, `${role}-${kind}`, (inv[kind] ?? 0) < 1, cb[action], role);
-    // Przycisk obok imienia pokazuje się tylko wtedy, gdy zapas komuś naprawdę pomoże
+    // Przycisk obok imienia pokazuje się tylko wtedy, gdy osoba ma już taki status, np. „spragniony”
     const urgent = expanded === role ? null : CARE.find(({ kind }) => (inv[kind] ?? 0) > 0 && getNeedingMembers(state, kind).includes(role));
     return {
       key: role,
