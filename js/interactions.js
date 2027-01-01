@@ -33,6 +33,7 @@ import { AXE_STATE, CHOPPING, getNightWood, SHORE_WATER, chopWoodByFather, getBo
 import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { isBowPlace } from './hunting.js';
+import { addStrain } from './bodyLuck.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, createGap, getBlockerOptions, getClearing, hasRubblePassage, isCrowbarBent, isShedHalf, isShedLocked, resolveBlocker, resolveGap, wearCrowbar } from './verticalAccess.js';
 
@@ -117,10 +118,10 @@ export function createInteractionController(ctx) {
         space: 'exterior'
       });
     }
-    const details = [applied.flavor];
-    if (applied.penalty && applied.penalty.fatigue > 0) details.push(`zmęczenie +${applied.penalty.fatigue}`);
-    if (applied.penalty && applied.penalty.warmth < 0) details.push(`ciepło ${applied.penalty.warmth}`);
-    hud.showSearchToast(`${option.label}: ${details.join(' · ')}${bentNote && `.${bentNote}`}`);
+    const details = [`${applied.flavor}.`];
+    if (applied.penalty.warmth < 0) details.push('Dziecko zmarzło.');
+    if (applied.penalty.note) details.push(applied.penalty.note);
+    hud.showSearchToast(`${option.label}: ${details.join(' ')}${bentNote}`);
     recordChronicle(dialogueState, {
       kind: 'event',
       speakerRole: 'father',
@@ -214,18 +215,18 @@ export function createInteractionController(ctx) {
   function getClearingOption(building, gap) {
     const { minutes, father, mother, obstacle } = getClearing(survivalState.members, survivalState.crowbar);
     return {
-      label: `Rodzice odgruzowują wejście (${minutes / 60} h, zmęczenie Ojca +${father}, Matki +${mother})${obstacle ? `, ${obstacle}` : ''}`,
+      label: `Rodzice odgruzowują wejście (${minutes / 60} h, ciężka praca dla obojga)${obstacle ? `, ${obstacle}` : ''}`,
       disabled: Boolean(obstacle),
       onChoose: () => {
         // Kto odgruzuje pierwszą szopę, spotka ostrzeżenie Matki przy następnej
         if (building.id === survivalState.crawls.shedId) survivalState.crawls.shedId = null;
         exteriorSearchState.searchedIds.add(getCrawledKey(building));
-        strain('father', father);
-        strain('mother', mother);
+        const strained = strain('father', father, 0, building.id);
+        const strainedToo = strain('mother', mother, 0, building.id);
         passTime(minutes);
         addResource(inventory, gap.resource, gap.amount);
         const loot = `+${gap.amount} ${RESOURCE_LABELS[gap.resource]}`;
-        const message = `Wejście odgruzowane. ${loot}.${useCrowbar()}`;
+        const message = `Wejście odgruzowane. ${loot}.${strained || strainedToo}${useCrowbar()}`;
         spawnFloatingText(floatingTextState, { x: building.x, y: building.y - 16, text: loot, color: getResourceFloatColor(gap.resource), space: 'exterior' });
         hud.showSearchToast(message);
         recordChronicle(dialogueState, { kind: 'action', speakerRole: 'father', text: message });
@@ -259,7 +260,7 @@ export function createInteractionController(ctx) {
           const { child } = survivalState.members;
           survivalState.crawls.car = true;
           exteriorSearchState.searchedIds.add(prop.id);
-          strain('child', fatigue);
+          strain('child', fatigue, 0, prop.id);
           child.morale = Math.min(100, child.morale + morale);
           passTime(minutes);
           addResource(inventory, resource, amount);
@@ -282,9 +283,9 @@ export function createInteractionController(ctx) {
         onChoose: () => {
           const res = resolveBlocker('shed', option, survivalRng);
           exteriorSearchState.searchedIds.add(getOpenedKey(building));
-          strain(option.role, res.fatigue);
+          const strained = strain(option.role, res.fatigue, 0, building.id);
           passTime(res.minutes);
-          const message = `${res.message} Zmęczenie +${res.fatigue}.${useCrowbar()}`;
+          const message = `${res.message}${strained}${useCrowbar()}`;
           hud.showSearchToast(message);
           recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: `${building.name}: ${message}` });
           startEntryTransition(trigger);
@@ -423,10 +424,12 @@ export function createInteractionController(ctx) {
     maybeTriggerFirstResourceProlog();
   }
 
-  function strain(role, fatigue, warmth = 0) {
+  /** Męczy i wychładza kogoś pracą; zwraca dopisek do komunikatu, gdy widać to po tej osobie. */
+  function strain(role, fatigue, warmth = 0, key = '') {
     const m = survivalState.members[role];
-    m.fatigue = Math.min(100, m.fatigue + fatigue);
+    const note = addStrain(m, role, fatigue, key);
     m.warmth = Math.max(0, m.warmth + warmth);
+    return note && ` ${note}`;
   }
 
   function openBlockerCard(link) {
@@ -443,11 +446,11 @@ export function createInteractionController(ctx) {
     const res = resolveBlocker(link.to, option, nextBlockerRoll(locationState, link));
     if (option.parts) spendResource(inventory, 'parts', option.parts);
     if (res.dullAxe && survivalState.axe.state === AXE_STATE.SHARP) survivalState.axe.state = AXE_STATE.DULL;
-    strain(option.role, res.fatigue);
+    const strained = strain(option.role, res.fatigue, 0, `${locationState.locationId}:${link.to}`);
     passTime(res.minutes);
     if (res.ok) openInteriorLink(locationState, link);
     locationState.activeInterior.switchFade = 1;
-    const message = `${res.message} Zmęczenie +${res.fatigue}.${option.axe ? '' : useCrowbar()}${res.dullAxe ? ' Siekiera się stępiła.' : ''}`;
+    const message = `${res.message}${strained}${option.axe ? '' : useCrowbar()}${res.dullAxe ? ' Siekiera się stępiła.' : ''}`;
     hud.showSearchToast(message);
     recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: message });
     entryState.activeTrigger = null;

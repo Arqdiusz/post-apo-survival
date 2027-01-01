@@ -929,6 +929,11 @@ Zakres:
 - [x] Test w `tests/smoke.mjs`: drzwi łazienki i sypialni, proporcje, przechodniość.
 - [ ] Ślady domowników (`docs/HOUSE_LAYOUT_SPEC.md` §8).
 
+### Statusy zamiast liczb i zmienny los (`v0.5.63`)
+- [x] Z kart i komunikatów zniknęły liczby zmęczenia i ciepła; czas i zapasy zostały.
+- [x] `js/bodyLuck.js`: zmęczenie po pracy i tempo potrzeb w widełkach, przesuwane troską o rodzinę.
+- [x] Krótkie zdanie, gdy praca poszła lżej albo ciężej niż zwykle.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

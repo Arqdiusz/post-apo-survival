@@ -27,6 +27,7 @@ import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer, stageDeer } from './wildlife.js';
+import { addStrain, setBodyClock } from './bodyLuck.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
@@ -72,7 +73,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.62';
+  const GAME_VERSION = 'v0.5.63';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -227,6 +228,7 @@ import { createInteractionController } from './interactions.js';
   const dialogueState = createDialogueState();
   const floatingTextState = createFloatingTextState();
   const weatherState = createWeatherState(WORLD_SEED_U32);
+  setBodyClock(WORLD_SEED_U32, () => weatherState.gameHours);
   const wildlifeState = createWildlifeState(WORLD_CONFIG.seed);
   const choppedTreeKeys = new Set();
   const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false, firstDark: false, firstLight: false };
@@ -1339,7 +1341,7 @@ import { createInteractionController } from './interactions.js';
       if (isHit) deers.splice(deers.indexOf(deer), 1);
       for (const d of deers) scareDeer(d, family[0].x, family[0].y);
       const father = survivalState.members.father;
-      father.fatigue = Math.min(100, father.fatigue + fatigue);
+      addStrain(father, 'father', fatigue, `polowanie:${survivalState.hunting.tries}`);
       if (isHit) {
         addResource(inventory, 'food', food);
         spawnFloatingText(floatingTextState, { x: deer.x, y: deer.y - 10, text: `+${food} Jedzenie`, color: getResourceFloatColor('food'), space: 'exterior' });

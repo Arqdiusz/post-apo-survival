@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.62`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.63`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -26,6 +26,8 @@ Zmienia je tylko Arek.
 | Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności obok rodziny stoi „zapal latarkę”, a pod nią pochodnia za 1 Opał. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
 | Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
+| Liczby | Gracz nie jest niewolnikiem liczb (Arek): gra nie pokazuje „+14 zmęczenia” ani „-8 zdrowia”, tylko statusy słowami. W liczbach zostają czas i zapasy. Nie ma tłumaczenia tych zasad w grze. |
+| Zmienny los | Zmęczenie po pracy, głód, pragnienie i chłód wahają się od–do. Posiłek, sen, ciepło i praca za dnia przesuwają los na korzyść rodziny. |
 | Domy w środku | Układ jak w prawdziwym domu: mała łazienka z wejściem z korytarza, największy salon (w chatce izba), do sypialni nie wchodzi się przez inne pokoje niż korytarz i izba. Domy mogą się powtarzać, ale bez przesady. |
 | Szopy i stodoły | Schronienie bez wnętrz: zbliżenie i menu. |
 | Drogi i teren | Drogą idzie się szybciej niż na przełaj. Wzniesienia i skarpy to naturalne przeszkody, które zawsze da się obejść. |
@@ -75,6 +77,8 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Zaryglowane szopy i stodoły | 40% poza ranczem; łom otwiera zawsze: Ojciec 15 min i +10 zmęczenia, Matka 23 min i +15. Schody +14, klapa +10, właz +13. W środku nigdy pusto | `verticalAccess.js` `isShedLocked` |
 | Szafki ścienne w kuchni | 35% nieruszonych, z tego 40% z Jedzeniem lub Wodą (ok. 0,1 porcji na dom); reszta wisi otwarta | `interiors.js` `createWallCabinets` |
 | Gwarancja jedzenia | po dwóch domach bez jedzenia w trzecim jest 1 porcja | `interiors.js` |
+| Los: praca | ±33% zmęczenia, troska do ±15%, noc gorzej o 6%; los stały przez 8 h i dla miejsca | `bodyLuck.js` |
+| Los: potrzeby | ±25% tempa wody, jedzenia, ciepła i sił, troska do ±10%; osobno dla każdej osoby, zmiana co 8 h | `bodyLuck.js` |
 
 ### Marsz
 
@@ -178,6 +182,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.60` | Dziecko wchodzi do zakleszczonego auta i zawalonych szop, pierwsze ostrzeżenie Matki |
 | `v0.5.61` | Zrujnowane szopy w dwóch odmianach, odgruzowanie, łom się wygina, rąbanie drzewa trwa 20 min |
 | `v0.5.62` | Domy układane jak prawdziwe: strefa dzienna i nocna, korytarz, małe łazienki, cztery układy |
+| `v0.5.63` | Statusy zamiast liczb skutków, zmienny los zmęczenia, głodu, pragnienia i chłodu |
 
 ## 5. Znane braki
 

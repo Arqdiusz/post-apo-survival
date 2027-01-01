@@ -13,6 +13,7 @@ import {
 } from './inventory.js';
 
 import { createHuntingState } from './hunting.js';
+import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
 import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal, planMeal } from './meals.js';
@@ -619,8 +620,8 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
         ? member.buff.restEfficiency
         : 1.0;
 
-    member.water = clamp(member.water - rates.water * dtHours * sleepFactor, 0, 100);
-    member.food = clamp(member.food - rates.food * dtHours * sleepFactor * safeEnv.hungerMultiplier, 0, 100);
+    member.water = clamp(member.water - rates.water * dtHours * sleepFactor * getNeedFactor(member, role, 'water'), 0, 100);
+    member.food = clamp(member.food - rates.food * dtHours * sleepFactor * safeEnv.hungerMultiplier * getNeedFactor(member, role, 'food'), 0, 100);
 
     // Ciepło: we wnętrzu powoli wraca do komfortu, na zewnątrz spada (znacznie szybciej w ulewie)
     if (safeEnv.isInterior) {
@@ -633,7 +634,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       const downpourBoost = safeEnv.isDownpour ? 1.8 : 1.0;
       const effectiveCold = Math.max(0.25, safeEnv.coldMultiplier) * downpourBoost;
       member.warmth = clamp(
-        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1)) / rates.coldResist,
+        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1) * getNeedFactor(member, role, 'warmth')) / rates.coldResist,
         0,
         100
       );
@@ -645,11 +646,12 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
 
     // Zmęczenie (uwzględnia próg obciążenia plecaka)
     if (safeEnv.sleeping) {
-      const totalRestMult = fatigueRecMult * restEffMult;
+      // Gorszy dzień to także gorszy sen
+      const totalRestMult = fatigueRecMult * restEffMult * (2 - getNeedFactor(member, role, 'fatigue'));
       member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult, 0, 100);
     } else {
       member.fatigue = clamp(
-        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (member.buff?.fatigueRate ?? 1),
+        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (member.buff?.fatigueRate ?? 1) * getNeedFactor(member, role, 'fatigue'),
         0,
         100
       );
@@ -1322,7 +1324,7 @@ export const CHOPPING = Object.freeze({ minutes: 20, fatigue: 14 });
 /**
  * Rąbanie drewna w ostateczności przez Ojca.
  * Wymaga siekiery !== 'broken', daje +2 Opał (ostra) lub +1 Opał (stępiona),
- * dodaje +14 zmęczenia Ojcu i zużywa siekierę (sharp → dull → broken).
+ * męczy Ojca (`CHOPPING`) i zużywa siekierę (sharp → dull → broken).
  */
 export function chopWoodByFather(survivalState, inventory, rngFn = null) {
   if (!survivalState || !survivalState.axe || !survivalState.members?.father || !inventory) {
@@ -1342,7 +1344,7 @@ export function chopWoodByFather(survivalState, inventory, rngFn = null) {
 
   const gained = axe.state === AXE_STATE.SHARP ? 2 : 1;
   addResource(inventory, 'wood', gained);
-  father.fatigue = clamp(father.fatigue + CHOPPING.fatigue, 0, 100);
+  const strained = addStrain(father, 'father', CHOPPING.fatigue, `drzewo:${axe.state}:${axe.usesLeft}`);
   axe.usesLeft = Math.max(0, (axe.usesLeft || 0) - 1);
 
   let axeNotice = '';
@@ -1359,7 +1361,7 @@ export function chopWoodByFather(survivalState, inventory, rngFn = null) {
   }
 
   const flavor = pickFlavor('wood', 'find', rngFn);
-  const baseMsg = `Ojciec narąbał opału: +${gained} Opał, zmęczenie +${CHOPPING.fatigue}.`;
+  const baseMsg = `Ojciec narąbał opału: +${gained} Opał.${strained && ` ${strained}`}`;
   return {
     ok: true,
     gained,

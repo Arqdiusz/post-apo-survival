@@ -78,7 +78,7 @@ const AXE_DULL_CHANCE = 0.2;
 const AXE_MINUTES = 1.3;
 const PARTS_FAIL_CHANCE = 0.05;
 
-/** Sposoby pokonania blokady dostępne w tej chwili. Koszt jest znany przed próbą. */
+/** Sposoby pokonania blokady dostępne w tej chwili. Czas jest znany przed próbą, zmęczenie nie (`bodyLuck.js`). */
 export function getBlockerOptions(level, { axeUsable = false, parts = 0, isBent = false } = {}) {
   const b = BLOCKERS[level];
   if (!b) return [];
@@ -86,7 +86,7 @@ export function getBlockerOptions(level, { axeUsable = false, parts = 0, isBent 
     const effort = isBent && !extra.axe ? work * BENT_EFFORT : work;
     const minutes = Math.round(b.minutes * effort);
     const fatigue = Math.round(b.fatigue * effort);
-    return { id, role, minutes, fatigue, failChance: b.failChance, label: `${verb} (${minutes} min, zmęczenie +${fatigue})`, ...extra };
+    return { id, role, minutes, fatigue, failChance: b.failChance, label: `${verb} (${minutes} min)`, ...extra };
   };
   const out = [make('father', 'father', isBent ? 'Ojciec podważa wygiętym łomem' : 'Ojciec podważa łomem')];
   if (b.parts && parts >= 1) {
