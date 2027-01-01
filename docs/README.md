@@ -1,6 +1,6 @@
 # Spis raportów
 
-Stan na `v0.5.75`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
+Stan na `v0.5.76`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
 
 Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_V2_ROADMAP.md](WORLD_V2_ROADMAP.md) §4.3. Raport jest propozycją, nie zleceniem.
 
@@ -10,7 +10,7 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 |---|---|---|---|
 | [ANIMAL_ENCOUNTER_SPEC.md](ANIMAL_ENCOUNTER_SPEC.md) | Pierwszy wilk: ślady, wrony, oczy w świetle, obejście, rany. Wątek lisa | Lis przy plecaku na postoju (`v0.5.26`) | Wilk, potem lis. Do poprawienia: Dziecko ma w grze zdrowie, a żółta smuga obejścia kłóci się z minimalistycznym ekranem |
 | [ENCOUNTERS_TURN_SPEC.md](ENCOUNTERS_TURN_SPEC.md) | Przebieg spotkania: dystans, napięcie, cztery reakcje rodziny | Tylko „Zły sen” | Całość (`v0.6.0`) |
-| [AUDIO_SPEC.md](AUDIO_SPEC.md) | 15 dźwięków po kolei, kierunek, telefon, muzyka | Wiatr z kodu, głośność i wyciszenie w menu (`v0.5.72`), kroki na dworze (`v0.5.75`) | Kroki na deskach, deszcz, reszta listy, napisy dźwiękowe, muzyka |
+| [AUDIO_SPEC.md](AUDIO_SPEC.md) | 15 dźwięków po kolei, kierunek, telefon, muzyka | Wiatr z kodu, głośność i wyciszenie w menu (`v0.5.72`), kroki na dworze (`v0.5.75`), drzwi i deszcz (`v0.5.76`) | Kroki na deskach, reszta listy, napisy dźwiękowe, muzyka |
 | [VEHICLES_SPEC.md](VEHICLES_SPEC.md) | Stary diesel na jeden etap drogi | Nic, wraki tylko się przeszukuje | Całość. Do przeliczenia: rodzina idzie 28 px/s, a Paliwa jest mało |
 
 ## Częściowo w grze

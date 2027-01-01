@@ -56,6 +56,7 @@ import {
 } from '../js/world.js';
 
 import { getWindMix } from '../js/audio.js';
+import { getRainMix } from '../js/rainSound.js';
 import { createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
@@ -1936,6 +1937,16 @@ runTest('Wiatr: cisza i podmuchy przy słabym, świst tylko w wichurze, ciszej p
   assert.ok(calm.whistle === 0 && windy.whistle === 0 && storm.whistle > 0);
   const places = ['open', 'attic', 'house', 'cellar'].map((place) => sum(60, place).gain);
   assert.ok(places.every((gain, i) => i === 0 || gain < places[i - 1]), JSON.stringify(places));
+});
+
+runTest('Deszcz: bez deszczu cisza, pod dachem dudni, w piwnicy prawie nic', () => {
+  const total = (rain, place) => { const { air, ground, roof } = getRainMix({ rain, place }); return air + ground + roof; };
+  for (const place of ['open', 'forest', 'shed', 'attic', 'house', 'cellar']) {
+    assert.equal(total(0, place), 0);
+    assert.ok(total(0.2, place) < total(1, place) && total(1, place) < 1.5, place);
+  }
+  assert.ok(getRainMix({ rain: 1, place: 'open' }).roof === 0 && getRainMix({ rain: 1, place: 'attic' }).roof > 0.5);
+  assert.ok(total(1, 'attic') > total(1, 'house') && total(1, 'cellar') < total(1, 'house') / 4);
 });
 
 runTest('Kroki: Ojca słychać co krok, Matkę co drugi, a przy ścianie nikogo', () => {

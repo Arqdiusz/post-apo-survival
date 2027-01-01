@@ -1014,6 +1014,11 @@ Zakres:
 - [ ] Kroki na deskach w domu, skrzypienie drzwi, przeszukiwanie, blacha: czekają na nagrania.
 - [ ] Brzmienie do oceny przez Arka.
 
+### Drzwi i deszcz (`v0.5.76`)
+- [x] Trzy nagrania drzwi od Arka, złagodzone wysokie tony; skrzypią przy wejściu i wyjściu z budynku.
+- [x] Deszcz bez plików: szum i osobne krople, inaczej na dworze, w lesie, w szopie, na strychu, parterze i w piwnicy.
+- [ ] Brzmienie do oceny przez Arka.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

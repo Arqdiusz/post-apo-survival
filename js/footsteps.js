@@ -1,4 +1,5 @@
 // footsteps.js — kroki rodziny. Nagranie żwiru wybrał i zrobił Arek (CREDITS.md); inne podłoża to ten sam krok przez filtr.
+import { loadSound } from './soundEffects.js';
 import { mulberry32 } from './world.js';
 
 const STEPS_URL = 'assets/sfx/steps-gravel.ogg';
@@ -41,11 +42,7 @@ export function createFootsteps(ctx, output) {
   const takeSteps = createStepWatch();
   let buffer = null;
   let lastSlot = -1;
-  fetch(STEPS_URL)
-    .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
-    .then((data) => ctx.decodeAudioData(data))
-    .then((decoded) => { buffer = decoded; })
-    .catch(() => {}); // bez pliku albo kodeka rodzina idzie po cichu
+  loadSound(ctx, STEPS_URL).then((decoded) => { buffer = decoded; });
 
   function play({ role }, surface) {
     const walker = WALKERS[role];
