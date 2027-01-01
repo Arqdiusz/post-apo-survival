@@ -746,6 +746,15 @@ Zakres:
 - Pełny ekran z menu zachowuje kierunek, w którym gracz trzyma telefon. Nazwa domu nie ma już ramki.
 - Scenariusz Playwright: `phone`.
 
+### Zbliżenie z ekranu startowego (`v0.5.39`)
+
+**Status:** ukończone  
+**Pliki:** `js/startScreen.js`, `js/game.js`, `css/looks.css`
+
+- Pod ekranem startowym bufor jest o 25% szerszy (`START_VIEW_SCALE`) i nie ma kręgu widoczności. Po wyborze kamera zbliża się przez 1,6 s, a rodzina zapisana pod dachem dostaje potem zwykłe wejście do domu.
+- „Nowa droga” pokazuje to samo zbliżenie. Gra i klawisze stoją do końca ruchu; system z ograniczonym ruchem przechodzi od razu do gry.
+- Scenariusz Playwright: `phone`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

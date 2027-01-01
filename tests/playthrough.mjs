@@ -247,7 +247,7 @@ const scenarios = {
       s.weather.gameHours = 23;
     });
     const action = page.locator('#mobile-action-btn');
-    assert.equal(await action.textContent(), 'Agregat');
+    assert.equal(await action.textContent(), 'Przeszukaj');
     await action.tap();
     await page.locator('#micro-event-options button').first().tap(); // naprawa
     await page.locator('#micro-event-options button').first().tap(); // paliwo
@@ -918,8 +918,11 @@ const scenarios = {
     await page.reload();
     assert.ok(await page.locator('#start-rotate').isVisible(), 'Zachęta w pionie');
     await page.setViewportSize({ width: height, height: width });
-    assert.equal(await page.locator('#start-rotate').isVisible(), false, 'W poziomie bez zachęty');
+    await page.locator('#start-rotate').waitFor({ state: 'hidden' }); // w poziomie bez zachęty
+    const canvasWidth = () => page.evaluate(() => document.querySelector('#gameCanvas').width);
+    const farWidth = await canvasWidth();
     await start(page);
+    assert.ok(Math.abs(farWidth / (await canvasWidth()) - 1.25) < 0.01, 'Na ekranie startowym widać o 25% szerszy świat');
     assert.ok(await fills(), 'Poziom: pełny ekran');
     await page.setViewportSize({ width, height });
 

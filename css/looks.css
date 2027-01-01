@@ -174,7 +174,7 @@ body[data-ui="family"] #camp-panel-backdrop .cp-side > .cp-row .cp-name { flex-b
 }
 
 /* ── Ekran startowy ── */
-#start-screen { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(9vh, 26px) 20px max(5vh, 18px); font: 13px/1.5 monospace; color: var(--ink); text-align: center; text-shadow: var(--shadow); background: radial-gradient(ellipse 60vmax 50vmax, rgba(10, 10, 14, .1), rgba(10, 10, 12, .74)); transition: opacity .7s; }
+#start-screen { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(9vh, 26px) 20px max(5vh, 18px); font: 13px/1.5 monospace; color: var(--ink); text-align: center; text-shadow: var(--shadow); background: radial-gradient(ellipse 60vmax 50vmax, rgba(10, 10, 14, .1), rgba(10, 10, 12, .74)); transition: opacity .6s; }
 #start-screen[hidden], #start-screen [hidden] { display: none; }
 #start-screen.is-leaving { opacity: 0; pointer-events: none; }
 #start-screen h1 { margin: 0; font-size: 22px; font-weight: 400; letter-spacing: .34em; text-indent: .34em; }
@@ -189,5 +189,5 @@ body[data-ui="family"] #camp-panel-backdrop .cp-side > .cp-row .cp-name { flex-b
 #start-rotate i { flex: none; width: 23px; height: 42px; margin: 0 9px; border: 1px solid rgba(236, 227, 204, .75); border-radius: 4px; background: linear-gradient(90deg, transparent 46%, rgba(224, 194, 133, .6) 46% 54%, transparent 54%); animation: start-turn 5s ease-in-out infinite; }
 @keyframes start-turn { 0%, 25% { transform: none; } 50%, 85% { transform: rotate(90deg); } 100% { transform: none; } }
 .is-portrait #start-rotate { display: flex; }
-.is-starting :is(#clock-hud, #menu-btn, #inventory-hud, #mobile-controls-deck, #entry-prompt, #search-toast) { visibility: hidden; }
+.is-starting :is(#clock-hud, #menu-btn, #inventory-hud, #mobile-controls-deck, #entry-prompt, #search-toast, #micro-event-backdrop) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #start-rotate i { animation: none; transform: rotate(90deg); } }

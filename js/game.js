@@ -11,7 +11,7 @@ import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
-import { createStartScreen } from './startScreen.js';
+import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { restoreLook, getLook, createDialogueView } from './looks.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
@@ -60,7 +60,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.38';
+  const GAME_VERSION = 'v0.5.39';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1113,6 +1113,7 @@ import { createInteractionController } from './interactions.js';
       clearSave();
       window.location.reload();
     },
+    onLeave: leaveFarView,
     onRotate: () => hud.toggleFullscreen('landscape')
   });
   const dialogueView = createDialogueView(() => dismissDialogue(dialogueState));
@@ -1481,7 +1482,7 @@ import { createInteractionController } from './interactions.js';
     g.globalCompositeOperation = 'source-over';
     c.drawImage(canopyCanvas, camX, camY);
   }
-  function renderExteriorZoomedBackground(c, house, ease) {
+  function renderExteriorZoomedBackground(c, house, ease, visibleFamily = []) {
     const cx = lerp(entryState.baseCamCenterX, house.x, ease);
     const cy = lerp(entryState.baseCamCenterY, house.y, ease);
     const extZoom = lerp(1.0, EXT_ZOOM_TARGET, ease);
@@ -1494,7 +1495,7 @@ import { createInteractionController } from './interactions.js';
     worldScene.drawCanopy = chunkManager ? (g) => chunkManager.drawCanopy(g, camX, camY) : null;
     const bgScene = {
       ...worldScene,
-      family: [],
+      family: visibleFamily,
       drawBuilding: (g, b, ox, oy) => {
         if (b.id === house.id) {
           if (roofAlpha <= 0.02) return;
@@ -1585,6 +1586,48 @@ import { createInteractionController } from './interactions.js';
         queueDialogue(dialogueState, { speakerRole: 'child', text: 'Widzieliście? Tam coś błysnęło…', duration: 4.5 });
       }
     }
+  }
+  /** Ekran startowy: świat z większej odległości, bez kręgu widoczności wokół rodziny. */
+  function renderFarView() {
+    const isIndoors = locationState.mode === 'interior';
+    const { camX, camY } = updateCamera(isIndoors ? locationState.returnPos : family[0], WORLD_CONFIG);
+    lastCamX = camX;
+    lastCamY = camY;
+    entryState.baseCamCenterX = camX + W / 2;
+    entryState.baseCamCenterY = camY + H / 2;
+    renderExteriorZoomedBackground(bctx, entryState.targetBuilding ?? family[0], 0, isIndoors ? [] : family);
+    renderWeatherOutside(bctx, weatherState, W, H);
+    ctx.drawImage(buffer, 0, 0);
+  }
+  /** Zapamiętuje widok z daleka i wraca do zwykłego kadru; od tej chwili kamera się zbliża. */
+  function leaveFarView() {
+    farView = document.createElement('canvas');
+    Object.assign(farView, { width: W, height: H });
+    farView.getContext('2d').drawImage(buffer, 0, 0);
+  }
+  /** Zbliżenie: kadr gry rośnie i wyłania się na środku zapamiętanego widoku. */
+  function renderZoomIn() {
+    const t = smoothstep(startScreen.getZoom());
+    const scale = lerp(1 / START_VIEW_SCALE, 1, t);
+    const centered = (image, alpha) => {
+      const w = image.width * scale;
+      const h = image.height * scale;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(image, (W - w) / 2, (H - h) / 2, w, h);
+    };
+    ctx.imageSmoothingEnabled = true;
+    const fade = Math.min(1, t * 1.4);
+    centered(farView, 1);
+    if (getWeatherSeverityInfo(weatherState).isLowVisibility) {
+      // W nocy, mgle i ulewie brzeg widoku gaśnie do koloru kadru, żeby nie było widać jego krawędzi
+      farEdgeColor ??= `rgb(${bctx.getImageData(2, 2, 1, 1).data.slice(0, 3).join(',')})`;
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = farEdgeColor;
+      ctx.fillRect(0, 0, W, H);
+    }
+    centered(buffer, fade);
+    ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = false;
   }
   function render(){
     if (entryState.interiorBlend > 0 && locationState.activeInterior && entryState.targetBuilding) {
@@ -1712,7 +1755,27 @@ import { createInteractionController } from './interactions.js';
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
   }
-  let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); render();
+  let farView = null;
+  let farEdgeColor = null;
+  function renderFrame(dt) {
+    if (!startScreen.isOpen()) {
+      render();
+      return;
+    }
+    if (startScreen.isFarView()) {
+      renderFarView();
+      return;
+    }
+    if (currentLayout.viewW !== W) resizeCanvas();
+    const isIndoors = locationState.mode === 'interior';
+    startScreen.advance(dt, isIndoors);
+    // Pod dachem kadr gry to najpierw dom z zewnątrz, a potem to samo wejście co w grze
+    if (isIndoors) entryState.interiorBlend = startScreen.isOpen() ? Math.max(0.001, startScreen.getEntry()) : 1;
+    render();
+    if (startScreen.isOpen()) renderZoomIn();
+    else farView = null;
+  }
+  let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
     syncDialogueView();
     hud.placeActionNearFamily();
     if (badDream.active) renderBadDream(ctx, badDream, W, H);
@@ -1738,7 +1801,10 @@ import { createInteractionController } from './interactions.js';
     const layout = computeViewportLayout(vw, vh, undefined, undefined, isTouchDevice());
     currentLayout = layout;
     currentInteriorZoom = getAdaptiveInteriorZoom(vw);
-    if (layout.viewW !== W || layout.viewH !== H) setBufferSize(layout.viewW, layout.viewH);
+    const viewScale = startScreen.isFarView() ? START_VIEW_SCALE : 1;
+    const viewW = Math.round((layout.viewW * viewScale) / 2) * 2;
+    const viewH = Math.round((layout.viewH * viewScale) / 2) * 2;
+    if (viewW !== W || viewH !== H) setBufferSize(viewW, viewH);
     canvas.width = W;
     canvas.height = H;
     canvas.style.width = layout.canvasW + 'px';
@@ -1876,7 +1942,7 @@ import { createInteractionController } from './interactions.js';
     // Początek gry na ranczu jest pierwszym bezpiecznym miejscem, do którego da się wrócić
     if (!initialSave) saveRest();
     else if (!loadCheckpoint(WORLD_CONFIG.seed)) saveCheckpoint(getSavePayload());
-    render();
+    renderFrame(0);
     requestAnimationFrame(loop);
   }
   if (document.readyState === 'loading') {
