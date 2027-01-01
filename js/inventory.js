@@ -207,14 +207,21 @@ export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'stew',
     name: 'Zacierka z suszonym mięsem',
-    desc: 'Syci najmocniej, jak prawie 6 porcji, i zdejmuje zmęczenie. Bez bonusu na później.',
+    desc: 'Syci najmocniej, jak prawie 6 porcji, i zdejmuje zmęczenie. Bonus na 8 h: marsz mniej męczy, zdrowie powoli wraca.',
     cost: Object.freeze({ food: 3, water: 1, wood: 1 }),
     hours: 1.5,
     effects: Object.freeze({
       food: 55,
       warmth: 10,
       fatigue: -7,
-      morale: 3
+      morale: 3,
+      buff: Object.freeze({
+        id: 'stew',
+        label: 'Solidny posiłek',
+        hours: 8,
+        fatigueRate: 0.85,
+        healthRegen: 0.1
+      })
     })
   }),
   Object.freeze({
@@ -239,7 +246,7 @@ export const COOK_RECIPES = Object.freeze([
   Object.freeze({
     id: 'herbal',
     name: 'Rozgrzewający wywar z ziołami',
-    desc: 'Najmocniej grzeje i skraca powrót do sił po chorobie o 2 h.',
+    desc: 'Najmocniej grzeje i skraca powrót do sił po chorobie o 2 h. Bonus na 8 h: wolniej marzniecie, choroba mija szybciej.',
     cost: Object.freeze({ food: 1, water: 1, wood: 1 }),
     hours: 0.5,
     effects: Object.freeze({
@@ -247,7 +254,14 @@ export const COOK_RECIPES = Object.freeze([
       warmth: 20,
       fatigue: -2,
       morale: 3,
-      illnessRecoveryHours: 2
+      illnessRecoveryHours: 2,
+      buff: Object.freeze({
+        id: 'herbal',
+        label: 'Rozgrzewka',
+        hours: 8,
+        warmthLoss: 0.8,
+        illnessRecovery: 1.10
+      })
     })
   })
 ]);

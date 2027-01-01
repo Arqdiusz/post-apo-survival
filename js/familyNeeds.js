@@ -12,6 +12,8 @@ import {
   pickFlavor
 } from './inventory.js';
 
+import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal } from './meals.js';
+
 export const AXE_STATE = Object.freeze({
   SHARP: 'sharp',
   DULL: 'dull',
@@ -225,12 +227,13 @@ export function createSurvivalState() {
     },
     /** Naprawione i zatankowane agregaty: id -> { fixed, until } (patrz js/generator.js). */
     generators: {},
-    cookedToday: false,
     dayNumber: 1,
     signalCooldownHours: 0,
     lastSignalKey: null,
     /** Zdarzenia z postojów, które już były (patrz js/roadEvents.js). */
     roadEventsSeen: [],
+    /** Kiedy rodzina ostatnio jadła razem i wstała (patrz js/meals.js). */
+    meals: createMealState(),
     /** Licznik zagrożeń w lesie (patrz js/forestHazards.js) i świeże wieści o urazach do wypowiedzenia. */
     forestHazards: { day: -1, injuries: 0, severe: 0, calmUntil: 0, lostUntil: 0 },
     injuryNews: [],
@@ -617,7 +620,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       const downpourBoost = safeEnv.isDownpour ? 1.8 : 1.0;
       const effectiveCold = Math.max(0.25, safeEnv.coldMultiplier) * downpourBoost;
       member.warmth = clamp(
-        member.warmth - (rates.warmth * dtHours * effectiveCold) / rates.coldResist,
+        member.warmth - (rates.warmth * dtHours * effectiveCold * (member.buff?.warmthLoss ?? 1)) / rates.coldResist,
         0,
         100
       );
@@ -633,7 +636,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult, 0, 100);
     } else {
       member.fatigue = clamp(
-        member.fatigue + rates.fatigue * dtHours * carryFatigueMult,
+        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (member.buff?.fatigueRate ?? 1),
         0,
         100
       );
@@ -665,6 +668,8 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     ) {
       healthDelta += 0.35 * dtHours;
     }
+
+    healthDelta += (member.buff?.healthRegen ?? 0) * dtHours;
 
     // Kto spadł do zera, ten się już nie leczy sam: czeka go „Zły sen”
     member.health = member.health <= 0 ? 0 : clamp(member.health + healthDelta, 0, 100);
@@ -761,10 +766,6 @@ export function getMemberQualitativeStatus(survivalState, role) {
     tags.push('w formie');
   }
 
-  if (member.buff && member.buff.label) {
-    tags.push(member.buff.label.toLowerCase());
-  }
-
   // Dla Ojca pokazujemy stan siekiery wyłącznie gdy jest stępiona lub zniszczona
   if (
     role === 'father' &&
@@ -845,7 +846,7 @@ export function getCarryStatus(survivalState, inventory) {
 
 /**
  * Łączy wpływ przeciążenia, pogody oraz stanu członków rodziny na prędkość marszu.
- * Wynik ograniczony do przedziału [0.48, 1.0].
+ * Wynik ograniczony do przedziału [0.48, 1.05]; ponad 1 tylko po śniadaniu.
  */
 export function getFamilyMoveSpeedMultiplier(
   survivalState,
@@ -887,9 +888,10 @@ export function getFamilyMoveSpeedMultiplier(
       mult *= 0.92;
     }
     mult *= getInjurySpeed(members);
+    if (!isInterior) mult *= father?.buff?.moveSpeed ?? 1;
   }
 
-  return clamp(Math.round(mult * 1000) / 1000, 0.48, 1.0);
+  return clamp(Math.round(mult * 1000) / 1000, 0.48, 1.05);
 }
 
 /**
@@ -1238,7 +1240,6 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
   );
 
   const fx = recipe.effects || {};
-  const allowBuff = Boolean(fx.buff) && !survivalState.cookedToday;
 
   for (let i = 0; i < FAMILY_ROLES.length; i++) {
     const m = survivalState.members[FAMILY_ROLES[i]];
@@ -1259,18 +1260,13 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
       }
     }
 
-    if (allowBuff) {
-      m.buff = { ...fx.buff };
-    }
+    if (fx.buff) applyMealBuff(m, fx.buff);
   }
-
-  survivalState.cookedToday = true;
 
   return {
     ok: true,
     recipe,
     hours: recipe.hours,
-    buffApplied: allowBuff,
     message: `Matka ugotowała: ${recipe.name}. Rodzina odpoczęła przy ogniu. Zapisano stan.`
   };
 }
@@ -1443,87 +1439,111 @@ export function takeShoreWater(survivalState, inventory, { boil, isDownpour = fa
   };
 }
 
-// Opał na nocleg; przy śniegu schodzi więcej, a z jedną sztuką rodzina prześpi noc, ale zmarznie
-export const NIGHT_WOOD = Object.freeze({ usual: 1, snowy: 2, chilledWarmth: 45 });
+/** Opał na ciepłą noc zależnie od pogody na zewnątrz i skutki zimnej nocy, która nic nie kosztuje. */
+export const NIGHT_REST = Object.freeze({
+  hours: 6,
+  wood: Object.freeze({ usual: 2, cold: 3, snowy: 4 }),
+  coldWeatherFrom: 1.35,
+  coldFatigueRecovery: 0.5,
+  coldWarmth: Object.freeze([15, 35])
+});
 
-/** Ile Opału spali nocleg i czy braknie go przed świtem. Z prądem grzeje farelka. */
-export function getNightWood(inventory, powerHours = 0, isSnowy = false) {
-  if (powerHours > 0) return { wood: 0, isShort: false };
-  const isShort = isSnowy && (inventory.wood ?? 0) === NIGHT_WOOD.usual;
-  return { wood: isSnowy && !isShort ? NIGHT_WOOD.snowy : NIGHT_WOOD.usual, isShort };
+/** `cold` to deszcz, ulewa i wichura; `snowy`, gdy leży śnieg. */
+export function getNightKind(isSnowy, coldMultiplier) {
+  if (isSnowy) return 'snowy';
+  return coldMultiplier >= NIGHT_REST.coldWeatherFrom ? 'cold' : 'usual';
+}
+
+/** Opał na ciepłą noc; zero, gdy prądu z agregatu starczy na cały sen. */
+export function getNightWood(kind, powerHours = 0) {
+  return powerHours >= NIGHT_REST.hours ? 0 : NIGHT_REST.wood[kind];
+}
+
+/** Powód, dla którego rodzina nie może teraz zjeść razem, albo `null`. */
+export function getMealObstacle(inventory, meal, isInterior, isDownpour) {
+  if (!isInterior && isDownpour) return 'nie w takiej ulewie';
+  if (!canAffordRecipe(inventory, meal)) return 'brakuje zapasów';
+  return null;
+}
+
+/** Wspólny posiłek bez gotowania, pod dachem albo w drodze. Nie zapisuje gry. */
+export function eatSharedMeal(survivalState, inventory, gameHours, env) {
+  const meal = getOpenMeal(survivalState.meals, gameHours);
+  if (!meal) return { ok: false, message: 'To nie pora na wspólny posiłek.' };
+  if (getMealObstacle(inventory, meal, env.isInterior, env.isDownpour)) return { ok: false, message: 'Nie da się teraz zjeść razem.' };
+  for (const [key, n] of Object.entries(meal.cost)) spendResource(inventory, key, n);
+  tickSurvivalNeeds(survivalState, meal.hours, { ...env, sleeping: true, inventory }, null);
+  for (const role of FAMILY_ROLES) {
+    const m = survivalState.members[role];
+    m.food = clamp(m.food + meal.food, 0, 100);
+    m.water = clamp(m.water + meal.water, 0, 100);
+    if (env.hasFire) m.warmth = clamp(m.warmth + meal.warmth, 0, 100);
+    applyMealBuff(m, meal.buff);
+  }
+  survivalState.meals[meal.id] = gameHours;
+  return { ok: true, hours: meal.hours, message: `${meal.name}: cała rodzina zjadła razem (-${meal.cost.food} Jedz, -${meal.cost.water} Woda).` };
 }
 
 /**
- * Odpoczynek rodziny w schronieniu z realnym kosztem zasobów:
- * - mode === 'short': 2 h, koszt 1 Woda, zmniejsza zmęczenie i lekko ogrzewa.
- * - mode === 'night': 6 h, koszt 1 Jedzenie + 1 Woda + Opał (`getNightWood`), mocna regeneracja,
- *   resetuje `cookedToday = false` i zwraca `savedCheckpoint: true`.
+ * Sen pod dachem, 6 h i zapis. Kosztuje tylko Opał; zimna noc (`isCold`) jest za darmo,
+ * ale daje połowę sił, nie leczy i rodzina wstaje zmarznięta.
  */
-export function restInShelter(survivalState, inventory, mode = 'short', powerHours = 0, isSnowy = false) {
+function sleepNight(survivalState, inventory, isCold, powerHours, kind, gameHours) {
+  const { hours, coldFatigueRecovery, coldWarmth } = NIGHT_REST;
+  const wood = isCold ? 0 : getNightWood(kind, powerHours);
+  if (!spendResource(inventory, 'wood', wood)) {
+    return { ok: false, mode: 'night', hours: 0, timeMin: 0, savedCheckpoint: false, message: `Na ciepłą noc potrzeba ${wood} Opału.` };
+  }
+  const evening = FAMILY_ROLES.map((role) => {
+    const { fatigue, warmth, health, buff } = survivalState.members[role];
+    return { fatigue, warmth, health, healing: buff?.sleepHealing ?? 1 };
+  });
+  tickSurvivalNeeds(
+    survivalState,
+    hours,
+    { isInterior: true, coldMultiplier: 0.3, moraleMultiplier: 0.35, sleeping: true, hasFire: !isCold, powerHours },
+    null
+  );
+  const inRhythm = finishNight(survivalState.meals, gameHours, hours);
+  FAMILY_ROLES.forEach((role, i) => {
+    const m = survivalState.members[role];
+    const before = evening[i];
+    if (isCold) {
+      m.fatigue = before.fatigue - (before.fatigue - m.fatigue) * coldFatigueRecovery;
+      m.warmth = clamp(before.warmth, ...coldWarmth);
+      // Sama zimna noc nikogo nie dobije
+      m.health = Math.max(m.health, Math.min(before.health, 20));
+    } else {
+      m.fatigue = clamp(m.fatigue - 10, 0, 100);
+      m.warmth = clamp(m.warmth + 15, 0, 95);
+      m.health = clamp(m.health + (m.illness?.stage === 'acute' ? 6 : 12) * before.healing, 0, 100);
+      m.morale = clamp(m.morale + 10, 0, 100);
+    }
+    if (inRhythm) m.morale = clamp(m.morale + RHYTHM_MORALE, 0, 100);
+  });
+  let message = `Rodzina przespała noc w cieple (6 h, -${wood} Opał).`;
+  if (isCold) message = 'Rodzina przespała noc bez ognia i zmarzła (6 h).';
+  else if (!wood) message = 'Rodzina przespała noc przy cieple z agregatu (6 h).';
+  return {
+    ok: true,
+    mode: 'night',
+    hours,
+    timeMin: hours * 60,
+    savedCheckpoint: true,
+    message: `${message}${inRhythm ? ' To był spokojny dzień.' : ''} Zapisano stan.`
+  };
+}
+
+/**
+ * Odpoczynek rodziny pod dachem, zawsze z zapisem:
+ * - 'short': 2 h, 1 Woda na spółkę;
+ * - 'night' albo 'cold': sen, patrz `sleepNight`.
+ */
+export function restInShelter(survivalState, inventory, mode = 'short', powerHours = 0, nightKind = 'usual', gameHours = 0) {
   if (!survivalState || !survivalState.members || !inventory) {
     return { ok: false, hours: 0, timeMin: 0, savedCheckpoint: false, message: 'Nie można teraz odpocząć.' };
   }
-
-  const resolvedMode = mode === 'night' ? 'night' : 'short';
-
-  if (resolvedMode === 'night') {
-    const { wood, isShort } = getNightWood(inventory, powerHours, isSnowy);
-    if ((inventory.food ?? 0) < 1 || (inventory.water ?? 0) < 1 || (inventory.wood ?? 0) < wood) {
-      return {
-        ok: false,
-        mode: 'night',
-        hours: 0,
-        timeMin: 0,
-        savedCheckpoint: false,
-        message: 'Do noclegu potrzeba 1 Jedzenia, 1 Wody i 1 Opału.'
-      };
-    }
-
-    spendResource(inventory, 'food', 1);
-    spendResource(inventory, 'water', 1);
-    if (wood) spendResource(inventory, 'wood', wood);
-
-    const hours = 6;
-    tickSurvivalNeeds(
-      survivalState,
-      hours,
-      {
-        isInterior: true,
-        coldMultiplier: 0.3,
-        isDownpour: false,
-        moraleMultiplier: 0.35,
-        sleeping: true,
-        hasFire: true,
-        powerHours
-      },
-      null
-    );
-
-    for (let i = 0; i < FAMILY_ROLES.length; i++) {
-      const m = survivalState.members[FAMILY_ROLES[i]];
-      if (!m) continue;
-      m.fatigue = clamp(m.fatigue - 10, 0, 100);
-      m.warmth = isShort ? Math.min(m.warmth, NIGHT_WOOD.chilledWarmth) : clamp(m.warmth + 15, 0, 95);
-      const healBoost = m.illness?.stage === 'acute' ? 6 : 12;
-      m.health = clamp(m.health + healBoost, 0, 100);
-      m.morale = clamp(m.morale + 10, 0, 100);
-    }
-
-    survivalState.cookedToday = false;
-
-    return {
-      ok: true,
-      mode: 'night',
-      hours,
-      timeMin: hours * 60,
-      savedCheckpoint: true,
-      message: isShort
-        ? 'Opał skończył się przed świtem i rodzina zmarzła (6 h, -1 Jedz, -1 Woda, -1 Opał). Zapisano stan.'
-        : wood
-        ? `Rodzina przespała noc w kryjówce (6 h, -1 Jedz, -1 Woda, -${wood} Opał). Zapisano stan.`
-        : 'Rodzina przespała noc przy cieple z agregatu (6 h, -1 Jedz, -1 Woda). Zapisano stan.'
-    };
-  }
+  if (mode !== 'short') return sleepNight(survivalState, inventory, mode === 'cold', powerHours, nightKind, gameHours);
 
   // Tryb 'short' (2 h, koszt 1 Woda)
   if (!spendResource(inventory, 'water', 1)) {
@@ -1556,6 +1576,7 @@ export function restInShelter(survivalState, inventory, mode = 'short', powerHou
   for (let i = 0; i < FAMILY_ROLES.length; i++) {
     const m = survivalState.members[FAMILY_ROLES[i]];
     if (m) {
+      m.water = clamp(m.water + ROAD_STOP.drink, 0, 100);
       m.morale = clamp(m.morale + 3, 0, 100);
     }
   }

@@ -755,6 +755,16 @@ Zakres:
 - „Nowa droga” pokazuje to samo zbliżenie. Gra i klawisze stoją do końca ruchu; system z ograniczonym ruchem przechodzi od razu do gry.
 - Scenariusz Playwright: `phone`.
 
+### Nocleg za Opał i wspólne posiłki (`v0.5.40`)
+
+**Status:** ukończone  
+**Pliki:** `js/meals.js` (nowy), `js/familyNeeds.js`, `js/ui.js`, `js/hud.js`, `js/interactions.js`, `js/inventory.js`, `js/save.js`, `docs/MEALS_SPEC.md`
+
+- Nocleg i krótki odpoczynek zabierały zapasy, które nikogo nie karmiły ani nie poiły. Teraz nocleg bierze tylko Opał, a Woda z odpoczynku gasi pragnienie.
+- Zimna noc jest zawsze możliwa, więc brak Opału nie blokuje snu i zapisu.
+- Posiłek pojawia się w Postoju tylko w swojej porze. Premia ma jeden wiersz „Cała rodzina”, bez liczników przy osobach.
+- Scenariusze Playwright: `home`, `snow`, `stop`, `power`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

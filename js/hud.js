@@ -19,6 +19,8 @@ import {
   cookMealByMother,
   repairFatherAxe,
   restInShelter,
+  eatSharedMeal,
+  getNightKind,
   restOnRoad,
   meltSnow,
   toggleFlashlight,
@@ -341,6 +343,8 @@ export function createHudController(ctx) {
       isInterior: locationState.mode === 'interior',
       powerHours: getHousePower(),
       isSnowy: isSnowy(),
+      nightKind: getCurrentNightKind(),
+      gameHours: weatherState.gameHours,
       weatherLabel: severity.label,
       isDownpour: severity.isDownpour,
       chronicle: dialogueState.chronicle
@@ -382,13 +386,24 @@ export function createHudController(ctx) {
     return { ...severity, coldMultiplier: severity.coldMultiplier * getGroundCold(), hungerMultiplier: getGroundHunger() };
   }
 
+  const getCurrentNightKind = () => getNightKind(isSnowy(), getWeatherSeverityInfo(weatherState).coldMultiplier);
+
+  function eatTogether() {
+    const powerHours = getHousePower();
+    const env = locationState.mode === 'interior' ? { isInterior: true, hasFire: powerHours > 0, powerHours } : { ...getRoadWeather(), isInterior: false };
+    const res = eatSharedMeal(survivalState, inventory, weatherState.gameHours, env);
+    if (res.ok) passRest(res.hours, res.message, 'rest');
+    return applyCampActionFeedback(res, null, 'rest');
+  }
+
+  /** `mode`: 'short', 'night' albo 'cold' (noc bez ognia); w drodze zawsze krótki postój. */
   function rest(mode) {
     const sheltered = locationState.mode === 'interior';
     // W zalanym domu da się spać na suchym piętrze albo poddaszu (zgoda Arka), ale nie gotować
     const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
     if (sheltered && getFloodAtShelter() && !isDryFloor) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
     const res = sheltered
-      ? restInShelter(survivalState, inventory, mode === 'night' ? 'night' : 'short', getHousePower(), isSnowy())
+      ? restInShelter(survivalState, inventory, mode, getHousePower(), getCurrentNightKind(), weatherState.gameHours)
       : restOnRoad(survivalState, inventory, getRoadWeather());
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;
@@ -445,6 +460,7 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'light');
     },
     onRest: rest,
+    onEatTogether: eatTogether,
     onDropResource(key) {
       if (!spendResource(inventory, key, 1)) return { ok: false };
       const msg = `Zostawiono 1 szt.: ${RESOURCE_LABELS[key] || key}.`;
@@ -676,6 +692,7 @@ export function createHudController(ctx) {
     closeCampPanel: () => { if (campPanelUI) campPanelUI.close(); },
     toggleCampPanel,
     rest,
+    getCurrentNightKind,
     toggleFullscreen,
     openGameMenu,
     closeGameMenu,

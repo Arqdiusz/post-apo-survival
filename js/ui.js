@@ -22,9 +22,11 @@ import {
   getFamilyStatus,
   getFlashlightQualitativeLabel,
   getRoadStopObstacle,
-  NIGHT_WOOD,
-  getNightWood
+  NIGHT_REST,
+  getNightWood,
+  getMealObstacle
 } from './familyNeeds.js';
+import { MEALS, describeMealBuff, getOpenMeal } from './meals.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
   // Puszka / konserwa
@@ -154,6 +156,9 @@ const CARE = Object.freeze([
   Object.freeze({ kind: 'food', label: 'Jedz', action: 'onQuickFeed' }),
   Object.freeze({ kind: 'meds', label: 'Leki', action: 'onUseMeds' })
 ]);
+
+const { usual, cold, snowy } = NIGHT_REST.wood;
+const NIGHT_NOTES = `Zwykła noc to ${usual} Opału, przy deszczu i wichurze ${cold}, na śniegu ${snowy}. Sen nie syci. Pory posiłków: ${MEALS.map((m) => `${m.name.toLowerCase()} ${m.from}-${m.to}`).join(', ')}.`;
 
 const CARRY_LABELS = Object.freeze({ comfort: 'komfort', heavy: 'ciężki plecak', overloaded: 'przeciążeni' });
 
@@ -384,6 +389,12 @@ export function createCampPanelUI(callbacks = {}) {
     return stock;
   }
 
+  /** Premia z posiłku jest wspólna, więc ma jeden wiersz, a nie trzy. */
+  function mealLine(state) {
+    const text = describeMealBuff(state, snapshot.gameHours);
+    return text && el('div', 'cp-detail cp-meal', `Cała rodzina: ${text}`);
+  }
+
   function describePerson(state, inv, role) {
     const tags = getMemberQualitativeStatus(state, role);
     const careButton = ({ kind, label, action }) => actionButton(label, `${role}-${kind}`, (inv[kind] ?? 0) < 1, cb[action], role);
@@ -405,6 +416,8 @@ export function createCampPanelUI(callbacks = {}) {
     line.append(el('b', '', status.word));
     if (status.cause) line.append(el('span', 'cp-detail is-warn', status.cause));
     host.append(line, stockLine(inv));
+    const meal = mealLine(state);
+    if (meal) host.append(meal);
     for (const role of FAMILY_ROLES) addRow(describePerson(state, inv, role));
   }
 
@@ -438,7 +451,7 @@ export function createCampPanelUI(callbacks = {}) {
       acts.appendChild(btn);
     }
     const foot = el('div', 'cp-foot');
-    foot.append(stockLine(inv), el('div', '', snapshot.clockLabel));
+    foot.append(stockLine(inv), el('div', '', snapshot.clockLabel), mealLine(state));
     around.append(acts, foot);
     bodyEl.appendChild(around);
   }
@@ -457,8 +470,24 @@ export function createCampPanelUI(callbacks = {}) {
   /** W domu z prądem nic nie kosztuje Opału. */
   const withPower = (cost) => (snapshot.powerHours > 0 ? withoutWood(cost) : cost);
 
-  function renderRest(inv) {
+  /** Widać go tylko wtedy, gdy jest pora na posiłek. */
+  function renderMeal(state, inv) {
+    const meal = getOpenMeal(state.meals, snapshot.gameHours);
+    if (!meal) return;
+    const obstacle = getMealObstacle(inv, meal, snapshot.isInterior, snapshot.isDownpour);
+    addRow({
+      key: 'meal',
+      name: meal.name,
+      details: [obstacle || `${meal.hours * 60} min, cała rodzina`, costNode(meal.cost)],
+      warn: Boolean(obstacle),
+      action: actionButton('Jedzcie', 'eat-together', obstacle, cb.onEatTogether),
+      more: () => moreBox(meal.desc)
+    });
+  }
+
+  function renderRest(state, inv) {
     host.appendChild(el('div', 'cp-section-title', 'Postój'));
+    renderMeal(state, inv);
     if (!snapshot.isInterior) {
       const obstacle = getRoadStopObstacle(inv, snapshot.isDownpour);
       addRow({
@@ -479,8 +508,7 @@ export function createCampPanelUI(callbacks = {}) {
         more: () => moreBox('Kuchenka i farelka zastępują Opał, a latarka się ładuje. Paliwo dolewa się przy agregacie na zewnątrz.')
       });
     }
-    const { wood, isShort } = getNightWood(inv, snapshot.powerHours, snapshot.isSnowy);
-    const night = { food: 1, water: 1, ...(wood ? { wood } : {}) };
+    const wood = getNightWood(snapshot.nightKind, snapshot.powerHours);
     addRow({
       key: 'short',
       name: 'Odpoczynek',
@@ -489,12 +517,21 @@ export function createCampPanelUI(callbacks = {}) {
     });
     addRow({
       key: 'night',
-      name: 'Nocleg',
-      details: [isShort ? '6 h, zapis gry, ale zmarzniecie' : '6 h, zapis gry', costNode(night)],
-      warn: isShort,
-      action: actionButton('Śpijcie', 'rest-night', !canPay(inv, night), cb.onRest, 'night'),
-      more: snapshot.isSnowy && snapshot.powerHours <= 0 ? () => moreBox(`Póki leży śnieg, całą noc grzeje dopiero ${NIGHT_WOOD.snowy} Opału. Z jedną sztuką prześpicie noc, ale obudzicie się zmarznięci.`) : undefined
+      name: 'Ciepła noc',
+      details: [`${NIGHT_REST.hours} h, zapis gry`, wood ? costNode({ wood }) : 'prąd wystarczy'],
+      action: actionButton('Śpijcie', 'rest-night', !canPay(inv, { wood }), cb.onRest, 'night'),
+      more: () => moreBox(NIGHT_NOTES)
     });
+    if (wood) {
+      addRow({
+        key: 'cold',
+        name: 'Zimna noc',
+        details: [`${NIGHT_REST.hours} h, zapis gry, zmarzniecie`],
+        warn: true,
+        action: actionButton('Śpijcie', 'rest-cold', false, cb.onRest, 'cold'),
+        more: () => moreBox('Bez ognia. Odzyskacie połowę sił, rany i zdrowie się nie poprawią.')
+      });
+    }
   }
 
   function renderCooking(state, inv) {
@@ -629,7 +666,7 @@ export function createCampPanelUI(callbacks = {}) {
     };
     const sections = {
       rest: () => {
-        renderRest(inv);
+        renderRest(state, inv);
         if (look === 'pack') cooking();
       },
       cook: cooking,
@@ -647,7 +684,7 @@ export function createCampPanelUI(callbacks = {}) {
     } else if (activeTab === 'family') {
       renderPeople(state, inv);
       if (look === 'whisper') {
-        renderRest(inv);
+        renderRest(state, inv);
         cooking();
       }
       renderTools(state, inv);
