@@ -5,7 +5,7 @@
 import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from '../js/testScenario.js';
 import { FOREST_HAZARDS, applyHazard, createWarning, getInjuryLine, hazardChance, rollForestHazard, stepWarning } from '../js/forestHazards.js';
-import { getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
+import { getNeedingMembers, getFamilyMoveSpeedMultiplier, getMemberQualitativeStatus, useMedsOnFamily } from '../js/familyNeeds.js';
 import { meltSnow } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
@@ -1353,6 +1353,17 @@ runTest('Nocleg: sam Opał zależnie od pogody, zimna noc za darmo, głód na ś
   const usual = hunger({ isInterior: false });
   assert.ok(Math.abs(hunger({ isInterior: false, hungerMultiplier: 1.2 }) / usual - 1.2) < 1e-6);
   assert.equal(hunger({ isInterior: true, hungerMultiplier: 1.2 }), hunger({ isInterior: true }), 'Pod dachem bez zmian');
+});
+
+runTest('Przycisk pomocy przy osobie pojawia się razem ze statusem', () => {
+  const s = createSurvivalState();
+  const { father, mother } = s.members;
+  Object.assign(father, { water: 50, food: 50, health: 80 });
+  mother.illness.stage = 'incubation';
+  for (const kind of ['water', 'food', 'meds']) assert.deepEqual(getNeedingMembers(s, kind), [], kind);
+  Object.assign(father, { water: 49, food: 49, health: 74 });
+  for (const kind of ['water', 'food', 'meds']) assert.deepEqual(getNeedingMembers(s, kind), ['father'], kind);
+  assert.deepEqual(getMemberQualitativeStatus(s, 'father').slice(0, 2), ['spragniony', 'głodny']);
 });
 
 runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dnia', () => {

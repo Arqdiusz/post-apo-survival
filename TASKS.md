@@ -772,6 +772,13 @@ Zakres:
 
 - „Popas” nazywa się teraz „Obiad”. Kosztuje też 1 Opał, grzeje i działa w drodze. Z prądem nie potrzebuje Opału.
 
+### Przyciski pomocy dopiero ze statusem (`v0.5.42`)
+
+**Status:** ukończone  
+**Pliki:** `js/familyNeeds.js`, `js/ui.js`
+
+- „Pij” i „Jedz” pokazują się poniżej 50, razem ze statusem (wcześniej poniżej 75), „Leki” przy widocznej chorobie, urazie albo osłabieniu. Dotknięcie osoby nadal pokazuje wszystkie trzy.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
