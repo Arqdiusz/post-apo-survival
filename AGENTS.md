@@ -37,6 +37,15 @@ Projekt jest rozwijany w trybie modułowym z wyraźnym podziałem odpowiedzialno
 - Nie zmieniaj kanonu pogody, rodziny ani celu podróży bez wyraźnej decyzji użytkownika.
 - Nie rozstrzygaj samodzielnie otwartych decyzji z `PROJECT_BRIEF.md`.
 
+## Jakość przed tempem
+
+Polecenie Arka z 2027-01-01: **nie spieszymy się, robimy powoli i dokładnie.** Poziom jak w studiu AAA, w wydaniu indie.
+
+- Lepiej oddać jedną dopracowaną rzecz niż trzy szybkie. Gdy wynik jest słaby, popraw go przed pokazaniem.
+- Zmianę wyglądu obejrzyj na zrzucie z gry, w rozmiarze telefonu Arka, zanim ją scalisz.
+- Dłuższa praca nie znaczy więcej testów ani agentów. Zasady oszczędzania poniżej nadal obowiązują.
+- Mów wprost, co jest niedokończone albo niesprawdzone na prawdziwym telefonie.
+
 ## Dokumentacja zawsze na bieżąco (obowiązkowe)
 
 Polecenie Arka z 2027-01-01: **wszyscy muszą wszystko wiedzieć**, niezależnie od tego, kto pracuje. Zmiana bez wpisu w dokumentach jest nieskończona i nie wolno jej scalić. Dotyczy to także drobnych poprawek.
