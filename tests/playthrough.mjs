@@ -20,7 +20,7 @@ import { createLocationState, enterInterior, getActiveFloor, getAdaptiveInterior
 import { WORLD_CONFIG, buildChunkData, getScarpsInBounds, getGlobalMainRoadX, seedToUint32, setActiveWorldSeed } from '../js/world.js';
 import { getForestDepth, getForestTrailDistance, getForestType, getReliefHeight, getWaterAt, sampleFloodDepth, sampleWaterSignedDepth } from '../js/worldGeo.js';
 import { createRanchProps } from '../js/ranchProps.js';
-import { getHuntingSkill, resolveHunt } from '../js/hunting.js';
+import { getHuntingSkill, isBowFurniture, resolveHunt } from '../js/hunting.js';
 import { isShedLocked } from '../js/verticalAccess.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -223,7 +223,7 @@ const scenarios = {
     await page.waitForTimeout(400);
     const searched = (s) => s.location.visited[`interior:${HOUSE}`].searched;
     assert.equal(searched(await saved(page)).length, 1);
-    assert.ok((await saved(page)).survivalState.hunting.hasBow, 'W pierwszym meblu leży łuk');
+    assert.ok(!(await saved(page)).survivalState.hunting.hasBow, 'W meblach mieszkalnych nie ma łuku');
     await shot(page, 'mebel-po');
 
     const before = await saved(page);
@@ -419,7 +419,7 @@ const scenarios = {
       assert.equal(await floor(), level, 'Przycisk pod prawym kciukiem przy trzymanym joysticku');
       await touch('touchEnd', []);
     }
-    const item = interior.floors[-1].furniture.find((f) => f.searchable);
+    const item = interior.floors[-1].furniture.find((f, _, all) => isBowFurniture(f, -1, all));
     await loadModified(page, (s) => {
       s.location.floor = -1;
       placeFamily(s, item.x + item.w / 2, item.y + item.h + 5);
@@ -429,6 +429,7 @@ const scenarios = {
     await page.tap('#pad-action-btn');
     await page.waitForTimeout(250);
     await shot(page, 'piwnica-znalezisko');
+    assert.ok((await saved(page)).survivalState.hunting.hasBow, 'Łuk wisi w piwnicy');
     return page;
   },
 
@@ -1138,7 +1139,10 @@ const scenarios = {
     }
     const spots = [];
     for (let y = shed.y - 60; y < shed.y + 60; y += 2) for (let x = shed.x - 60; x < shed.x + 60; x += 2) if (getActiveEntryTrigger([shed], x, y)) spots.push([x, y]);
-    await loadModified(page, (s) => placeFamily(s, ...[0, 1].map((i) => spots.reduce((sum, p) => sum + p[i], 0) / spots.length)));
+    await loadModified(page, (s) => {
+      s.survivalState.hunting.hasBow = false;
+      placeFamily(s, ...[0, 1].map((i) => spots.reduce((sum, p) => sum + p[i], 0) / spots.length));
+    });
     await shot(page, 'szopa');
     await page.keyboard.press('e');
     await page.waitForTimeout(300);
@@ -1150,6 +1154,8 @@ const scenarios = {
     const opened = await saved(page);
     assert.equal(opened.mode, 'interior');
     assert.ok(opened.exteriorSearch.searchedIds.includes(`${shed.id}:open`));
+    assert.ok(opened.survivalState.hunting.hasBow, 'Kto nie znalazł łuku w piwnicy, znajdzie go w szopie');
+    await shot(page, 'luk-szopa');
     return page;
   },
 

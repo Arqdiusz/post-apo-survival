@@ -7,7 +7,7 @@
 
 ## 1. Zasada naczelna
 
-Polowanie jest **dodatkiem do przeszukiwania domów**, nie alternatywą dla niego. Łuk pojawia się jako przedmiot fabularny w pierwszym przeszukanym domu i zostaje z rodziną do końca gry. Gracz widzi zwierzę, dotyka go i wybiera jedyną akcję: **„Poluj”**. Nie ma celownika, ekwipunku strzał ani osobnego ekranu.
+Polowanie jest **dodatkiem do przeszukiwania domów**, nie alternatywą dla niego. Łuk pojawia się jako przedmiot fabularny w piwnicy albo szopie (decyzja Arka, `v0.5.58`; raport zakładał pierwszy przeszukany dom) i zostaje z rodziną do końca gry. Gracz widzi zwierzę, dotyka go i wybiera jedyną akcję: **„Poluj”**. Nie ma celownika, ekwipunku strzał ani osobnego ekranu.
 
 Jedna próba to jedna decyzja: czy warto zatrzymać rodzinę, stracić czas i zmęczyć Ojca dla szansy na 2–3 porcje Jedzenia.
 

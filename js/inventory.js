@@ -331,6 +331,27 @@ const FOUND_FLAVORS = {
       'schowane herbatniki między drewnianymi klockami',
       'mała paczka sucharków na dnie skrzyni'
     ],
+    wall_cabinet: [
+      'torebka kaszy za kubkami',
+      'puszka groszku na górnej półce'
+    ],
+    pantry_shelf: [
+      'słoik fasolki i puszka mielonki',
+      'zawekowane gruszki'
+    ],
+    pantry_cupboard: [
+      'worek kaszy, mocno zawiązany'
+    ],
+    pantry_chest: [
+      'ziemniaki w piasku, jeszcze jędrne'
+    ],
+    cellar_jars: [
+      'słoik ogórków pod warstwą kurzu',
+      'zawekowane mięso, wieczko trzyma'
+    ],
+    cellar_crates: [
+      'marchew i buraki w suchym piasku'
+    ],
     default: [
       'puszka konserw z zeszłej zimy',
       'puszka fasoli z zatartą etykietą'
@@ -366,6 +387,15 @@ const FOUND_FLAVORS = {
     ],
     salon_wall_unit: [
       'mała butelka niegazowanej w dolnym barku'
+    ],
+    wall_cabinet: [
+      'mała butelka wody za talerzami'
+    ],
+    cellar_barrel: [
+      'na dnie beczki czysta woda, zlana do butelki'
+    ],
+    cellar_jars: [
+      'butelka wody między słoikami'
     ],
     default: [
       'zakurzona butelka wody',
@@ -403,20 +433,17 @@ const FOUND_FLAVORS = {
       'domowa apteczka w górnej szufladzie',
       'rolka bandaża i paracetamol w kredensie'
     ],
-    salon_sofa: [
-      'rolka plastra wciśnięta za poduszkę'
-    ],
     child_desk: [
       'pudełko kolorowych plastrów w szufladzie biurka'
     ],
-    child_toy_chest: [
-      'kilka plastrów i mały bandaż na dnie skrzyni'
+    hall_dresser: [
+      'plastry i bandaż w szufladzie z rękawiczkami'
     ],
-    child_shelf: [
-      'małe opakowanie plastrów za książkami'
+    study_desk: [
+      'listek tabletek od bólu głowy'
     ],
-    child_bed: [
-      'zapasowy bandaż w schowku na pościel'
+    study_dresser: [
+      'mała apteczka w dolnej szufladzie'
     ],
     default: [
       'bandaże i stare tabletki',
@@ -459,6 +486,32 @@ const FOUND_FLAVORS = {
     child_bed: [
       'mała latarka schowana pod poduszką'
     ],
+    cellar_bench: [
+      'śruby, podkładki i kawałek drutu w imadle',
+      'pudełko wkrętów i dobra taśma'
+    ],
+    cellar_crates: [
+      'stary silnik od pralki, da się wymontować łożysko'
+    ],
+    attic_trunk: [
+      'zwój przewodu i porcelanowe bezpieczniki'
+    ],
+    attic_boxes: [
+      'stare radio, lutowane części są całe',
+      'pudełko śrubek po jakiejś meblościance'
+    ],
+    attic_wardrobe: [
+      'mosiężne haczyki i zawiasy'
+    ],
+    attic_covered: [
+      'maszyna do szycia, kilka części się przyda'
+    ],
+    pantry_chest: [
+      'kłębek drutu i nóż do puszek'
+    ],
+    hall_dresser: [
+      'baterie i zapasowa żarówka'
+    ],
     default: [
       'kilka baterii i rolka taśmy izolacyjnej',
       'garść śrubek i mały śrubokręt'
@@ -495,6 +548,20 @@ const EMPTY_FLAVORS = {
   wall_cabinet: [
     'tylko wyszczerbione kubki.',
     'pusta torebka po mące i martwa ćma.'
+  ],
+  cellar_bench: [
+    'puste imadło i rdzawy pył.',
+    'same wygięte gwoździe.'
+  ],
+  cellar_jars: [
+    'popękane słoiki, wszystko spleśniało.',
+    'puste słoje bez wieczek.'
+  ],
+  cellar_barrel: [
+    'sucha beczka, klepki się rozeszły.'
+  ],
+  cellar_crates: [
+    'spróchniałe skrzynki i zeschła ziemia.'
   ],
   kitchen_table: [
     'tylko stare rachunki i ołówek w szufladzie.',
@@ -554,8 +621,10 @@ const EMPTY_FLAVORS = {
 // - Kuchnia: wyłącznie `food` i `water` (NIGDY `fuel`, `meds`, `parts`).
 // - Łazienka: wyłącznie `meds` lub rzadko `water` (NIGDY `food`, `parts`, `fuel`).
 // - Sypialnia rodziców: wyłącznie `meds` lub drobne `parts` (ZERO `food`, ZERO `water`, ZERO `fuel`).
-// - Salon: głównie `meds` lub `parts`; bardzo rzadko `food`/`water` wyłącznie w meblościance/barku.
-// - Pokój dziecka: głównie pusto, drobne `parts` lub rzadko `meds`; śladowa szansa na przekąskę tylko w skrzyni.
+// - Salon: `meds` i `parts` w meblościance, drobiazgi w sofie; bardzo rzadko `food`/`water` wyłącznie w meblościance/barku.
+// - Pokój dziecka: głównie pusto, baterie i śrubki z zabawek (`parts`), plastry (`meds`) tylko w biurku, przekąska tylko w skrzyni.
+// - Poddasze: same `parts`. Piwnica: przetwory na półce, narzędzia na warsztacie, woda w beczce.
+// Łuk nie należy do tych tabel: patrz `isBowFurniture` w js/hunting.js.
 const FURNITURE_LOOT_TABLE = {
   // Kuchnia
   kitchen_fridge:   { findChance: 0.56, doubleChance: 0.22, weights: [{ type: 'food', weight: 0.60 }, { type: 'water', weight: 0.40 }] },
@@ -565,31 +634,31 @@ const FURNITURE_LOOT_TABLE = {
   kitchen_table:    { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.80 }, { type: 'water', weight: 0.20 }] },
 
   // Łazienka
-  bath_sink:        { findChance: 0.56, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.84 }, { type: 'water', weight: 0.16 }] },
-  bath_shelf:       { findChance: 0.52, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.88 }, { type: 'water', weight: 0.12 }] },
+  bath_sink:        { findChance: 0.72, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.84 }, { type: 'water', weight: 0.16 }] },
+  bath_shelf:       { findChance: 0.68, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.88 }, { type: 'water', weight: 0.12 }] },
   bath_tub:         { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.65 }, { type: 'water', weight: 0.35 }] },
 
   // Sypialnia rodziców (ZERO jedzenia!)
-  master_nightstand:{ findChance: 0.44, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.78 }, { type: 'parts', weight: 0.22 }] },
-  master_dresser:   { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.55 }, { type: 'parts', weight: 0.45 }] },
+  master_nightstand:{ findChance: 0.54, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.78 }, { type: 'parts', weight: 0.22 }] },
+  master_dresser:   { findChance: 0.46, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.55 }, { type: 'parts', weight: 0.45 }] },
   master_wardrobe:  { findChance: 0.36, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.70 }, { type: 'meds', weight: 0.30 }] },
   master_bed:       { findChance: 0.22, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.55 }, { type: 'meds', weight: 0.45 }] },
 
   // Salon
   salon_wall_unit:  { findChance: 0.50, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.40 }, { type: 'parts', weight: 0.40 }, { type: 'food', weight: 0.12 }, { type: 'water', weight: 0.08 }] },
-  salon_sofa:       { findChance: 0.24, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.65 }, { type: 'meds', weight: 0.35 }] },
+  salon_sofa:       { findChance: 0.24, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
 
   // Pokój dziecka
   child_desk:       { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.75 }, { type: 'meds', weight: 0.25 }] },
-  child_toy_chest:  { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.66 }, { type: 'meds', weight: 0.22 }, { type: 'food', weight: 0.12 }] },
-  child_shelf:      { findChance: 0.24, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.65 }, { type: 'meds', weight: 0.35 }] },
-  child_bed:        { findChance: 0.18, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.60 }, { type: 'parts', weight: 0.40 }] },
+  child_toy_chest:  { findChance: 0.34, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.85 }, { type: 'food', weight: 0.15 }] },
+  child_shelf:      { findChance: 0.24, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
+  child_bed:        { findChance: 0.18, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
 
   // Poddasze i piwnica
-  attic_trunk:      { findChance: 0.46, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.65 }, { type: 'meds', weight: 0.35 }] },
+  attic_trunk:      { findChance: 0.46, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
   attic_boxes:      { findChance: 0.36, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
-  attic_wardrobe:   { findChance: 0.22, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.70 }, { type: 'meds', weight: 0.30 }] },
-  attic_covered:    { findChance: 0.26, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.75 }, { type: 'meds', weight: 0.25 }] },
+  attic_wardrobe:   { findChance: 0.22, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
+  attic_covered:    { findChance: 0.26, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
   cellar_jars:      { findChance: 0.60, doubleChance: 0.24, weights: [{ type: 'food', weight: 0.85 }, { type: 'water', weight: 0.15 }] },
   cellar_bench:     { findChance: 0.50, doubleChance: 0.12, weights: [{ type: 'parts', weight: 1.00 }] },
   cellar_crates:    { findChance: 0.42, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.45 }, { type: 'parts', weight: 0.55 }] },
@@ -600,10 +669,10 @@ const FURNITURE_LOOT_TABLE = {
   // Pokoje spotykane tylko w części domów (generator układów)
   pantry_shelf:     { findChance: 0.55, doubleChance: 0.16, weights: [{ type: 'food', weight: 0.70 }, { type: 'water', weight: 0.30 }] },
   pantry_cupboard:  { findChance: 0.46, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.55 }, { type: 'water', weight: 0.45 }] },
-  pantry_chest:     { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
+  pantry_chest:     { findChance: 0.40, doubleChance: 0.00, weights: [{ type: 'food', weight: 0.60 }, { type: 'parts', weight: 0.40 }] },
   study_desk:       { findChance: 0.38, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.75 }, { type: 'meds', weight: 0.25 }] },
   study_shelf:      { findChance: 0.20, doubleChance: 0.00, weights: [{ type: 'parts', weight: 1.00 }] },
-  study_dresser:    { findChance: 0.32, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.50 }, { type: 'parts', weight: 0.50 }] },
+  study_dresser:    { findChance: 0.32, doubleChance: 0.00, weights: [{ type: 'meds', weight: 0.35 }, { type: 'parts', weight: 0.65 }] },
   hall_dresser:     { findChance: 0.28, doubleChance: 0.00, weights: [{ type: 'parts', weight: 0.60 }, { type: 'meds', weight: 0.40 }] }
 };
 
@@ -697,9 +766,8 @@ export const SEARCH_TABLE = Object.freeze({
     event: 0.31,
     budget: Object.freeze([2, 4]),
     weights: Object.freeze([
-      { type: 'food',   weight: 0.50 },
-      { type: 'parts',  weight: 0.28 },
-      { type: 'water',  weight: 0.22 }
+      { type: 'food',   weight: 0.65 },
+      { type: 'parts',  weight: 0.35 }
     ])
   }),
   wreck: Object.freeze({
