@@ -1187,6 +1187,33 @@ const scenarios = {
     return page;
   },
 
+  /** Noc na dworze: Dziecko robi się senne, panel mówi o zimnie, a marsz jest wolniejszy niż po dniu snu. */
+  async night(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    const walk = async (wokeAt) => {
+      await loadModified(page, (s) => { s.weather.gameHours = 22; s.survivalState.meals.wokeAt = wokeAt; placeFamily(s, 380, 290); });
+      if (wokeAt === null) {
+        await page.waitForFunction(() => /zasypia|zamykają|ledwo idzie/.test(document.querySelector('#family-line').textContent), null, { timeout: 15000 });
+        await shot(page, 'noc-senne');
+      }
+      const from = father(await saved(page));
+      await page.keyboard.down('d');
+      await page.waitForTimeout(1500);
+      await page.keyboard.up('d');
+      const to = father(await saved(page));
+      return Math.hypot(to.x - from.x, to.y - from.y);
+    };
+    const rested = await walk(20);
+    const sleepy = await walk(null);
+    assert.ok(sleepy > 10 && sleepy < rested * 0.95, `Senne ${sleepy}, wyspane ${rested}`);
+    await openPanel(page);
+    await page.locator('.cp-label.is-child', { hasText: 'senne' }).waitFor();
+    assert.match(await page.locator('.cp-side').innerText(), /zimno/);
+    await shot(page, 'noc-panel');
+    return page;
+  },
+
   /** Siekiera: przy drzewie tylko przycisk po prawej, „porąb” dopiero z siekierą w ręku. */
   async axe(browser) {
     const exposeTrees = (page) => page.route('**/js/game.js*', async (route) => {

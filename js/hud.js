@@ -70,7 +70,7 @@ export function createHudController(ctx) {
     playRestScene,
     getFloodAtShelter,
     onTimeSkipped,
-    getGroundCold,
+    getOutdoorCold,
     getGroundHunger,
     isSnowy,
     passTime,
@@ -389,7 +389,7 @@ export function createHudController(ctx) {
       nightKind: getCurrentNightKind(),
       nightMood: getNightSign(weatherState, isSnowy()).mood,
       gameHours: weatherState.gameHours,
-      weather: describeWeather(severity, severity.coldMultiplier * (locationState.mode === 'interior' ? 1 : getGroundCold())),
+      weather: describeWeather(severity, getOutdoorCold(severity, false)),
       isDownpour: severity.isDownpour,
       chronicle: dialogueState.chronicle
     };
@@ -432,7 +432,7 @@ export function createHudController(ctx) {
 
   function getRoadWeather() {
     const severity = getWeatherSeverityInfo(weatherState);
-    return { ...severity, coldMultiplier: severity.coldMultiplier * getGroundCold(), hungerMultiplier: getGroundHunger() };
+    return { ...severity, coldMultiplier: getOutdoorCold(severity), hungerMultiplier: getGroundHunger() };
   }
 
   const getCurrentNightKind = () => getNightKind(isSnowy(), getWeatherSeverityInfo(weatherState).coldMultiplier);

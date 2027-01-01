@@ -34,6 +34,7 @@ import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildli
 import { addStrain, setBodyClock } from './bodyLuck.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getNightKind, getNightWood, LIGHT_CONFIG } from './familyNeeds.js';
 import { getNightSign } from './nightWeather.js';
+import { getNightCold, getNightFatigue, getSleepyLine, getSleepySpeed, isChildSleepy } from './nightMarch.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
@@ -78,7 +79,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.85';
+  const GAME_VERSION = 'v0.5.86';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -236,6 +237,8 @@ import { createInteractionController } from './interactions.js';
   setBodyClock(WORLD_SEED_U32, () => weatherState.gameHours);
   const wildlifeState = createWildlifeState(WORLD_CONFIG.seed);
   const choppedTreeKeys = new Set();
+  /** Numer nocy, w której ktoś już powiedział, że Dziecko zasypia. */
+  let sleepyNight = -1;
   const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false, firstDark: false, firstNight: false, firstLight: false };
   let lastDrizzleFrontIndex = -1;
   let lastFogRiseFrontIndex = -1;
@@ -462,8 +465,8 @@ import { createInteractionController } from './interactions.js';
   /** Upływ czasu przy dłuższej czynności: idzie pogoda i rosną potrzeby. */
   function passTime(minutes) {
     advanceWeather(weatherState, minutes / GAME_TIME_SCALE, GAME_TIME_SCALE);
-    const { isDownpour, coldMultiplier } = getWeatherSeverityInfo(weatherState);
-    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour, coldMultiplier: coldMultiplier * getGroundCold(), hungerMultiplier: getGroundHunger(), inventory };
+    const severity = getWeatherSeverityInfo(weatherState);
+    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour: severity.isDownpour, coldMultiplier: getOutdoorCold(severity), hungerMultiplier: getGroundHunger(), nightFatigue: getNightFatigue(severity.nightFactor), inventory };
     tickSurvivalNeeds(survivalState, minutes / 60, env, survivalRng);
     syncClockAndStatusHud();
   }
@@ -810,6 +813,18 @@ import { createInteractionController } from './interactions.js';
     if (locationState.mode !== 'exterior') return 1;
     if (getActiveSnowLevel() > 0) return SNOW_WALK.coldMultiplier;
     return getFloodDepth(family[0].x, family[0].y) > 0 ? WADING.coldMultiplier : 1;
+  }
+  /** Chłód na dworze razem z podłożem i porą nocy; `hasTorch` można podać, gdy liczy się sama pogoda. */
+  const getOutdoorCold = (severity, hasTorch = survivalState.torch.active) =>
+    getNightCold(severity.coldMultiplier * getGroundCold(), severity.nightFactor, hasTorch);
+  /** Nocą na dworze Dziecko zasypia: wolniejszy marsz, słowo przy nim w panelu i jedno zdanie na noc. */
+  function updateSleepyChild(severity) {
+    const isSleepy = locationState.mode === 'exterior' && isChildSleepy(severity.nightFactor, weatherState.gameHours, survivalState.meals.wokeAt);
+    survivalState.isChildSleepy = isSleepy;
+    const night = Math.floor((weatherState.gameHours + 12) / 24);
+    if (!isSleepy || sleepyNight === night || entryState.transition !== 'idle' || nightLesson.isActive()) return;
+    sleepyNight = night;
+    queueDialogue(dialogueState, { ...getSleepyLine(night), duration: 5.5 });
   }
   const getGroundHunger = () => (locationState.mode === 'exterior' && getActiveSnowLevel() > 0 ? SNOW_WALK.hungerMultiplier : 1);
   /** Tempo marszu w tym miejscu: droga, pole, las, woda albo śnieg. */
@@ -1345,7 +1360,7 @@ import { createInteractionController } from './interactions.js';
     playRestScene,
     getFloodAtShelter,
     onTimeSkipped,
-    getGroundCold,
+    getOutdoorCold,
     getGroundHunger,
     isSnowy: isSnowyHere,
     passTime,
@@ -1627,12 +1642,14 @@ import { createInteractionController } from './interactions.js';
       queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine, duration: 5.0 });
     }
     const housePower = getHousePower();
+    updateSleepyChild(severity);
     const needSignal = tickSurvivalNeeds(
       survivalState,
       dtHours,
       {
         isInterior: locationState.mode === 'interior',
-        coldMultiplier: severity.coldMultiplier * getGroundCold(),
+        coldMultiplier: getOutdoorCold(severity),
+        nightFatigue: locationState.mode === 'interior' ? 1 : getNightFatigue(severity.nightFactor),
         hungerMultiplier: getGroundHunger(),
         isDownpour: severity.isDownpour,
         dtSec: dt,
@@ -1764,7 +1781,7 @@ import { createInteractionController } from './interactions.js';
       lastAimAngle = Math.atan2(my, mx);
     }
     const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
-    const groundSpeed = isInterior ? 1 : getGroundSpeed(family[0].x, family[0].y);
+    const groundSpeed = isInterior ? 1 : getGroundSpeed(family[0].x, family[0].y) * getSleepySpeed(survivalState.isChildSleepy);
     mx *= moveSpeedMult * groundSpeed;
     my *= moveSpeedMult * groundSpeed;
     const famRes = updateFamily(family, mx, my, dt, resolveActivePos);

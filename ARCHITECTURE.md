@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.85`.
+- **Aktualna wersja gry:** `v0.5.86`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -55,6 +55,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/natureSigns.js` | ~130 | **Engine** | Rosa, poranna mgiełka i świetliki liczone z pory dnia i pogody, bez zapisywanego stanu | `getNatureSigns`, `renderDew`, `renderGroundMist`, `renderFireflies` |
 | `js/sunShadow.js` | ~220 | **Engine** | Kierunek i siła cieni, barwa dnia, warstwa cieni pod postaciami | `getSunShadow`, `getDayTint`, `createSunShadowLayer` |
 | `js/nightWeather.js` | ~75 | **Gameplay** | Ocena nadchodzącej nocy, zdania na wieczór i karty po załamaniu pogody we śnie | `getNightSign`, `getEveningLine`, `NIGHT_BREAKS`, `WAKE_WOOD` |
+| `js/nightMarch.js` | ~45 | **Gameplay** | Noc na dworze: większy chłód, cięższy marsz, senne Dziecko, ulga z pochodni | `getNightCold`, `getNightFatigue`, `isChildSleepy`, `getSleepyLine` |
 | `js/generator.js` | ~170 | **Gameplay** | Żółte agregaty: usterki, naprawa za Części, prąd z Paliwa, rysunek | `GENERATOR`, `GENERATOR_FAULTS`, `getPowerHours`, `drawGenerator` |
 | `js/meals.js` | ~120 | **Gameplay** | Śniadanie, obiad i kolacja: pory, porcje, premie, rytm dnia | `MEALS`, `planMeal`, `applyMealBuff`, `finishNight` |
 | `js/roadEvents.js` | ~220 | **Gameplay** | Losowe zdarzenia na postoju w drodze | `ROAD_EVENTS`, `rollRoadEvent` |

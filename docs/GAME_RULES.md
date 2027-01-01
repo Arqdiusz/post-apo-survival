@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.85`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.86`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -56,6 +56,7 @@ Zmienia je tylko Arek.
 | Dźwięk | Podstawą są cisza, wiatr i natura. Muzyka tylko co jakiś czas, nigdy bez przerwy w tle: pierwszy utwór po 3–5 min gry, następne co 12–20 min. Nie zaczyna się, gdy ktoś mówi albo gracz wybiera. Sześć utworów wybrał Arek: „Lonely Night” tylko w nocy i ciężkiej pogodzie, gitara tylko w spokojny dzień, „Desolation” wraca częściej. Wiatr robi sama gra: słaby to pojedyncze podmuchy i cisza, w wichurze dochodzi świst, pod dachem jest ciszej, w piwnicy prawie nic. Na dworze słychać kroki: Ojca co krok, Matkę i Dziecko co drugi, ciszej; inaczej na żwirze, asfalcie, trawie i śniegu. W domu kroki stukają o deski, ciszej i inaczej na linoleum, kafelkach i betonie. Drzwi skrzypią przy wejściu i wyjściu (zawalona szopa drzwi nie ma). Przy przeszukaniu komody, biurka, kredensu i stolika nocnego słychać szufladę. Deszcz szumi i kapie na dworze, na strychu i w szopie dudni o dach, na parterze jest cichy, w piwnicy prawie go nie ma. W menu są wyciszenie i suwak głośności, ustawienie zostaje na stałe. W tle gra milknie. |
 | Gdzie leżą rzeczy | Przedmiot leży tam, gdzie ktoś naprawdę by go trzymał. |
 | Rozmiar gry | Jakość jak w dużym studiu, ale w wydaniu indie. Nie dokładamy setek mechanik i przedmiotów. Bez samouczków i opisów zasad. |
+| Noc na dworze | Arek wybrał „Zimno i senność”: nocą na dworze szybciej się marznie i męczy, a Dziecko zasypia i idzie się wolniej, więc opłaca się szukać dachu. Pochodnia łagodzi zimno. Nikt nie umiera nagle i zawsze można iść dalej. |
 | Noc wyczuta wieczorem | Rodzina wyczuwa, czy noc będzie ciepła, i wtedy Opał nie jest potrzebny. Czasem się myli: pogoda załamuje się we śnie, rodzina się budzi i wybiera ogień albo zimno. |
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
 | Dotknięcia | Jedno prowadzi rodzinę i nigdy niczego nie przeszukuje. Dwa szybkie w kwadrat obiektu działają jak przycisk akcji, dwa w rodzinę otwierają jej panel (to samo robi przycisk „rodzina” i Tab). Gdy kwadrat i rodzina się nakładają, pierwszeństwo ma kwadrat. |
@@ -80,6 +81,7 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Ciepła noc | 6 h, tylko Opał: 2, przy deszczu i wichurze 3, na śniegu 4; 0, gdy prądu starczy na 6 h; zapis | `NIGHT_REST` |
 | Zimna noc | 6 h, za darmo, zapis; połowa odzysku sił, bez leczenia, ciepło najwyżej 35 | `NIGHT_REST` |
 | Ciepła noc bez ognia | spokojne, pogodne okno bez śniegu; 6 h, za darmo, zapis, odpoczynek jak przy ogniu. Wieczorem ktoś z rodziny mówi, na co się zanosi | `nightWeather.js` |
+| Noc na dworze | od 21 do 5 (łagodnie od 19:30): chłód x2, przy złej pogodzie najwyżej +1 do mnożnika; z pochodnią dodatek nocy maleje do 40%; zmęczenie z marszu x1,25; Dziecko senne: tempo x0,85, chyba że rodzina wstała mniej niż 12 h temu | `nightMarch.js` |
 | Załamanie w nocy | front nadchodzi przed świtem, a rodzina go nie wyczuła (co trzeci taki front); budzą się i wybierają: 2 Opału albo marznięcie do rana | `getNightSign`, `WAKE_WOOD` |
 | Śniadanie / kolacja | 6–12 (albo 2 h od pobudki) / 16–2 w nocy, 45 min, 1 Jedzenie i 1 Woda na rodzinę; każdy +10 / +15 jedzenia i +20 wody | `meals.js` `MEALS` |
 | Szybki lunch | tylko w terenie, w porze obiadu i obok niego, raz na dobę: 30 min, 1 Jedzenie, 1 Woda, bez ognia i bez premii; każdy +12 jedzenia i +20 wody | `QUICK_LUNCH` |
@@ -226,6 +228,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.83` | Teksty pierwszego wieczoru pasują też po zmroku, w ciepłą noc i bez opału |
 | `v0.5.84` | Czołówka twórcy ARQDIUSZ na czas wczytywania gry |
 | `v0.5.85` | Szybki lunch nie zabiera obiadu w terenie; premia z posiłku w terenie trwa 6 h |
+| `v0.5.86` | Noc na dworze: zimniej, marsz bardziej męczy, Dziecko robi się senne; pochodnia łagodzi zimno |
 
 ## 5. Znane braki
 

@@ -144,6 +144,7 @@ import {
   clearSave
 } from '../js/save.js';
 import { createCrowbar, createGap, getBlockerOptions, getClearing, isCrowbarBent, isShedLocked, resolveBlocker, resolveGap, sanitizeCrowbar, wearCrowbar } from '../js/verticalAccess.js';
+import { getNightCold, getNightFatigue, isChildSleepy } from '../js/nightMarch.js';
 import { getEveningLine, getNightForecast, getNightSign, NIGHT_BREAKS, WAKE_WOOD } from '../js/nightWeather.js';
 import { INTRO_SEC, INTRO_STILL_SEC, createIntroLogo } from '../js/introLogo.js';
 import { createBadDreamState, startBadDream, updateBadDream } from '../js/badDream.js';
@@ -1509,6 +1510,22 @@ runTest('Pierwszy wieczór: scena na dworze, zdanie pod dachem i tylko raz', () 
   assert.match(getShelterLine({ mood: 'cold', hasPower: false, hasWood: false }), /Opału nie starczy/);
   assert.equal(getNightForecast('cold', 12, false), null);
   assert.match(getNightForecast('cold', 22, false).text, /bez ognia/);
+});
+
+runTest('Noc na dworze: zimniej, ciężej i senne Dziecko, ale bez nagłej śmierci', () => {
+  assert.deepEqual([getNightCold(1, 0, false), getNightCold(1, 1, false), getNightCold(1, 1, true), getNightCold(2.4, 1, false)], [1, 2, 1.4, 3.4]);
+  assert.deepEqual([isChildSleepy(1, 22, null), isChildSleepy(0.9, 20.9, null), isChildSleepy(1, 27, 26), isChildSleepy(1, 46, 30)], [true, false, false, true]);
+  const walk = (hasTorch, night) => {
+    const s = createSurvivalState();
+    for (let i = 0; i < 80; i++) tickSurvivalNeeds(s, 0.1, { isInterior: false, coldMultiplier: getNightCold(1, night, hasTorch), nightFatigue: getNightFatigue(night) });
+    return s.members.child;
+  };
+  const [day, dark, lit] = [walk(false, 0), walk(false, 1), walk(true, 1)];
+  assert.ok(dark.warmth < lit.warmth && lit.warmth < day.warmth && dark.fatigue > day.fatigue);
+  assert.ok(dark.warmth > 25 && dark.health > 90, 'Jedna noc w marszu nikogo nie zabija');
+  const s = createSurvivalState();
+  s.isChildSleepy = true;
+  assert.ok(getMemberQualitativeStatus(s, 'child').includes('senne') && !getMemberQualitativeStatus(s, 'father').includes('senne'));
 });
 
 runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną rodzinę', () => {
