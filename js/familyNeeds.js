@@ -661,7 +661,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult, 0, 100);
     } else {
       member.fatigue = clamp(
-        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (member.buff?.fatigueRate ?? 1) * getNeedFactor(member, role, 'fatigue'),
+        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * getNeedFactor(member, role, 'fatigue'),
         0,
         100
       );
@@ -775,6 +775,8 @@ export function getMemberQualitativeStatus(survivalState, role) {
   } else if (member.fatigue >= 40) {
     tags.push(form('zmęczony', 'zmęczona', 'zmęczone'));
   }
+
+  if (isNeut && survivalState.isChildSleepy) tags.push('senne');
 
   // Morale / Zdrowie
   if (member.health < 40) {

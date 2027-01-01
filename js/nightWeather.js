@@ -53,7 +53,7 @@ export function getNightForecast(mood, gameHours, hasPower) {
   if (hour >= 4 && hour < 16) return null;
   if (hasPower) return { text: 'prąd ogrzeje dom do rana', isLow: false };
   return {
-    mild: { text: 'zapowiada się ciepła, ogień niepotrzebny', isLow: false },
+    mild: { text: 'pod dachem obejdzie się bez ognia', isLow: false },
     front: { text: 'pogoda się popsuje, lepiej rozpalić', isLow: true },
     cold: { text: 'zimna, bez ognia zmarzniecie', isLow: true }
   }[mood];

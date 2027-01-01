@@ -1066,6 +1066,13 @@ Zakres:
 - [x] Policzone na rodzinie (10 h marszu, noc): premie są mało odczuwalne. Obiad z ogniska oszczędza 1–2 punkty zmęczenia, danie z garnka 4–7 (zacierka do 11), a po ciepłej nocy i tak wszyscy wstają wypoczęci. Główna korzyść z posiłku to sytość, woda, ciepło i odpoczynek przy jedzeniu.
 - [ ] Decyzja Arka: wyraźniejsze premie i jedno zadanie dla każdego posiłku.
 
+### Noc pcha do schronienia (`v0.5.86`)
+- [x] Wybór Arka: „Zimno i senność”. Wcześniej noc na dworze nie była zimniejsza niż dzień.
+- [x] Chłód x2, zmęczenie x1,25, senne Dziecko (tempo x0,85, słowo „senne” w panelu, jedno zdanie na noc). Pochodnia zabiera większość nocnego chłodu. Kto spał w dzień, nie jest senny.
+- [x] Dodatek nocy ma górną granicę, żeby śnieg albo burza nie zabiły nikogo w kilka chwil.
+- [ ] Ocena Arka na telefonie: czy noc wystarczająco pcha pod dach.
+- [ ] Zwierzęta nocą: razem z wilkiem, v0.6.0.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
