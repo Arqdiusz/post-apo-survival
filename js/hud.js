@@ -8,7 +8,8 @@ import { recordChronicle } from './dialogue.js';
 import {
   advanceWeather,
   getFormattedGameClock,
-  getWeatherSeverityInfo
+  getWeatherSeverityInfo,
+  describeWeather
 } from './weather.js';
 import {
   getFamilyStatus,
@@ -388,7 +389,7 @@ export function createHudController(ctx) {
       nightKind: getCurrentNightKind(),
       nightMood: getNightSign(weatherState, isSnowy()).mood,
       gameHours: weatherState.gameHours,
-      weatherLabel: severity.label,
+      weather: describeWeather(severity, severity.coldMultiplier * (locationState.mode === 'interior' ? 1 : getGroundCold())),
       isDownpour: severity.isDownpour,
       chronicle: dialogueState.chronicle
     };

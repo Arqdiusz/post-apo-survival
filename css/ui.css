@@ -136,6 +136,7 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 .cp-feedback.is-visible { display: block; }
 .cp-lead { margin: 0 0 8px; font-size: var(--fs-s); line-height: 1.4; color: var(--dim); }
 .cp-need { display: flex; gap: 10px; align-items: baseline; min-height: 24px; }
+.cp-omen { margin-top: 6px; font-style: italic; }
 .cp-side .cp-name { flex: 0 0 6.6em; }
 .cp-side .cp-row-main .cp-detail { flex: 1; }
 /* Nagłówek grupy wierszy */

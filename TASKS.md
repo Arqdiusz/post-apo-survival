@@ -1043,6 +1043,14 @@ Zakres:
 - [x] Na życzenie Arka premia po posiłku pod dachem trwa 10 h, w terenie dalej 8 h.
 - [x] Naprawione: po późnej pobudce przycisk przy obiedzie podawał śniadanie.
 
+### Pierwszy wieczór i pogoda w panelu (`v0.5.82`)
+- [x] Pory posiłków zazębiają się: śniadanie 6–12, obiad 11–17, kolacja 16–2.
+- [x] Zgłoszenie Arka: obiad w terenie dawał do marszu więcej niż rosół, kasza i wywar. Teraz każde danie spod dachu wzmacnia marsz co najmniej dwa razy mocniej.
+- [x] W terenie do wyboru szybki lunch na zimno (bez premii) albo obiad z ogniska.
+- [x] „Pogoda” i „Noc” zwykłymi słowami w panelu rodziny, bo samo „Widać oddech. Trzeba by rozpalić.” było niejasne.
+- [x] Scena pierwszego wieczoru (`js/nightLesson.js`), do powtórzenia w trybie testowym: „Lekcja: wieczór”.
+- [ ] Do decyzji Arka: co nocą pcha rodzinę do schronienia. Dziś noc na dworze nie jest zimniejsza niż dzień.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

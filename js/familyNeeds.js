@@ -16,7 +16,7 @@ import { createHuntingState } from './hunting.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
-import { MEALS, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
+import { MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
 const THIRSTY_BELOW = 50;
@@ -1519,7 +1519,7 @@ export function getMealObstacle(inventory, cost, isInterior, isDownpour) {
 
 /** Wspólny posiłek, pod dachem albo w drodze. Nie zapisuje gry. */
 export function eatSharedMeal(survivalState, inventory, gameHours, env, mealId = null) {
-  const meal = mealId ? MEALS.find((m) => m.id === mealId) : getOpenMeal(survivalState.meals, gameHours);
+  const meal = mealId ? [...MEALS, QUICK_LUNCH].find((m) => m.id === mealId) : getOpenMeal(survivalState.meals, gameHours);
   if (!meal || getMealWait(meal, survivalState.meals, gameHours)) return { ok: false, message: 'To nie pora na wspólny posiłek.' };
   const { cost, gains, isEnough } = getMealPlan(meal, survivalState, inventory, env.powerHours);
   if (getMealObstacle(inventory, cost, env.isInterior, env.isDownpour)) return { ok: false, message: 'Nie da się teraz zjeść razem.' };
@@ -1531,9 +1531,9 @@ export function eatSharedMeal(survivalState, inventory, gameHours, env, mealId =
     m.food = clamp(m.food + gains[role].food, 0, 100);
     m.water = clamp(m.water + gains[role].water, 0, 100);
     if (hasFire) m.warmth = clamp(m.warmth + meal.warmth, 0, 100);
-    applyMealBuff(m, meal.buff, env.isInterior);
+    if (meal.buff) applyMealBuff(m, meal.buff, env.isInterior);
   }
-  survivalState.meals[meal.id] = gameHours;
+  survivalState.meals[meal.slot ?? meal.id] = gameHours;
   return { ok: true, meal: meal.id, hasFire, hours: meal.hours, message: `${meal.name}: ${isEnough ? 'cała rodzina zjadła razem' : 'zapasów nie starczyło, żeby wszyscy się najedli'} (-${cost.food} Jedz, -${cost.water} Woda${cost.wood ? `, -${cost.wood} Opał` : ''}).` };
 }
 

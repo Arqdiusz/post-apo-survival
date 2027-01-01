@@ -191,6 +191,8 @@ export function createInteractionController(ctx) {
     if (!isLockedFromStart(building) || !isHalf(building)) return null;
     return exteriorSearchState.searchedIds.has(getOpenedKey(building)) ? 'halfOpen' : 'half';
   }
+  /** Dach, pod który da się wejść od razu. */
+  const isOpenShelter = (building) => !isJammed(building) && (!isLockedFromStart(building) || exteriorSearchState.searchedIds.has(getOpenedKey(building)));
   const isHalf = (building) => isShedHalf(hashLocationSeed(`half:${building.id}`, WORLD_CONFIG.seed));
 
   const LESSON_REACH = 1400;
@@ -1049,6 +1051,7 @@ export function createInteractionController(ctx) {
     switchAxe,
     hitTestActiveTrigger,
     renderActiveTriggerHighlight,
-    getShedRuin
+    getShedRuin,
+    isOpenShelter
   };
 }

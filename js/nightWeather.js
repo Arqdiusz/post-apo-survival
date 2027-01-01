@@ -47,6 +47,18 @@ export function getEveningLine(mood, gameHours) {
   return EVENING_LINES[mood][evening % EVENING_LINES[mood].length];
 }
 
+/** To samo wprost, do wiersza „Noc” w panelu: jaka będzie i czy trzeba ognia. Od popołudnia do świtu, poza tym `null`. */
+export function getNightForecast(mood, gameHours, hasPower) {
+  const hour = gameHours % 24;
+  if (hour >= 4 && hour < 16) return null;
+  if (hasPower) return { text: 'prąd ogrzeje dom do rana', isLow: false };
+  return {
+    mild: { text: 'zapowiada się ciepła, ogień niepotrzebny', isLow: false },
+    front: { text: 'pogoda się popsuje, lepiej rozpalić', isLow: true },
+    cold: { text: 'zimna, bez ognia zmarzniecie', isLow: true }
+  }[mood];
+}
+
 /** Karta po przebudzeniu, zależnie od tego, co przyszło. */
 export const NIGHT_BREAKS = Object.freeze({
   rain: { title: 'W nocy zaczęło padać', text: 'Ojciec budzi się pierwszy. Deszcz bębni o dach i robi się przenikliwie zimno. Dziecko drży przez sen.' },

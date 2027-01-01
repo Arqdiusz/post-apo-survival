@@ -58,6 +58,9 @@ import {
 import { getWindMix } from '../js/audio.js';
 import { TRACKS, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
+import { COOK_RECIPES } from '../js/inventory.js';
+import { MEALS, getMealWait } from '../js/meals.js';
+import { createNightLesson, getShelterLine } from '../js/nightLesson.js';
 import { SURFACES, createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
@@ -141,7 +144,7 @@ import {
   clearSave
 } from '../js/save.js';
 import { createCrowbar, createGap, getBlockerOptions, getClearing, isCrowbarBent, isShedLocked, resolveBlocker, resolveGap, sanitizeCrowbar, wearCrowbar } from '../js/verticalAccess.js';
-import { getEveningLine, getNightSign, NIGHT_BREAKS, WAKE_WOOD } from '../js/nightWeather.js';
+import { getEveningLine, getNightForecast, getNightSign, NIGHT_BREAKS, WAKE_WOOD } from '../js/nightWeather.js';
 import { createBadDreamState, startBadDream, updateBadDream } from '../js/badDream.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1469,6 +1472,44 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   assert.equal(eatSharedMeal(s, poor, 60, { isInterior: true, hasFire: true, powerHours: 5 }).ok, true);
 });
 
+runTest('Pory posiłków zazębiają się, a kolacja trwa do drugiej w nocy', () => {
+  const meals = createSurvivalState().meals;
+  const open = (hour) => MEALS.filter((meal) => !getMealWait(meal, meals, hour)).map((meal) => meal.id).join();
+  assert.deepEqual([5, 7, 11.5, 14, 16.5, 22, 25.5, 26].map(open), ['', 'breakfast', 'breakfast,lunch', 'lunch', 'lunch,dinner', 'dinner', 'dinner', '']);
+});
+
+runTest('Pierwszy wieczór: scena na dworze, zdanie pod dachem i tylko raz', () => {
+  const flags = { firstNight: false };
+  let hour = 15;
+  let place = 'outdoors';
+  let sheltered = 0;
+  const shots = new Set();
+  const lesson = createNightLesson({
+    film: { aim: (plan) => shots.add(plan ? `${plan.x}` : 'wolna') }, flags, getFather: () => ({ x: 1, y: 1 }), getGameHours: () => hour,
+    isClearSky: () => true, getPlace: () => place, findRoof: () => ({ x: 77, y: 5 }), onShelter: () => sheltered++, onHold: () => {}
+  });
+  const run = (sec) => { for (let t = 0; t < sec; t += 0.1) { lesson.update(0.1); lesson.moveCamera(0.1); } };
+  run(5);
+  assert.equal(lesson.isActive(), false, 'Po południu cisza');
+  hour = 18.5;
+  run(3);
+  assert.equal(lesson.isCinematic(), true);
+  run(40);
+  assert.ok(shots.has('77'), 'Kamera pokazuje dach');
+  assert.equal(lesson.isActive(), false);
+  assert.equal(lesson.getView(false).text, '', 'Podpowiedź gaśnie sama');
+  assert.equal(flags.firstNight, false, 'Lekcja kończy się dopiero pod dachem');
+  place = 'shelter';
+  run(5);
+  hour = 42.5;
+  place = 'outdoors';
+  run(5);
+  assert.deepEqual([sheltered, flags.firstNight, lesson.isActive()], [1, true, false]);
+  assert.match(getShelterLine({ mood: 'cold', hasPower: false, hasWood: false }), /Opału mało/);
+  assert.equal(getNightForecast('cold', 12, false), null);
+  assert.match(getNightForecast('cold', 22, false).text, /bez ognia/);
+});
+
 runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną rodzinę', () => {
   const s = createSurvivalState();
   const inv = createInventory({ food: 20, water: 12, wood: 6, meds: 0, fuel: 0, parts: 0 });
@@ -1482,8 +1523,17 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
     return t.members.child.buff.hours;
   });
   assert.deepEqual(fed, [10, 8], 'Posiłek pod dachem działa dłużej');
+  const campfire = MEALS.find((meal) => meal.id === 'lunch').buff;
+  for (const { id, effects } of COOK_RECIPES) {
+    assert.ok(1 - effects.buff.fatigueRate > 1.9 * (1 - campfire.fatigueRate) && 1 - effects.buff.warmthLoss > 1.9 * (1 - campfire.warmthLoss), `${id} wzmacnia marsz mocniej niż obiad z ogniska`);
+  }
+  const hiker = createSurvivalState();
+  const bag = createInventory({ food: 5, water: 5, wood: 0, meds: 0, fuel: 0, parts: 0 });
+  assert.equal(eatSharedMeal(hiker, bag, 13, { isInterior: false }, 'quickLunch').hours, 0.5, 'Szybki lunch bez Opału');
+  assert.equal(hiker.members.child.buff, null, 'Szybki lunch nie daje premii');
+  assert.equal(eatSharedMeal(hiker, { ...bag, wood: 3 }, 14, { isInterior: false }, 'lunch').ok, false, 'Lunch zajmuje porę obiadu');
   const wood = inv.wood;
-  assert.doesNotMatch(cookMealByMother(s, inv, 'groats', true, 0, 16).message, /obiad/, 'Gotować można też między posiłkami');
+  assert.doesNotMatch(cookMealByMother(s, inv, 'groats', true, 0, 14).message, /obiad/, 'Gotować można też po obiedzie');
   assert.equal(inv.wood, wood - 1);
   s.meals.wokeAt = 36;
   assert.equal(eatSharedMeal(s, inv, 36, { isInterior: false }, 'breakfast').meal, 'breakfast', 'Po późnej pobudce każdy przycisk daje swój posiłek');

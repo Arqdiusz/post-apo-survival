@@ -14,27 +14,37 @@ const RHYTHM_HOURS = 20;
 export const RHYTHM_MORALE = 5;
 
 /** Efekt dla każdej osoby. Woda jest dzielona na troje tak jak przy postoju w drodze. */
-/* W opisach `{h}` to długość premii. */
+/* W opisach `{h}` to długość premii. Pory celowo się zazębiają (Arek); `to` powyżej 24 to godziny po północy. */
 export const MEALS = Object.freeze([
   Object.freeze({
-    id: 'breakfast', name: 'Śniadanie', accusative: 'śniadanie', hours: 0.75, from: 6, to: 10,
+    id: 'breakfast', name: 'Śniadanie', accusative: 'śniadanie', hours: 0.75, from: 6, to: 12,
     cost: Object.freeze({ food: 1, water: 1 }), food: 10, water: 20, warmth: 2,
     desc: 'Marsz jest trochę szybszy i mniej męczy przez {h} h. Następny wspólny posiłek w tym czasie przedłuży premię i zmieni ją na swoją.',
     buff: Object.freeze({ id: 'breakfast', label: 'Rozbudzeni', moveSpeed: 1.05, fatigueRate: 0.9 })
   }),
   Object.freeze({
-    id: 'lunch', name: 'Obiad', accusative: 'obiad', hours: 1.5, from: 11, to: 15,
+    id: 'lunch', name: 'Obiad', accusative: 'obiad', hours: 1.5, from: 11, to: 17,
     cost: Object.freeze({ food: 2, water: 1, wood: 1 }), food: 25, water: 20, warmth: 7,
     desc: 'Ciepły posiłek z ogniska, także w drodze. Z prądem nie trzeba Opału. Przez {h} h marsz mniej męczy i wolniej marzniecie.',
     buff: Object.freeze({ id: 'lunch', label: 'Ciepły obiad', fatigueRate: 0.9, warmthLoss: 0.95 })
   }),
   Object.freeze({
-    id: 'dinner', name: 'Kolacja', accusative: 'kolację', hours: 0.75, from: 18, to: 22,
+    id: 'dinner', name: 'Kolacja', accusative: 'kolację', hours: 0.75, from: 16, to: 26,
     cost: Object.freeze({ food: 1, water: 1 }), food: 15, water: 20, warmth: 4,
     desc: 'Nocleg w ciągu {h} h daje więcej sił i lepiej leczy. Śniadanie i kolacja przed noclegiem poprawiają też morale.',
     buff: Object.freeze({ id: 'dinner', label: 'Ciepły wieczór', restEfficiency: 1.15, sleepHealing: 1.5, warmthLoss: 0.9 })
   })
 ]);
+
+/**
+ * W terenie obiad można też zjeść na szybko (pomysł Arka): bez ognia i bez premii, za to krótko.
+ * Zajmuje porę obiadu (`slot`), więc obiad jest jeden na dobę.
+ */
+export const QUICK_LUNCH = Object.freeze({
+  id: 'quickLunch', slot: 'lunch', name: 'Szybki lunch', hours: 0.5, from: MEALS[1].from, to: MEALS[1].to,
+  cost: Object.freeze({ food: 1, water: 1 }), food: 12, water: 20, warmth: 0, buff: null,
+  desc: 'Na zimno i bez ogniska. Tylko syci, premii nie ma.'
+});
 
 /** Ile daje jedna porcja, tak samo jak przy „jedz” i „pij”. */
 export const PORTION = Object.freeze({ food: 30, water: 60 });
@@ -72,19 +82,20 @@ export function createMealState() {
   return { breakfast: null, lunch: null, dinner: null, wokeAt: null, rhythmAt: null };
 }
 
-/** Posiłek, na który jest teraz pora, albo `null`. Po późnej pobudce pora bywa na dwa: liczy się ten z bieżącej godziny. */
+/** Posiłek, na który jest teraz pora, albo `null`. Gdy pora jest na dwa, pierwszy jest obiad, bo syci najmocniej. */
 export function getOpenMeal(mealState, gameHours) {
-  return MEALS.findLast((meal) => !getMealWait(meal, mealState, gameHours)) ?? null;
+  const open = MEALS.filter((meal) => !getMealWait(meal, mealState, gameHours));
+  return open.find((meal) => meal.id === 'lunch') ?? open[0] ?? null;
 }
 
 /** Powód, dla którego tego posiłku nie da się teraz zjeść, albo pusty tekst, gdy jest na niego pora. */
 export function getMealWait(meal, mealState, gameHours) {
-  const last = mealState[meal.id];
+  const last = mealState[meal.slot ?? meal.id];
   if (last !== null && gameHours - last < MEAL_GAP_HOURS) return 'już jedliście';
   const hour = gameHours % 24;
   const justWoke = mealState.wokeAt !== null && gameHours - mealState.wokeAt <= WAKE_GRACE_HOURS;
-  const isTime = (hour >= meal.from && hour < meal.to) || (meal.id === 'breakfast' && justWoke);
-  return isTime ? '' : `w godz. ${meal.from}–${meal.to}`;
+  const isTime = (hour >= meal.from && hour < meal.to) || hour + 24 < meal.to || (meal.id === 'breakfast' && justWoke);
+  return isTime ? '' : `w godz. ${meal.from}–${meal.to % 24}`;
 }
 
 /**

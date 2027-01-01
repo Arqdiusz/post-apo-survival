@@ -96,6 +96,7 @@ const father = (state) => state.family.find((m) => m.role === 'father');
 /** Podstawia zmieniony zapis i ładuje grę od nowa (gra nie nadpisze go przy zamykaniu strony). */
 async function loadModified(page, change, checkpoint = null) {
   const state = await saved(page);
+  state.prologFlags.firstNight = true; // scena pierwszego wieczoru ma własny scenariusz
   change(state);
   await page.evaluate(([save, cp, a, b]) => {
     Storage.prototype.setItem = () => {};
@@ -262,7 +263,7 @@ const scenarios = {
     // Wspólne śniadanie, potem rosół: 2,5 h przy ogniu, posiłek i zapis
     await page.click('[data-key="eat-together"]');
     await shot(page, 'posilek');
-    assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obiad\s+w godz\. 11–15[\s\S]*Kolacja/);
+    assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obiad\s+w godz\. 11–17[\s\S]*Kolacja/);
     await page.click('[data-key="cook-broth"]');
     const cooked = await stored(page);
     assert.ok(cooked.weather.gameHours - before.weather.gameHours >= 2.5, 'Gotowanie zabiera czas');
@@ -798,6 +799,8 @@ const scenarios = {
     await prepare(13);
     await openPanel(page, 'cook');
     assert.equal(await page.locator('[data-key^="cook-"]').count(), 0, 'W terenie nie ma dań z garnka');
+    assert.ok(await page.locator('[data-key="eat-quick"]').isVisible());
+    await shot(page, 'posilki-teren');
     await page.locator('[data-key="eat-together"]').click();
     assert.match((await watch('obiad')).text, /ogień/);
     assert.ok(await page.locator('#camp-panel-backdrop.is-open').isVisible(), 'Po scenie wraca panel');
@@ -1149,6 +1152,38 @@ const scenarios = {
   },
 
   /** Joystick: przycisk czynności pod prawym kciukiem, także do polowania. */
+  /** Pierwszy wieczór: scena na dworze, a pod dachem zdanie Matki; pogoda i noc wprost w panelu. */
+  async evening(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    const atDusk = (s) => { s.weather.gameHours = 18.5; s.prologFlags.firstNight = false; };
+    await loadModified(page, (s) => { atDusk(s); placeFamily(s, 380, 290); });
+    const line = page.locator('#family-line:not([hidden])');
+    await page.waitForFunction(() => document.body.classList.contains('is-cinematic'), null, { timeout: 25000 });
+    await line.waitFor();
+    await shot(page, 'wieczor-rozmowa');
+    while (!/dach\./.test(await line.textContent({ timeout: 9000 }))) {
+      await page.touchscreen.tap(300, 200);
+      await page.waitForTimeout(1300);
+    }
+    await page.waitForTimeout(900);
+    await shot(page, 'wieczor-dach');
+    await page.touchscreen.tap(300, 200);
+    await page.locator('#lesson-hint.is-shown').waitFor();
+    await page.waitForTimeout(1500);
+    await shot(page, 'wieczor-podpowiedz');
+    await loadModified(page, (s) => { atDusk(s); placeFamily(s, ...houseEntrance()); });
+    await page.locator('#mobile-action-btn').waitFor();
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => /zostać na noc/.test(document.querySelector('#family-line').textContent), null, { timeout: 25000 });
+    await shot(page, 'wieczor-dom');
+    assert.equal((await saved(page)).prologFlags.firstNight, true);
+    await openPanel(page, 'rest');
+    assert.match(await page.locator('.cp-side').innerText(), /Pogoda[\s\S]*Noc/);
+    await shot(page, 'wieczor-panel');
+    return page;
+  },
+
   /** Siekiera: przy drzewie tylko przycisk po prawej, „porąb” dopiero z siekierą w ręku. */
   async axe(browser) {
     const exposeTrees = (page) => page.route('**/js/game.js*', async (route) => {
@@ -1319,7 +1354,7 @@ const scenarios = {
     for (let cx = -14; cx <= 14; cx++) for (let cy = -14; cy <= 14; cy++) wrecks.push(...buildChunkData(cx, cy, WORLD_CONFIG).props.filter((p) => p.kind === 'wreck' && isBowPlace(p)));
     const line = page.locator('#family-line');
     const hint = page.locator('#lesson-hint');
-    const isFilm = () => page.evaluate(() => document.body.classList.contains('is-cinematic'));
+    const isFilm = () => page.evaluate(() => document.body.classList.contains('is-cinematic'), null, { timeout: 25000 });
     const deerNow = () => page.evaluate(() => {
       const { list, x, y } = globalThis.__deers;
       const deer = list.find((d) => d.isStaged);
