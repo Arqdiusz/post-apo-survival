@@ -72,8 +72,8 @@ const ICE_PALETTE = Object.freeze([
   [146, 162, 166],
 ]);
 const SNOW_COVER = Object.freeze([0, 0.36, 0.62, 2]); // przy topnieniu śnieg zostaje płatami
-const SCARP_COLORS = Object.freeze({ edge: '#a3986f', wall: '#6a5b44', crack: '#4a3e2f', foot: '#2b251c', shadow: 'rgba(0,0,0,0.34)' });
-const SCARP_SNOW_COLORS = Object.freeze({ edge: '#eef2f3', wall: '#615d5a', crack: '#494749', foot: '#35363b', shadow: 'rgba(40,52,72,0.34)' });
+const SCARP_COLORS = Object.freeze({ edge: '#b5a070', lip: '#8c764f', wall: '#725d40', deep: '#594731', crack: '#43351f', foot: '#2f2619', clod: '#8b7550', tuft: '#8f8449', shadow: 'rgba(0,0,0,0.34)' });
+const SCARP_SNOW_COLORS = Object.freeze({ edge: '#eef2f3', lip: '#77706a', wall: '#625c57', deep: '#504b49', crack: '#3f3c3d', foot: '#33343a', clod: '#d3dadd', tuft: '#8b8468', shadow: 'rgba(40,52,72,0.34)' });
 const RELIEF_COLORS = Object.freeze({ light: [232, 222, 184], shade: [22, 24, 18] });
 const RELIEF_SNOW_COLORS = Object.freeze({ light: [236, 240, 240], shade: [92, 106, 126] });
 const LAYER_GRID = 6; // co ile pikseli liczona jest głębokość, reszta to interpolacja
@@ -2631,7 +2631,7 @@ function drawReliefLayer(ctx, x0, y0, config, scarps, colors = RELIEF_COLORS) {
   });
 }
 
-/** Skarpy: ciągła jasna krawędź, ciemna ściana pod nią i cień u stóp. Ku końcom ściana maleje do zera. */
+/** Skarpy: jasna krawędź z kępami trawy, warstwy ziemi coraz ciemniejsze ku dołowi i osypane grudy u stóp. Ku końcom ściana maleje do zera. */
 function drawScarps(ctx, x0, y0, seed, scarps, colors) {
   for (const run of scarps) {
     const steps = [];
@@ -2668,11 +2668,33 @@ function drawScarps(ctx, x0, y0, seed, scarps, colors) {
     [...steps].reverse().forEach((s) => ctx.lineTo(Math.round(s.x + s.nx * s.wall - s.wall * 0.6), Math.round(s.y + s.ny * s.wall + s.wall * 0.6)));
     ctx.fill();
     ctx.restore();
-    paint(() => 0, (s) => s.wall, colors.wall);
-    paint((s) => (s.jag === 1 ? 1 : s.wall), (s) => s.wall, colors.crack);
-    paint((s) => Math.max(1, Math.round(s.wall * 0.6) - s.jag), (s) => s.wall, colors.crack);
-    paint((s) => s.wall - 3, (s) => s.wall, colors.foot);
+    paint(() => 0, (s) => s.wall, colors.lip);
+    paint((s) => 2 + (s.jag & 1), (s) => s.wall, colors.wall);
+    paint((s) => Math.round(s.wall * 0.45) + (s.jag >> 1), (s) => s.wall, colors.deep);
+    paint((s) => Math.round(s.wall * 0.74) - (s.jag & 1), (s) => s.wall, colors.crack);
+    paint((s) => s.wall - 2, (s) => s.wall, colors.foot);
+    // Wyrwy w warstwach i cienka jaśniejsza żyła, przerywana tak samo jak krawędź
+    paint((s) => (s.jag === 1 ? 4 : s.wall), (s) => Math.min(s.wall - 2, 8), colors.crack);
+    paint((s) => (s.jag === 2 ? Math.round(s.wall * 0.6) : s.wall), (s) => Math.min(s.wall, Math.round(s.wall * 0.6) + 1), colors.lip);
     paint(() => -1, (s) => (s.jag > 1 ? 1 : 0), colors.edge);
+    for (let i = 0; i < steps.length; i += 5) {
+      const s = steps[i];
+      const roll = rand2D(seed, Math.round(s.x + x0), Math.round(s.y + y0), 0xc13f);
+      if (s.wall < 5) continue;
+      if (roll < 0.17) {
+        const d = s.wall + 1 + Math.round(roll * 24);
+        const x = Math.round(s.x + s.nx * d);
+        const y = Math.round(s.y + s.ny * d);
+        ctx.fillStyle = colors.crack;
+        ctx.fillRect(x, y + 1, 3, 1);
+        ctx.fillStyle = colors.clod;
+        ctx.fillRect(x, y, 2, 1);
+      } else if (roll > 0.62) {
+        ctx.fillStyle = colors.tuft;
+        ctx.fillRect(Math.round(s.x), Math.round(s.y) - 3, 1, 3);
+        if (roll > 0.8) ctx.fillRect(Math.round(s.x) + 2, Math.round(s.y) - 2, 1, 2);
+      }
+    }
   }
 }
 
