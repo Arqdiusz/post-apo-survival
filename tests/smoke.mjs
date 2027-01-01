@@ -56,6 +56,7 @@ import {
   getRanchDirtRoadY
 } from '../js/world.js';
 
+import { getWindMix } from '../js/audio.js';
 import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
 import { createRanchProps } from '../js/ranchProps.js';
@@ -1910,6 +1911,25 @@ runTest('Zgaszona pochodnia czeka niedopalona i zapala się bez Opału', () => {
   s.torch.burnHoursLeft = 0.9;
   assert.equal(putOutTorch(s).ok, true);
   assert.deepEqual([igniteTorch(s, inv).ok, s.torch.burnHoursLeft, inv.wood], [true, 0.9, 0]);
+});
+
+runTest('Wiatr: cisza i podmuchy przy słabym, świst tylko w wichurze, ciszej pod dachem', () => {
+  const sum = (speed, place) => {
+    const out = { gain: 0, whistle: 0, cutoff: 0, quiet: 0 };
+    for (let sec = 0; sec < 600; sec++) {
+      const mix = getWindMix({ speed, place, sec });
+      for (const key of ['gain', 'whistle', 'cutoff']) out[key] += mix[key] / 600;
+      if (mix.gain < 0.03) out.quiet++;
+      assert.ok(mix.gain >= 0 && mix.gain <= 1 && mix.cutoff > 90 && mix.cutoff < 1500, JSON.stringify(mix));
+    }
+    return out;
+  };
+  const [calm, windy, storm] = [6, 20, 60].map((speed) => sum(speed, 'open'));
+  assert.ok(calm.gain < windy.gain && windy.gain < storm.gain);
+  assert.ok(calm.quiet > 100 && storm.quiet === 0, 'Słaby wiatr cichnie, silny nie ustaje');
+  assert.ok(calm.whistle === 0 && windy.whistle === 0 && storm.whistle > 0);
+  const places = ['open', 'attic', 'house', 'cellar'].map((place) => sum(60, place).gain);
+  assert.ok(places.every((gain, i) => i === 0 || gain < places[i - 1]), JSON.stringify(places));
 });
 
 runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {

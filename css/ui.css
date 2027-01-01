@@ -61,6 +61,14 @@ body :is(#mobile-light-btn, #torch-btn).is-forgotten { left: var(--light-x, 50%)
 #game-menu-card > div:first-child span { font-size: var(--fs); font-weight: 400; }
 #game-menu-card > div:nth-child(2) { gap: 0; }
 #game-menu-card > div:nth-child(2) button { min-height: 42px; padding: 4px 0; text-align: left; font-size: var(--fs); font-weight: 400; color: var(--act); background: none; border: 0; }
+#sound-row { display: flex; align-items: center; gap: 14px; }
+#sound-btn { flex: 0 0 auto; width: 9.5em; font-family: monospace; cursor: pointer; }
+#sound-volume { flex: 1; min-width: 0; height: 42px; margin: 0; background: none; cursor: pointer; touch-action: none; appearance: none; -webkit-appearance: none; }
+#sound-volume::-webkit-slider-runnable-track { height: 2px; background: rgba(236, 227, 204, .34); }
+#sound-volume::-moz-range-track { height: 2px; background: rgba(236, 227, 204, .34); }
+#sound-volume::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 12px; height: 22px; margin-top: -10px; background: var(--act); border: 0; border-radius: 1px; }
+#sound-volume::-moz-range-thumb { width: 12px; height: 22px; background: var(--act); border: 0; border-radius: 1px; }
+#sound-row.is-muted #sound-volume { opacity: .4; }
 body #dev-panel-toggle-btn { min-height: 36px; padding-left: 0; background: none; border: 0; }
 #game-menu-card > div:last-child { border-color: var(--hair); }
 :is(#micro-event-options, #game-menu-card) button:hover:not(:disabled) { color: var(--ink); }

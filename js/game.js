@@ -11,6 +11,7 @@ import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, drawWindowLight, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
+import { createAudio } from './audio.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
@@ -348,6 +349,13 @@ import { createInteractionController } from './interactions.js';
   function getHousePower() {
     const house = locationState.mode === 'interior' ? entryState.targetBuilding : null;
     return house ? getPowerHours(survivalState, house.generatorId, weatherState.gameHours) : 0;
+  }
+  /** Skąd rodzina słucha wiatru. */
+  function getWindScene() {
+    const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
+    let place = getForestDepth(WORLD_SEED_U32, family[0].x, family[0].y) > FOREST_LAYOUT.coreDepth ? 'forest' : 'open';
+    if (interior) place = interior.shelterOnly ? 'shed' : { '-1': 'cellar', 2: 'attic' }[interior.currentFloor] || 'house';
+    return { speed: weatherState.wind.speed, place };
   }
   /** Jak ciemno jest tu, gdzie stoi rodzina, gdy nic nie świeci (0..1). */
   function getDarknessHere(severity) {
@@ -1271,6 +1279,7 @@ import { createInteractionController } from './interactions.js';
   });
   dialogueState.onRecord = gameLog.add;
   window.addEventListener('error', (e) => gameLog.add(`BŁĄD ${e.message} (${String(e.filename).split('/').pop()}:${e.lineno})`));
+  const audio = createAudio();
   const hud = createHudController({
     gameLog,
     getLogDetails: () => `Świat ${WORLD_CONFIG.seed}${getActiveScenario() ? `, test ${getActiveScenario()}` : ''}, ekran ${window.innerWidth}x${window.innerHeight}, ${isTouchDevice() ? 'dotyk' : 'mysz'}`,
@@ -1288,6 +1297,7 @@ import { createInteractionController } from './interactions.js';
     clearNavPath,
     saveRest,
     getHousePower,
+    audio,
     onRoadStop: () => interactions.openRoadEvent(),
     onNightBreak: (night) => interactions.openNightBreak(night),
     playRestScene,
@@ -2145,6 +2155,7 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
+    audio.update(dt, getWindScene);
     presentLesson(dt);
     syncDialogueView();
     const canShoot = hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));

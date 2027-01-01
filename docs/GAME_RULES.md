@@ -48,6 +48,7 @@ Zmienia je tylko Arek.
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
 | Bałagan na podłodze | Gazety, książki i ubrania to ślad po kimś, kto szukał tu przed rodziną. Leżą od początku przy części splądrowanych mebli. Rodzina niczego nie wyrzuca na podłogę. |
 | Ustawienie mebli | Front zawsze w stronę pokoju. Mebel pod ścianą na dole obrazu widać od tyłu (blat i plecy), pod boczną stoi bokiem. |
+| Dźwięk | Podstawą są cisza, wiatr i natura. Muzyka tylko co jakiś czas, nigdy bez przerwy w tle. Wiatr robi sama gra: słaby to pojedyncze podmuchy i cisza, w wichurze dochodzi świst, pod dachem jest ciszej, w piwnicy prawie nic. W menu są wyciszenie i suwak głośności, ustawienie zostaje na stałe. W tle gra milknie. |
 | Gdzie leżą rzeczy | Przedmiot leży tam, gdzie ktoś naprawdę by go trzymał. |
 | Rozmiar gry | Jakość jak w dużym studiu, ale w wydaniu indie. Nie dokładamy setek mechanik i przedmiotów. Bez samouczków i opisów zasad. |
 | Noc wyczuta wieczorem | Rodzina wyczuwa, czy noc będzie ciepła, i wtedy Opał nie jest potrzebny. Czasem się myli: pogoda załamuje się we śnie, rodzina się budzi i wybiera ogień albo zimno. |
@@ -204,6 +205,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.69` | Wiarygodny powód przy każdym wejściu tylko dla Dziecka; osobne teksty dla ciężarówki, skrzyń i kontenera |
 | `v0.5.70` | Meble frontem do pokoju przy każdej ścianie, bałagan tylko po dawnych gościach, latarka i pochodnia pod „rodzina”, gaszenie pochodni |
 | `v0.5.71` | Zdania pasują do miejsca i pogody: szopa bez okien, prąd zamiast ognia, pod dachem nikt nie moknie, jagód nie ma na śniegu |
+| `v0.5.72` | Pierwszy dźwięk: wiatr robiony w kodzie, głośność i wyciszenie w menu |
 | `v0.5.73` | Podpowiedzi sterowania jako drobny podpis pod kwestią, zależny od urządzenia |
 
 ## 5. Znane braki
