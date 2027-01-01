@@ -3,7 +3,7 @@
 // Zasada układu: jeden wiersz na osobę, czynność i narzędzie; szczegóły dopiero po dotknięciu wiersza.
 // Warstwa View/DOM: brak zależności od fizyki świata i Canvasa; import bezpieczny w Node.js.
 
-import { getEveningLine } from './nightWeather.js';
+import { getEveningLine, getNightForecast } from './nightWeather.js';
 import { withoutWood } from './generator.js';
 import { isCrowbarBent } from './verticalAccess.js';
 import {
@@ -28,10 +28,12 @@ import {
   NIGHT_REST,
   getNightWood,
   getMealPlan,
+  getDishPlan,
+  getPotObstacle,
   getMealObstacle
 } from './familyNeeds.js';
 import { getHuntingSkill } from './hunting.js';
-import { MEALS, describeMealBuff, getMealWait, getOpenMeal } from './meals.js';
+import { MEALS, QUICK_LUNCH, describeMealBuff, getBuffHours, getMealWait, getOpenMeal } from './meals.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
   // Puszka / konserwa
@@ -104,7 +106,7 @@ const BACKDROP_ID = 'camp-panel-backdrop';
 const MODULES = Object.freeze({
   family: 'Rodzina',
   rest: 'Postój',
-  cook: 'Gotuj',
+  cook: 'Posiłki',
   tools: 'Sprzęt',
   resources: 'Zasoby',
   chronicle: 'Kronika'
@@ -124,7 +126,7 @@ const CARE = Object.freeze([
 ]);
 
 const { usual, cold, snowy } = NIGHT_REST.wood;
-const NIGHT_NOTES = `Zwykła noc to ${usual} Opału, przy deszczu i wichurze ${cold}, na śniegu ${snowy}. Sen nie syci. Pory posiłków: ${MEALS.map((m) => `${m.name.toLowerCase()} ${m.from}-${m.to}`).join(', ')}.`;
+const NIGHT_NOTES = `Zwykła noc to ${usual} Opału, przy deszczu i wichurze ${cold}, na śniegu ${snowy}. Sen nie syci.`;
 
 const CARRY_LABELS = Object.freeze({ comfort: 'komfort', heavy: 'ciężki plecak', overloaded: 'przeciążeni' });
 
@@ -173,7 +175,7 @@ const canPay = (inv, cost) => Object.entries(cost).every(([key, n]) => (inv[key]
 const formatKg = (kg, digits) => kg.toFixed(digits).replace('.', ',');
 
 /**
- * Tworzy panel „Rodzina”: stan rodziny, postój, gotowanie, narzędzia, zapasy i Kronika.
+ * Tworzy panel „Rodzina”: stan rodziny, postój, posiłki, narzędzia, zapasy i Kronika.
  *
  * @param {object} [callbacks]
  * @returns {{ open, close, toggle, isOpen, render, setFeedback }}
@@ -289,22 +291,32 @@ export function createCampPanelUI(callbacks = {}) {
     };
   }
 
+  /** Jedna cecha i jej stan słowem, bez przycisku. */
+  function addNeed(name, word, isLow) {
+    const line = el('div', 'cp-need');
+    line.append(el('span', 'cp-name', name), el('span', isLow ? 'cp-detail is-warn' : 'cp-detail', word));
+    host.appendChild(line);
+  }
+
+  /** Pogoda na dworze teraz, a od popołudnia także to, jaka będzie noc. */
+  function addWeather() {
+    addNeed('Pogoda', snapshot.weather, /zimno/.test(snapshot.weather));
+    const night = getNightForecast(snapshot.nightMood, snapshot.gameHours, snapshot.powerHours >= NIGHT_REST.hours);
+    if (night) addNeed('Noc', night.text, night.isLow);
+  }
+
   /** Ogólny stan rodziny: słowo z przyczyną, potrzeby słowami i to, co teraz działa na wszystkich. */
   function renderOverview(state, inv) {
     const { cause } = getFamilyStatus(state);
     host.appendChild(el('p', cause ? 'cp-lead is-warn' : 'cp-lead', cause || 'Nikomu nic nie dolega.'));
-    const addNeed = (name, word, isLow) => {
-      const line = el('div', 'cp-need');
-      line.append(el('span', 'cp-name', name), el('span', isLow ? 'cp-detail is-warn' : 'cp-detail', word));
-      host.appendChild(line);
-    };
     for (const { name, word, isLow } of getFamilyOverview(state)) addNeed(name, word, isLow);
     const { tier } = getCarryStatus(state, inv);
     addNeed('Bagaż', tier === 'comfort' ? 'lekki' : CARRY_LABELS[tier], tier === 'overloaded');
+    addWeather();
     const bonus = describeMealBuff(state, snapshot.gameHours);
     if (bonus) addNeed('Premia', bonus, false);
     const meal = getOpenMeal(state.meals, snapshot.gameHours);
-    if (meal) host.appendChild(el('p', 'cp-lead', `Pora na ${meal.accusative}, w menu „postój”.`));
+    if (meal) host.appendChild(el('p', 'cp-lead', `Pora na ${meal.accusative}, w menu „posiłki”.`));
   }
 
   /** Podpisy i menu wokół postaci. Gdy rodzina stoi blisko panelu bocznego, odsuwają się razem z kadrem. */
@@ -336,7 +348,7 @@ export function createCampPanelUI(callbacks = {}) {
     }
     const hints = {
       rest: snapshot.isInterior ? 'z zapisem' : '1 h',
-      cook: snapshot.isInterior ? '' : 'pod dachem',
+      cook: getOpenMeal(state.meals, snapshot.gameHours)?.name.toLowerCase(),
       resources: `${formatKg(getCarryStatus(state, inv).weight, 0)} kg`
     };
     const acts = el('div', 'cp-acts');
@@ -347,7 +359,7 @@ export function createCampPanelUI(callbacks = {}) {
       acts.appendChild(btn);
     }
     const foot = el('div', 'cp-foot');
-    foot.append(stockLine(inv), el('div', '', snapshot.clockLabel));
+    foot.append(stockLine(inv), el('div', '', `${snapshot.clockLabel} · ${snapshot.weather}`));
     around.append(acts, foot);
     panel.appendChild(around);
   }
@@ -372,11 +384,15 @@ export function createCampPanelUI(callbacks = {}) {
   const withPower = (cost) => (snapshot.powerHours > 0 ? withoutWood(cost) : cost);
 
   /** Wszystkie posiłki dnia są zawsze na liście; przy niedostępnym widać, czy już był, czy to nie ta pora. */
-  function renderMeal(meal, state, inv) {
-    const more = () => moreBox(`${meal.desc} Głodna rodzina zjada i wypija więcej porcji.`);
+  function renderMeal(meal, state, inv, hasPot) {
+    const more = () => moreBox(`${meal.desc.replace('{h}', getBuffHours(snapshot.isInterior))} Głodna rodzina zjada i wypija więcej porcji.`);
     const wait = getMealWait(meal, state.meals, snapshot.gameHours);
     if (wait) {
       addRow({ key: `meal-${meal.id}`, name: meal.name, details: [wait], more });
+      return;
+    }
+    if (hasPot && meal.id === 'lunch') {
+      addRow({ key: `meal-${meal.id}`, name: meal.name, details: ['wybierzcie danie niżej'] });
       return;
     }
     const { cost, isEnough } = getMealPlan(meal, state, inv, snapshot.powerHours);
@@ -386,15 +402,15 @@ export function createCampPanelUI(callbacks = {}) {
       name: meal.name,
       details: [obstacle || `${meal.hours * 60} min, ${isEnough ? 'cała rodzina' : 'nie starczy dla wszystkich'}`, costNode(cost)],
       warn: Boolean(obstacle) || !isEnough,
-      action: actionButton('Jedzcie', 'eat-together', obstacle, cb.onEatTogether),
+      action: actionButton('Jedzcie', meal === QUICK_LUNCH ? 'eat-quick' : 'eat-together', obstacle, cb.onEatTogether, meal.id),
       more
     });
   }
 
   function renderRest(state, inv) {
-    const omen = snapshot.isInterior && getEveningLine(snapshot.nightMood, snapshot.gameHours);
-    if (omen) host.appendChild(el('p', 'cp-lead', omen));
-    for (const meal of MEALS) renderMeal(meal, state, inv);
+    addWeather();
+    const omen = snapshot.isInterior && snapshot.powerHours < NIGHT_REST.hours && getEveningLine(snapshot.nightMood, snapshot.gameHours);
+    if (omen) host.appendChild(el('p', 'cp-lead cp-omen', omen));
     if (!snapshot.isInterior) {
       const obstacle = getRoadStopObstacle(inv, snapshot.isDownpour);
       addRow({
@@ -448,19 +464,36 @@ export function createCampPanelUI(callbacks = {}) {
     }
   }
 
-  function renderCooking(state, inv) {
-    const { mother } = state.members;
-    const unwell = mother.health < 25 || mother.illness.stage === 'acute';
-    const obstacle = !snapshot.isInterior ? 'trzeba wejść pod dach' : unwell ? 'Matka jest zbyt słaba' : '';
-    host.appendChild(el('p', obstacle ? 'cp-lead is-warn' : 'cp-lead', obstacle ? `Nie da się gotować: ${obstacle}.` : 'Posiłek, odpoczynek i zapis gry.'));
+  /**
+   * Wszystko o jedzeniu w jednym miejscu. W terenie obiad jest prosty, z ogniska. Pod dachem obiadem jest danie z garnka,
+   * a prosty obiad wraca tylko wtedy, gdy Matka nie może gotować.
+   */
+  function renderMeals(state, inv) {
+    const potObstacle = snapshot.isInterior ? getPotObstacle(state, snapshot.isFlooded) : '';
+    const hasPot = snapshot.isInterior && !potObstacle;
+    host.appendChild(el('p', potObstacle ? 'cp-lead is-warn' : 'cp-lead', potObstacle || `${hasPot ? 'Pod dachem: obiad z garnka' : 'W terenie: obiad z ogniska'}, premia z posiłku na ${getBuffHours(hasPot)} h.`));
+    const isLunchTime = !getMealWait(QUICK_LUNCH, state.meals, snapshot.gameHours);
+    for (const meal of MEALS) {
+      if (meal.id === 'lunch' && isLunchTime && !snapshot.isInterior) renderMeal(QUICK_LUNCH, state, inv);
+      renderMeal(meal, state, inv, hasPot);
+    }
+    if (hasPot) renderPot(state, inv);
+    else if (!snapshot.isInterior) host.appendChild(el('p', 'cp-lead', 'Pod dachem Matka ugotuje coś lepszego, a premia potrwa dłużej.'));
+  }
+
+  /** Dania z garnka o każdej porze; w porze posiłku danie jest tym posiłkiem. */
+  function renderPot(state, inv) {
+    const meal = getOpenMeal(state.meals, snapshot.gameHours);
+    host.appendChild(el('p', 'cp-section', `${meal ? meal.name : 'Ciepłe danie'} z garnka, z zapisem gry`));
     for (const recipe of COOK_RECIPES) {
-      const cost = withPower(recipe.cost);
+      const { cost, isEnough } = getDishPlan(recipe, state, inv, snapshot.powerHours);
       addRow({
         key: recipe.id,
         name: recipe.name,
-        details: [`${String(recipe.hours).replace('.', ',')} h`, costNode(cost)],
-        action: actionButton('Ugotuj', `cook-${recipe.id}`, obstacle || !canPay(inv, cost), cb.onCook, recipe.id),
-        more: () => moreBox(recipe.desc)
+        details: [`${String(recipe.hours).replace('.', ',')} h`, costNode(cost), !isEnough && 'nie starczy dla wszystkich'],
+        warn: !isEnough,
+        action: actionButton('Ugotuj', `cook-${recipe.id}`, !canPay(inv, cost), cb.onCook, recipe.id),
+        more: () => moreBox(`${recipe.desc} Głodna rodzina zjada i wypija więcej porcji.`)
       });
     }
   }
@@ -591,7 +624,7 @@ export function createCampPanelUI(callbacks = {}) {
       family: () => renderOverview(state, inv),
       rest: () => renderRest(state, inv),
       cook: () => {
-        renderCooking(state, inv);
+        renderMeals(state, inv);
         if (snapshot.isSnowy) renderSnowWater(inv);
       },
       tools: () => renderTools(state, inv),

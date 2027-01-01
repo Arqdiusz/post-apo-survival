@@ -8,7 +8,8 @@ import { recordChronicle } from './dialogue.js';
 import {
   advanceWeather,
   getFormattedGameClock,
-  getWeatherSeverityInfo
+  getWeatherSeverityInfo,
+  describeWeather
 } from './weather.js';
 import {
   getFamilyStatus,
@@ -63,6 +64,7 @@ export function createHudController(ctx) {
     saveRest,
     getHousePower,
     audio,
+    onAxeSwitch,
     onRoadStop,
     onNightBreak,
     playRestScene,
@@ -90,6 +92,7 @@ export function createHudController(ctx) {
     padActionBtn: document.getElementById('pad-action-btn'),
     mobileLightBtn: document.getElementById('mobile-light-btn'),
     torchBtn: document.getElementById('torch-btn'),
+    axeBtn: document.getElementById('axe-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
     entryPromptBtn: document.getElementById('entry-prompt'),
     searchToastEl: document.getElementById('search-toast'),
@@ -342,6 +345,20 @@ export function createHudController(ctx) {
     show(els.torchBtn, torch.active, hasTorch && !isTooWet, torch.active ? 'zgaś pochodnię' : torchLabel);
   }
 
+  /** Siekiera stoi po prawej tylko przy drzewach albo gdy Ojciec trzyma ją w ręku. */
+  function syncAxeButton(isNearTree, isHeld) {
+    const btn = els.axeBtn;
+    btn.classList.toggle('hidden', !isNearTree && !isHeld);
+    btn.setAttribute('aria-pressed', String(isHeld));
+    const key = getCurrentLayout().mode === LayoutMode.DESKTOP ? '[q] ' : '';
+    const label = key + (isHeld ? 'schowaj siekierę' : 'siekiera');
+    if (btn.textContent !== label) btn.textContent = label;
+  }
+
+  function switchAxe() {
+    if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') onAxeSwitch();
+  }
+
   /** Rozpala albo gasi pochodnię. */
   function switchTorch() {
     if (survivalState.torch.active) return putOutTorch(survivalState);
@@ -367,11 +384,12 @@ export function createHudController(ctx) {
       inventory,
       isInterior: locationState.mode === 'interior',
       powerHours: getHousePower(),
+      isFlooded: locationState.mode === 'interior' && Boolean(getFloodAtShelter()),
       isSnowy: isSnowy(),
       nightKind: getCurrentNightKind(),
       nightMood: getNightSign(weatherState, isSnowy()).mood,
       gameHours: weatherState.gameHours,
-      weatherLabel: severity.label,
+      weather: describeWeather(severity, severity.coldMultiplier * (locationState.mode === 'interior' ? 1 : getGroundCold())),
       isDownpour: severity.isDownpour,
       chronicle: dialogueState.chronicle
     };
@@ -419,10 +437,10 @@ export function createHudController(ctx) {
 
   const getCurrentNightKind = () => getNightKind(isSnowy(), getWeatherSeverityInfo(weatherState).coldMultiplier);
 
-  function eatTogether() {
+  function eatTogether(mealId) {
     const powerHours = getHousePower();
     const env = locationState.mode === 'interior' ? { isInterior: true, hasFire: powerHours > 0, powerHours } : { ...getRoadWeather(), isInterior: false };
-    const res = eatSharedMeal(survivalState, inventory, weatherState.gameHours, env);
+    const res = eatSharedMeal(survivalState, inventory, weatherState.gameHours, env, mealId);
     if (res.ok) passRest(res.hours, res.message, 'rest', { kind: 'meal', meal: res.meal, isWarm: res.hasFire });
     return applyCampActionFeedback(res, null, 'rest');
   }
@@ -498,7 +516,7 @@ export function createHudController(ctx) {
     },
     onCook(recipeId) {
       if (locationState.mode === 'interior' && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'cook');
-      const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower());
+      const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower(), weatherState.gameHours);
       if (res.ok) {
         passRest(res.hours, res.message, 'cook', { kind: 'cook', dish: recipeId, isWarm: true, isPowered: getHousePower() > 0 });
         saveRest();
@@ -551,7 +569,7 @@ export function createHudController(ctx) {
   /** Karta wyboru zatrzymuje grę; menu szopy nie, więc przy nim działa panel rodziny i menu gry. */
   const isCardBlocking = () => Boolean(exteriorSearchState.activeEvent && !exteriorSearchState.activeEvent.shelter);
 
-  /** `module`: widok, od którego panel się zaczyna i na którym × go zamyka (szopa otwiera od razu „Postój”). */
+  /** `module`: widok, od którego panel się zaczyna i na którym × go zamyka (szopa otwiera od razu „Postój” albo „Posiłki”). */
   function toggleCampPanel(module = 'family') {
     if (!campPanelUI) return;
     if (campPanelUI.isOpen()) {
@@ -607,7 +625,7 @@ export function createHudController(ctx) {
     }
   }
 
-  // Skróty globalne: [P] Pauza, [F] Latarka Ojca, [Esc] Menu
+  // Skróty globalne: [P] Pauza, [F] Latarka Ojca, [Q] Siekiera, [Esc] Menu
   window.addEventListener('keydown', (e) => {
     if (!e || e.repeat) return;
     const target = e.target;
@@ -631,6 +649,10 @@ export function createHudController(ctx) {
         e.preventDefault();
         switchFlashlight();
       }
+      return;
+    }
+    if (k === 'q') {
+      switchAxe();
       return;
     }
     if (k === 'escape') {
@@ -684,6 +706,10 @@ export function createHudController(ctx) {
   els.mobileLightBtn.addEventListener('click', () => {
     els.mobileLightBtn.blur();
     if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') switchFlashlight();
+  });
+  els.axeBtn.addEventListener('click', () => {
+    els.axeBtn.blur();
+    switchAxe();
   });
   els.torchBtn.addEventListener('click', () => {
     els.torchBtn.blur();
@@ -800,6 +826,7 @@ export function createHudController(ctx) {
     syncEntryPrompt,
     syncPadAction,
     syncLightButton,
+    syncAxeButton,
     placeActionNearFamily,
     syncFullscreenBtn,
     refreshCampPanel,

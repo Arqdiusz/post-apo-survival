@@ -1,8 +1,11 @@
 // meals.js — wspólne posiłki rodziny (śniadanie, obiad, kolacja) i premie z jedzenia.
 // Czysta logika bez DOM; liczby i uzasadnienie: docs/GAME_RULES.md §2, raport docs/MEALS_SPEC.md.
 
+/** Premia po posiłku pod gołym niebem i pod dachem (decyzja Arka: dach daje więcej). Dania z garnka są zawsze pod dachem. */
 const BUFF_HOURS = 8;
-const MAX_BUFF_HOURS = 16;
+export const ROOF_BUFF_HOURS = 10;
+const MAX_BUFF_HOURS = 2 * ROOF_BUFF_HOURS;
+export const getBuffHours = (isUnderRoof) => (isUnderRoof ? ROOF_BUFF_HOURS : BUFF_HOURS);
 /** Ten sam posiłek najwcześniej po tylu godzinach; działa też, gdy rodzina śpi w dzień. */
 const MEAL_GAP_HOURS = 12;
 /** Po noclegu śniadanie jest możliwe o każdej porze, przez tyle godzin od pobudki. */
@@ -11,26 +14,37 @@ const RHYTHM_HOURS = 20;
 export const RHYTHM_MORALE = 5;
 
 /** Efekt dla każdej osoby. Woda jest dzielona na troje tak jak przy postoju w drodze. */
+/* W opisach `{h}` to długość premii. Pory celowo się zazębiają (Arek); `to` powyżej 24 to godziny po północy. */
 export const MEALS = Object.freeze([
   Object.freeze({
-    id: 'breakfast', name: 'Śniadanie', accusative: 'śniadanie', hours: 0.75, from: 6, to: 10,
+    id: 'breakfast', name: 'Śniadanie', accusative: 'śniadanie', hours: 0.75, from: 6, to: 12,
     cost: Object.freeze({ food: 1, water: 1 }), food: 10, water: 20, warmth: 2,
-    desc: 'Marsz jest trochę szybszy i mniej męczy przez 8 h. Następny wspólny posiłek w tym czasie przedłuży premię i zmieni ją na swoją.',
-    buff: Object.freeze({ id: 'breakfast', label: 'Rozbudzeni', hours: BUFF_HOURS, moveSpeed: 1.05, fatigueRate: 0.9 })
+    desc: 'Marsz jest trochę szybszy i mniej męczy przez {h} h. Następny wspólny posiłek w tym czasie przedłuży premię i zmieni ją na swoją.',
+    buff: Object.freeze({ id: 'breakfast', label: 'Rozbudzeni', moveSpeed: 1.05, fatigueRate: 0.9 })
   }),
   Object.freeze({
-    id: 'lunch', name: 'Obiad', accusative: 'obiad', hours: 1.5, from: 11, to: 15,
+    id: 'lunch', name: 'Obiad', accusative: 'obiad', hours: 1.5, from: 11, to: 17,
     cost: Object.freeze({ food: 2, water: 1, wood: 1 }), food: 25, water: 20, warmth: 7,
-    desc: 'Ciepły posiłek z ogniska, także w drodze. Z prądem nie trzeba Opału. Przez 8 h marsz mniej męczy i wolniej marzniecie.',
-    buff: Object.freeze({ id: 'lunch', label: 'Ciepły obiad', hours: BUFF_HOURS, fatigueRate: 0.9, warmthLoss: 0.95 })
+    desc: 'Ciepły posiłek z ogniska, także w drodze. Z prądem nie trzeba Opału. Przez {h} h marsz mniej męczy i wolniej marzniecie.',
+    buff: Object.freeze({ id: 'lunch', label: 'Ciepły obiad', fatigueRate: 0.9, warmthLoss: 0.95 })
   }),
   Object.freeze({
-    id: 'dinner', name: 'Kolacja', accusative: 'kolację', hours: 0.75, from: 18, to: 22,
+    id: 'dinner', name: 'Kolacja', accusative: 'kolację', hours: 0.75, from: 16, to: 26,
     cost: Object.freeze({ food: 1, water: 1 }), food: 15, water: 20, warmth: 4,
-    desc: 'Nocleg w ciągu 8 h daje więcej sił i lepiej leczy. Śniadanie i kolacja przed noclegiem poprawiają też morale.',
-    buff: Object.freeze({ id: 'dinner', label: 'Ciepły wieczór', hours: BUFF_HOURS, restEfficiency: 1.15, sleepHealing: 1.5, warmthLoss: 0.9 })
+    desc: 'Nocleg w ciągu {h} h daje więcej sił i lepiej leczy. Śniadanie i kolacja przed noclegiem poprawiają też morale.',
+    buff: Object.freeze({ id: 'dinner', label: 'Ciepły wieczór', restEfficiency: 1.15, sleepHealing: 1.5, warmthLoss: 0.9 })
   })
 ]);
+
+/**
+ * W terenie obiad można też zjeść na szybko (pomysł Arka): bez ognia i bez premii, za to krótko.
+ * Zajmuje porę obiadu (`slot`), więc obiad jest jeden na dobę.
+ */
+export const QUICK_LUNCH = Object.freeze({
+  id: 'quickLunch', slot: 'lunch', name: 'Szybki lunch', hours: 0.5, from: MEALS[1].from, to: MEALS[1].to,
+  cost: Object.freeze({ food: 1, water: 1 }), food: 12, water: 20, warmth: 0, buff: null,
+  desc: 'Na zimno i bez ogniska. Tylko syci, premii nie ma.'
+});
 
 /** Ile daje jedna porcja, tak samo jak przy „jedz” i „pij”. */
 export const PORTION = Object.freeze({ food: 30, water: 60 });
@@ -68,30 +82,31 @@ export function createMealState() {
   return { breakfast: null, lunch: null, dinner: null, wokeAt: null, rhythmAt: null };
 }
 
-/** Posiłek, na który jest teraz pora, albo `null`. */
+/** Posiłek, na który jest teraz pora, albo `null`. Gdy pora jest na dwa, pierwszy jest obiad, bo syci najmocniej. */
 export function getOpenMeal(mealState, gameHours) {
-  return MEALS.find((meal) => !getMealWait(meal, mealState, gameHours)) ?? null;
+  const open = MEALS.filter((meal) => !getMealWait(meal, mealState, gameHours));
+  return open.find((meal) => meal.id === 'lunch') ?? open[0] ?? null;
 }
 
 /** Powód, dla którego tego posiłku nie da się teraz zjeść, albo pusty tekst, gdy jest na niego pora. */
 export function getMealWait(meal, mealState, gameHours) {
-  const last = mealState[meal.id];
+  const last = mealState[meal.slot ?? meal.id];
   if (last !== null && gameHours - last < MEAL_GAP_HOURS) return 'już jedliście';
   const hour = gameHours % 24;
   const justWoke = mealState.wokeAt !== null && gameHours - mealState.wokeAt <= WAKE_GRACE_HOURS;
-  const isTime = (hour >= meal.from && hour < meal.to) || (meal.id === 'breakfast' && justWoke);
-  return isTime ? '' : `w godz. ${meal.from}–${meal.to}`;
+  const isTime = (hour >= meal.from && hour < meal.to) || hour + 24 < meal.to || (meal.id === 'breakfast' && justWoke);
+  return isTime ? '' : `w godz. ${meal.from}–${meal.to % 24}`;
 }
 
 /**
  * Jedna premia naraz. Śniadanie przedłuża się raz o następny posiłek i przechodzi w jego premię,
  * a obiad i kolacja nie kasują mocniejszej premii gotowanego dania.
  */
-export function applyMealBuff(member, buff) {
+export function applyMealBuff(member, buff, isUnderRoof) {
   const current = member.buff;
   if (current && SMALL_MEALS.has(buff.id) && !SMALL_MEALS.has(current.id)) return;
-  let { hours } = buff;
-  if (current?.id === 'breakfast' && buff.id !== 'breakfast') hours = Math.min(MAX_BUFF_HOURS, current.hours + buff.hours);
+  let hours = getBuffHours(isUnderRoof);
+  if (current?.id === 'breakfast' && buff.id !== 'breakfast') hours = Math.min(MAX_BUFF_HOURS, current.hours + hours);
   else if (current?.id === buff.id) hours = Math.max(hours, current.hours);
   member.buff = { ...buff, hours };
 }

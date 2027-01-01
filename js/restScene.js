@@ -25,7 +25,7 @@ const ease = (t, a, b) => {
 
 const isDarkAt = (hours) => hours % 24 < 5.5 || hours % 24 >= 20.5;
 const DISHES = { broth: 'rosół', stew: 'zacierkę', groats: 'kaszę z warzywami' };
-const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', dinner: 'kolację' };
+const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybki lunch', dinner: 'kolację' };
 
 /**
  * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.

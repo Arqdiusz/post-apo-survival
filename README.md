@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.79`
+- **Wersja:** `v0.5.82`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -41,7 +41,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 - **„Zły sen”:** gdy czyjeś zdrowie spadnie do zera, rodzina budzi się w miejscu ostatniego noclegu (na początku gry: na ranczu). Czas i zapasy cofają się do tamtej chwili, a rodzina traci trochę morale. Znane wcześniej miejsca zostają, a domy, wraki i łup odkryte dopiero we śnie powstają na nowo.
 - Przeszukane wraki, kontenery, skrzynie, szopy i meble zostają otwarte i puste, a zebrane drewno znika.
 - Zablokowane schody, klapy i włazy otwierane łomem oraz ciasne szczeliny, w które może wejść tylko Dziecko (ryzykownie).
-- W szopach, warsztatach i stodołach można się schronić: kamera zbliża się do budynku i pojawia się menu (przeszukanie, odpoczynek, nocleg, gotowanie). Z domu i szopy widać pogodę i porę dnia na zewnątrz. W drodze można zrobić krótki postój bez zapisu.
+- W szopach, warsztatach i stodołach można się schronić: kamera zbliża się do budynku i pojawia się menu (przeszukanie, postój z noclegiem, posiłki). Z domu i szopy widać pogodę i porę dnia na zewnątrz. W drodze można zrobić krótki postój bez zapisu.
 - Gra zapisuje się tylko podczas odpoczynku pod dachem. Po zamknięciu karty gra wraca do przerwanego marszu, ale „Zły sen” cofa do ostatniego odpoczynku.
 
 ### Czego jeszcze nie ma
@@ -66,7 +66,7 @@ npx tailwindcss@3 -i css/tailwind.src.css -o css/tailwind.css --minify --content
 
 ## Sterowanie
 
-- **Komputer:** `WASD` / strzałki albo kliknięcie w teren, `E` interakcja, `Tab` albo dwuklik w rodzinę: panel rodziny, dwuklik w obiekt: przeszukanie, `F` latarka, `P` pauza
+- **Komputer:** `WASD` / strzałki albo kliknięcie w teren, `E` interakcja, `Tab` albo dwuklik w rodzinę: panel rodziny, dwuklik w obiekt: przeszukanie, `F` latarka, `Q` siekiera przy drzewie, `P` pauza
 - **Telefon:** dotyk albo wirtualny joystick (przełącznik w menu)
 
 ## Struktura projektu

@@ -96,6 +96,7 @@ const father = (state) => state.family.find((m) => m.role === 'father');
 /** Podstawia zmieniony zapis i ładuje grę od nowa (gra nie nadpisze go przy zamykaniu strony). */
 async function loadModified(page, change, checkpoint = null) {
   const state = await saved(page);
+  state.prologFlags.firstNight = true; // scena pierwszego wieczoru ma własny scenariusz
   change(state);
   await page.evaluate(([save, cp, a, b]) => {
     Storage.prototype.setItem = () => {};
@@ -258,12 +259,11 @@ const scenarios = {
     await shot(page, 'mebel-po');
 
     const before = await saved(page);
-    await openPanel(page, 'rest');
+    await openPanel(page, 'cook');
     // Wspólne śniadanie, potem rosół: 2,5 h przy ogniu, posiłek i zapis
     await page.click('[data-key="eat-together"]');
     await shot(page, 'posilek');
-    assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obiad\s+w godz\. 11–15[\s\S]*Kolacja/);
-    await openPanel(page, 'cook');
+    assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obiad\s+w godz\. 11–17[\s\S]*Kolacja/);
     await page.click('[data-key="cook-broth"]');
     const cooked = await stored(page);
     assert.ok(cooked.weather.gameHours - before.weather.gameHours >= 2.5, 'Gotowanie zabiera czas');
@@ -291,7 +291,7 @@ const scenarios = {
       s.weather.gameHours = 31;
       for (const m of Object.values(s.survivalState.members)) Object.assign(m, { food: 30, water: 30 });
     });
-    await openPanel(page, 'rest');
+    await openPanel(page, 'cook');
     await shot(page, 'sniadanie-glodni');
     await page.click('[data-key="eat-together"]');
     await reload(page);
@@ -301,7 +301,7 @@ const scenarios = {
     await shot(page, 'menu-dziennik');
     const log = await page.evaluate(() => navigator.clipboard.readText());
     if (process.env.SHOTS) console.log(log);
-    assert.match(log, /przed: EatTogether \| O w30 j30/);
+    assert.match(log, /przed: EatTogether breakfast \| O w30 j30/);
     assert.match(log, /cała rodzina zjadła razem/);
     return page;
   },
@@ -663,6 +663,11 @@ const scenarios = {
     const t0 = (await saved(page)).weather.gameHours;
     await page.waitForTimeout(1500);
     assert.ok((await saved(page)).weather.gameHours > t0, 'W szopie czas płynie');
+    await shot(page, 'szopa-menu');
+    await card.getByText('Posiłki').click();
+    await page.locator('[data-key="cook-broth"]').waitFor();
+    await page.locator('[data-key="close"]').click();
+    await page.waitForTimeout(200);
     await card.getByText('Postój').click();
     await shot(page, 'szopa-postoj');
     await page.locator('[data-key="rest-short"]').click();
@@ -765,7 +770,7 @@ const scenarios = {
       const seen = [];
       while (await scene.isVisible()) {
         const text = await sentence.textContent();
-        const line = await talk.count() ? await talk.textContent() : '';
+        const line = await talk.evaluateAll((list) => list[0]?.textContent ?? ''); // kwestia może zniknąć w każdej chwili
         if (line && spoken.at(-1) !== line) {
           spoken.push(line);
           await page.waitForTimeout(700);
@@ -792,13 +797,17 @@ const scenarios = {
 
     // Obiad przy ognisku, a potem panel wraca
     await prepare(13);
-    await openPanel(page, 'rest');
+    await openPanel(page, 'cook');
+    assert.equal(await page.locator('[data-key^="cook-"]').count(), 0, 'W terenie nie ma dań z garnka');
+    assert.ok(await page.locator('[data-key="eat-quick"]').isVisible());
+    await shot(page, 'posilki-teren');
     await page.locator('[data-key="eat-together"]').click();
     assert.match((await watch('obiad')).text, /ogień/);
     assert.ok(await page.locator('#camp-panel-backdrop.is-open').isVisible(), 'Po scenie wraca panel');
     assert.ok((await saved(page)).weather.gameHours > 14.4);
 
     // Postój: dotknięcie pomija resztę sceny
+    await openPanel(page, 'rest');
     await page.locator('[data-key="rest-short"]').click();
     await scene.waitFor();
     await page.waitForTimeout(900);
@@ -808,6 +817,11 @@ const scenarios = {
     await scene.waitFor({ state: 'hidden' });
     assert.ok(Date.now() - from < 2500, 'Dotknięcie pomija scenę');
 
+    await prepare(12, (s) => { indoors(s); s.survivalState.meals = null; });
+    await openPanel(page, 'cook');
+    assert.equal(await page.locator('[data-key="eat-together"]').count(), 0, 'Pod dachem obiad jest z garnka');
+    assert.match(await page.locator('.cp-side').innerText(), /premia z posiłku na 10 h[\s\S]*wybierzcie danie niżej[\s\S]*Obiad z garnka/);
+    await shot(page, 'posilki-dom');
     await prepare(17, indoors);
     await openPanel(page, 'cook');
     await page.locator('[data-key^="cook-"]:not(:disabled)').first().click();
@@ -1138,6 +1152,107 @@ const scenarios = {
   },
 
   /** Joystick: przycisk czynności pod prawym kciukiem, także do polowania. */
+  /** Pierwszy wieczór: scena na dworze, a pod dachem zdanie Matki; pogoda i noc wprost w panelu. */
+  async evening(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    const atDusk = (s) => { s.weather.gameHours = 18.5; s.prologFlags.firstNight = false; };
+    await loadModified(page, (s) => { atDusk(s); placeFamily(s, 380, 290); });
+    const line = page.locator('#family-line:not([hidden])');
+    await page.waitForFunction(() => document.body.classList.contains('is-cinematic'), null, { timeout: 25000 });
+    await line.waitFor();
+    await shot(page, 'wieczor-rozmowa');
+    while (!/dach\./.test(await line.textContent({ timeout: 9000 }))) {
+      await page.touchscreen.tap(300, 200);
+      await page.waitForTimeout(1300);
+    }
+    await page.waitForTimeout(900);
+    await shot(page, 'wieczor-dach');
+    await page.touchscreen.tap(300, 200);
+    await page.locator('#lesson-hint.is-shown').waitFor();
+    await page.waitForTimeout(1500);
+    await shot(page, 'wieczor-podpowiedz');
+    await loadModified(page, (s) => { atDusk(s); placeFamily(s, ...houseEntrance()); });
+    await page.locator('#mobile-action-btn').waitFor();
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => /zostać na noc/.test(document.querySelector('#family-line').textContent), null, { timeout: 25000 });
+    await shot(page, 'wieczor-dom');
+    assert.equal((await saved(page)).prologFlags.firstNight, true);
+    await openPanel(page, 'rest');
+    assert.match(await page.locator('.cp-side').innerText(), /Pogoda[\s\S]*Noc/);
+    await shot(page, 'wieczor-panel');
+    return page;
+  },
+
+  /** Siekiera: przy drzewie tylko przycisk po prawej, „porąb” dopiero z siekierą w ręku. */
+  async axe(browser) {
+    const exposeTrees = (page) => page.route('**/js/game.js*', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('TREES.sort(', 'globalThis.__trees = TREES; $&');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    const goToTree = async (page, change = () => {}) => {
+      await exposeTrees(page);
+      await reload(page);
+      const tree = await page.evaluate(() => globalThis.__trees.map(({ x, y }) => ({ x, y })).find((t) => t.x < 300 && t.y > 150 && t.y < 400));
+      await loadModified(page, (s) => {
+        placeFamily(s, tree.x, tree.y + 13);
+        change(s);
+      });
+    };
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await goToTree(page);
+    const button = page.locator('#axe-btn');
+    const action = page.locator('#pad-action-btn');
+    for (const id of ['#menu-btn', '#mobile-mode-btn', '#menu-resume-btn']) await page.tap(id);
+    await button.waitFor();
+    assert.equal(await button.textContent(), 'siekiera');
+    assert.ok(await action.isHidden(), 'Bez siekiery nie ma „porąb”');
+    await shot(page, 'siekiera');
+    const family = await page.locator('#family-btn').boundingBox();
+    const box = await button.boundingBox();
+    assert.ok(box.y >= family.y + family.height && box.x > 919 / 2, 'Pod „rodzina”');
+    await button.tap();
+    await action.waitFor();
+    assert.equal(await action.textContent(), 'Porąb');
+    await shot(page, 'siekiera-w-reku');
+    await button.tap();
+    await action.waitFor({ state: 'hidden' });
+    await button.tap();
+    const before = (await saved(page)).inventory.wood;
+    await action.tap();
+    await page.waitForTimeout(400);
+    assert.ok((await saved(page)).inventory.wood > before, 'Drewno z drzewa');
+
+    // Noc: trzy słowa jedno pod drugim, a złamanej siekiery Ojciec nie weźmie
+    await goToTree(page, (s) => {
+      s.weather.gameHours = 23;
+      s.survivalState.axe = { ...s.survivalState.axe, state: 'broken', usesLeft: 0 };
+      s.inventory.wood = 3;
+    });
+    await button.waitFor();
+    const tops = [];
+    for (const id of ['#mobile-light-btn', '#torch-btn', '#axe-btn']) tops.push((await page.locator(id).boundingBox()).y);
+    assert.ok(tops[1] - tops[0] >= 44 && tops[2] - tops[1] >= 44, `Przyciski nie nachodzą: ${tops}`);
+    await shot(page, 'siekiera-noc');
+    await button.tap();
+    await page.waitForTimeout(200);
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    await page.context().close();
+
+    const desktop = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    await goToTree(desktop);
+    await desktop.locator('#axe-btn').waitFor();
+    assert.ok(await desktop.locator('#entry-prompt').isHidden());
+    await desktop.keyboard.press('q');
+    await desktop.locator('#entry-prompt').waitFor();
+    assert.match(await promptText(desktop), /Porąb/);
+    await shot(desktop, 'siekiera-komputer');
+    // Z dala od drzew chowa ją sam
+    await holdKey(desktop, 's', 2000);
+    await desktop.locator('#axe-btn').waitFor({ state: 'hidden', timeout: 9000 });
+    return desktop;
+  },
+
   async pad(browser) {
     const size = { width: 919, height: 423 };
     const page = await openGame(browser, { viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -1239,7 +1354,7 @@ const scenarios = {
     for (let cx = -14; cx <= 14; cx++) for (let cy = -14; cy <= 14; cy++) wrecks.push(...buildChunkData(cx, cy, WORLD_CONFIG).props.filter((p) => p.kind === 'wreck' && isBowPlace(p)));
     const line = page.locator('#family-line');
     const hint = page.locator('#lesson-hint');
-    const isFilm = () => page.evaluate(() => document.body.classList.contains('is-cinematic'));
+    const isFilm = () => page.evaluate(() => document.body.classList.contains('is-cinematic'), null, { timeout: 25000 });
     const deerNow = () => page.evaluate(() => {
       const { list, x, y } = globalThis.__deers;
       const deer = list.find((d) => d.isStaged);

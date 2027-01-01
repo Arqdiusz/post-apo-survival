@@ -16,7 +16,7 @@ import { createHuntingState } from './hunting.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
-import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal, planMeal } from './meals.js';
+import { MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
 const THIRSTY_BELOW = 50;
@@ -1220,8 +1220,24 @@ export function useMedsOnFamily(survivalState, inventory, targetRole = null, rng
   };
 }
 
-/** Gotowanie Matki w schronieniu (nakłada efekty na całą 3-osobową rodzinę). */
-export function cookMealByMother(survivalState, inventory, recipeId, isSheltered, powerHours = 0) {
+/** Woda z garnka trafia do misek, tak jak przy zwykłym obiedzie. */
+const DISH_WATER = 20;
+
+/** Powód, dla którego Matka nie może teraz gotować w garnku, albo pusty tekst. */
+export function getPotObstacle(survivalState, isFlooded) {
+  const { mother } = survivalState.members;
+  if (isFlooded) return 'W zalanym domu nie da się gotować w garnku.';
+  return mother.health < 25 || mother.illness?.stage === 'acute' ? 'Matka jest zbyt słaba, żeby gotować w garnku.' : '';
+}
+
+/** Koszt i porcje dania dla rodziny w jej obecnym stanie, tak jak `getMealPlan`. */
+export const getDishPlan = (recipe, survivalState, inventory, powerHours) =>
+  getMealPlan({ food: recipe.effects.food, water: DISH_WATER, cost: recipe.cost }, survivalState, inventory, powerHours);
+
+/**
+ * Gotowanie Matki w schronieniu dla całej rodziny. Danie zjedzone w porze posiłku (`gameHours`) liczy się jako ten posiłek.
+ */
+export function cookMealByMother(survivalState, inventory, recipeId, isSheltered, powerHours = 0, gameHours = null) {
   if (!survivalState || !survivalState.members || !inventory) {
     return { ok: false, reason: 'invalid_state', message: 'Nie można teraz gotować.' };
   }
@@ -1235,12 +1251,12 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
     return { ok: false, reason: 'not_sheltered', message: 'Wejdź pod dach, aby gotować.' };
   }
 
-  const mother = survivalState.members.mother;
-  if (!mother || mother.health < 25 || mother.illness?.stage === 'acute') {
+  if (getPotObstacle(survivalState)) {
     return { ok: false, reason: 'mother_unwell', message: 'Matka jest zbyt słaba, by teraz gotować.' };
   }
 
-  const cost = powerHours > 0 ? withoutWood(recipe.cost) : recipe.cost;
+  const { cost, gains, isEnough } = getDishPlan(recipe, survivalState, inventory, powerHours);
+  const meal = gameHours === null ? null : getOpenMeal(survivalState.meals, gameHours);
   if (!canAffordRecipe(inventory, { cost })) {
     return { ok: false, reason: 'missing_resources', message: 'Brakuje składników lub opału.' };
   }
@@ -1263,7 +1279,8 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
   for (let i = 0; i < FAMILY_ROLES.length; i++) {
     const m = survivalState.members[FAMILY_ROLES[i]];
     if (!m) continue;
-    if (Number.isFinite(fx.food)) m.food = clamp(m.food + fx.food, 0, 100);
+    m.food = clamp(m.food + gains[FAMILY_ROLES[i]].food, 0, 100);
+    m.water = clamp(m.water + gains[FAMILY_ROLES[i]].water, 0, 100);
     if (Number.isFinite(fx.warmth)) m.warmth = clamp(m.warmth + fx.warmth, 0, 100);
     if (Number.isFinite(fx.fatigue)) m.fatigue = clamp(m.fatigue + fx.fatigue, 0, 100);
     if (Number.isFinite(fx.morale)) m.morale = clamp(m.morale + fx.morale, 0, 100);
@@ -1279,14 +1296,15 @@ export function cookMealByMother(survivalState, inventory, recipeId, isSheltered
       }
     }
 
-    if (fx.buff) applyMealBuff(m, fx.buff);
+    if (fx.buff) applyMealBuff(m, fx.buff, true);
   }
+  if (meal) survivalState.meals[meal.id] = gameHours;
 
   return {
     ok: true,
     recipe,
     hours: recipe.hours,
-    message: `Matka ugotowała: ${recipe.name}. Rodzina odpoczęła ${powerHours > 0 ? 'w cieple' : 'przy ogniu'}. Zapisano stan.`
+    message: `Matka ugotowała${meal ? ` ${meal.accusative}` : ''}: ${recipe.name}.${isEnough ? '' : ' Zapasów nie starczyło, żeby wszyscy się najedli.'} Rodzina odpoczęła ${powerHours > 0 ? 'w cieple' : 'przy ogniu'}. Zapisano stan.`
   };
 }
 
@@ -1500,9 +1518,9 @@ export function getMealObstacle(inventory, cost, isInterior, isDownpour) {
 }
 
 /** Wspólny posiłek, pod dachem albo w drodze. Nie zapisuje gry. */
-export function eatSharedMeal(survivalState, inventory, gameHours, env) {
-  const meal = getOpenMeal(survivalState.meals, gameHours);
-  if (!meal) return { ok: false, message: 'To nie pora na wspólny posiłek.' };
+export function eatSharedMeal(survivalState, inventory, gameHours, env, mealId = null) {
+  const meal = mealId ? [...MEALS, QUICK_LUNCH].find((m) => m.id === mealId) : getOpenMeal(survivalState.meals, gameHours);
+  if (!meal || getMealWait(meal, survivalState.meals, gameHours)) return { ok: false, message: 'To nie pora na wspólny posiłek.' };
   const { cost, gains, isEnough } = getMealPlan(meal, survivalState, inventory, env.powerHours);
   if (getMealObstacle(inventory, cost, env.isInterior, env.isDownpour)) return { ok: false, message: 'Nie da się teraz zjeść razem.' };
   for (const [key, n] of Object.entries(cost)) spendResource(inventory, key, n);
@@ -1513,9 +1531,9 @@ export function eatSharedMeal(survivalState, inventory, gameHours, env) {
     m.food = clamp(m.food + gains[role].food, 0, 100);
     m.water = clamp(m.water + gains[role].water, 0, 100);
     if (hasFire) m.warmth = clamp(m.warmth + meal.warmth, 0, 100);
-    applyMealBuff(m, meal.buff);
+    if (meal.buff) applyMealBuff(m, meal.buff, env.isInterior);
   }
-  survivalState.meals[meal.id] = gameHours;
+  survivalState.meals[meal.slot ?? meal.id] = gameHours;
   return { ok: true, meal: meal.id, hasFire, hours: meal.hours, message: `${meal.name}: ${isEnough ? 'cała rodzina zjadła razem' : 'zapasów nie starczyło, żeby wszyscy się najedli'} (-${cost.food} Jedz, -${cost.water} Woda${cost.wood ? `, -${cost.wood} Opał` : ''}).` };
 }
 

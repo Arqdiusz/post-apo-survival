@@ -184,6 +184,7 @@ function sanitizePrologFlags(rawPrologFlags, legacyFlags) {
     firstResource: Boolean(src?.firstResource),
     firstRainHint: Boolean(src?.firstRainHint),
     firstDark: Boolean(src?.firstDark),
+    firstNight: Boolean(src?.firstNight),
     firstLight: Boolean(src?.firstLight)
   };
 }

@@ -1034,6 +1034,23 @@ Zakres:
 - [x] Trzy nagrania od Arka; słychać je tylko przy meblach, którym przeszukanie wysuwa szufladę (`DRAWER_KINDS`).
 - [ ] Brzmienie kroków w domu i szuflad do oceny przez Arka.
 
+### Siekiera na żądanie (`v0.5.80`)
+- [x] Zgłoszenie Arka: „porąb” przy każdym drzewie przeszkadzało. Teraz przy drzewach po prawej stoi żółta „siekiera”, a „porąb” pojawia się dopiero, gdy Ojciec ją trzyma.
+
+### Posiłki w jednym miejscu (`v0.5.81`)
+- [x] Zgłoszenie Arka: jedzenie było w „Postoju” i w „Gotuj”. Teraz jest widok „Posiłki”, a „Postój” to odpoczynek i sen.
+- [x] W terenie obiad z ogniska, pod dachem jedno z czterech dań. Danie w porze posiłku liczy się jako ten posiłek, poi i syci głodną rodzinę.
+- [x] Na życzenie Arka premia po posiłku pod dachem trwa 10 h, w terenie dalej 8 h.
+- [x] Naprawione: po późnej pobudce przycisk przy obiedzie podawał śniadanie.
+
+### Pierwszy wieczór i pogoda w panelu (`v0.5.82`)
+- [x] Pory posiłków zazębiają się: śniadanie 6–12, obiad 11–17, kolacja 16–2.
+- [x] Zgłoszenie Arka: obiad w terenie dawał do marszu więcej niż rosół, kasza i wywar. Teraz każde danie spod dachu wzmacnia marsz co najmniej dwa razy mocniej.
+- [x] W terenie do wyboru szybki lunch na zimno (bez premii) albo obiad z ogniska.
+- [x] „Pogoda” i „Noc” zwykłymi słowami w panelu rodziny, bo samo „Widać oddech. Trzeba by rozpalić.” było niejasne.
+- [x] Scena pierwszego wieczoru (`js/nightLesson.js`), do powtórzenia w trybie testowym: „Lekcja: wieczór”.
+- [ ] Do decyzji Arka: co nocą pcha rodzinę do schronienia. Dziś noc na dworze nie jest zimniejsza niż dzień.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

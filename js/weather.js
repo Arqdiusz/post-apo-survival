@@ -853,6 +853,16 @@ export function getWeatherSeverityInfo(state) {
   };
 }
 
+const PLAIN_LABELS = { cisza: 'bezwietrznie', 'zbiera się na front': 'pogoda się psuje' };
+
+/** Pogoda na dworze zwykłymi słowami do panelu rodziny: co widać i jak jest zimno. `cold` zawiera też śnieg i wodę pod nogami. */
+export function describeWeather({ label, isNight }, cold) {
+  const words = [isNight && label === 'pogodnie' ? 'bezchmurnie' : PLAIN_LABELS[label] ?? label];
+  if (cold >= 1.8) words.push('bardzo zimno');
+  else if (cold >= 1.25) words.push('zimno');
+  return words.join(', ');
+}
+
 // ---------------------------------------------------------------------------
 // Niepewna prognoza Matki (poziomy 0–3, rozkład trójkątny błędu)
 // ---------------------------------------------------------------------------
