@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.66`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.67`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -65,6 +65,8 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Odpoczynek pod dachem | 2 h, 1 Woda na spółkę (każdy pije), zapis | `restInShelter` |
 | Ciepła noc | 6 h, tylko Opał: 2, przy deszczu i wichurze 3, na śniegu 4; 0, gdy prądu starczy na 6 h; zapis | `NIGHT_REST` |
 | Zimna noc | 6 h, za darmo, zapis; połowa odzysku sił, bez leczenia, ciepło najwyżej 35 | `NIGHT_REST` |
+| Ciepła noc bez ognia | spokojne, pogodne okno bez śniegu; 6 h, za darmo, zapis, odpoczynek jak przy ogniu. Wieczorem ktoś z rodziny mówi, na co się zanosi | `nightWeather.js` |
+| Załamanie w nocy | front nadchodzi przed świtem, a rodzina go nie wyczuła (co trzeci taki front); budzą się i wybierają: 2 Opału albo marznięcie do rana | `getNightSign`, `WAKE_WOOD` |
 | Śniadanie / kolacja | 6–10 (albo 2 h od pobudki) / 18–22, 45 min, 1 Jedzenie i 1 Woda na rodzinę; każdy +10 / +15 jedzenia i +20 wody | `meals.js` `MEALS` |
 | Obiad | 11–15, 1,5 h, 2 Jedzenia, 1 Woda i 1 Opał (z prądem bez Opału), pod dachem i w drodze, nie w ulewie; każdy +25 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
 | Głodna rodzina przy posiłku | dokłada z zapasów tyle porcji, żeby każdy miał ok. 60 jedzenia i wody (1 Jedzenie = 30, 1 Woda = 60, jak „jedz” i „pij”); przy braku zapasów najwięcej dostaje najgłodniejsza osoba | `planMeal` |
@@ -187,6 +189,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.64` | Sklepik ma wnętrze sklepu: regały, lada, lodówka na napoje i zaplecze |
 | `v0.5.65` | Menu szopy ma jeden „Postój”; odpoczynek, noce i posiłki są w środku |
 | `v0.5.66` | Meble, dachy domów i skarpy narysowane od nowa; gazety i ubrania leżą przy przeszukanych meblach |
+| `v0.5.67` | Rodzina wyczuwa, jaka będzie noc; ciepłe noce bez Opału i rzadkie załamania pogody w trakcie snu |
 
 ## 5. Znane braki
 

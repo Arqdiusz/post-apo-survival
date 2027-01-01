@@ -73,7 +73,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.66';
+  const GAME_VERSION = 'v0.5.67';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -947,14 +947,14 @@ import { createInteractionController } from './interactions.js';
   }
   /** Scena upływu czasu, czasem z pytaniem Dziecka. */
   function playRestScene(options) {
-    const { kind, isWarm, dish, from } = options;
+    const { kind, isWarm, isMild, dish, from } = options;
     talkPlayer.stop();
     let tags = getTalkTags();
-    if (kind === 'sleep') tags = [isWarm ? 'warmNight' : 'coldNight'];
+    if (kind === 'sleep') tags = [isWarm || isMild ? 'warmNight' : 'coldNight'];
     else if (dish === 'broth') tags = ['broth'];
     const hour = from % 24;
     const isIntimate = (hour >= 17 || hour < 4) && (isWarm || locationState.mode === 'interior');
-    restScene.play({ ...options, talk: restScene.isEnabled() ? askChild('scene', tags, isIntimate) : null });
+    restScene.play({ ...options, talk: restScene.isEnabled() && !options.isBroken && !options.isWoken ? askChild('scene', tags, isIntimate) : null });
   }
   function isWildlifeBlocked(x, y) {
     if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
@@ -1285,6 +1285,7 @@ import { createInteractionController } from './interactions.js';
     saveRest,
     getHousePower,
     onRoadStop: () => interactions.openRoadEvent(),
+    onNightBreak: (night) => interactions.openNightBreak(night),
     playRestScene,
     getFloodAtShelter,
     onTimeSkipped,

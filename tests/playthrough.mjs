@@ -22,6 +22,8 @@ import { getForestDepth, getForestTrailDistance, getForestType, getReliefHeight,
 import { createRanchProps } from '../js/ranchProps.js';
 import { getHuntingSkill, isBowPlace, resolveHunt } from '../js/hunting.js';
 import { hasRubblePassage, isShedHalf, isShedLocked } from '../js/verticalAccess.js';
+import { advanceWeather, createWeatherState } from '../js/weather.js';
+import { getNightSign } from '../js/nightWeather.js';
 import { isShedJammed } from '../js/childCrawl.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -677,6 +679,57 @@ const scenarios = {
       await dev(action);
       await page.waitForTimeout(250);
       await shot(page, `dom-${action.replace(':', '-')}`);
+    }
+    return page;
+  },
+
+  /** Ciepła noc bez Opału i noc, w której pogoda się załamuje. */
+  async nights(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, hasTouch: true, isMobile: true });
+    const HOUR = 45; // drugi wieczór: pierwsze okno pogody zawsze kończy się przed 21:00
+    /** Szuka świata, w którym wieczorem zapowiada się taka noc. */
+    const findNight = (wanted) => {
+      for (let seed = 1; seed < 4000; seed++) {
+        const weather = createWeatherState(seed);
+        advanceWeather(weather, 60 * (HOUR - weather.gameHours));
+        const sign = getNightSign(weather, false);
+        if (sign.mood === 'mild' && Boolean(sign.breaksIn) === wanted) return seed;
+      }
+      throw new Error('Brak takiej nocy');
+    };
+    const goToBed = async (seed, wood) => {
+      await loadModified(page, (s) => {
+        s.worldSeed = seed;
+        s.weather = { gameHours: HOUR };
+        s.survivalState.worldCondition = null;
+        s.mode = 'interior';
+        Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+        placeFamily(s, 148, 150);
+        Object.assign(s.inventory, { wood });
+      });
+      await openPanel(page, 'rest');
+    };
+    await goToBed(findNight(false), 3);
+    await shot(page, 'noc-ciepla');
+    assert.match(await page.locator('.cp-side').innerText(), /(Matka|Ojciec|Dziecko): [\s\S]*Noc bez ognia/);
+    await page.locator('[data-key="rest-cold"]').click();
+    await page.waitForTimeout(300);
+    const calm = await stored(page, CHECKPOINT);
+    assert.equal(calm.inventory.wood, 3);
+    assert.ok(calm.weather.gameHours >= HOUR + 6 && calm.survivalState.members.child.warmth > 50);
+
+    const card = page.locator('#micro-event-card');
+    for (const [choice, left] of [['rozpala ogień', 1], ['czekają do rana', 3]]) {
+      await goToBed(findNight(true), 3);
+      await page.locator('[data-key="rest-cold"]').click();
+      await card.getByText(choice).waitFor();
+      await shot(page, `noc-zalamanie-${left}`);
+      await card.getByText(choice).click();
+      await page.waitForTimeout(300);
+      const morning = await stored(page, CHECKPOINT);
+      assert.equal(morning.inventory.wood, left);
+      assert.ok(Math.abs(morning.weather.gameHours - HOUR - 6) < 0.3, 'Noc trwa 6 h razem z przebudzeniem');
+      assert.equal(morning.survivalState.members.child.warmth < 50, left === 3);
     }
     return page;
   },

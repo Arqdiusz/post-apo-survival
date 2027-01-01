@@ -28,12 +28,22 @@ const DISHES = { broth: 'rosół', stew: 'zacierkę', groats: 'kaszę z warzywam
 const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', dinner: 'kolację' };
 
 /** Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo. */
-function getSentences({ kind, place, meal, dish, isWarm, isSnowy, from, to }) {
+function getSentences({ kind, place, meal, dish, isWarm, isMild, isBroken, isWoken, isSnowy, from, to }) {
   const pick = (...list) => list[Math.floor(from * 4) % list.length];
   const isInside = place !== 'exterior';
   const wakeHour = to % 24;
   const morning = wakeHour >= 4 && wakeHour < 8 ? 'Na dworze robi się szaro. Pora wstawać.'
     : isDarkAt(to) ? 'Budzą się. Na dworze ciągle ciemno.' : 'Budzą się. Na dworze jest już jasno.';
+  if (isWoken && isWarm) {
+    return ['Ojciec klęczy przy ogniu. Pierwszy płomień, potem drugi.', 'Robi się ciepło. Dziecko zasypia z powrotem.', morning];
+  }
+  if (isMild) {
+    return [
+      pick('Kładą się bez ognia. Jest ciepło.', 'Matka zostawia uchylone okno.'),
+      pick('Śpią spokojnie. Gdzieś daleko szczeka lis.', 'Dziecko odkopuje koc. Nikt się nie budzi.'),
+      isBroken ? 'Ojciec otwiera oczy. Coś się zmieniło.' : morning
+    ];
+  }
   if (kind === 'sleep' && isWarm) {
     return [
       pick('Ojciec sprawdza drzwi. Dwa razy.', 'Matka dokłada do ognia i przykrywa Dziecko.', 'Buty schną przy ogniu, a rodzina kładzie się spać.'),

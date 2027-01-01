@@ -2,6 +2,7 @@
 // obiektów zewnętrznych/POI, zbierania opału, rąbania drzew oraz kart mikro-eventów.
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
+import { NIGHT_BREAKS, WAKE_WOOD } from './nightWeather.js';
 import { SNOW_WALK } from './worldCondition.js';
 import { WORLD_CONFIG, updateCamera } from './world.js';
 import { getActiveEntryTrigger } from './buildings.js';
@@ -327,6 +328,17 @@ export function createInteractionController(ctx) {
       },
       { label: `Napij się i nabierz od razu: +${raw.water} Woda (${raw.minutes + extra} min, ktoś może zachorować)`, onChoose: () => takeWater(spot, false) },
       { label: 'Idziemy dalej', onChoose: () => {} }
+    ]);
+  }
+
+  /** Załamanie pogody w środku ciepłej nocy: rodzina się budzi i decyduje, czy rozpalić. */
+  function openNightBreak({ type, canBurn, finish }) {
+    const { title, text } = NIGHT_BREAKS[type];
+    hud.closeCampPanel();
+    recordChronicle(dialogueState, { kind: 'event', speakerRole: 'father', text: `${title}.` });
+    openChoiceCard(title, text, [
+      { label: `Ojciec rozpala ogień (-${WAKE_WOOD} Opał)`, disabled: !canBurn, onChoose: () => finish('night') },
+      { label: 'Kładą się bliżej siebie i czekają do rana', onChoose: () => finish('cold') }
     ]);
   }
 
@@ -1000,6 +1012,7 @@ export function createInteractionController(ctx) {
 
   return {
     walkIntoLink,
+    openNightBreak,
     openRoadEvent,
     openEventCard,
     closeMicroEventCard,

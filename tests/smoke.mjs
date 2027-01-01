@@ -129,6 +129,7 @@ import {
   clearSave
 } from '../js/save.js';
 import { createCrowbar, createGap, getBlockerOptions, getClearing, isCrowbarBent, isShedLocked, resolveBlocker, resolveGap, sanitizeCrowbar, wearCrowbar } from '../js/verticalAccess.js';
+import { getEveningLine, getNightSign, NIGHT_BREAKS, WAKE_WOOD } from '../js/nightWeather.js';
 import { createBadDreamState, startBadDream, updateBadDream } from '../js/badDream.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1789,6 +1790,36 @@ runTest('Zaryglowane szopy: część otwiera łom, rancho otwarte, w środku nig
     const res = rollExteriorSearch('shed', `s${i}`, i, null, true);
     assert.ok(res.outcome === 'event' || res.amount === 2 || res.resource === 'fuel');
   }
+});
+
+runTest('Pogoda w nocy: ciepła noc bez Opału, rzadkie załamania i ogień po przebudzeniu', () => {
+  const count = { mild: 0, front: 0, cold: 0, broken: 0 };
+  for (let seed = 1; seed < 150; seed++) {
+    const weather = createWeatherState(seed * 977);
+    advanceWeather(weather, 60 * 12);
+    for (let day = 0; day < 20; day++, advanceWeather(weather, 60 * 24)) {
+      const sign = getNightSign(weather, false);
+      count[sign.mood]++;
+      assert.equal(getNightSign(weather, true).mood, 'cold', 'Na śniegu nie ma ciepłej nocy');
+      if (!sign.breaksIn) continue;
+      count.broken++;
+      assert.ok(sign.mood === 'mild' && sign.breaksIn >= 1 && sign.breaksIn < 6 && NIGHT_BREAKS[weather.nextFront.type]);
+    }
+  }
+  const share = count.broken / count.mild;
+  assert.ok(count.mild > 250 && share > 0.05 && share < 0.25, JSON.stringify(count));
+  assert.ok(getEveningLine('mild', 21) && getEveningLine('front', 26) && !getEveningLine('cold', 12));
+  assert.equal(getEveningLine('mild', 21), getEveningLine('mild', 27), 'Zdanie nie zmienia się w ciągu nocy');
+
+  const sleep = (mode, wakeWood = null) => {
+    const s = createSurvivalState();
+    for (const m of Object.values(s.members)) Object.assign(m, { fatigue: 90, health: 50, warmth: 60 });
+    const inv = createInventory({ food: 0, water: 0, wood: 2, meds: 0, fuel: 0, parts: 0 });
+    return { ...restInShelter(s, inv, mode, 0, 'snowy', 22, wakeWood), wood: inv.wood, ...s.members.child };
+  };
+  const [mild, cold, woken] = [sleep('mild'), sleep('cold'), sleep('night', WAKE_WOOD)];
+  assert.deepEqual([mild.ok, mild.wood, woken.ok, woken.wood], [true, 2, true, 0]);
+  assert.ok(mild.fatigue < cold.fatigue - 30 && mild.health > cold.health && woken.warmth > cold.warmth);
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

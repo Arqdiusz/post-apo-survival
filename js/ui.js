@@ -3,6 +3,7 @@
 // Zasada układu: jeden wiersz na osobę, czynność i narzędzie; szczegóły dopiero po dotknięciu wiersza.
 // Warstwa View/DOM: brak zależności od fizyki świata i Canvasa; import bezpieczny w Node.js.
 
+import { getEveningLine } from './nightWeather.js';
 import { withoutWood } from './generator.js';
 import { isCrowbarBent } from './verticalAccess.js';
 import {
@@ -391,6 +392,8 @@ export function createCampPanelUI(callbacks = {}) {
   }
 
   function renderRest(state, inv) {
+    const omen = snapshot.isInterior && getEveningLine(snapshot.nightMood, snapshot.gameHours);
+    if (omen) host.appendChild(el('p', 'cp-lead', omen));
     for (const meal of MEALS) renderMeal(meal, state, inv);
     if (!snapshot.isInterior) {
       const obstacle = getRoadStopObstacle(inv, snapshot.isDownpour);
@@ -426,7 +429,14 @@ export function createCampPanelUI(callbacks = {}) {
       action: actionButton('Śpijcie', 'rest-night', !canPay(inv, { wood }), cb.onRest, 'night'),
       more: () => moreBox(NIGHT_NOTES)
     });
-    if (wood) {
+    if (wood && snapshot.nightMood === 'mild') {
+      addRow({
+        key: 'cold',
+        name: 'Noc bez ognia',
+        details: [`${NIGHT_REST.hours} h, zapis gry, zanosi się na ciepłą`],
+        action: actionButton('Śpijcie', 'rest-cold', false, cb.onRest, 'cold')
+      });
+    } else if (wood) {
       addRow({
         key: 'cold',
         name: 'Zimna noc',
