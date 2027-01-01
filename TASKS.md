@@ -1034,6 +1034,9 @@ Zakres:
 - [x] Trzy nagrania od Arka; słychać je tylko przy meblach, którym przeszukanie wysuwa szufladę (`DRAWER_KINDS`).
 - [ ] Brzmienie kroków w domu i szuflad do oceny przez Arka.
 
+### Siekiera na żądanie (`v0.5.80`)
+- [x] Zgłoszenie Arka: „porąb” przy każdym drzewie przeszkadzało. Teraz przy drzewach po prawej stoi żółta „siekiera”, a „porąb” pojawia się dopiero, gdy Ojciec ją trzyma.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

@@ -46,6 +46,11 @@ const BOW_SPOTS = {
   shed: 'Na belce pod dachem wisi stary łuk.'
 };
 
+/** Z ilu px sięga się do drzewa; po ilu sekundach bez drzewa znika przycisk siekiery, a po ilu Ojciec ją chowa. */
+const CHOP_REACH = 24;
+const AXE_LINGER_SEC = 1.5;
+const AXE_STOW_SEC = 6;
+
 /**
  * Tworzy kontroler interakcji świata i wnętrz (wyzwalacze [E], przejścia, loot, mikro-eventy).
  *
@@ -576,13 +581,29 @@ export function createInteractionController(ctx) {
     return bestProp;
   }
 
+  // Siekiera: „porąb” pojawia się dopiero, gdy Ojciec ma ją w ręku. Z dala od drzew chowa ją sam.
+  let isAxeHeld = false;
+  let isTreeNear = false;
+  let noTreeSec = Infinity;
+
+  function switchAxe() {
+    if (isAxeHeld) isAxeHeld = false;
+    else if (noTreeSec > AXE_LINGER_SEC) return;
+    else if (survivalState.axe.state === AXE_STATE.BROKEN) {
+      const text = 'Siekiera jest zniszczona. Bez Części jej nie naprawię.';
+      hud.showSearchToast(text);
+      queueDialogue(dialogueState, { speakerRole: 'father', text, duration: 4.5 });
+      showControlHint('axe');
+    } else isAxeHeld = true;
+  }
+
   function getNearestChoppableTree(px, py) {
     const chunkManager = getChunkManager ? getChunkManager() : null;
     const { x: lastCamX, y: lastCamY } = getLastCam();
     const extraTrees = chunkManager ? chunkManager.getVisibleTrees(lastCamX, lastCamY) : [];
     let bestTree = null;
     let bestKey = '';
-    let bestDist = 16;
+    let bestDist = CHOP_REACH;
     const scan = (list) => {
       for (let i = 0; i < list.length; i++) {
         const t = list[i];
@@ -689,19 +710,15 @@ export function createInteractionController(ctx) {
           text: res.message
         });
         maybeTriggerFirstResourceProlog();
+        if (survivalState.axe.state === AXE_STATE.BROKEN) isAxeHeld = false;
         entryState.activeTrigger = null;
       } else {
-        const isBroken = survivalState.axe?.state === AXE_STATE.BROKEN;
-        const brokenMsg = isBroken
-          ? 'Siekiera jest zniszczona. Bez Części jej nie naprawię.'
-          : res.message;
-        hud.showSearchToast(brokenMsg);
+        hud.showSearchToast(res.message);
         queueDialogue(dialogueState, {
           speakerRole: 'father',
-          text: brokenMsg,
+          text: res.message,
           duration: 4.5
         });
-        if (isBroken) showControlHint('axe');
       }
       hud.syncEntryPrompt();
       return;
@@ -818,6 +835,14 @@ export function createInteractionController(ctx) {
   }
 
   function updateEntryState(dt) {
+    isTreeNear = false;
+    updateTrigger(dt);
+    noTreeSec = isTreeNear ? 0 : noTreeSec + dt;
+    if (noTreeSec > AXE_STOW_SEC) isAxeHeld = false;
+    hud.syncAxeButton(noTreeSec < AXE_LINGER_SEC, isAxeHeld);
+  }
+
+  function updateTrigger(dt) {
     hud.updateSearchToast(dt);
     if (entryState.transition === 'entering') {
       entryState.interiorBlend = Math.min(1, entryState.interiorBlend + dt / INTERIOR_TRANSITION_SEC);
@@ -882,8 +907,9 @@ export function createInteractionController(ctx) {
           // Przy brzegu woda jest ważniejsza niż drzewo: tych nad rzeką rośnie mnóstwo
           const spot = getShorePoint(family[0].x, family[0].y);
           const nearTree = spot ? null : getNearestChoppableTree(family[0].x, family[0].y);
+          isTreeNear = nearTree !== null;
           if (spot) entryState.activeTrigger = { action: 'shore', spot, label: '[E] Nabierz wody' };
-          else entryState.activeTrigger = nearTree
+          else entryState.activeTrigger = nearTree && isAxeHeld
             ? { action: 'chop_tree', tree: nearTree.tree, treeKey: nearTree.treeKey, label: '[E] Porąb drzewo (Ojciec)' }
             : null;
         }
@@ -1019,6 +1045,7 @@ export function createInteractionController(ctx) {
     chooseMicroEventOption,
     startEntryTransition,
     updateEntryState,
+    switchAxe,
     hitTestActiveTrigger,
     renderActiveTriggerHighlight,
     getShedRuin

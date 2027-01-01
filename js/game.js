@@ -75,7 +75,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.79';
+  const GAME_VERSION = 'v0.5.80';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1325,6 +1325,7 @@ import { createInteractionController } from './interactions.js';
     saveRest,
     getHousePower,
     audio,
+    onAxeSwitch: () => interactions.switchAxe(),
     onRoadStop: () => interactions.openRoadEvent(),
     onNightBreak: (night) => interactions.openNightBreak(night),
     playRestScene,

@@ -63,6 +63,7 @@ export function createHudController(ctx) {
     saveRest,
     getHousePower,
     audio,
+    onAxeSwitch,
     onRoadStop,
     onNightBreak,
     playRestScene,
@@ -90,6 +91,7 @@ export function createHudController(ctx) {
     padActionBtn: document.getElementById('pad-action-btn'),
     mobileLightBtn: document.getElementById('mobile-light-btn'),
     torchBtn: document.getElementById('torch-btn'),
+    axeBtn: document.getElementById('axe-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
     entryPromptBtn: document.getElementById('entry-prompt'),
     searchToastEl: document.getElementById('search-toast'),
@@ -340,6 +342,20 @@ export function createHudController(ctx) {
     show(els.mobileLightBtn, flashlight.active, true, flashlight.active ? 'zgaś latarkę' : 'zapal latarkę');
     const torchLabel = torch.burnHoursLeft > 0 ? 'zapal pochodnię' : 'pochodnia, 1 opał';
     show(els.torchBtn, torch.active, hasTorch && !isTooWet, torch.active ? 'zgaś pochodnię' : torchLabel);
+  }
+
+  /** Siekiera stoi po prawej tylko przy drzewach albo gdy Ojciec trzyma ją w ręku. */
+  function syncAxeButton(isNearTree, isHeld) {
+    const btn = els.axeBtn;
+    btn.classList.toggle('hidden', !isNearTree && !isHeld);
+    btn.setAttribute('aria-pressed', String(isHeld));
+    const key = getCurrentLayout().mode === LayoutMode.DESKTOP ? '[q] ' : '';
+    const label = key + (isHeld ? 'schowaj siekierę' : 'siekiera');
+    if (btn.textContent !== label) btn.textContent = label;
+  }
+
+  function switchAxe() {
+    if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') onAxeSwitch();
   }
 
   /** Rozpala albo gasi pochodnię. */
@@ -607,7 +623,7 @@ export function createHudController(ctx) {
     }
   }
 
-  // Skróty globalne: [P] Pauza, [F] Latarka Ojca, [Esc] Menu
+  // Skróty globalne: [P] Pauza, [F] Latarka Ojca, [Q] Siekiera, [Esc] Menu
   window.addEventListener('keydown', (e) => {
     if (!e || e.repeat) return;
     const target = e.target;
@@ -631,6 +647,10 @@ export function createHudController(ctx) {
         e.preventDefault();
         switchFlashlight();
       }
+      return;
+    }
+    if (k === 'q') {
+      switchAxe();
       return;
     }
     if (k === 'escape') {
@@ -684,6 +704,10 @@ export function createHudController(ctx) {
   els.mobileLightBtn.addEventListener('click', () => {
     els.mobileLightBtn.blur();
     if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') switchFlashlight();
+  });
+  els.axeBtn.addEventListener('click', () => {
+    els.axeBtn.blur();
+    switchAxe();
   });
   els.torchBtn.addEventListener('click', () => {
     els.torchBtn.blur();
@@ -800,6 +824,7 @@ export function createHudController(ctx) {
     syncEntryPrompt,
     syncPadAction,
     syncLightButton,
+    syncAxeButton,
     placeActionNearFamily,
     syncFullscreenBtn,
     refreshCampPanel,

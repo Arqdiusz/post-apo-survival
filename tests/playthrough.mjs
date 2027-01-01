@@ -1138,6 +1138,75 @@ const scenarios = {
   },
 
   /** Joystick: przycisk czynności pod prawym kciukiem, także do polowania. */
+  /** Siekiera: przy drzewie tylko przycisk po prawej, „porąb” dopiero z siekierą w ręku. */
+  async axe(browser) {
+    const exposeTrees = (page) => page.route('**/js/game.js*', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('TREES.sort(', 'globalThis.__trees = TREES; $&');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    const goToTree = async (page, change = () => {}) => {
+      await exposeTrees(page);
+      await reload(page);
+      const tree = await page.evaluate(() => globalThis.__trees.map(({ x, y }) => ({ x, y })).find((t) => t.x < 300 && t.y > 150 && t.y < 400));
+      await loadModified(page, (s) => {
+        placeFamily(s, tree.x, tree.y + 13);
+        change(s);
+      });
+    };
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await goToTree(page);
+    const button = page.locator('#axe-btn');
+    const action = page.locator('#pad-action-btn');
+    for (const id of ['#menu-btn', '#mobile-mode-btn', '#menu-resume-btn']) await page.tap(id);
+    await button.waitFor();
+    assert.equal(await button.textContent(), 'siekiera');
+    assert.ok(await action.isHidden(), 'Bez siekiery nie ma „porąb”');
+    await shot(page, 'siekiera');
+    const family = await page.locator('#family-btn').boundingBox();
+    const box = await button.boundingBox();
+    assert.ok(box.y >= family.y + family.height && box.x > 919 / 2, 'Pod „rodzina”');
+    await button.tap();
+    await action.waitFor();
+    assert.equal(await action.textContent(), 'Porąb');
+    await shot(page, 'siekiera-w-reku');
+    await button.tap();
+    await action.waitFor({ state: 'hidden' });
+    await button.tap();
+    const before = (await saved(page)).inventory.wood;
+    await action.tap();
+    await page.waitForTimeout(400);
+    assert.ok((await saved(page)).inventory.wood > before, 'Drewno z drzewa');
+
+    // Noc: trzy słowa jedno pod drugim, a złamanej siekiery Ojciec nie weźmie
+    await goToTree(page, (s) => {
+      s.weather.gameHours = 23;
+      s.survivalState.axe = { ...s.survivalState.axe, state: 'broken', usesLeft: 0 };
+      s.inventory.wood = 3;
+    });
+    await button.waitFor();
+    const tops = [];
+    for (const id of ['#mobile-light-btn', '#torch-btn', '#axe-btn']) tops.push((await page.locator(id).boundingBox()).y);
+    assert.ok(tops[1] - tops[0] >= 44 && tops[2] - tops[1] >= 44, `Przyciski nie nachodzą: ${tops}`);
+    await shot(page, 'siekiera-noc');
+    await button.tap();
+    await page.waitForTimeout(200);
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    await page.context().close();
+
+    const desktop = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    await goToTree(desktop);
+    await desktop.locator('#axe-btn').waitFor();
+    assert.ok(await desktop.locator('#entry-prompt').isHidden());
+    await desktop.keyboard.press('q');
+    await desktop.locator('#entry-prompt').waitFor();
+    assert.match(await promptText(desktop), /Porąb/);
+    await shot(desktop, 'siekiera-komputer');
+    // Z dala od drzew chowa ją sam
+    await holdKey(desktop, 's', 2000);
+    await desktop.locator('#axe-btn').waitFor({ state: 'hidden', timeout: 9000 });
+    return desktop;
+  },
+
   async pad(browser) {
     const size = { width: 919, height: 423 };
     const page = await openGame(browser, { viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

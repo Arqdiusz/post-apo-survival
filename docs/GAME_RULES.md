@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.79`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.80`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -27,6 +27,7 @@ Zmienia je tylko Arek.
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
 | Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
+| Siekiera | „Porąb” nie pojawia się samo. Przy drzewie po prawej, pod „rodzina”, stoi żółta „siekiera” (klawisz `Q`); dopiero gdy Ojciec weźmie ją do ręki, można rąbać. Chowa ją ten sam przycisk albo sam Ojciec, 6 s po odejściu od drzew. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
 | Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
 | Liczby | Gracz nie jest niewolnikiem liczb (Arek): gra nie pokazuje „+14 zmęczenia” ani „-8 zdrowia”, tylko statusy słowami. W liczbach zostają czas i zapasy. Nie ma tłumaczenia tych zasad w grze. |
@@ -213,11 +214,12 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.77` | Muzyka co jakiś czas: sześć utworów wybranych przez Arka |
 | `v0.5.78` | Kroki w domu: deski, linoleum, kafelki, beton |
 | `v0.5.79` | Dźwięk szuflady przy przeszukiwaniu mebli z szufladami |
+| `v0.5.80` | „Porąb” dopiero po wzięciu siekiery do ręki, żółty przycisk po prawej |
 
 ## 5. Znane braki
 
 - Wybór, kto wyciąga rzeczy z bagażnika, naczepy, kąta szopy itp., nie zabiera czasu gry, choć dane go przewidują (10, 12 i 20 min). Zmiana zasad, czeka na Arka.
-- Ścięte drzewo nadal stoi na mapie, a w gęstym lesie podpowiedź „Porąb drzewo” pojawia się prawie bez przerwy.
+- Ścięte drzewo nadal stoi na mapie.
 - Po kliknięciu rodzina wybiera trasę najkrótszą, nie najszybszą.
 - Sarny nie widzą skarp.
 - Stodoły i warsztaty mają stałe bryły.
