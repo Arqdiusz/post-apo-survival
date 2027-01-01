@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.38`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.39`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -28,6 +28,7 @@ Zmienia je tylko Arek.
 | Zagrożenia w lesie | Rzadkie, zawsze z ostrzeżeniem, najwyżej dwa urazy na dobę. Większość leczy odpoczynek, sam uraz nie zabija. |
 | Ekran | Mało i drobno. Opis zasobu dopiero po dotknięciu. |
 | Trzymanie telefonu | Działa pion i poziom, a świat zawsze wypełnia cały ekran. Ekran startowy zaleca poziom, ale niczego nie wymusza. |
+| Ekran startowy | Widać świat o 25% szerzej niż w grze, po wyborze kamera zbliża się do rodziny, także do wnętrza domu. |
 | Grafika | Zostajemy przy własnym stylu, bez zewnętrznych narzędzi do rysowania. |
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
 | Przycisk akcji | Mówi, co się robi („Przeszukaj”), nigdy nie zdradza, co tam leży. |
@@ -131,6 +132,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.36` | Losowane scenariusze testowe z numerem |
 | `v0.5.37` | Minimalistyczny interfejs w trzech wyglądach do porównania |
 | `v0.5.38` | Pion na cały ekran, ekran startowy z zachętą do poziomu |
+| `v0.5.39` | Ekran startowy pokazuje świat z większej odległości i zbliża się do rodziny |
 
 ## 5. Znane braki
 
