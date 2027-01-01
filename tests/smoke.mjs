@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { ALL_TALKS, createChildTalkState, pickChildTalk, sanitizeChildTalk } from '../js/childTalk.js';
 import { getWindowLight } from '../js/skyLight.js';
 import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from '../js/testScenario.js';
@@ -1592,6 +1593,30 @@ runTest('Światło z okien: rano w lewo, wieczorem w prawo, nocą księżyc', ()
   assert.ok(morning.reach > noon.reach && !noon.isMoon && moon.isMoon);
   assert.equal(getWindowLight(20.7), null, 'Po zachodzie, przed księżycem');
   assert.ok(getWindowLight(13, 0.2).alpha < noon.alpha / 2, 'Chmury gaszą plamę');
+});
+
+runTest('Pytania Dziecka: teksty, rytm i kolejność tajemnicy', () => {
+  for (const { id, lines } of ALL_TALKS) {
+    assert.ok(lines.length >= 2 && lines.length <= 4 && lines[0].speakerRole === 'child', id);
+    for (const { text, speakerRole } of lines) assert.ok(text.length <= 60 && speakerRole, `${id}: ${text}`);
+  }
+  assert.equal(new Set(ALL_TALKS.map((t) => t.id)).size, ALL_TALKS.length);
+  const context = { mode: 'walk', seed: 7, tags: ['snow'], morale: 60, isCrisis: false };
+  let state = createChildTalkState();
+  assert.equal(pickChildTalk(state, { ...context, gameHours: 10, isCrisis: true }), null);
+  assert.equal(pickChildTalk(state, { ...context, gameHours: 10 }).id, 'snow', 'Najpierw to, co widać');
+  assert.equal(pickChildTalk(state, { ...context, gameHours: 12 }), null, 'Za wcześnie');
+  const mysteries = [];
+  const ids = [];
+  for (let day = 1; day <= 30; day++) {
+    for (const hour of [8, 13, 18, 23]) {
+      const talk = pickChildTalk(state, { ...context, mode: 'scene', gameHours: day * 24 + hour, isIntimate: hour >= 18 });
+      if (talk) (talk.id.startsWith('mystery') ? mysteries : ids).push(talk.id);
+      state = sanitizeChildTalk(JSON.parse(JSON.stringify(state)));
+    }
+  }
+  assert.deepEqual(mysteries, Array.from({ length: 10 }, (_, i) => `mystery${i + 1}`));
+  assert.ok(new Set(ids.slice(0, 15)).size === 15, 'Bez powtórek na początku');
 });
 
 console.log(`\nWynik: ${passed} OK, ${failed} FAIL`);

@@ -4,6 +4,7 @@
 
 import { drawCharacter } from './family.js';
 import { CHAR_INTERIOR_SCALE } from './interiors.js';
+import { createTalkPlayer, getLineSec } from './childTalk.js';
 
 const SCENE_SEC = { stop: 6.5, meal: 7.5, cook: 7.5, sleep: 8 };
 const ZOOM = { stop: 3.3, meal: 3.3, cook: 2.6, sleep: 3.3 };
@@ -11,6 +12,9 @@ const ZOOM = { stop: 3.3, meal: 3.3, cook: 2.6, sleep: 3.3 };
 const SIT_AT = 0.05;
 const LEAVE_AT = 0.95;
 const SENTENCES_AT = [0, 0.34, 0.67];
+/** Gdy Dziecko o coś pyta, rozmowa zastępuje środkowe zdanie, a scena trwa tyle, żeby zdążyć przeczytać. */
+const TALK_FROM = 0.2;
+const TALK_TO = 0.77;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -219,10 +223,12 @@ export function createRestScene({ family, getPlace }) {
   const byId = (id) => document.getElementById(id);
   const els = { start: byId('rest-start'), end: byId('rest-end'), now: byId('rest-now'), bar: byId('rest-bar'), text: byId('rest-text') };
   const [father, mother, child] = family;
+  const talkPlayer = createTalkPlayer();
   let scene = null;
   let glow = null;
   let cloud = null;
 
+  const isEnabled = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const timeLabel = (hours) => {
     const minutes = (Math.round((hours * 60) / 5) * 5) % 1440;
     return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -235,9 +241,9 @@ export function createRestScene({ family, getPlace }) {
     const find = (...kinds) => kinds.map((k) => place.furniture.find((f) => f.kind === k)).find(Boolean);
     // W domu wnętrze powiększa postacie, a te są już narysowane w skali mebli
     const scale = place.space === 'interior' ? 1 / CHAR_INTERIOR_SCALE : 1;
-    const at = (x, y, draw) => ({ x, y, scale, draw });
-    const stand = (ch, x, y, facing, step = null) => at(x, y, (g) => drawStanding(g, ch, facing, step));
-    const sit = (ch, x, y, dir, holds) => at(x, y, (g) => drawSitting(g, ch, dir, holds));
+    const at = (x, y, draw, who = null, top = 0) => ({ x, y, scale, draw, who, top });
+    const stand = (ch, x, y, facing, step = null) => at(x, y, (g) => drawStanding(g, ch, facing, step), ch.role, ch.scale === 'child' ? 13 : 18);
+    const sit = (ch, x, y, dir, holds) => at(x, y, (g) => drawSitting(g, ch, dir, holds), ch.role, ch.scale === 'child' ? 11 : 13);
 
     if (kind === 'sleep') {
       const bed = find('double_bed');
@@ -251,14 +257,17 @@ export function createRestScene({ family, getPlace }) {
           if (ch === father && t < 0.28) return stand(ch, x + 2 + ease(t, 0.05, 0.2) * 14, y + 14, 'right', t < 0.2 ? frame : null);
           const breath = Math.sin(frame * 0.45 + i) > 0 ? 1 : 0;
           return bed
-            ? at(x + dx, y + i * 0.01, (g) => { g.translate(0, -(bed.h - 11) + (ch === child ? 9 : 13)); drawSleeping(g, ch, false, breath); })
-            : at(x + dx * 1.4, y, (g) => drawSleeping(g, ch, true, breath));
+            ? at(x + dx, y + i * 0.01, (g) => { g.translate(0, -(bed.h - 11) + (ch === child ? 9 : 13)); drawSleeping(g, ch, false, breath); }, ch.role, bed.h - 4)
+            : at(x + dx * 1.4, y, (g) => drawSleeping(g, ch, true, breath), ch.role, ch === child ? 15 : 19);
         })
       };
     }
 
-    const table = find('oilcloth_table', 'coffee_table');
     const stove = kind === 'cook' ? find('stove') : null;
+    const isNear = (f) => f && (!stove || f.roomId === stove.roomId);
+    // Gdy w kuchni nie ma stołu, siadają na podłodze przed kuchenką
+    const table = [find('oilcloth_table'), find('coffee_table')].find(isNear)
+      ?? (stove && { isFloor: true, x: stove.x + stove.w / 2 - 14, y: stove.y + stove.h + 12, w: 16, h: 6 });
     if (table && (stove || kind !== 'cook')) {
       const x = table.x + table.w / 2;
       const y = table.y + table.h;
@@ -272,7 +281,7 @@ export function createRestScene({ family, getPlace }) {
           const isEating = !isCooking(t) && t > 0.3;
           const list = [
             sit(father, table.x - 5, y - 3, 1, isEating && holds),
-            sit(child, x + 2, y + 8, -1, isEating && holds),
+            table.isFloor ? sit(child, table.x - 19, y - 1, 1, isEating && holds) : sit(child, x + 2, y + 8, -1, isEating && holds),
             isCooking(t) ? stand(mother, stoveX, stove.y + stove.h + 4, 'up') : sit(mother, table.x + table.w + 5, y - 4, -1, isEating && holds)
           ];
           if (stove) {
@@ -330,6 +339,7 @@ export function createRestScene({ family, getPlace }) {
 
   function finish() {
     const { onEnd } = scene;
+    talkPlayer.stop();
     scene = null;
     root.hidden = true;
     document.body.classList.remove('is-resting');
@@ -338,7 +348,10 @@ export function createRestScene({ family, getPlace }) {
 
   /** Dotknięcie albo klawisz: od razu do końca sceny. */
   function skip() {
-    if (scene && scene.t > 0.06) scene.t = Math.max(scene.t, 0.9);
+    if (!scene || scene.t <= 0.06) return;
+    talkPlayer.stop();
+    scene.hasTalked = true;
+    scene.t = Math.max(scene.t, 0.9);
   }
 
   root.addEventListener('click', skip);
@@ -352,17 +365,21 @@ export function createRestScene({ family, getPlace }) {
 
   return {
     isActive: () => Boolean(scene),
+    /** Przy systemowym ograniczeniu ruchu sceny się nie pokazują. */
+    isEnabled,
     /**
      * Pokazuje czynność, która już się udała. Gdy system prosi o ograniczenie ruchu, od razu woła `onEnd`.
-     * @param {{ kind: 'stop'|'meal'|'cook'|'sleep', from: number, to: number, isWarm: boolean, isSnowy: boolean, meal?: string, dish?: string, onEnd?: () => void }} options
+     * @param {{ kind: 'stop'|'meal'|'cook'|'sleep', from: number, to: number, isWarm: boolean, isSnowy: boolean, meal?: string, dish?: string, talk?: object, onEnd?: () => void }} options
      */
     play(options) {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!isEnabled()) {
         queueMicrotask(() => options.onEnd?.()); // dopiero po komunikacie o wyniku czynności
         return;
       }
       const place = getPlace();
-      scene = { ...options, t: 0, sec: 0, space: place.space, stage: createStage(options, place), sentences: getSentences({ ...options, place: place.space }) };
+      const talkSec = (options.talk?.lines ?? []).reduce((sum, line) => sum + getLineSec(line.text), 0);
+      const duration = Math.max(SCENE_SEC[options.kind], talkSec / (TALK_TO - TALK_FROM - 0.02));
+      scene = { ...options, duration, hasTalked: !options.talk, view: null, t: 0, sec: 0, space: place.space, stage: createStage(options, place), sentences: getSentences({ ...options, place: place.space }) };
       els.start.textContent = timeLabel(options.from);
       els.end.textContent = timeLabel(options.to);
       root.hidden = false;
@@ -372,21 +389,29 @@ export function createRestScene({ family, getPlace }) {
     advance(dt) {
       if (!scene) return;
       scene.sec += dt;
-      scene.t += dt / SCENE_SEC[scene.kind];
+      scene.t += dt / scene.duration;
+      if (!scene.hasTalked && scene.t >= TALK_FROM) {
+        scene.hasTalked = true;
+        talkPlayer.play(scene.talk);
+      }
+      talkPlayer.update(dt);
       const { t, from, to, sentences } = scene;
       if (t >= 1) {
         finish();
         return;
       }
-      const index = SENTENCES_AT.filter((start) => t >= start).length - 1;
-      const untilNext = (SENTENCES_AT[index + 1] ?? 2) - t;
+      // Przy rozmowie środkowe zdanie jest puste, żeby gracz nie czytał dwóch rzeczy naraz
+      const starts = scene.talk ? [0, TALK_FROM - 0.02, TALK_TO] : SENTENCES_AT;
+      const index = starts.filter((start) => t >= start).length - 1;
+      const untilNext = (starts[index + 1] ?? 2) - t;
       const hours = this.getHours();
-      root.style.setProperty('--shown', (ease(t, 0.06, 0.16) * (1 - ease(t, 0.9, 0.96))).toFixed(3));
+      const shown = ease(t, 0.06, 0.12) * (1 - ease(t, 0.9, 0.96));
+      root.style.setProperty('--shown', shown.toFixed(3));
       root.style.setProperty('--part', ((hours - from) / (to - from)).toFixed(4));
       root.classList.toggle('is-night', isDarkAt(hours));
       els.now.textContent = timeLabel(hours);
-      els.text.textContent = sentences[index];
-      els.text.style.opacity = Math.min(1, index ? (t - SENTENCES_AT[index]) / 0.04 : 1, untilNext / 0.03).toFixed(2);
+      els.text.textContent = scene.talk && index === 1 ? '' : sentences[index];
+      els.text.style.opacity = (shown * Math.min(1, index ? (t - starts[index]) / 0.04 : 1, untilNext / 0.03)).toFixed(2);
     },
     /** Godzina gry pokazywana w tej chwili sceny. */
     getHours: () => scene.from + (scene.to - scene.from) * ease(scene.t, 0.1, 0.92),
@@ -406,7 +431,14 @@ export function createRestScene({ family, getPlace }) {
       ch.draw(g);
       g.restore();
     },
-    getFocus: () => scene.stage.focus,
+    /** Trwająca rozmowa: kwestia dla js/dialogueView.js i punkt kadru nad głową mówiącej osoby. */
+    getTalk(toScreen) {
+      if (!scene?.view || !talkPlayer.isActive()) return null;
+      const who = this.getCast()?.find((item) => item.who === talkPlayer.view.active.speakerRole);
+      const { x, y, zoom } = scene.view;
+      const p = who && toScreen({ x: who.x, y: who.y - who.top });
+      return { state: talkPlayer.view, point: p ? { x: (p.x - x) * zoom, y: (p.y - y) * zoom } : null };
+    },
     /** Ognisko, które ma rozjaśnić noc, albo `null`. */
     getFire: () => (scene?.stage.light && scene.t >= Math.max(SIT_AT, scene.stage.lightFrom ?? 0) && scene.t < LEAVE_AT ? scene.stage.light : null),
     /** Blask ognia i cienie chmur na gotowym kadrze, potem zbliżenie na rodzinę. */
@@ -439,7 +471,10 @@ export function createRestScene({ family, getPlace }) {
       const x = w / 2 + (focus.x - w / 2 - 14 + 28 * ease(t, 0, 1)) * near;
       const y = h / 2 + (focus.y + 12 - h / 2) * near;
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(buffer, Math.max(0, Math.min(w - viewW, x - viewW / 2)), Math.max(0, Math.min(h - viewH, y - viewH / 2)), viewW, viewH, 0, 0, w, h);
+      const left = Math.max(0, Math.min(w - viewW, x - viewW / 2));
+      const top = Math.max(0, Math.min(h - viewH, y - viewH / 2));
+      scene.view = { x: left, y: top, zoom };
+      ctx.drawImage(buffer, left, top, viewW, viewH, 0, 0, w, h);
       const dark = Math.max(1 - Math.abs(t - SIT_AT) / 0.05, 1 - Math.abs(t - LEAVE_AT) / 0.04, 0);
       if (dark > 0) {
         ctx.fillStyle = `rgba(8,8,6,${Math.min(1, dark * 1.15).toFixed(3)})`;

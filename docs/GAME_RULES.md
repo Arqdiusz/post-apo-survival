@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.49`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.50`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -14,6 +14,7 @@ Zmienia je tylko Arek.
 | Ślady ludzi | Żadnych porzuconych obozowisk, ognisk ani innych znaków, że ktoś jest w pobliżu. Kusić może błysk drzwi szopy albo kontenera. |
 | Domy | Dawno splądrowane, służą głównie jako schronienie. Nietknięta bywa zamknięta piwnica, piętro albo poddasze. |
 | Łom | Rodzina ma go od początku. |
+| Pytania Dziecka | Zabawne i takie, które powoli odkrywają, co się stało. Najwyżej 3 rozmowy na dobę, w marszu co najmniej 5 h od poprzedniej, w scenie 3 h. Odsłona tajemnicy raz na 20 h, wieczorem przy ogniu albo pod dachem. Cisza przy chorobie, urazie, morale poniżej 25 i w ulewie. Nie dają morale. |
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
@@ -155,6 +156,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.47` | Śniadanie, obiad i kolacja zawsze widoczne w postoju |
 | `v0.5.48` | Scena upływu czasu przy postoju, posiłku, gotowaniu i śnie |
 | `v0.5.49` | Światło z okien wędruje w ciągu dnia, nocą świeci księżyc |
+| `v0.5.50` | Dziecko zadaje pytania w marszu i w scenach upływu czasu, dziesięć odsłon tajemnicy |
 
 ## 5. Znane braki
 

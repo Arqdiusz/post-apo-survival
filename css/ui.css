@@ -32,6 +32,10 @@ body #mobile-light-btn[aria-pressed="true"] { color: #f0cf78; }
 #family-line[hidden] { display: none; }
 #family-line small { margin-left: 7px; font-size: 9px; color: var(--dim); }
 #family-line small:empty { display: none; }
+/* Rozmowa, którą zaczyna Dziecko: sama znika, nie zasłania dotyku, a kreska prowadzi do mówiącej osoby */
+#family-line.is-talk { pointer-events: none; }
+#family-line.is-talk.has-speaker::after { content: ''; position: absolute; left: var(--tail-x); top: 100%; width: 1px; height: var(--tail-h, 0); background: rgba(236, 227, 204, .6); }
+.is-resting #family-line.is-talk { visibility: visible; z-index: 71; font-size: calc(var(--fs) + 2px); }
 
 /* ── Karty wyboru i menu ── */
 :is(#micro-event-card, #game-menu-card) { color: var(--ink); background: none; border: 0; box-shadow: none; }

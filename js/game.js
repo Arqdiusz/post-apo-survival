@@ -14,6 +14,7 @@ import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, re
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
 import { getWindowLight } from './skyLight.js';
+import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
@@ -63,7 +64,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.49';
+  const GAME_VERSION = 'v0.5.50';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -225,6 +226,10 @@ import { createInteractionController } from './interactions.js';
   let lastFogRiseFrontIndex = -1;
   let lastDownpourFrontIndex = -1;
   const badDream = createBadDreamState();
+  const childTalk = createChildTalkState();
+  const talkPlayer = createTalkPlayer();
+  const READ_LINE_SEC = 12;
+  let nextTalkCheck = 90; // sekundy gry; na początku rodzina idzie w ciszy
   const NAV_MAX_NODES = 14000;
   const NAV_MAX_RETRIES = 2;
   const NAV_WIDE_PADDING = 600;
@@ -378,6 +383,7 @@ import { createInteractionController } from './interactions.js';
       chronicle: dialogueState.chronicle,
       choppedTreeKeys,
       prologFlags,
+      childTalk,
       flags: {
         introPlayed: prologFlags.intro,
         enteredHouseOnce: prologFlags.firstHouse
@@ -493,6 +499,7 @@ import { createInteractionController } from './interactions.js';
         if (typeof k === 'string' && k.length > 0) choppedTreeKeys.add(k);
       }
     }
+    Object.assign(childTalk, sanitizeChildTalk(saved.childTalk));
     if (saved.prologFlags && typeof saved.prologFlags === 'object') {
       prologFlags.intro = Boolean(saved.prologFlags.intro);
       prologFlags.firstHouse = Boolean(saved.prologFlags.firstHouse);
@@ -602,12 +609,15 @@ import { createInteractionController } from './interactions.js';
   }
   /** Gdzie na ekranie stoją postacie, w pikselach okna. */
   function getFamilyPoints() {
-    // Bez przesunięcia kadru przy otwartym panelu, dlatego nie `getBoundingClientRect`
-    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = canvas;
     return Object.fromEntries(Object.keys(familyByRole).map((role) => {
       const { x, y } = getSpeakerScreenPos(role);
-      return [role, { x: offsetLeft + (x / W) * offsetWidth, y: offsetTop + (y / H) * offsetHeight }];
+      return [role, toWindowPoint(x, y)];
     }));
+  }
+  function toWindowPoint(x, y) {
+    // Bez przesunięcia kadru przy otwartym panelu, dlatego nie `getBoundingClientRect`
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = canvas;
+    return { x: offsetLeft + (x / W) * offsetWidth, y: offsetTop + (y / H) * offsetHeight };
   }
   /** Podwójne dotknięcie którejś z postaci otwiera panel. */
   function isFamilyTapped(bufX, bufY) {
@@ -619,6 +629,16 @@ import { createInteractionController } from './interactions.js';
   }
   /** Pod dachem kwestia stoi u góry kadru, żeby nie zasłaniała pokoi. */
   function syncDialogueView() {
+    const sceneTalk = restScene.getTalk(toScreenPoint);
+    if (sceneTalk) {
+      dialogueView.sync(sceneTalk.state, sceneTalk.point && toWindowPoint(sceneTalk.point.x, sceneTalk.point.y), false, true);
+      return;
+    }
+    if (talkPlayer.isActive()) {
+      const isHidden = hud.isMenuOpen() || hud.isCampOpen() || restScene.isActive() || entryState.transition !== 'idle' || Boolean(exteriorSearchState.activeEvent);
+      dialogueView.sync(talkPlayer.view, getFamilyPoints()[talkPlayer.view.active.speakerRole], isHidden, true);
+      return;
+    }
     const { active } = dialogueState;
     const speaker = active && locationState.mode === 'exterior' && active.speakerRole ? getFamilyPoints()[active.speakerRole] : null;
     dialogueView.sync(dialogueState, speaker, startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || entryState.transition !== 'idle');
@@ -853,6 +873,69 @@ import { createInteractionController } from './interactions.js';
       }
     }
     return river.spot;
+  }
+  /** Co widać i czuć tu i teraz; od tego zależy, o co zapyta Dziecko. */
+  function getTalkTags() {
+    const severity = getWeatherSeverityInfo(weatherState);
+    const { x, y } = family[0];
+    const { type, phase } = weatherState;
+    const isClear = getSkyClarity(weatherState) > 0.8;
+    const isInterior = locationState.mode === 'interior';
+    const tags = {
+      rain: phase === 'FRONT_ACTIVE' && (type === 'rain' || type === 'storm'),
+      wind: phase === 'FRONT_ACTIVE' && type === 'windstorm',
+      fog: severity.fogDensity > 0.5,
+      heat: type === 'heat' && severity.nightFactor < 0.1,
+      silence: type === 'silence',
+      snow: getActiveSnowLevel() > 0,
+      clear: isClear && severity.nightFactor < 0.1,
+      night: isClear && !isInterior && severity.nightFactor > 0.6,
+      forest: !isInterior && getForestDepth(WORLD_SEED_U32, x, y) > FOREST_LAYOUT.coreDepth,
+      river: !isInterior && ((p) => p && Math.hypot(p.x - x, p.y - y) < 110)(getNearestWater(x, y)),
+      deer: !isInterior && wildlifeState.deers.some((d) => Math.hypot(d.x - x, d.y - y) < 170),
+      hungry: Object.values(survivalState.members).some((m) => m.food < 35),
+      house: isInterior && !locationState.activeInterior.shelterOnly,
+      flooded: isInterior && getFloodAtShelter()
+    };
+    return Object.keys(tags).filter((key) => tags[key]);
+  }
+  function askChild(mode, tags, isIntimate = false) {
+    const members = Object.values(survivalState.members);
+    return pickChildTalk(childTalk, {
+      mode,
+      tags,
+      isIntimate,
+      gameHours: weatherState.gameHours,
+      seed: WORLD_SEED_U32,
+      morale: Math.min(...members.map((m) => m.morale)),
+      isCrisis: members.some((m) => m.health < 30 || m.injury || m.illness?.stage === 'acute')
+    });
+  }
+  /** Rozmowa w marszu: tylko na dworze, w spokojnej chwili, a świeża kwestia rodziny ma pierwszeństwo. */
+  function updateChildTalk(dt) {
+    // Kwestie czekają na dotknięcie; przeczytana, lecz niezamknięta nie może uciszyć Dziecka na zawsze
+    const isLineFresh = dialogueState.active && dialogueState.active.elapsed < READ_LINE_SEC;
+    if (isLineFresh || locationState.mode !== 'exterior' || entryState.transition !== 'idle') {
+      talkPlayer.stop();
+      return;
+    }
+    talkPlayer.update(dt);
+    if (talkPlayer.isActive() || gameElapsedSec < nextTalkCheck) return;
+    nextTalkCheck = gameElapsedSec + 2;
+    if (!family[0].isMoving || hazardWatch.warning || getWeatherSeverityInfo(weatherState).isDownpour) return;
+    const talk = askChild('walk', getTalkTags());
+    if (talk) talkPlayer.play(talk);
+  }
+  /** Scena upływu czasu, czasem z pytaniem Dziecka. */
+  function playRestScene(options) {
+    const { kind, isWarm, dish, from } = options;
+    talkPlayer.stop();
+    let tags = getTalkTags();
+    if (kind === 'sleep') tags = [isWarm ? 'warmNight' : 'coldNight'];
+    else if (dish === 'broth') tags = ['broth'];
+    const hour = from % 24;
+    const isIntimate = (hour >= 17 || hour < 4) && (isWarm || locationState.mode === 'interior');
+    restScene.play({ ...options, talk: restScene.isEnabled() ? askChild('scene', tags, isIntimate) : null });
   }
   function isWildlifeBlocked(x, y) {
     if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
@@ -1169,7 +1252,7 @@ import { createInteractionController } from './interactions.js';
     saveRest,
     getHousePower,
     onRoadStop: () => interactions.openRoadEvent(),
-    playRestScene: (options) => restScene.play(options),
+    playRestScene,
     getFloodAtShelter,
     onTimeSkipped,
     getGroundCold,
@@ -1349,6 +1432,7 @@ import { createInteractionController } from './interactions.js';
     updateEntryState(dt);
     syncClockAndStatusHud(severity);
     updateDialogue(dialogueState, dt);
+    updateChildTalk(dt);
     updateFloatingTexts(floatingTextState, dt);
     updateFootprints();
     updateForestHazards(dt, severity);
