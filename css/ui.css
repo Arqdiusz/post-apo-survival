@@ -142,6 +142,12 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #camp-panel-backdrop .cp-close { width: 44px; min-height: 42px; margin-right: 6px; font-size: 18px; color: var(--act); text-align: right; }
 .cp-feedback { display: none; padding: 0 0 6px; font-size: var(--fs-s); line-height: 1.35; color: var(--act); }
 .cp-feedback.is-visible { display: block; }
+#camp-panel-backdrop .cp-info { width: 40px; min-height: 42px; margin: 0 auto 0 6px; color: var(--act); }
+.cp-info span { display: inline-block; width: 18px; height: 18px; line-height: 17px; border: 1px solid rgba(217, 183, 116, .6); border-radius: 50%; font-size: var(--fs-s); text-align: center; }
+.cp-info[aria-expanded="true"] span { background: rgba(224, 178, 96, .26); }
+.cp-guide { margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--hair); }
+.cp-guide b { display: block; font-weight: 400; font-size: var(--fs-s); color: var(--act); }
+.cp-guide p { margin: 2px 0 8px; font-size: var(--fs-s); line-height: 1.4; color: var(--dim); }
 .cp-lead { margin: 0 0 8px; font-size: var(--fs-s); line-height: 1.4; color: var(--dim); }
 .cp-need { display: flex; gap: 10px; align-items: baseline; min-height: 24px; }
 .cp-omen { margin-top: 6px; font-style: italic; }

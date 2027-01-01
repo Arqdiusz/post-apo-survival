@@ -34,6 +34,7 @@ import {
   getMealObstacle
 } from './familyNeeds.js';
 import { describeMission, getMissionWood } from './missions.js';
+import { PANEL_GUIDE } from './panelGuide.js';
 import { getHuntingSkill } from './hunting.js';
 import { MEALS, QUICK_LUNCH, getBuffHours, getMealWait, getOpenMeal, listBonuses } from './meals.js';
 
@@ -200,6 +201,8 @@ export function createCampPanelUI(callbacks = {}) {
   /** Czy lista dań pod „Ciepły posiłek” jest rozwinięta. */
   let isPotOpen = false;
   let selectedResource = '';
+  /** Czy pod tytułem widać poradnik „i”. */
+  let isGuideOpen = false;
   /** Element, do którego dopisują się kolejne wiersze. */
   let host = null;
 
@@ -246,6 +249,7 @@ export function createCampPanelUI(callbacks = {}) {
     if (id !== activeModule) {
       activeModule = id;
       expanded = '';
+      isGuideOpen = false;
       isPotOpen = false;
       setFeedback('');
       const scroller = getScroller();
@@ -413,7 +417,7 @@ export function createCampPanelUI(callbacks = {}) {
 
   /** Wszystkie posiłki dnia są zawsze na liście; przy niedostępnym widać, czy już był, czy to nie ta pora. */
   function renderMeal(meal, state, inv) {
-    const more = () => moreBox(`${meal.desc.replace('{h}', getBuffHours(snapshot.isInterior))} Głodna rodzina zjada i wypija więcej porcji.`);
+    const more = () => moreBox(meal.desc.replace('{h}', getBuffHours(snapshot.isInterior)));
     const wait = getMealWait(meal, state.meals, snapshot.gameHours);
     if (wait) {
       addRow({ key: `meal-${meal.id}`, name: meal.name, details: [wait], more });
@@ -536,7 +540,7 @@ export function createCampPanelUI(callbacks = {}) {
         details: [`${String(getCookHours(recipe, state)).replace('.', ',')} h`, costNode(cost), !isEnough && 'nie starczy dla wszystkich'],
         warn: !isEnough,
         action,
-        more: () => moreBox(`${recipe.desc} Głodna rodzina zjada i wypija więcej porcji.`)
+        more: () => moreBox(recipe.desc)
       });
     }
   }
@@ -659,10 +663,27 @@ export function createCampPanelUI(callbacks = {}) {
     const isOverview = activeModule === 'family';
     const closeBtn = button('cp-close', '×', 'close', goBack);
     closeBtn.setAttribute('aria-label', isLastView() ? 'Zamknij' : 'Wróć');
-    head.append(el('b', '', isOverview ? getFamilyStatus(state).word : MODULES[activeModule]), closeBtn);
+    head.append(el('b', '', isOverview ? getFamilyStatus(state).word : MODULES[activeModule]));
+    const guide = PANEL_GUIDE[activeModule];
+    if (guide) {
+      const info = button('cp-info', 'i', 'info', () => {
+        isGuideOpen = !isGuideOpen;
+        renderBody();
+        if (isGuideOpen) getScroller().scrollTop = 0;
+      });
+      info.setAttribute('aria-label', 'Co jest co');
+      info.setAttribute('aria-expanded', String(isGuideOpen));
+      head.appendChild(info);
+    }
+    head.appendChild(closeBtn);
     host = el('div', 'cp-scroll');
     side.append(head, feedbackEl, host);
     panel.appendChild(side);
+    if (guide && isGuideOpen) {
+      const box = el('div', 'cp-guide');
+      for (const [title, text] of guide) box.append(el('b', '', title), el('p', '', text));
+      host.appendChild(box);
+    }
     ({
       family: () => renderOverview(state, inv),
       rest: () => renderRest(state, inv),
@@ -703,6 +724,7 @@ export function createCampPanelUI(callbacks = {}) {
     if (!openState) return;
     openState = false;
     expanded = '';
+    isGuideOpen = false;
     selectedResource = '';
     document.body.style.removeProperty('--panel-shift');
     backdrop.classList.remove('is-open');

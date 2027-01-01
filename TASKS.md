@@ -1131,7 +1131,11 @@ Zakres:
 
 ### Menu schronienia (`v0.5.97`)
 - [x] Uwagi Arka: w szopie zamiast „Postój” i „Posiłki” jedno „Schronienie” z panelem jak „rodzina”; „ugotuj” bez dużego przycisku.
-- [ ] Pomysł Arka: (i) przy zakładkach i krótki poradnik. Czeka na jego zgodę.
+- [x] Pomysł Arka: (i) przy zakładkach i krótki poradnik. Zrobione w `v0.5.98`.
+
+### Poradnik pod „i” (`v0.5.98`)
+- [x] „i” przy Rodzinie, Postoju, Posiłkach, Sprzęcie i Kronice; opis głodnej rodziny przeniesiony tu z każdego dania.
+- [ ] Ocena Arka: czy opisy są jasne i nie za długie.
 
 ## Kolejność pracy
 
