@@ -1012,7 +1012,8 @@ Zakres:
 - [x] Nagranie Arka (Stable Audio 3.0) pocięte na 9 pojedynczych kroków, 1 plik około 15 KB.
 - [x] Krok słychać w chwili postawienia stopy; żwir, asfalt, trawa i śnieg różnią się filtrem, głośnością i tempem.
 - [x] Kroki na deskach (`v0.5.78`), skrzypienie drzwi (`v0.5.76`).
-- [ ] Przeszukiwanie czeka na nagranie, blacha na wietrze ma powstać w kodzie.
+- [x] Szuflady przy przeszukiwaniu (`v0.5.79`).
+- [ ] Blacha na wietrze ma powstać w kodzie.
 - [ ] Brzmienie do oceny przez Arka.
 
 ### Drzwi i deszcz (`v0.5.76`)
@@ -1028,6 +1029,10 @@ Zakres:
 ### Kroki w domu (`v0.5.78`)
 - [x] Dziewięć stąpnięć na deskach z nagrania wybranego przez Arka; jaśniejsze, żeby było je słychać z głośnika telefonu.
 - [x] Podłoga pokoju wybiera brzmienie: deski, linoleum, kafelki, beton w piwnicy.
+
+### Szuflady (`v0.5.79`)
+- [x] Trzy nagrania od Arka; słychać je tylko przy meblach, którym przeszukanie wysuwa szufladę (`DRAWER_KINDS`).
+- [ ] Brzmienie kroków w domu i szuflad do oceny przez Arka.
 
 ## Kolejność pracy
 

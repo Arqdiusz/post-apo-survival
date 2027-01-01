@@ -34,6 +34,7 @@ import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { AXE_STATE, CHOPPING, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
 import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
+import { DRAWER_KINDS } from './homeFurniture.js';
 import { isBowPlace } from './hunting.js';
 import { addStrain } from './bodyLuck.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
@@ -620,6 +621,7 @@ export function createInteractionController(ctx) {
       if (result) {
         const item = result.item;
         const loot = result.loot;
+        if (DRAWER_KINDS.has(item.kind)) playSound('drawer');
         hud.showSearchToast(result.message);
         const resKey = (!loot || loot.empty) ? 'empty' : loot.resource;
         const lootLabel = (!loot || loot.empty)

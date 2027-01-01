@@ -3,7 +3,8 @@ import { mulberry32 } from './world.js';
 
 /** `files` to liczba wariantów `assets/sfx/<nazwa>-1.ogg`, `-2.ogg`… */
 const EFFECTS = Object.freeze({
-  door: { files: 3, gain: 0.45 }
+  door: { files: 3, gain: 0.45 },
+  drawer: { files: 3, gain: 0.4 }
 });
 
 /** Pobiera i dekoduje nagranie; bez pliku albo kodeka zwraca `null`, a gra idzie dalej po cichu. */
