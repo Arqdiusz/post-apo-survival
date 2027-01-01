@@ -1129,6 +1129,10 @@ Zakres:
 - [x] Misje domowe tylko w swoim budynku, wyjście kończy je bez kary.
 - [ ] Ocena Arka: częstość, siła kar, teksty. Warianty tekstów od pogody i miejsca.
 
+### Menu schronienia (`v0.5.97`)
+- [x] Uwagi Arka: w szopie zamiast „Postój” i „Posiłki” jedno „Schronienie” z panelem jak „rodzina”; „ugotuj” bez dużego przycisku.
+- [ ] Pomysł Arka: (i) przy zakładkach i krótki poradnik. Czeka na jego zgodę.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

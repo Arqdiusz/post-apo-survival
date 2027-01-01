@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.96`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.97`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -54,7 +54,7 @@ Zmienia je tylko Arek.
 | „Znam już drogę” | Nowa gra bez pierwszych lekcji (polowanie, wieczór, podpowiedzi na start), tylko dla kogoś, kto przeszedł już jedną z nich. Łuk i nocleg działają normalnie; pierwszy strzał może chybić. |
 | Teksty na ekranie | Nic nie gaśnie samo (Arek, `v0.5.92`): informacja, podpowiedź i kwestia rodziny mają własny krzyżyk i czekają na zamknięcie albo na następny tekst. Wyjątek: rozmowy i sceny, które same idą dalej. Kreska rozmowy kończy się nad głową mówiącej osoby. |
 | Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem na górze jest „Ciepły posiłek” (Arek: bursztynowy, rozwijany, „ugotuj” przy każdym daniu), a niżej zwykłe śniadanie, obiad i kolacja w swoich porach. Obiad to tańsza i słabsza opcja. |
-| Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, posiłki, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie „Postój” i „Posiłki” otwierają od razu swój widok, a × wraca do menu szopy. Nic na siebie nie nachodzi. |
+| Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, posiłki, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie menu ma „Przeszukujemy” (raz), „Schronienie” i „Wychodzimy”; „Schronienie” otwiera ten sam panel co „rodzina” w domu (Arek, `v0.5.97`). Nic na siebie nie nachodzi. |
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
 | Bałagan na podłodze | Gazety, książki i ubrania to ślad po kimś, kto szukał tu przed rodziną. Leżą od początku przy części splądrowanych mebli. Rodzina niczego nie wyrzuca na podłogę. |
@@ -246,6 +246,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.94` | Pierwsza mała misja „Ubrania”: materiał, naprawa pod dachem, łata; bez naprawy Dziecko szybciej marznie |
 | `v0.5.95` | Kreator małych misji: kurtka, spodnie albo buty Dziecka, skutek od razu, bez terminu, misje wracają |
 | `v0.5.96` | Reszta misji z raportu: Ojciec, plecak, latarka, koc, rękawice i cztery misje domowe |
+| `v0.5.97` | Szopa bez wnętrza ma „Schronienie” z panelem rodziny; „ugotuj” jak zwykły przycisk |
 
 ## 5. Znane braki
 
