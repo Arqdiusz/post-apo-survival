@@ -8,6 +8,7 @@ export const TRACKS = Object.freeze([
   { id: 'cello-melancholy', mood: 'any', weight: 1 },
   { id: 'snow-forest', mood: 'any', weight: 1 },
   { id: 'lonely-piano', mood: 'any', weight: 1 },
+  { id: 'solo-guitar', mood: 'any', weight: 1 },
   { id: 'lonely-night', mood: 'heavy', weight: 3 }
 ]);
 const FIRST_WAIT_SEC = [180, 300];
