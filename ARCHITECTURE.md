@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.53`.
+- **Aktualna wersja gry:** `v0.5.54`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -46,6 +46,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/gameLog.js` | ~100 | **Gameplay / narzędzia** | Dziennik diagnostyczny: stan rodziny i zapasów przed czynnością i po niej z ostatnich 8 h gry, kopiowany z menu | `createGameLog`, `copyText` |
 | `js/childTalk.js` | ~230 | **Gameplay** | Pytania Dziecka: teksty, wybór rozmowy, odtwarzanie kwestii | `pickChildTalk`, `createTalkPlayer` |
 | `js/hunting.js` | ~200 | **Gameplay** | Łuk: szansa, wprawa, wybór sarny, „poluj”, lot strzały | `createHunt`, `resolveHunt` |
+| `js/natureSigns.js` | ~130 | **Engine** | Rosa, poranna mgiełka i świetliki liczone z pory dnia i pogody, bez zapisywanego stanu | `getNatureSigns`, `renderDew`, `renderGroundMist`, `renderFireflies` |
 | `js/sunShadow.js` | ~220 | **Engine** | Kierunek i siła cieni, barwa dnia, warstwa cieni pod postaciami | `getSunShadow`, `getDayTint`, `createSunShadowLayer` |
 | `js/restScene.js` | ~400 | **Gameplay / UI** | Scena upływu czasu: układ postaci i rzeczy, zdania, pasek czasu, zbliżenie | `createRestScene` |
 | `js/skyLight.js` | ~45 | **World** | Słońce i księżyc według godziny, światło z okien | `getWindowLight` |

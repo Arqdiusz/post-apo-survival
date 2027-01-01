@@ -874,6 +874,13 @@ Zakres:
 - Siła cieni: pogoda i pojedyncze chmury, które co jakiś czas zasłaniają słońce. Świt jest chłodny, wieczór ciepły, zmierzch fioletowy; pod chmurami barwy gasną.
 - W ciemności obok „zapal latarkę” jest „pochodnia, 1 opał”. Znika w ulewie i gdy coś już świeci.
 
+### Drobne znaki natury (`v0.5.54`)
+
+- O pogodnym, spokojnym świcie na trawie błyszczy rosa, a nad polami leży cienka mgiełka. Znikają, gdy słońce wejdzie wyżej.
+- Przed zmierzchem klucze ptaków lecą na zachód, nocą niebo jest puste. Cienie ptaków idą za słońcem.
+- Po zmroku, przy ciepłej i cichej pogodzie, nad trawą mrugają pojedyncze świetliki. Nie dają światła.
+- Nic z tego nie zmienia zasad gry ani zapisu (`js/natureSigns.js`).
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

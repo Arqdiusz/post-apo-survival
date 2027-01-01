@@ -15,6 +15,7 @@ import { sampleFloodDepth } from '../js/worldGeo.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createHuntingState, getHitChance, getHuntObstacle, getHuntingSkill, resolveHunt, sanitizeHunting } from '../js/hunting.js';
 import { getDayTint, getSunShadow } from '../js/sunShadow.js';
+import { getNatureSigns } from '../js/natureSigns.js';
 import { LURE, getLureGlow, getLurePoint, isLure } from '../js/lure.js';
 import { GENERATOR, fixGenerator, fuelGenerator, getPowerHours } from '../js/generator.js';
 import assert from 'node:assert/strict';
@@ -1646,6 +1647,14 @@ runTest('Słońce: cień obchodzi dom od zachodu na wschód, blednie pod chmuram
     assert.ok(a.every((v, i) => v >= 140 && v <= 255 && Math.abs(v - b[i]) <= 9), `barwa o ${h.toFixed(1)}: ${a} ${b}`);
   }
   assert.ok(getDayTint(18.5)[2] < getDayTint(18.5)[0] - 40, 'Złota godzina jest ciepła');
+});
+
+runTest('Znaki natury: rosa o świcie, świetliki po zmierzchu, nic w deszczu i na śniegu', () => {
+  const calm = { clarity: 1, windSpeed: 8 };
+  const at = (gameHours, more) => getNatureSigns({ ...calm, gameHours, ...more });
+  assert.ok(at(30.5).dew > 0.5 && at(30).mist > 0.5 && at(22).fireflies > 0.5);
+  assert.deepEqual(at(13), { dew: 0, mist: 0, fireflies: 0 });
+  for (const more of [{ rain: 0.5 }, { snow: 0.5 }, { isSnowy: true }]) for (const h of [6.5, 22]) assert.deepEqual(at(h, more), { dew: 0, mist: 0, fireflies: 0 });
 });
 
 runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () => {

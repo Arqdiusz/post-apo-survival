@@ -14,6 +14,7 @@ import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, re
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
 import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow } from './sunShadow.js';
+import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
 import { createHunt, getHuntObstacle, resolveHunt } from './hunting.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
@@ -66,7 +67,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.53';
+  const GAME_VERSION = 'v0.5.54';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1487,7 +1488,8 @@ import { createInteractionController } from './interactions.js';
           approachProgress: weatherState.approachProgress,
           windDir: weatherState.wind.dir,
           type: weatherState.type,
-          intensity: weatherState.intensity
+          intensity: weatherState.intensity,
+          gameHours: weatherState.gameHours
         },
         isWildlifeBlocked
       );
@@ -1659,6 +1661,22 @@ import { createInteractionController } from './interactions.js';
     c.fillRect(0, 0, W, H);
     c.restore();
   }
+  /** Rosa i świetliki pytają co klatkę o te same miejsca, więc odpowiedzi są zapamiętane. */
+  const grassMemory = new Map();
+  function isGrassAt(x, y) {
+    const key = `${Math.round(x)},${Math.round(y)}`;
+    if (grassMemory.size > 4000) grassMemory.clear();
+    if (!grassMemory.has(key)) grassMemory.set(key, !isOnRoad(x, y, chunkManager.getSideRoadDistance(x, y)) && !getWaterInfo(x, y).isWater);
+    return grassMemory.get(key);
+  }
+  const getSigns = () => getNatureSigns({
+    gameHours: weatherState.gameHours,
+    clarity: getSkyClarity(weatherState),
+    rain: weatherState.rain,
+    snow: weatherState.snow,
+    windSpeed: weatherState.wind.speed,
+    isSnowy: getActiveSnowLevel() > 0
+  });
   /** Teren i cienie, które kładzie na nim słońce. */
   function drawGround(c, camX, camY) {
     if (!chunkManager) {
@@ -1669,7 +1687,9 @@ import { createInteractionController } from './interactions.js';
     chunkManager.renderVisible(c, camX, camY);
     const clarity = getSunClarity();
     sunShadows.draw(c, camX, camY, W, H, weatherState.gameHours, clarity, getShadowCasters);
-    setFigureSun(getSunShadow(weatherState.gameHours, clarity));
+    const sun = getSunShadow(weatherState.gameHours, clarity);
+    setFigureSun(sun);
+    wildlifeState.sun = sun && clarity > 0.4 ? sun : null;
   }
   function renderExteriorZoomedBackground(c, house, ease, visibleFamily = []) {
     const cx = lerp(entryState.baseCamCenterX, house.x, ease);
@@ -1923,12 +1943,16 @@ import { createInteractionController } from './interactions.js';
     renderWeatherGroundEffects(bctx, weatherState, camX, camY, W, H);
     bctx.save();
     bctx.translate(-camX, -camY);
+    const signs = getSigns();
+    const view = { x: camX, y: camY, w: W, h: H };
+    renderDew(bctx, signs, view, gameElapsedSec, isGrassAt);
     drawFootprints(bctx);
     renderWildlifeGround(bctx, wildlifeState, camX, camY, W, H);
     drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'exterior');
     renderWorldEntities(bctx, worldScene, camX, camY, W, H);
     interactions.renderActiveTriggerHighlight(bctx, gameElapsedSec);
     hunt.renderArrow(bctx);
+    renderGroundMist(bctx, signs, view, gameElapsedSec);
     renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
     bctx.restore();
     for (const m of dustMotes) {
@@ -1940,6 +1964,7 @@ import { createInteractionController } from './interactions.js';
     renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), lamps: getLamps(camX, camY).concat(getFireLamp(camX, camY)) });
     bctx.save();
     bctx.translate(-camX, -camY);
+    renderFireflies(bctx, signs, view, gameElapsedSec, isGrassAt);
     renderFloatingTexts(bctx, floatingTextState, 'exterior');
     bctx.restore();
     const isInterior = locationState.mode === 'interior';

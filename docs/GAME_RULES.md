@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.53`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.54`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -166,6 +166,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.51` | Łuk i polowanie na sarny, łom i nóż w Sprzęcie, zaryglowane szopy |
 | `v0.5.52` | Część szafek ściennych do przeszukania, „zapal latarkę” przy rodzinie |
 | `v0.5.53` | Cienie na dworze idą za słońcem i chmurami, barwy świtu i zmierzchu, pochodnia obok latarki |
+| `v0.5.54` | Drobne znaki natury (sam wygląd): rosa i mgiełka o świcie, wieczorne loty ptaków, świetliki po zmroku |
 
 ## 5. Znane braki
 
