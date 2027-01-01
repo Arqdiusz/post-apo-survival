@@ -7,6 +7,7 @@ import { WORLD_CONFIG, updateCamera } from './world.js';
 import { getActiveEntryTrigger } from './buildings.js';
 import {
   hashLocationSeed,
+  mulberry32,
   enterInterior,
   exitInterior,
   switchInteriorFloor,
@@ -32,6 +33,7 @@ import { AXE_STATE, getNightWood, SHORE_WATER, chopWoodByFather, getBoilObstacle
 import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { isBowPlace } from './hunting.js';
+import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
 import { BLOCKERS, GAP_RULES, GAP_TEXT, getBlockerOptions, isShedLocked, resolveBlocker, resolveGap } from './verticalAccess.js';
 
 const LINK_WALK_SEC = 0.25;
@@ -75,6 +77,7 @@ export function createInteractionController(ctx) {
     getShorePoint,
     getFloodAtShelter,
     isDownpour,
+    playCrawl,
     hud
   } = ctx;
 
@@ -157,6 +160,55 @@ export function createInteractionController(ctx) {
 
   const isLockedFromStart = (building) => isShedLocked(building, hashLocationSeed(`lock:${building.id}`, WORLD_CONFIG.seed));
   const getOpenedKey = (building) => `${building.id}:open`;
+
+  const getCrawledKey = (building) => `${building.id}:crawl`;
+  const isJammed = (building) => building.id === survivalState.crawls.shedId
+    || (isShedJammed(building, hashLocationSeed(`jam:${building.id}`, WORLD_CONFIG.seed)) && !isShedKnown(building));
+  /** Szopa, do której rodzina już wchodziła, nie zawali się nagle. */
+  const isShedKnown = ({ id }) => exteriorSearchState.searchedIds.has(id) || exteriorSearchState.searchedIds.has(`${id}:open`);
+
+  /** Po pierwszym aucie następna szopa w drodze jest zawalona: tu Matka ostrzega pierwszy raz. W ulewie nie, bo daje dach. */
+  function startShedLesson(building) {
+    const { crawls } = survivalState;
+    if (crawls.shedId || !crawls.car || !building.shelterOnly || building.id.startsWith('ranch_') || isShedKnown(building) || isDownpour()) return;
+    crawls.shedId = building.id;
+  }
+
+  function openJammedShedCard(building) {
+    const isFirst = building.id === survivalState.crawls.shedId;
+    const gap = createJammedGap(mulberry32(hashLocationSeed(`crawl:${building.id}`, WORLD_CONFIG.seed)), isFirst);
+    openChildCard({
+      ...gap,
+      ...JAMMED_SHED,
+      worry: gap.worry && (isFirst ? JAMMED_SHED.worry : GAP_TEXT.worry),
+      send: () => playCrawl(isFirst ? 'firstShed' : 'shed', building, () => sendChild(gap, { x: building.x, y: building.y - 16, space: 'exterior' }, () => exteriorSearchState.searchedIds.add(getCrawledKey(building))), resolveGap(gap, survivalState.members.child))
+    });
+  }
+
+  /** Pierwsze przeszukane auto: coś, po co sięgnie tylko Dziecko, bez żadnego ryzyka. */
+  function openCarCrawlCard(prop) {
+    const { title, text, minutes, fatigue, morale, resource, amount, found } = CAR_CRAWL;
+    openChoiceCard(title, text, [
+      {
+        label: `Dziecko wchodzi przez okno (${minutes} min)`,
+        onChoose: () => playCrawl('car', prop, () => {
+          const { child } = survivalState.members;
+          survivalState.crawls.car = true;
+          exteriorSearchState.searchedIds.add(prop.id);
+          strain('child', fatigue);
+          child.morale = Math.min(100, child.morale + morale);
+          passTime(minutes);
+          addResource(inventory, resource, amount);
+          const loot = `+${amount} ${RESOURCE_LABELS[resource]}`;
+          spawnFloatingText(floatingTextState, { x: prop.x, y: prop.y - 10, text: loot, color: getResourceFloatColor(resource), space: 'exterior' });
+          hud.showSearchToast(`${found} (${loot})`);
+          recordChronicle(dialogueState, { kind: 'event', speakerRole: 'child', text: `${found} ${loot}.` });
+          maybeTriggerFirstResourceProlog();
+        })
+      },
+      { label: 'Zostawiamy to', onChoose: () => {} }
+    ]);
+  }
 
   function openLockedShedCard(trigger) {
     const { building } = trigger;
@@ -336,27 +388,40 @@ export function createInteractionController(ctx) {
   }
 
   function openGapCard(gap) {
+    openChildCard({
+      title: GAP_TEXT.title,
+      text: GAP_TEXT.text,
+      worry: gap.worry && GAP_TEXT.worry,
+      send() {
+        locationState.activeInterior.switchFade = 1;
+        sendChild(gap, { x: gap.x + gap.w / 2, y: gap.y - 6, space: 'interior' }, () => markGapDone(locationState, gap));
+      }
+    });
+  }
+
+  /** @param {{ title: string, text: string, worry: string | false, send: () => void }} place `worry`: ostrzeżenie Matki */
+  function openChildCard({ title, text, worry, send }) {
     const refuse = { label: 'Nie, szkoda ryzyka', onChoose: () => {} };
-    openChoiceCard(GAP_TEXT.title, GAP_TEXT.text, [
+    openChoiceCard(title, text, [
       {
         label: `Dziecko spróbuje (${GAP_RULES.minutes} min)`,
         onChoose: () => {
-          if (!gap.worry) return sendChild(gap);
+          if (!worry) return send();
           // Przeczucie Matki: drugie, osobne potwierdzenie
-          openChoiceCard(GAP_TEXT.worryTitle, GAP_TEXT.worry, [refuse, { label: 'Mimo to wysyłamy Dziecko', onChoose: () => sendChild(gap) }]);
+          openChoiceCard(GAP_TEXT.worryTitle, worry, [refuse, { label: 'Mimo to wysyłamy Dziecko', onChoose: send }]);
         }
       },
       refuse
     ]);
   }
 
-  function sendChild(gap) {
+  /** Skutki wejścia: `float` to miejsce napisu o znalezisku, `markDone` zapamiętuje, że Dziecko tu było. */
+  function sendChild(gap, float, markDone) {
     const { child } = survivalState.members;
     const outcome = resolveGap(gap, child);
-    markGapDone(locationState, gap);
+    markDone();
     entryState.activeTrigger = null;
     hud.syncEntryPrompt();
-    locationState.activeInterior.switchFade = 1;
     if (outcome === 'death') {
       hud.showSearchToast(GAP_TEXT.death);
       child.health = 0; // dalej prowadzi „Zły sen”
@@ -366,7 +431,7 @@ export function createInteractionController(ctx) {
     passTime(GAP_RULES.minutes);
     addResource(inventory, gap.resource, gap.amount);
     const found = `+${gap.amount} ${RESOURCE_LABELS[gap.resource]}`;
-    spawnFloatingText(floatingTextState, { x: gap.x + gap.w / 2, y: gap.y - 6, text: found, color: getResourceFloatColor(gap.resource), space: 'interior' });
+    spawnFloatingText(floatingTextState, { ...float, text: found, color: getResourceFloatColor(gap.resource) });
     recordChronicle(dialogueState, { kind: 'event', speakerRole: 'child', text: `${GAP_TEXT[outcome]} ${found}.` });
     maybeTriggerFirstResourceProlog();
     if (outcome === 'safe') {
@@ -553,12 +618,16 @@ export function createInteractionController(ctx) {
 
     if (trigger.action === 'ext_search' && trigger.prop) {
       const prop = trigger.prop;
+      const isBow = !survivalState.hunting.hasBow && isBowPlace(prop);
+      if (prop.kind === 'wreck' && !survivalState.crawls.car && !isBow) {
+        openCarCrawlCard(prop);
+        return;
+      }
       exteriorSearchState.searchedIds.add(prop.id);
       const res = rollExteriorSearch(prop.kind, prop.id, hashLocationSeed('ext:' + prop.id, WORLD_CONFIG.seed), exteriorSearchState, prop.isIntact);
       exteriorSearchState.dryStreak = res.nextDryStreak;
       exteriorSearchState.lastWasEvent = res.nextLastWasEvent;
       entryState.activeTrigger = null;
-      const isBow = !survivalState.hunting.hasBow && isBowPlace(prop);
       if (isBow) findBow(prop);
       if (res.outcome === 'empty' && isBow) hud.showSearchToast(prop.kind === 'wreck' ? 'Na tylnej kanapie, pod kocem, leży stary łuk.' : 'Na belce pod dachem wisi stary łuk.');
       else if (res.outcome === 'empty') {
@@ -628,6 +697,11 @@ export function createInteractionController(ctx) {
 
     if (trigger.action === 'enter' && trigger.building) {
       const house = trigger.building;
+      startShedLesson(house);
+      if (isJammed(house)) {
+        openJammedShedCard(house);
+        return;
+      }
       if (isLockedFromStart(house) && !exteriorSearchState.searchedIds.has(getOpenedKey(house))) {
         openLockedShedCard(trigger);
         return;
@@ -693,8 +767,11 @@ export function createInteractionController(ctx) {
         family[0].x,
         family[0].y
       );
-      if (extTrigger) {
-        entryState.activeTrigger = { ...extTrigger, action: 'enter' };
+      const isJam = Boolean(extTrigger) && isJammed(extTrigger.building);
+      if (isJam && exteriorSearchState.searchedIds.has(getCrawledKey(extTrigger.building))) {
+        entryState.activeTrigger = null; // Dziecko już tu było, a drzwi nikt nie otworzy
+      } else if (extTrigger) {
+        entryState.activeTrigger = { ...extTrigger, action: 'enter', isJammed: isJam };
       } else if (exteriorSearchState.activeEvent === null) {
         const generator = getNearestGenerator(family[0].x, family[0].y);
         const prop = generator ? null : getNearestExteriorSearchable(family[0].x, family[0].y);

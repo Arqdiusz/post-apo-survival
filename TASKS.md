@@ -909,6 +909,13 @@ Zakres:
 - Bez otwartego miejsca, w nocy, ulewie i gęstej mgle lekcja czeka. Panel testowy ma przycisk „Lekcja polowania”.
 - Pierwszy strzał w lekcji zawsze trafia; później obowiązują zwykłe szanse.
 
+### Dziecko w aucie i zawalonej szopie (`v0.5.60`)
+
+- Życzenie Arka: na początku gry dwa wejścia Dziecka, pierwsze bez ryzyka przy aucie, drugie w szopie, gdzie Matka ostrzega. Są miejsca, których Ojciec nie otworzy.
+- `js/childCrawl.js`: stan `survivalState.crawls`, scena (podejście, rozmowa przez ścianę, kurz, powrót), 12% zawalonych szop. Karta ostrzeżenia i skutki wspólne ze szczeliną w domu (`openChildCard`, `sendChild`).
+- `js/film.js`: wspólne pasy, kamera i podpowiedź dla tej sceny i lekcji polowania.
+- Zawalona szopa z zewnątrz wygląda jak inne; ślad zawalenia na dachu do dorobienia.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

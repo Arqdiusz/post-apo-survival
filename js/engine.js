@@ -701,6 +701,7 @@ export function renderWorldEntities(ctx, scene, camX, camY, viewW, viewH) {
 
   for (let i = 0; i < family.length; i++) {
     const ch = family[i];
+    if (ch.isHidden) continue; // Dziecko w środku auta albo szopy
     entities.push({ type: 'family', ch, x: ch.x, y: ch.y, sortY: ch.y });
   }
 

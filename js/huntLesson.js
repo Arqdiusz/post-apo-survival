@@ -1,7 +1,7 @@
 // huntLesson.js — pierwsza lekcja polowania, tuż po znalezieniu łuku. Uczy świat i rodzina, nie okienka z instrukcją.
 // Kolejne chwile: Dziecko zauważa sarnę, podejście do kropkowanej linii, strzał z bliska, rozmowa po wszystkim.
 // - Stan zapisany: `hunting.lesson` ('waiting' | 'done'); przerwana lekcja zaczyna się później od nowa.
-// - Logika: createHuntLesson(); samą sarnę ustawia i prowadzi js/wildlife.js (`isStaged`), strzał js/hunting.js.
+// - Kadr filmowy: js/film.js. Logika: createHuntLesson(); samą sarnę ustawia i prowadzi js/wildlife.js (`isStaged`), strzał js/hunting.js.
 
 import { createTalkPlayer } from './childTalk.js';
 
@@ -39,6 +39,7 @@ const AIM_HINTS = {
 
 /**
  * @param {object} options
+ * @param {ReturnType<import('./film.js').createFilm>} options.film
  * @param {() => {x: number, y: number}} options.getHunter
  * @param {() => object} options.getHunting zapisany stan łuku
  * @param {() => boolean} options.isCalm czy teraz jest dobra chwila: dwór, dzień, pogoda, sprawny Ojciec
@@ -48,20 +49,14 @@ const AIM_HINTS = {
  * @param {() => 'touch' | 'pad' | 'mouse'} options.getControls
  * @param {() => void} options.onHold zatrzymuje rodzinę
  */
-export function createHuntLesson({ getHunter, getHunting, isCalm, stageDeer, releaseDeer, getHunt, getControls, onHold }) {
+export function createHuntLesson({ film, getHunter, getHunting, isCalm, stageDeer, releaseDeer, getHunt, getControls, onHold }) {
   const talk = createTalkPlayer();
-  const bars = document.createElement('div');
-  bars.id = 'cine-bars';
-  const hint = document.createElement('div');
-  hint.id = 'lesson-hint';
-  document.body.append(bars, hint);
   /** 'idle' → 'spot' → 'look' (sarna z bliska) → 'plan' → 'approach' ⇄ 'aim' → 'shot' → 'after' → 'wrap' → 'idle' */
   let phase = 'idle';
   let deer = null;
   let scares = 0;
   let sec = 0;
   let wait = READY_SEC;
-  let camera = null; // { x, y, zoom } w świecie, tylko w ujęciach filmowych
 
   const isCinematic = () => FILM_PHASES.includes(phase);
   const getDistance = () => Math.hypot(deer.x - getHunter().x, deer.y - getHunter().y);
@@ -88,8 +83,9 @@ export function createHuntLesson({ getHunter, getHunting, isCalm, stageDeer, rel
     return '';
   }
 
-  /** Dokąd patrzy kamera i jak blisko; bez ujęcia wraca do zwykłego kadru. */
+  /** Dokąd patrzy kamera i jak blisko; bez ujęcia `null`, czyli zwykły kadr. */
   function getShotPlan() {
+    if (!isCinematic()) return null;
     const father = getHunter();
     if (phase === 'look') return { x: deer.x, y: deer.y - 4, zoom: 6, speed: 2.4 };
     if (phase === 'plan') return { x: (father.x + deer.x) / 2, y: (father.y + deer.y) / 2, zoom: 2, speed: 2.6 };
@@ -97,22 +93,7 @@ export function createHuntLesson({ getHunter, getHunting, isCalm, stageDeer, rel
       const point = getHunt().shotPoint;
       return point ? { ...point, zoom: 3, speed: point.isFlying ? 9 : 4 } : { x: father.x, y: father.y, zoom: 2, speed: 9 };
     }
-    return { x: father.x, y: father.y - 6, zoom: phase === 'after' || phase === 'spot' ? 2 : 1, speed: 3.4 };
-  }
-
-  function moveCamera(dt, isInstant) {
-    const plan = getShotPlan();
-    if (!camera) {
-      if (plan.zoom === 1) return;
-      camera = { x: getHunter().x, y: getHunter().y, zoom: 1 };
-    }
-    const k = isInstant ? 1 : 1 - Math.exp(-dt * plan.speed);
-    camera.x += (plan.x - camera.x) * k;
-    camera.y += (plan.y - camera.y) * k;
-    camera.zoom += (plan.zoom - camera.zoom) * k;
-    // Pełna krotność pikseli, gdy ujęcie stoi
-    if (Math.abs(camera.zoom - plan.zoom) < 0.01) camera.zoom = plan.zoom;
-    if (camera.zoom === 1) camera = null;
+    return { x: father.x, y: father.y - 6, zoom: 2, speed: 3.4 };
   }
 
   function step(dt) {
@@ -182,7 +163,7 @@ export function createHuntLesson({ getHunter, getHunting, isCalm, stageDeer, rel
       getHunting().lesson = 'done';
       deer = null;
       enter('after');
-      moveCamera(0, true);
+      film.aim(getShotPlan(), 0, true);
       talk.play(TALKS.after);
     },
     restart() {
@@ -193,21 +174,10 @@ export function createHuntLesson({ getHunter, getHunting, isCalm, stageDeer, rel
       if (phase !== 'idle') talk.update(dt);
       step(dt);
     },
-    /** Kadr filmowy, pasy i podpowiedź. Zwraca wycinek bufora `{ x, y, zoom }` albo `null`. */
-    present(dt, isHidden, { camX, camY, w, h }) {
-      moveCamera(dt, false);
-      document.body.classList.toggle('is-cinematic', isCinematic());
-      const text = isHidden ? '' : getHint();
-      if (text && hint.textContent !== text) hint.textContent = text;
-      hint.classList.toggle('is-shown', Boolean(text));
-      if (!camera) return null;
-      const viewW = w / camera.zoom;
-      const viewH = h / camera.zoom;
-      return {
-        x: Math.round(Math.max(0, Math.min(w - viewW, camera.x - camX - viewW / 2))),
-        y: Math.round(Math.max(0, Math.min(h - viewH, camera.y - camY - viewH / 2))),
-        zoom: camera.zoom
-      };
+    /** Ujęcie dla js/film.js. */
+    getView: (isHidden) => ({ isCinematic: isCinematic(), text: isHidden ? '' : getHint() }),
+    moveCamera(dt) {
+      film.aim(getShotPlan(), dt);
     },
     /** Linia na ziemi: dokąd trzeba dojść. Najmocniej widać ją od strony rodziny. */
     renderLine(c, timeSec) {
