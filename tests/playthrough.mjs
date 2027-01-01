@@ -246,6 +246,27 @@ const scenarios = {
     const reloaded = await saved(page);
     assert.equal(reloaded.mode, 'interior');
     assert.deepEqual(searched(reloaded), searched(after), 'Przeszukany mebel przetrwał F5');
+
+    // Dziennik w schowku: stan przed posiłkiem i po nim, także po ponownym otwarciu gry
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await loadModified(page, (s) => {
+      s.survivalState.meals = null;
+      Object.assign(s.inventory, { food: 8, water: 8 });
+      s.weather.gameHours = 31;
+      for (const m of Object.values(s.survivalState.members)) Object.assign(m, { food: 30, water: 30 });
+    });
+    await openPanel(page, 'rest');
+    await shot(page, 'sniadanie-glodni');
+    await page.click('[data-key="eat-together"]');
+    await reload(page);
+    await page.click('#menu-btn');
+    await page.click('#copy-log-btn');
+    await page.getByText('Skopiowano').waitFor();
+    await shot(page, 'menu-dziennik');
+    const log = await page.evaluate(() => navigator.clipboard.readText());
+    if (process.env.SHOTS) console.log(log);
+    assert.match(log, /przed: EatTogether \| O w30 j30/);
+    assert.match(log, /cała rodzina zjadła razem/);
     return page;
   },
 

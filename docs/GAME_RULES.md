@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.45`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.46`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -58,6 +58,7 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Zimna noc | 6 h, za darmo, zapis; połowa odzysku sił, bez leczenia, ciepło najwyżej 35 | `NIGHT_REST` |
 | Śniadanie / kolacja | 6–10 (albo 2 h od pobudki) / 18–22, 45 min, 1 Jedzenie i 1 Woda na rodzinę; każdy +10 / +15 jedzenia i +20 wody | `meals.js` `MEALS` |
 | Obiad | 11–15, 1,5 h, 2 Jedzenia, 1 Woda i 1 Opał (z prądem bez Opału), pod dachem i w drodze, nie w ulewie; każdy +25 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
+| Głodna rodzina przy posiłku | dokłada z zapasów tyle porcji, żeby każdy miał ok. 60 jedzenia i wody (1 Jedzenie = 30, 1 Woda = 60, jak „jedz” i „pij”); przy braku zapasów najwięcej dostaje najgłodniejsza osoba | `planMeal` |
 | Premia z jedzenia | jedna naraz, 8 h; posiłek w czasie premii śniadania dodaje 8 h (razem najwyżej 16) i zmienia ją na swoją; obiad i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
 | Rytm dnia | śniadanie i kolacja przed noclegiem: +5 morale; za pominięty posiłek nie ma kary | `finishNight` |
 | Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis | `COOK_RECIPES` |
@@ -149,6 +150,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.43` | Jeden wygląd „Przy rodzinie”, panel boczny z ogólnym stanem rodziny, „Sprzęt” zamiast „Światła” |
 | `v0.5.44` | Panel rodziny i przeszukiwanie po podwójnym dotknięciu |
 | `v0.5.45` | Przycisk „rodzina” pod menu |
+| `v0.5.46` | Wspólny posiłek naprawdę syci głodną rodzinę, dziennik gry do skopiowania z menu |
 
 ## 5. Znane braki
 

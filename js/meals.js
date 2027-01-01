@@ -32,6 +32,35 @@ export const MEALS = Object.freeze([
   })
 ]);
 
+/** Ile daje jedna porcja, tak samo jak przy „jedz” i „pij”. */
+export const PORTION = Object.freeze({ food: 30, water: 60 });
+/** Po posiłku nikt nie powinien mieć mniej: status „głodny” i „spragniony” zaczyna się poniżej 50. */
+const FULL_FROM = 55;
+const FILL_TO = 60;
+
+/**
+ * Posiłek dla rodziny w jej obecnym stanie. Głodna rodzina zjada dodatkowe porcje z zapasów, po zwykłym przeliczniku,
+ * a gdy ich brakuje, więcej dostaje najbardziej głodna osoba.
+ * @returns {{ cost: object, gains: object, isEnough: boolean }} `gains[rola]` to przyrost jedzenia i wody
+ */
+export function planMeal(meal, baseCost, members, inventory) {
+  const cost = { ...baseCost };
+  const gains = Object.fromEntries(Object.keys(members).map((role) => [role, {}]));
+  let isEnough = true;
+  for (const [need, portion] of Object.entries(PORTION)) {
+    const after = Object.entries(members).map(([role, m]) => ({ role, value: m[need] + meal[need] }));
+    const isHungry = after.some((p) => p.value < FULL_FROM);
+    const missing = isHungry ? after.reduce((sum, p) => sum + Math.max(0, FILL_TO - p.value), 0) : 0;
+    const wanted = Math.ceil(missing / portion);
+    const extra = Math.max(0, Math.min(wanted, (inventory[need] ?? 0) - baseCost[need]));
+    if (extra < wanted) isEnough = false;
+    for (let points = extra * portion; points > 0; points--) after.reduce((low, p) => (p.value < low.value ? p : low)).value++;
+    for (const p of after) gains[p.role][need] = p.value - members[p.role][need];
+    cost[need] += extra;
+  }
+  return { cost, gains, isEnough };
+}
+
 const SMALL_MEALS = new Set(MEALS.map((meal) => meal.id));
 
 /** Godziny gry (od początku rozgrywki), w których rodzina ostatnio jadła, wstała i dostała nagrodę za rytm dnia. */

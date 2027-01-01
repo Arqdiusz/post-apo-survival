@@ -12,7 +12,7 @@ import {
   pickFlavor
 } from './inventory.js';
 
-import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal } from './meals.js';
+import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
 const THIRSTY_BELOW = 50;
@@ -1458,8 +1458,9 @@ export function getNightWood(kind, powerHours = 0) {
   return powerHours >= NIGHT_REST.hours ? 0 : NIGHT_REST.wood[kind];
 }
 
-/** Obiad wymaga ognia, chyba że dom ma prąd. */
-export const getMealCost = (meal, powerHours = 0) => (powerHours > 0 ? withoutWood(meal.cost) : meal.cost);
+/** Koszt i porcje posiłku. Obiad wymaga ognia, chyba że dom ma prąd. */
+export const getMealPlan = (meal, survivalState, inventory, powerHours = 0) =>
+  planMeal(meal, powerHours > 0 ? withoutWood(meal.cost) : meal.cost, survivalState.members, inventory);
 
 /** Powód, dla którego rodzina nie może teraz zjeść razem, albo `null`. */
 export function getMealObstacle(inventory, cost, isInterior, isDownpour) {
@@ -1472,20 +1473,20 @@ export function getMealObstacle(inventory, cost, isInterior, isDownpour) {
 export function eatSharedMeal(survivalState, inventory, gameHours, env) {
   const meal = getOpenMeal(survivalState.meals, gameHours);
   if (!meal) return { ok: false, message: 'To nie pora na wspólny posiłek.' };
-  const cost = getMealCost(meal, env.powerHours);
+  const { cost, gains, isEnough } = getMealPlan(meal, survivalState, inventory, env.powerHours);
   if (getMealObstacle(inventory, cost, env.isInterior, env.isDownpour)) return { ok: false, message: 'Nie da się teraz zjeść razem.' };
   for (const [key, n] of Object.entries(cost)) spendResource(inventory, key, n);
   const hasFire = Boolean(env.hasFire || cost.wood);
   tickSurvivalNeeds(survivalState, meal.hours, { ...env, hasFire, sleeping: true, inventory }, null);
   for (const role of FAMILY_ROLES) {
     const m = survivalState.members[role];
-    m.food = clamp(m.food + meal.food, 0, 100);
-    m.water = clamp(m.water + meal.water, 0, 100);
+    m.food = clamp(m.food + gains[role].food, 0, 100);
+    m.water = clamp(m.water + gains[role].water, 0, 100);
     if (hasFire) m.warmth = clamp(m.warmth + meal.warmth, 0, 100);
     applyMealBuff(m, meal.buff);
   }
   survivalState.meals[meal.id] = gameHours;
-  return { ok: true, hours: meal.hours, message: `${meal.name}: cała rodzina zjadła razem (-${cost.food} Jedz, -${cost.water} Woda${cost.wood ? `, -${cost.wood} Opał` : ''}).` };
+  return { ok: true, hours: meal.hours, message: `${meal.name}: ${isEnough ? 'cała rodzina zjadła razem' : 'zapasów nie starczyło, żeby wszyscy się najedli'} (-${cost.food} Jedz, -${cost.water} Woda${cost.wood ? `, -${cost.wood} Opał` : ''}).` };
 }
 
 /**
