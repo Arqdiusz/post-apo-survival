@@ -1,6 +1,7 @@
 // audio.js — dźwięk gry (docs/AUDIO_SPEC.md): wiatr robiony w kodzie, głośność i wyciszenie.
-// Deszcz: js/rainSound.js, kroki: js/footsteps.js, czynności: js/soundEffects.js.
+// Deszcz: js/rainSound.js, kroki: js/footsteps.js, czynności: js/soundEffects.js, muzyka: js/music.js.
 import { createFootsteps } from './footsteps.js';
+import { createMusic } from './music.js';
 import { createRain, getRainMix } from './rainSound.js';
 import { createSoundEffects } from './soundEffects.js';
 import { mulberry32 } from './world.js';
@@ -11,6 +12,8 @@ const UPDATE_SEC = 0.1;
 const NOISE_SEC = 6;
 const NOISE_SEAM_SEC = 0.5;
 const NOISE_RMS = 0.18;
+/** Pod muzyką wiatr i deszcz schodzą niżej, ale nie znikają. */
+const WEATHER_UNDER_MUSIC = 0.6;
 const UNLOCK_EVENTS = ['pointerup', 'click', 'keydown'];
 
 /** Ile wiatru słychać w danym miejscu i jak bardzo ściany go tłumią (`cutoff` w Hz). */
@@ -109,8 +112,9 @@ function loadSettings() {
 /**
  * Jeden `AudioContext` na całą grę. Powstaje po pierwszym dotknięciu albo klawiszu, bo wcześniej przeglądarka nie pozwala grać,
  * i zasypia, gdy gra jest w tle albo wyciszona.
+ * @param {() => number} getMusicSeed ziarno kolejności utworów, inne po każdym wczytaniu gry
  */
-export function createAudio() {
+export function createAudio(getMusicSeed) {
   const settings = loadSettings();
   let ctx = null;
   let master = null;
@@ -119,6 +123,8 @@ export function createAudio() {
   let rain = null;
   let footsteps = null;
   let effects = null;
+  let music = null;
+  let weather = null;
   let sinceUpdate = UPDATE_SEC;
 
   const isSilent = () => settings.isMuted || settings.volume === 0;
@@ -128,8 +134,13 @@ export function createAudio() {
   function syncContext() {
     if (!ctx) return;
     const shouldPlay = !isSilent() && document.visibilityState === 'visible';
-    if (shouldPlay && ctx.state !== 'running') ctx.resume().catch(() => {});
-    else if (!shouldPlay && ctx.state === 'running') ctx.suspend().catch(() => {});
+    if (shouldPlay) {
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      music.resume();
+    } else {
+      music.pause();
+      if (ctx.state === 'running') ctx.suspend().catch(() => {});
+    }
   }
 
   function unlock() {
@@ -138,7 +149,10 @@ export function createAudio() {
       master = new GainNode(ctx, { gain: getMasterGain() });
       master.connect(new DynamicsCompressorNode(ctx, { threshold: -12 })).connect(ctx.destination);
       noise = createNoise(ctx);
-      wind = createWind(ctx, master, noise);
+      weather = new GainNode(ctx);
+      weather.connect(master);
+      wind = createWind(ctx, weather, noise);
+      music = createMusic(ctx, master, getMusicSeed());
       effects = createSoundEffects(ctx, master);
       footsteps = createFootsteps(ctx, master);
     }
@@ -168,6 +182,10 @@ export function createAudio() {
     play(name) {
       if (ctx && ctx.state === 'running') effects.play(name);
     },
+    /** Panel testowy: następny utwór zaraz, bez czekania. */
+    skipToMusic() {
+      if (music) music.skip();
+    },
     setVolume: (volume) => change({ volume, isMuted: false }),
     toggleMute: () => change(settings.volume === 0 ? { volume: DEFAULT_VOLUME, isMuted: false } : { isMuted: !settings.isMuted }),
     /** Wołane co klatkę; brzmienie wiatru zmienia się najwyżej 10 razy na sekundę. */
@@ -176,10 +194,12 @@ export function createAudio() {
       if (!ctx || ctx.state !== 'running') return;
       footsteps.update(family, family[0].isMoving ? getSurface() : null);
       if (sinceUpdate < UPDATE_SEC) return;
-      sinceUpdate = 0;
       const scene = getScene();
+      music.update(sinceUpdate, scene);
+      sinceUpdate = 0;
+      weather.gain.setTargetAtTime(music.isPlaying() ? WEATHER_UNDER_MUSIC : 1, ctx.currentTime, 2);
       wind.set(getWindMix({ ...scene, sec: ctx.currentTime }), ctx.currentTime);
-      if (!rain && scene.rain > 0) rain = createRain(ctx, master, noise); // dopiero, gdy naprawdę pada
+      if (!rain && scene.rain > 0) rain = createRain(ctx, weather, noise); // dopiero, gdy naprawdę pada
       if (rain) rain.set(getRainMix(scene), ctx.currentTime);
     }
   };
