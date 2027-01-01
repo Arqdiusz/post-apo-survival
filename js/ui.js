@@ -1,4 +1,4 @@
-// ui.js — panel „Rodzina” ([Tab] albo dotknięcie rodziny): podpisy i menu przy postaciach, a obok panel boczny.
+// ui.js — panel „Rodzina” ([Tab] albo podwójne dotknięcie rodziny): podpisy i menu przy postaciach, a obok panel boczny.
 // Panel boczny pokazuje ogólny stan rodziny albo moduł wybrany z menu. Style są w css/ui.css.
 // Zasada układu: jeden wiersz na osobę, czynność i narzędzie; szczegóły dopiero po dotknięciu wiersza.
 // Warstwa View/DOM: brak zależności od fizyki świata i Canvasa; import bezpieczny w Node.js.

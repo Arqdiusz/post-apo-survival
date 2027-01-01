@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.43`
+- **Wersja:** `v0.5.44`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -66,7 +66,7 @@ npx tailwindcss@3 -i css/tailwind.src.css -o css/tailwind.css --minify --content
 
 ## Sterowanie
 
-- **Komputer:** `WASD` / strzałki albo kliknięcie w teren, `E` interakcja, `Tab` plecak i postój, `F` latarka, `P` pauza
+- **Komputer:** `WASD` / strzałki albo kliknięcie w teren, `E` interakcja, `Tab` albo dwuklik w rodzinę: panel rodziny, dwuklik w obiekt: przeszukanie, `F` latarka, `P` pauza
 - **Telefon:** dotyk albo wirtualny joystick (przełącznik w menu)
 
 ## Struktura projektu

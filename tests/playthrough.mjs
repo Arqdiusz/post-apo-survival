@@ -285,6 +285,15 @@ const scenarios = {
   async floors(browser) {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
     const interior = enterInterior(createLocationState((await saved(page)).worldSeed), HOUSE, 0, 0, 0, ranchHouse());
+    /** Punkt ekranu nad danym miejscem piętra. */
+    const floorPoint = async (floor, x, y) => {
+      const box = await page.locator('canvas').first().boundingBox();
+      const k = (box.width / 960) * getAdaptiveInteriorZoom(1280);
+      const dx = x - floor.w / 2;
+      const dy = y - (floor.h - floor.backWallH + floor.foundationH) / 2;
+      const [ca, sa] = [Math.cos(INTERIOR_TARGET_ANGLE), Math.sin(INTERIOR_TARGET_ANGLE)];
+      return [box.x + box.width / 2 + (dx * ca - dy * sa) * k, box.y + box.height / 2 + (dx * sa + dy * ca) * k];
+    };
     for (const [level, name] of [[2, 'poddasze'], [-1, 'piwnica']]) {
       const link = interior.floors[0].links.find((l) => l.to === level);
       await loadModified(page, (s) => {
@@ -309,12 +318,7 @@ const scenarios = {
       const floor = interior.floors[0];
       await loadModified(page, (s) => placeFamily(s, floor.spawn.x, floor.spawn.y));
       await shot(page, `stukniecie-${name}`);
-      const box = await page.locator('canvas').first().boundingBox();
-      const k = (box.width / 960) * getAdaptiveInteriorZoom(1280);
-      const dx = link.x + link.w / 2 - floor.w / 2;
-      const dy = link.y + link.h / 2 - (floor.h - floor.backWallH + floor.foundationH) / 2;
-      const [ca, sa] = [Math.cos(INTERIOR_TARGET_ANGLE), Math.sin(INTERIOR_TARGET_ANGLE)];
-      await page.mouse.click(box.x + box.width / 2 + (dx * ca - dy * sa) * k, box.y + box.height / 2 + (dx * sa + dy * ca) * k);
+      await page.mouse.click(...(await floorPoint(floor, link.x + link.w / 2, link.y + link.h / 2)));
       let level2 = 0;
       for (let i = 0; i < 24 && level2 !== level; i++) {
         await page.waitForTimeout(500);
@@ -322,6 +326,26 @@ const scenarios = {
       }
       assert.equal(level2, level, `Stuknięcie w przejście: ${name}`);
     }
+
+    // Mebel: jedno kliknięcie tylko prowadzi, przeszukuje podwójne, także tuż przy rodzinie
+    const floor = interior.floors[0];
+    const item = floor.furniture.find((f) => f.searchable && Math.hypot(f.x - floor.spawn.x, f.y - floor.spawn.y) > 60);
+    const searched = async () => Object.values((await saved(page)).location.visited).some((v) => JSON.stringify(v.searched).includes(item.id));
+    await loadModified(page, (s) => { s.location.floor = 0; placeFamily(s, floor.spawn.x, floor.spawn.y); });
+    const spot = await floorPoint(floor, item.x + item.w / 2, item.y + item.h - 2);
+    await page.mouse.click(...spot);
+    let last = null;
+    for (let i = 0; i < 24; i++) {
+      await page.waitForTimeout(700);
+      const now = father(await saved(page));
+      if (last && Math.hypot(now.x - last.x, now.y - last.y) < 0.5 && Math.hypot(now.x - floor.spawn.x, now.y - floor.spawn.y) > 20) break;
+      last = now;
+    }
+    assert.equal(await searched(), false, 'Po dojściu mebel czeka na decyzję');
+    await page.mouse.dblclick(...spot);
+    await page.waitForTimeout(300);
+    assert.equal(await searched(), true, 'Podwójne kliknięcie przeszukuje mebel, a nie otwiera panelu rodziny');
+    assert.equal(await page.locator('#camp-panel-backdrop.is-open').count(), 0);
     return page;
   },
 
@@ -973,7 +997,8 @@ const scenarios = {
     });
 
     // Panel rodziny: dotknięcie postaci, stan rodziny z boku, moduły z menu i powrót przez ×
-    const tapFamily = async () => page.touchscreen.tap(...(await canvasPoint(page, 0, -4)));
+    const tapOnce = async () => page.touchscreen.tap(...(await canvasPoint(page, 0, -4)));
+    const tapFamily = async () => { await tapOnce(); await tapOnce(); };
     const isOpen = async () => (await page.locator('#camp-panel-backdrop.is-open').count()) > 0;
     const side = page.locator('.cp-side');
     /** Podpisy, menu i zapasy przy rodzinie nie mogą wchodzić na panel boczny ani za brzeg ekranu. */
@@ -998,6 +1023,9 @@ const scenarios = {
       for (const m of Object.values(s.survivalState.members)) Object.assign(m, { water: 20, food: 20, warmth: 30, fatigue: 90 });
     };
     await loadModified(page, weaken);
+    await tapOnce();
+    await page.waitForTimeout(600);
+    assert.equal(await isOpen(), false, 'Jedno dotknięcie rodziny nie otwiera panelu');
     await tapFamily();
     assert.match(await side.innerText(), /Jedzenie\s+bardzo głodni/);
     assert.equal(await page.locator('.cp-label .cp-btn').count(), 0, 'Przy postaciach są same statusy');

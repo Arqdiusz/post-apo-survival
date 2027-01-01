@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.43`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.44`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -35,6 +35,7 @@ Zmienia je tylko Arek.
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Zostajemy przy własnym stylu, bez zewnętrznych narzędzi do rysowania. |
 | Sterowanie | WASD, kliknięcie i dotyk działają zawsze równocześnie. |
+| Dotknięcia | Jedno prowadzi rodzinę i nigdy niczego nie przeszukuje. Dwa szybkie w kwadrat obiektu działają jak przycisk akcji, dwa w rodzinę otwierają jej panel. Gdy kwadrat i rodzina się nakładają, pierwszeństwo ma kwadrat. |
 | Przycisk akcji | Mówi, co się robi („Przeszukaj”), nigdy nie zdradza, co tam leży. |
 | Schody, drabiny, włazy | Przechodzi się nimi w obie strony: marszem, stuknięciem albo przyciskiem. |
 | Zalany dom | Można spać na suchym piętrze lub poddaszu, bez gotowania. |
@@ -146,6 +147,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.41` | Popas nazywa się Obiad i jest ciepły, za 1 Opał |
 | `v0.5.42` | Przyciski pomocy przy osobie dopiero ze statusem |
 | `v0.5.43` | Jeden wygląd „Przy rodzinie”, panel boczny z ogólnym stanem rodziny, „Sprzęt” zamiast „Światła” |
+| `v0.5.44` | Panel rodziny i przeszukiwanie po podwójnym dotknięciu |
 
 ## 5. Znane braki
 

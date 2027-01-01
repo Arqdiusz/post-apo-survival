@@ -790,6 +790,15 @@ Zakres:
 - Bez przycisków przy osobach, opcje rozwijają się po dotknięciu. „Światło” w menu nazywa się „Sprzęt”.
 - Naprawione: dotknięcie przycisku akcji potrafiło od razu wybrać pierwszą opcję karty, która otworzyła się pod palcem. Sprawdza to scenariusz `power`.
 
+### Podwójne dotknięcia (`v0.5.44`)
+
+**Status:** ukończone  
+**Pliki:** `js/game.js`, `js/interactions.js`
+
+- Panel rodziny otwiera się po dwóch szybkich dotknięciach rodziny (albo `[Tab]`), obiekt przeszukuje się dwoma dotknięciami kwadratu albo przyciskiem. Kwadrat ma pierwszeństwo przed rodziną.
+- Jedno dotknięcie obiektu tylko do niego prowadzi. Schody, drabiny i wyjście z domu nadal działają od jednego.
+- Czynności uruchamia `click`, a nie uniesienie palca, żeby to samo dotknięcie nie wybrało opcji karty. Scenariusze `floors` i `phone`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

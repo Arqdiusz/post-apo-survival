@@ -60,7 +60,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.43';
+  const GAME_VERSION = 'v0.5.44';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -69,6 +69,7 @@ import { createInteractionController } from './interactions.js';
   const DARK_HINT = 'Nic nie widzę… Tato, zapal latarkę. (Klawisz [F] albo przycisk Latarka)';
   const VERSION_FONT = '10px monospace';
   const FAMILY_TAP_RADIUS_PX = 26;
+  const DOUBLE_TAP = { ms: 450, px: 32 };
   const VERSION_MARGIN = 8;
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -275,7 +276,7 @@ import { createInteractionController } from './interactions.js';
     nextDetourLine = weatherState.gameHours + 0.5;
     queueDialogue(dialogueState, { speakerRole: 'mother', text: 'Skarpa. Obejdziemy ją.', duration: 3, priority: true });
   }
-  /** Po dojściu wykonuje to, w co stuknął gracz (schody, właz, szafka). */
+  /** Po dojściu przechodzi schodami albo włazem, w które stuknął gracz. */
   function finishNav() {
     const target = navPath.pending;
     clearNavPath();
@@ -595,7 +596,7 @@ import { createInteractionController } from './interactions.js';
       return [role, { x: offsetLeft + (x / W) * offsetWidth, y: offsetTop + (y / H) * offsetHeight }];
     }));
   }
-  /** Dotknięcie którejś z postaci otwiera panel. */
+  /** Podwójne dotknięcie którejś z postaci otwiera panel. */
   function isFamilyTapped(bufX, bufY) {
     const reach = (FAMILY_TAP_RADIUS_PX * W) / canvas.clientWidth;
     return Object.keys(familyByRole).some((role) => {
@@ -1226,7 +1227,7 @@ import { createInteractionController } from './interactions.js';
       prologFlags.intro = true;
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
-        text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci. (Ruch: WSAD lub kliknij teren · Panel rodziny: dotknij postaci lub [Tab])',
+        text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci. (Ruch: WSAD lub kliknij teren · Panel rodziny: dotknij postaci dwa razy lub [Tab])',
         duration: 5.5
       });
     }
@@ -1827,57 +1828,83 @@ import { createInteractionController } from './interactions.js';
     // Po obróceniu telefonu podpisy muszą trafić na nowe miejsce rodziny
     if (hud.isCampOpen()) requestAnimationFrame(hud.refreshCampPanel);
   }
+  /** Zamienia punkt kadru na współrzędne świata albo piętra, na którym stoi rodzina. */
+  function toScenePoint(bufX, bufY) {
+    const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
+    if (!interior) return { x: lastCamX + bufX, y: lastCamY + bufY };
+    const floor = interior.floors && interior.floors[interior.currentFloor];
+    const originX = floor ? floor.w / 2 : interior.w / 2;
+    const originY = floor ? (floor.h - floor.backWallH + floor.foundationH) / 2 : interior.h / 2;
+    const zoom = currentInteriorZoom || 1;
+    const sx = (bufX - W / 2) / zoom;
+    const sy = (bufY - H / 2) / zoom;
+    const cosNeg = Math.cos(-currentInteriorAngle);
+    const sinNeg = Math.sin(-currentInteriorAngle);
+    return { x: sx * cosNeg - sy * sinNeg + originX, y: sx * sinNeg + sy * cosNeg + originY };
+  }
+  function getTappedObject(x, y) {
+    return locationState.mode === 'interior' ? getInteriorTapTarget(locationState.activeInterior, x, y) : null;
+  }
+  // Czynności dopiero przy `click`: karta albo panel otwarte przy uniesieniu palca dostałyby jeszcze to samo dotknięcie
+  let clickAction = null;
+  let lastClick = null;
+  function runDoubleTap(bufX, bufY) {
+    const { x, y } = toScenePoint(bufX, bufY);
+    // Kwadrat obiektu przed rodziną: stojąc obok, można go przeszukać mimo ciasnoty
+    if (interactions.hitTestActiveTrigger(x, y, true)) startEntryTransition(entryState.activeTrigger);
+    else if (isFamilyTapped(bufX, bufY)) hud.toggleCampPanel();
+    else {
+      const tapped = getTappedObject(x, y);
+      if (tapped && tapped.inReach(family[0].x, family[0].y)) startEntryTransition(tapped.trigger);
+      else if (interactions.hitTestActiveTrigger(x, y)) startEntryTransition(entryState.activeTrigger);
+    }
+  }
   input = createInputController(canvas, {
     joystickZone: hud.els.joystickWrapEl,
     joystickBase: joystickBaseEl,
     joystickKnob: joystickKnobEl,
+    /** Jedno stuknięcie prowadzi rodzinę. Przeszukuje dopiero podwójne albo przycisk. */
     onCanvasTap(bufX, bufY, pointerType) {
+      clickAction = null;
       if (hud.isMenuOpen() || hud.isCampOpen()) return;
       if (isFamilyTapped(bufX, bufY)) return;
       if (exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
-      let targetX = lastCamX + bufX;
-      let targetY = lastCamY + bufY;
-      if (locationState.mode === 'interior' && locationState.activeInterior) {
-        const interior = locationState.activeInterior;
-        const floor = interior.floors && interior.floors[interior.currentFloor];
-        const originX = floor ? floor.w / 2 : interior.w / 2;
-        const originY = floor ? (floor.h - floor.backWallH + floor.foundationH) / 2 : interior.h / 2;
-        const zoom = currentInteriorZoom || 1;
-        const sx = (bufX - W / 2) / zoom;
-        const sy = (bufY - H / 2) / zoom;
-        const cosNeg = Math.cos(-currentInteriorAngle);
-        const sinNeg = Math.sin(-currentInteriorAngle);
-        targetX = sx * cosNeg - sy * sinNeg + originX;
-        targetY = sx * sinNeg + sy * cosNeg + originY;
-      }
-      const tapped = locationState.mode === 'interior' && getInteriorTapTarget(locationState.activeInterior, targetX, targetY);
-      if (tapped) {
-        // Jedno stuknięcie: podejdź i od razu wejdź albo przeszukaj
-        if (tapped.inReach(family[0].x, family[0].y)) {
-          startEntryTransition(tapped.trigger);
-          return;
-        }
-        navPath.retries = 0;
-        navPath.pending = startNavTo(tapped.x, tapped.y) ? tapped : null;
+      const { x, y } = toScenePoint(bufX, bufY);
+      const tapped = getTappedObject(x, y);
+      const isPassage = Boolean(tapped) && tapped.trigger.action === 'floor';
+      if (tapped && tapped.inReach(family[0].x, family[0].y)) {
+        if (isPassage) clickAction = () => startEntryTransition(tapped.trigger);
         return;
       }
-      if (interactions.hitTestActiveTrigger(targetX, targetY)) {
-        startEntryTransition(entryState.activeTrigger);
+      if (!tapped && interactions.hitTestActiveTrigger(x, y)) {
+        const trigger = entryState.activeTrigger;
+        if (trigger.action === 'exit') clickAction = () => startEntryTransition(trigger);
         return;
       }
       navPath.retries = 0;
-      navPath.pending = null;
-      startNavTo(targetX, targetY);
+      const isOnWay = tapped ? startNavTo(tapped.x, tapped.y) : startNavTo(x, y);
+      navPath.pending = isOnWay && isPassage ? tapped : null;
     },
     onMobileModeChange() {
       syncMobileControlsUi();
     }
   });
-  // Dopiero `click`: panel otwarty już przy uniesieniu palca zamknęłoby to samo dotknięcie
   canvas.addEventListener('click', (e) => {
-    if (hud.isMenuOpen() || hud.isCampOpen()) return;
+    const act = clickAction;
+    clickAction = null;
+    const previous = lastClick;
+    lastClick = null;
+    if (hud.isMenuOpen() || hud.isCampOpen() || exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
+    if (act) {
+      act();
+      return;
+    }
     const { bufX, bufY, inside } = clientToBufferCoords(canvas, e.clientX, e.clientY, W, H);
-    if (inside && isFamilyTapped(bufX, bufY)) hud.toggleCampPanel();
+    if (!inside) return;
+    const isDouble = previous && e.timeStamp - previous.time < DOUBLE_TAP.ms
+      && Math.hypot(e.clientX - previous.x, e.clientY - previous.y) < DOUBLE_TAP.px;
+    if (isDouble) runDoubleTap(bufX, bufY);
+    else lastClick = { time: e.timeStamp, x: e.clientX, y: e.clientY };
   });
   if (mobileModeBtn) {
     mobileModeBtn.addEventListener('click', () => {
