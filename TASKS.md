@@ -846,6 +846,16 @@ Zakres:
 - Dziesięć odsłon tajemnicy w stałej kolejności, zapisywanych z grą. Przyjęty wariant A raportu: „sprawdzam” to słowo Matki, nikt nie wie, czy Ziemia jest świadoma.
 - Różnice od raportu: bez premii do morale (zmiana zasad, czeka na Arka), bez kota, auta, mapy i teczki, teksty bez rodzaju gramatycznego Dziecka. Testy: smoke i scenariusz `scene`.
 
+### Łuk, łom i nóż (`v0.5.51`)
+
+**Status:** ukończone  
+**Pliki:** `js/hunting.js` (nowy), `js/verticalAccess.js`, `js/interactions.js`, `js/inventory.js`, `js/wildlife.js`, `js/game.js`, `js/ui.js`, `js/save.js`
+
+- Łuk leży w pierwszym przeszukanym meblu. Dotknięcie sarny zaznacza ją i pokazuje „poluj · blisko / średnio / daleko” (działa też E). Strzała leci, po trafieniu krótkie ściemnienie skrywa oprawianie, po chybieniu uciekają wszystkie sarny w pobliżu.
+- Los zależy od numeru świata i numeru próby, więc wczytanie gry go nie zmienia. Sarna co jakiś czas macha ogonem.
+- Łom i nóż to opis w Sprzęcie, bez zużycia. Część szop jest zaryglowana: łom otwiera je zawsze, bo to też schronienie przed burzą.
+- Różnice od raportu: sarny są zawsze w okolicy (raport: 75% dni), wspólny limit liczony co 24 h, teksty bez rodzaju gramatycznego Dziecka. Testy: smoke i scenariusz `hunt`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

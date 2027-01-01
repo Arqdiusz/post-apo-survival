@@ -4,7 +4,14 @@
 /** Łom jest wbudowanym narzędziem Ojca od początku gry, jak siekiera. */
 const MOTHER_EFFORT = 1.5;
 
-/** Blokady według kondygnacji, na którą prowadzą. */
+const LOCKED_SHED_SHARE = 0.4;
+
+/** Czy budynek gospodarczy jest zaryglowany. Rancho jest otwarte. `hash` zależy od miejsca i numeru świata. */
+export function isShedLocked(building, hash) {
+  return building.shelterOnly === true && !building.id.startsWith('ranch_') && (hash % 1000) / 1000 < LOCKED_SHED_SHARE;
+}
+
+/** Blokady według kondygnacji, na którą prowadzą, oraz drzwi szopy. */
 export const BLOCKERS = Object.freeze({
   '1': Object.freeze({
     title: 'Zawalone schody',
@@ -26,6 +33,14 @@ export const BLOCKERS = Object.freeze({
     minutes: 25, fatigue: 7, failChance: 0.35, failMinutes: 20, failFatigue: 6, parts: true,
     done: 'Sztaby puściły. Z dołu ciągnie chłodem.',
     failed: 'Łom się ześlizgnął, sztaba trzyma. Trzeba spróbować jeszcze raz.'
+  }),
+  // Szopa to też schronienie przed burzą, więc łom otwiera ją zawsze za pierwszym razem
+  shed: Object.freeze({
+    title: 'Zaryglowane drzwi',
+    text: 'Rygiel zardzewiał na dobre. Nikt tu nie wchodził, więc w środku wszystko zostało na miejscu.',
+    minutes: 15, fatigue: 5, failChance: 0, failMinutes: 0, failFatigue: 0,
+    done: 'Rygiel puścił. Można wejść.',
+    failed: ''
   })
 });
 

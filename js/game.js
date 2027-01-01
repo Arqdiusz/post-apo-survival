@@ -13,12 +13,13 @@ import { createLocationState, hashLocationSeed, enterInterior, exitInterior, swi
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
+import { createHunt, getHuntObstacle, resolveHunt } from './hunting.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
 import { createDialogueView } from './dialogueView.js';
-import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
+import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
-import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
+import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer } from './wildlife.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
@@ -64,7 +65,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.50';
+  const GAME_VERSION = 'v0.5.51';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1278,6 +1279,40 @@ import { createInteractionController } from './interactions.js';
     updateSearchToast,
     toggleCampPanel
   } = hud;
+  const hunt = createHunt({
+    getDeers: () => wildlifeState.deers,
+    getHunter: () => familyByRole.father,
+    onShoot(deer, distance) {
+      const { hunting, members } = survivalState;
+      const severity = getWeatherSeverityInfo(weatherState);
+      const obstacle = getHuntObstacle(hunting, members.father, weatherState.gameHours, severity.nightFactor);
+      if (obstacle) {
+        hud.showSearchToast(obstacle);
+        return null;
+      }
+      clearNavPath();
+      input.clearMoveTarget();
+      const isMurky = severity.fogDensity > 0.5 || weatherState.snow > 0.1;
+      const result = resolveHunt({ seed: WORLD_SEED_U32, tries: hunting.tries, distance, weather: { isRain: weatherState.rain > 0.1, isMurky } });
+      hunting.tries++;
+      hunting.lastAt = weatherState.gameHours;
+      return result;
+    },
+    onDone(deer, { isHit, food, minutes, fatigue, line: [speakerRole, text] }) {
+      const { deers } = wildlifeState;
+      if (isHit) deers.splice(deers.indexOf(deer), 1);
+      for (const d of deers) scareDeer(d, family[0].x, family[0].y);
+      const father = survivalState.members.father;
+      father.fatigue = Math.min(100, father.fatigue + fatigue);
+      if (isHit) {
+        addResource(inventory, 'food', food);
+        spawnFloatingText(floatingTextState, { x: deer.x, y: deer.y - 10, text: `+${food} Jedzenie`, color: getResourceFloatColor('food'), space: 'exterior' });
+      }
+      recordChronicle(dialogueState, { kind: isHit ? 'resource' : 'event', speakerRole: 'father', text: isHit ? `Sarna upolowana i oprawiona nożem (+${food} Jedzenie).` : 'Strzał chybił, sarna uciekła.' });
+      queueDialogue(dialogueState, { speakerRole, text, duration: 4.5, autoDismiss: true });
+      passTime(minutes);
+    }
+  });
   const interactions = createInteractionController({
     family,
     familyByRole,
@@ -1433,6 +1468,7 @@ import { createInteractionController } from './interactions.js';
     syncClockAndStatusHud(severity);
     updateDialogue(dialogueState, dt);
     updateChildTalk(dt);
+    hunt.update(dt);
     updateFloatingTexts(floatingTextState, dt);
     updateFootprints();
     updateForestHazards(dt, severity);
@@ -1465,7 +1501,9 @@ import { createInteractionController } from './interactions.js';
         input.clearMoveTarget();
       }
     }
-    if (snap.contextPressed) {
+    if (hunt.isShooting()) return updateFamily(family, 0, 0, dt, resolveActivePos);
+    if (snap.contextPressed && hunt.hasTarget() && !entryState.activeTrigger) hunt.shoot();
+    else if (snap.contextPressed) {
       startEntryTransition(entryState.activeTrigger);
       if (entryState.transition !== 'idle' || exteriorSearchState.activeEvent) {
         return updateFamily(family, 0, 0, dt, resolveActivePos);
@@ -1859,6 +1897,7 @@ import { createInteractionController } from './interactions.js';
     drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'exterior');
     renderWorldEntities(bctx, worldScene, camX, camY, W, H);
     interactions.renderActiveTriggerHighlight(bctx, gameElapsedSec);
+    hunt.renderArrow(bctx);
     renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
     bctx.restore();
     for (const m of dustMotes) {
@@ -1918,6 +1957,12 @@ import { createInteractionController } from './interactions.js';
   }
   let lastTs=0; function loop(ts){ if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
     syncDialogueView();
+    hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));
+    const huntDarkness = hunt.getDarkness();
+    if (huntDarkness > 0) {
+      ctx.fillStyle = `rgba(8,8,6,${huntDarkness.toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
     hud.placeActionNearFamily();
     if (badDream.active && !restScene.isActive()) renderBadDream(ctx, badDream, W, H);
     if (chunkManager && locationState.mode === 'exterior') chunkManager.prefetchAround(lastCamX, lastCamY);
@@ -2038,6 +2083,12 @@ import { createInteractionController } from './interactions.js';
         if (trigger.action === 'exit') clickAction = () => startEntryTransition(trigger);
         return;
       }
+      if (locationState.mode === 'exterior' && survivalState.hunting.hasBow && hunt.selectAt(x, y, W / canvas.clientWidth)) {
+        clearNavPath();
+        input.clearMoveTarget();
+        return;
+      }
+      hunt.clear();
       navPath.retries = 0;
       const isOnWay = tapped ? startNavTo(tapped.x, tapped.y) : startNavTo(x, y);
       navPath.pending = isOnWay && isPassage ? tapped : null;

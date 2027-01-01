@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.50`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.51`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -13,7 +13,8 @@ Zmienia je tylko Arek.
 | Świat | Bez zombie, mutantów, frakcji i stałej bazy. Przeciwnikiem jest pogoda. |
 | Ślady ludzi | Żadnych porzuconych obozowisk, ognisk ani innych znaków, że ktoś jest w pobliżu. Kusić może błysk drzwi szopy albo kontenera. |
 | Domy | Dawno splądrowane, służą głównie jako schronienie. Nietknięta bywa zamknięta piwnica, piętro albo poddasze. |
-| Łom | Rodzina ma go od początku. |
+| Łom i nóż | Rodzina ma je od początku, widać je w Sprzęcie. Łom otwiera piwnice, zabite klapy i część szop, nóż służy do oprawiania zwierzyny. Nie zużywają się. |
+| Łuk i polowanie | Jeden przedmiot fabularny z pierwszego przeszukanego domu. „Poluj” po dotknięciu sarny, losowy wynik, chybiona ucieka, wprawa rośnie z każdą próbą. Bez strzał, skór, osobnego mięsa i minigry. Łuk nie działa na wilka. |
 | Pytania Dziecka | Zabawne i takie, które powoli odkrywają, co się stało. Najwyżej 3 rozmowy na dobę, w marszu co najmniej 5 h od poprzedniej, w scenie 3 h. Odsłona tajemnicy raz na 20 h, wieczorem przy ogniu albo pod dachem. Cisza przy chorobie, urazie, morale poniżej 25 i w ulewie. Nie dają morale. |
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
@@ -65,6 +66,10 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Rytm dnia | śniadanie i kolacja przed noclegiem: +5 morale; za pominięty posiłek nie ma kary | `finishNight` |
 | Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis | `COOK_RECIPES` |
 | Woda z brzegu | przegotowana 20 min i 1 Opał; surowa 5 min, choroba 10–15% na osobę | `SHORE_WATER` |
+| Polowanie | 30 min i +6 zmęczenia Ojca; po trafieniu jeszcze 20 min na oprawienie nożem i +4. Jedna próba na 24 h, nie po ciemku i nie przy zmęczeniu od 85 | `hunting.js` |
+| Szansa trafienia | 30 / 35 / 40 / 45% od 0 / 3 / 6 / 11 prób; do 160 px +10, powyżej 320 px −15; deszcz −8, mgła i śnieg −12; zawsze 10–70% | `getHitChance` |
+| Zdobycz | 2 Jedzenia, od 6 prób 3 | `resolveHunt` |
+| Zaryglowane szopy i stodoły | 40% poza ranczem; łom otwiera zawsze: Ojciec 15 min i +5 zmęczenia, Matka 23 min i +8. W środku nigdy pusto | `verticalAccess.js` `isShedLocked` |
 | Gwarancja jedzenia | po dwóch domach bez jedzenia w trzecim jest 1 porcja | `interiors.js` |
 
 ### Marsz
@@ -157,6 +162,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.48` | Scena upływu czasu przy postoju, posiłku, gotowaniu i śnie |
 | `v0.5.49` | Światło z okien wędruje w ciągu dnia, nocą świeci księżyc |
 | `v0.5.50` | Dziecko zadaje pytania w marszu i w scenach upływu czasu, dziesięć odsłon tajemnicy |
+| `v0.5.51` | Łuk i polowanie na sarny, łom i nóż w Sprzęcie, zaryglowane szopy |
 
 ## 5. Znane braki
 

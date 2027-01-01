@@ -28,6 +28,7 @@ import {
   getMealPlan,
   getMealObstacle
 } from './familyNeeds.js';
+import { getHuntingSkill } from './hunting.js';
 import { MEALS, describeMealBuff, getMealWait, getOpenMeal } from './meals.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
@@ -475,6 +476,29 @@ export function createCampPanelUI(callbacks = {}) {
       action: blunt ? actionButton('Napraw', 'axe-repair', noParts, cb.onRepairAxe) : null,
       more: () => moreBox('Rąbanie męczy Ojca i tępi ostrze. Naprawa kosztuje 1 Część.')
     });
+
+    addRow({
+      key: 'crowbar',
+      name: 'Łom',
+      details: [],
+      more: () => moreBox('Otwiera zaryglowane piwnice, zabite klapy i zamknięte szopy. Zabiera to czas i siły.')
+    });
+    addRow({
+      key: 'knife',
+      name: 'Nóż',
+      details: [],
+      more: () => moreBox('Ojciec oprawia nim upolowaną sarnę. Zajmuje to 20 minut.')
+    });
+
+    const { hasBow, tries } = state.hunting;
+    if (hasBow) {
+      addRow({
+        key: 'bow',
+        name: 'Łuk',
+        details: [`${getHuntingSkill(tries).label} · ${tries}`],
+        more: () => moreBox('Dotknij sarny, a potem „poluj”. Z bliska łatwiej trafić, ale podejdziesz za blisko i ucieknie. Jedna próba na dobę, pół godziny i zmęczenie Ojca.')
+      });
+    }
 
     const charge = flashlight.charge;
     const recharge = () => actionButton('Doładuj', 'flashlight-charge', noParts || charge >= 100, cb.onRechargeFlashlight);
