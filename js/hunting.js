@@ -36,30 +36,18 @@ export const MISS_LINES = [
   ['mother', 'Chodźcie. Nie stójmy tu.']
 ];
 
-const BOW_KINDS = ['workbench', 'crate', 'bookshelf'];
+export const createHuntingState = () => ({ hasBow: false, tries: 0, lastAt: null, lesson: 'waiting' });
 
-export const createHuntingState = () => ({ hasBow: false, tries: 0, lastAt: null });
-
-/**
- * Łuk leży tam, gdzie ktoś trzymałby go latami: w piwnicy przy warsztacie, potem przy skrzyniach albo półce.
- * Część mebli jest splądrowana (`searchable: false`), więc liczą się tylko te do przeszukania.
- * @param {number} level kondygnacja (-1: piwnica)
- */
-export function isBowFurniture(item, level, furniture) {
-  if (level !== -1) return false;
-  const rest = furniture.filter((f) => f.searchable);
-  const spot = BOW_KINDS.map((kind) => rest.find((f) => f.kind === kind)).find(Boolean) ?? rest[0];
-  return item === spot;
-}
-
-/** Kto ominął piwnicę na ranczu, znajdzie go w pierwszej przeszukanej szopie albo stodole po drodze. */
-export const isBowShed = (prop) => prop.kind === 'shed' && !prop.id.startsWith('ranch_');
+/** Łuk leży w pierwszym aucie albo szopie, które rodzina przeszuka w drodze; na ranczu jeszcze go nie ma. */
+export const isBowPlace = (prop) => (prop.kind === 'wreck' || prop.kind === 'shed') && !prop.id.startsWith('ranch_');
 
 export function sanitizeHunting(raw) {
   return {
     hasBow: raw?.hasBow === true,
     tries: Number.isFinite(raw?.tries) ? Math.max(0, Math.floor(raw.tries)) : 0,
-    lastAt: Number.isFinite(raw?.lastAt) ? raw.lastAt : null
+    lastAt: Number.isFinite(raw?.lastAt) ? raw.lastAt : null,
+    /** Pierwsza lekcja (js/huntLesson.js); kto już strzelał, nie potrzebuje jej. */
+    lesson: raw?.lesson === 'done' || (raw?.lesson !== 'waiting' && raw?.tries > 0) ? 'done' : 'waiting'
   };
 }
 
@@ -82,11 +70,11 @@ export function getHitChance(tries, distance, { isRain, isMurky }) {
 }
 
 /** Wynik próby. Ta sama próba w tym samym świecie daje ten sam los, więc wczytanie gry go nie zmienia. */
-export function resolveHunt({ seed, tries, distance, weather }) {
+export function resolveHunt({ seed, tries, distance, weather, isSure = false }) {
   let h = Math.imul(seed ^ Math.imul(tries + 1, 0x9e3779b1), 0x85ebca6b) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
   const roll = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  const isHit = roll < getHitChance(tries, distance, weather);
+  const isHit = isSure || roll < getHitChance(tries, distance, weather);
   return {
     isHit,
     food: isHit ? getHuntingSkill(tries).food : 0,
@@ -96,6 +84,7 @@ export function resolveHunt({ seed, tries, distance, weather }) {
   };
 }
 
+const DRAW_SEC = 0.35;
 const ARROW_SEC = 0.45;
 const DARK_SEC = 1.1;
 const TAP_RADIUS_PX = 26;
@@ -103,7 +92,7 @@ const TAP_RADIUS_PX = 26;
 /**
  * Wybór sarny dotknięciem, przycisk „poluj” przy niej i lot strzały.
  * @param {{ getDeers: () => object[], getHunter: () => {x: number, y: number}, isAutoAim: () => boolean, onShoot: (deer: object, distance: number) => object, onDone: (deer: object, result: object) => void }} options
- *   `onShoot` zwraca wynik z `resolveHunt`, `onDone` rozlicza go, gdy strzała doleci (po trafieniu: w ciemności)
+ *   `onShoot` zwraca wynik z `resolveHunt` (i ewentualnie własne `drawSec`, `flightSec`), `onDone` rozlicza go, gdy strzała doleci (po trafieniu: w ciemności)
  */
 export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) {
   const btn = document.createElement('button');
@@ -120,7 +109,10 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
     if (!target || shot) return;
     const from = { ...getHunter() };
     const result = onShoot(target, getDistance(target));
-    if (result) shot = { deer: target, from, to: { x: target.x, y: target.y - 3 }, result, sec: 0, isDone: false };
+    if (result) {
+      const { drawSec = DRAW_SEC, flightSec = ARROW_SEC } = result;
+      shot = { deer: target, from, to: { x: target.x, y: target.y - 3 }, result, sec: 0, drawSec, endSec: drawSec + flightSec, isDone: false };
+    }
     target = null;
   }
   btn.addEventListener('click', shoot);
@@ -150,11 +142,11 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
         return;
       }
       shot.sec += dt;
-      if (!shot.isDone && shot.sec >= ARROW_SEC + (shot.result.isHit ? DARK_SEC / 2 : 0)) {
+      if (!shot.isDone && shot.sec >= shot.endSec + (shot.result.isHit ? DARK_SEC / 2 : 0)) {
         shot.isDone = true;
         onDone(shot.deer, shot.result);
       }
-      if (shot.sec >= ARROW_SEC + (shot.result.isHit ? DARK_SEC : 0)) shot = null;
+      if (shot.sec >= shot.endSec + (shot.result.isHit ? DARK_SEC : 0)) shot = null;
     },
     /**
      * @param {(p: {x: number, y: number}) => {x: number, y: number}} toWindow punkt świata w pikselach okna
@@ -171,23 +163,39 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
       btn.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       return true;
     },
-    /** Strzała w świecie gry. */
+    /** Na czym skupić wzrok: najpierw Ojciec z łukiem, potem lecąca strzała. Bez strzału `null`. */
+    getShotPoint() {
+      if (!shot) return null;
+      const t = Math.max(0, Math.min(1, (shot.sec - shot.drawSec) / (shot.endSec - shot.drawSec)));
+      return { x: shot.from.x + (shot.to.x - shot.from.x) * t, y: shot.from.y - 6 + (shot.to.y - shot.from.y + 6) * t, isFlying: t > 0 };
+    },
+    /** Łuk w rękach Ojca i strzała w świecie gry. */
     renderArrow(c) {
-      if (!shot || shot.sec >= ARROW_SEC) return;
-      const t = shot.sec / ARROW_SEC;
-      const { from, to } = shot;
+      if (!shot || shot.sec >= shot.endSec) return;
+      const { from, to, sec, drawSec, endSec } = shot;
       const angle = Math.atan2(to.y - from.y + 6, to.x - from.x);
-      const x = from.x + (to.x - from.x) * t;
-      const y = from.y - 6 + (to.y - from.y + 6) * t - Math.sin(t * Math.PI) * 9;
-      for (let i = 0; i < 6; i++) {
-        c.fillStyle = i < 4 ? '#8a744f' : '#cfc3ab';
-        c.fillRect(Math.round(x - Math.cos(angle) * i), Math.round(y - Math.sin(angle) * i), 1, 1);
+      const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
+      const dot = (x, y, along, across, color) => {
+        c.fillStyle = color;
+        c.fillRect(Math.round(x + ux * along - uy * across), Math.round(y + uy * along + ux * across), 1, 1);
+      };
+      // Cięciwa idzie do tyłu, chwilę stoi i wraca, gdy strzała wylatuje
+      const pull = sec < drawSec ? 3 * Math.min(1, sec / (drawSec * 0.6)) : 0;
+      const hand = { x: from.x + ux * 3, y: from.y - 6 + uy * 3 };
+      for (let i = -4; i <= 4; i++) {
+        dot(hand.x, hand.y, -pull * (1 - Math.abs(i) / 4) - 1, i, 'rgba(207,195,171,0.7)');
+        dot(hand.x, hand.y, 1.6 - (i * i) / 7, i, '#6b4a2b');
       }
+      const t = (sec - drawSec) / (endSec - drawSec);
+      const tip = t <= 0
+        ? { x: hand.x + ux * (4 - pull), y: hand.y + uy * (4 - pull) }
+        : { x: from.x + (to.x - from.x) * t, y: from.y - 6 + (to.y - from.y + 6) * t - Math.sin(t * Math.PI) * 9 };
+      for (let i = 0; i < 6; i++) dot(tip.x, tip.y, -i, 0, i < 4 ? '#8a744f' : '#cfc3ab');
     },
     /** Ściemnienie po trafieniu: wtedy mija czas, a sarna znika. */
     getDarkness() {
-      if (!shot || !shot.result.isHit || shot.sec < ARROW_SEC) return 0;
-      return Math.min(1, Math.sin(((shot.sec - ARROW_SEC) / DARK_SEC) * Math.PI) * 1.3);
+      if (!shot || !shot.result.isHit || shot.sec < shot.endSec) return 0;
+      return Math.min(1, Math.sin(((shot.sec - shot.endSec) / DARK_SEC) * Math.PI) * 1.3);
     }
   };
 }

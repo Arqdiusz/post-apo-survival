@@ -16,13 +16,14 @@ import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
 import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow } from './sunShadow.js';
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
-import { createHunt, getHuntObstacle, resolveHunt } from './hunting.js';
+import { createHunt, createHuntingState, getHuntObstacle, resolveHunt } from './hunting.js';
+import { LESSON_SHOT, createHuntLesson } from './huntLesson.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
-import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer } from './wildlife.js';
+import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer, stageDeer } from './wildlife.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
@@ -68,7 +69,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.58';
+  const GAME_VERSION = 'v0.5.59';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -618,10 +619,13 @@ import { createInteractionController } from './interactions.js';
       return [role, toWindowPoint(x, y)];
     }));
   }
+  /** Wycinek kadru pokazany z bliska w lekcji polowania, `null` w zwykłej grze. */
+  let filmView = null;
   function toWindowPoint(x, y) {
     // Bez przesunięcia kadru przy otwartym panelu, dlatego nie `getBoundingClientRect`
     const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = canvas;
-    return { x: offsetLeft + (x / W) * offsetWidth, y: offsetTop + (y / H) * offsetHeight };
+    const { x: viewX, y: viewY, zoom } = filmView ?? { x: 0, y: 0, zoom: 1 };
+    return { x: offsetLeft + (((x - viewX) * zoom) / W) * offsetWidth, y: offsetTop + (((y - viewY) * zoom) / H) * offsetHeight };
   }
   /** Podwójne dotknięcie którejś z postaci otwiera panel. */
   function isFamilyTapped(bufX, bufY) {
@@ -636,6 +640,11 @@ import { createInteractionController } from './interactions.js';
     const sceneTalk = restScene.getTalk(toScreenPoint);
     if (sceneTalk) {
       dialogueView.sync(sceneTalk.state, sceneTalk.point && toWindowPoint(sceneTalk.point.x, sceneTalk.point.y), false, true);
+      return;
+    }
+    if (huntLesson.isActive()) {
+      const { view } = huntLesson.talk;
+      dialogueView.sync(view, view.active && getFamilyPoints()[view.active.speakerRole], hud.isMenuOpen() || hud.isCampOpen(), true);
       return;
     }
     if (talkPlayer.isActive()) {
@@ -919,7 +928,7 @@ import { createInteractionController } from './interactions.js';
   function updateChildTalk(dt) {
     // Kwestie czekają na dotknięcie; przeczytana, lecz niezamknięta nie może uciszyć Dziecka na zawsze
     const isLineFresh = dialogueState.active && dialogueState.active.elapsed < READ_LINE_SEC;
-    if (isLineFresh || locationState.mode !== 'exterior' || entryState.transition !== 'idle') {
+    if (isLineFresh || huntLesson.isActive() || locationState.mode !== 'exterior' || entryState.transition !== 'idle') {
       talkPlayer.stop();
       return;
     }
@@ -1113,6 +1122,15 @@ import { createInteractionController } from './interactions.js';
       hud.closeGameMenu();
       return;
     }
+    if (group === 'lesson') {
+      survivalState.hunting = { ...createHuntingState(), hasBow: true };
+      setTimeOfDayForDev(weatherState, 11);
+      setWeatherPresetForDev(weatherState, 'clear');
+      huntLesson.restart();
+      hud.showSearchToast('[Dev] Lekcja polowania. Jeśli nic się nie dzieje, wyjdź na otwartą trawę.');
+      hud.closeGameMenu();
+      return;
+    }
     if (group === 'hazard') {
       const hazard = FOREST_HAZARDS[hazardWatch.devIndex++ % FOREST_HAZARDS.length];
       const threat = pickVictim(hazard, survivalState, survivalRng);
@@ -1282,7 +1300,7 @@ import { createInteractionController } from './interactions.js';
     toggleCampPanel
   } = hud;
   const hunt = createHunt({
-    getDeers: () => wildlifeState.deers,
+    getDeers: () => huntLesson.filterDeers(wildlifeState.deers),
     getHunter: () => familyByRole.father,
     isAutoAim: () => document.body.dataset.pad === 'on' && locationState.mode === 'exterior' && survivalState.hunting.hasBow
       && !getHuntObstacle(survivalState.hunting, survivalState.members.father, weatherState.gameHours, getWeatherSeverityInfo(weatherState).nightFactor),
@@ -1297,7 +1315,11 @@ import { createInteractionController } from './interactions.js';
       clearNavPath();
       input.clearMoveTarget();
       const isMurky = severity.fogDensity > 0.5 || weatherState.snow > 0.1;
-      const result = resolveHunt({ seed: WORLD_SEED_U32, tries: hunting.tries, distance, weather: { isRain: weatherState.rain > 0.1, isMurky } });
+      const result = resolveHunt({ seed: WORLD_SEED_U32, tries: hunting.tries, distance, weather: { isRain: weatherState.rain > 0.1, isMurky }, isSure: huntLesson.isActive() });
+      if (huntLesson.isActive()) {
+        Object.assign(result, LESSON_SHOT);
+        huntLesson.onShoot();
+      }
       hunting.tries++;
       hunting.lastAt = weatherState.gameHours;
       return result;
@@ -1313,10 +1335,66 @@ import { createInteractionController } from './interactions.js';
         spawnFloatingText(floatingTextState, { x: deer.x, y: deer.y - 10, text: `+${food} Jedzenie`, color: getResourceFloatColor('food'), space: 'exterior' });
       }
       recordChronicle(dialogueState, { kind: isHit ? 'resource' : 'event', speakerRole: 'father', text: isHit ? `Sarna upolowana i oprawiona nożem (+${food} Jedzenie).` : 'Strzał chybił, sarna uciekła.' });
-      queueDialogue(dialogueState, { speakerRole, text, duration: 4.5, autoDismiss: true });
+      if (huntLesson.isActive()) huntLesson.onShotDone();
+      else queueDialogue(dialogueState, { speakerRole, text, duration: 4.5, autoDismiss: true });
       passTime(minutes);
     }
   });
+  const huntLesson = createHuntLesson({
+    getHunter: () => familyByRole.father,
+    getHunting: () => survivalState.hunting,
+    isCalm() {
+      if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || exteriorSearchState.activeEvent || hazardWatch.warning) return false;
+      const { nightFactor, isDownpour, fogDensity } = getWeatherSeverityInfo(weatherState);
+      if (nightFactor > 0.3 || isDownpour || fogDensity > 0.5) return false;
+      return !getHuntObstacle(survivalState.hunting, survivalState.members.father, weatherState.gameHours, nightFactor);
+    },
+    stageDeer() {
+      const spot = findDeerStage();
+      return spot && stageDeer(wildlifeState, spot.x, spot.y, spot.x < family[0].x ? -1 : 1);
+    },
+    releaseDeer(deer) {
+      deer.isStaged = false;
+    },
+    getHunt: () => ({ hasTarget: hunt.hasTarget(), shotPoint: hunt.getShotPoint() }),
+    getControls: () => (currentLayout.mode === LayoutMode.DESKTOP ? 'mouse' : document.body.dataset.pad === 'on' ? 'pad' : 'touch'),
+    onHold() {
+      clearNavPath();
+      input.clearMoveTarget();
+    }
+  });
+  /** Miejsce dla sarny z lekcji: otwarta trawa w kadrze, do której da się podejść prosto od rodziny. */
+  function findDeerStage() {
+    const { x, y } = familyByRole.father;
+    const view = getVisibleBufferRect();
+    let fallback = null;
+    for (const distance of [235, 215, 250]) {
+      for (const tilt of [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6]) {
+        for (const side of [1, -1]) {
+          const [ux, uy] = [Math.cos(tilt) * side, Math.sin(tilt)];
+          const spot = { x: Math.round(x + ux * distance), y: Math.round(y + uy * distance) };
+          const sx = spot.x - lastCamX;
+          const sy = spot.y - lastCamY;
+          if (sx < view.x + 50 || sx > view.x + view.w - 50 || sy < view.y + 60 || sy > view.y + view.h - 70) continue;
+          if (isWildlifeBlocked(spot.x, spot.y) || getFloodDepth(spot.x, spot.y) > 0.05) continue;
+          // Las i woda zasłaniają albo odcinają drogę; słup, płot czy pojedyncze drzewo da się obejść
+          let isOpen = true;
+          let blocked = 0;
+          for (let d = 14; d <= distance + 8 && isOpen; d += 8) {
+            const px = x + ux * d;
+            const py = y + uy * d;
+            const pos = resolveWorldPos(px, py, PLAYER_R);
+            if (Math.hypot(pos.x - px, pos.y - py) > 0.5) blocked += d > distance - 20 ? 9 : 1;
+            isOpen = blocked < 5 && !isPointInDeepWater(px, py) && getForestDepth(WORLD_SEED_U32, px, py) < 0;
+          }
+          if (!isOpen) continue;
+          if (isGrassAt(spot.x, spot.y)) return spot;
+          fallback ??= spot;
+        }
+      }
+    }
+    return fallback;
+  }
   const interactions = createInteractionController({
     shootDeer: hunt.shoot,
     family,
@@ -1369,7 +1447,7 @@ import { createInteractionController } from './interactions.js';
       updateSearchToast(dt);
       return;
     }
-    if (snap.panelPressed) {
+    if (snap.panelPressed && !huntLesson.isCinematic()) {
       toggleCampPanel();
     }
     if (hud.isCampOpen()) {
@@ -1474,6 +1552,7 @@ import { createInteractionController } from './interactions.js';
     updateDialogue(dialogueState, dt);
     updateChildTalk(dt);
     hunt.update(dt);
+    huntLesson.update(dt);
     updateFloatingTexts(floatingTextState, dt);
     updateFootprints();
     updateForestHazards(dt, severity);
@@ -1507,8 +1586,12 @@ import { createInteractionController } from './interactions.js';
         input.clearMoveTarget();
       }
     }
+    if (huntLesson.isCinematic()) {
+      if (snap.contextPressed || snap.cancelPressed) huntLesson.skip();
+      return updateFamily(family, 0, 0, dt, resolveActivePos);
+    }
     if (hunt.isShooting()) return updateFamily(family, 0, 0, dt, resolveActivePos);
-    if (snap.contextPressed && hunt.hasTarget() && !entryState.activeTrigger) hunt.shoot();
+    if (snap.contextPressed && hunt.hasTarget() && (huntLesson.isActive() || !entryState.activeTrigger)) hunt.shoot();
     else if (snap.contextPressed) {
       startEntryTransition(entryState.activeTrigger);
       if (entryState.transition !== 'idle' || exteriorSearchState.activeEvent) {
@@ -1954,6 +2037,7 @@ import { createInteractionController } from './interactions.js';
     drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'exterior');
     renderWorldEntities(bctx, worldScene, camX, camY, W, H);
     interactions.renderActiveTriggerHighlight(bctx, gameElapsedSec);
+    huntLesson.renderLine(bctx, gameElapsedSec);
     hunt.renderArrow(bctx);
     renderGroundMist(bctx, signs, view, gameElapsedSec);
     renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
@@ -2015,6 +2099,11 @@ import { createInteractionController } from './interactions.js';
     if (startScreen.isOpen()) renderZoomIn();
     else farView = null;
   }
+  function presentLesson(dt) {
+    const isHidden = startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || locationState.mode !== 'exterior';
+    filmView = huntLesson.present(dt, isHidden, { camX: lastCamX, camY: lastCamY, w: W, h: H });
+    if (filmView && !isHidden) ctx.drawImage(buffer, filmView.x, filmView.y, W / filmView.zoom, H / filmView.zoom, 0, 0, W, H);
+  }
   let lastTs=0; function loop(ts){
     if (currentLayout.mode === LayoutMode.MOBILE_PORTRAIT) {
       // Gra czeka, aż telefon wróci do poziomu
@@ -2023,6 +2112,7 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     if(!lastTs)lastTs=ts; const dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts; update(dt); renderFrame(dt);
+    presentLesson(dt);
     syncDialogueView();
     const canShoot = hunt.sync((p) => toWindowPoint(p.x - lastCamX, p.y - lastCamY), locationState.mode !== 'exterior' || startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || Boolean(exteriorSearchState.activeEvent));
     hud.syncPadAction(canShoot);
@@ -2115,6 +2205,7 @@ import { createInteractionController } from './interactions.js';
   let clickAction = null;
   let lastClick = null;
   function runDoubleTap(bufX, bufY) {
+    if (huntLesson.isCinematic()) return;
     const { x, y } = toScenePoint(bufX, bufY);
     // Kwadrat obiektu przed rodziną: stojąc obok, można go przeszukać mimo ciasnoty
     if (interactions.hitTestActiveTrigger(x, y, true)) startEntryTransition(entryState.activeTrigger);
@@ -2133,6 +2224,10 @@ import { createInteractionController } from './interactions.js';
     onCanvasTap(bufX, bufY, pointerType) {
       clickAction = null;
       if (hud.isMenuOpen() || hud.isCampOpen()) return;
+      if (huntLesson.isCinematic()) {
+        huntLesson.skip();
+        return;
+      }
       if (isFamilyTapped(bufX, bufY)) return;
       if (exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
       const { x, y } = toScenePoint(bufX, bufY);
@@ -2147,6 +2242,7 @@ import { createInteractionController } from './interactions.js';
         if (trigger.action === 'exit') clickAction = () => startEntryTransition(trigger);
         return;
       }
+      const stand = huntLesson.getStandPoint(x, y);
       if (locationState.mode === 'exterior' && survivalState.hunting.hasBow && hunt.selectAt(x, y, W / canvas.clientWidth)) {
         clearNavPath();
         input.clearMoveTarget();
@@ -2154,7 +2250,8 @@ import { createInteractionController } from './interactions.js';
       }
       hunt.clear();
       navPath.retries = 0;
-      const isOnWay = tapped ? startNavTo(tapped.x, tapped.y) : startNavTo(x, y);
+      const goal = tapped ?? stand ?? { x, y };
+      const isOnWay = startNavTo(goal.x, goal.y);
       navPath.pending = isOnWay && isPassage ? tapped : null;
     },
     onMobileModeChange() {

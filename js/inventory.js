@@ -624,7 +624,7 @@ const EMPTY_FLAVORS = {
 // - Salon: `meds` i `parts` w meblościance, drobiazgi w sofie; bardzo rzadko `food`/`water` wyłącznie w meblościance/barku.
 // - Pokój dziecka: głównie pusto, baterie i śrubki z zabawek (`parts`), plastry (`meds`) tylko w biurku, przekąska tylko w skrzyni.
 // - Poddasze: same `parts`. Piwnica: przetwory na półce, narzędzia na warsztacie, woda w beczce.
-// Łuk nie należy do tych tabel: patrz `isBowFurniture` w js/hunting.js.
+// Łuk nie należy do tych tabel: patrz `isBowPlace` w js/hunting.js.
 const FURNITURE_LOOT_TABLE = {
   // Kuchnia
   kitchen_fridge:   { findChance: 0.56, doubleChance: 0.22, weights: [{ type: 'food', weight: 0.60 }, { type: 'water', weight: 0.40 }] },

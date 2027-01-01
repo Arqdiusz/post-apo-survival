@@ -136,6 +136,7 @@ function isDeerPointBlocked(x, y, isBlockedFn) {
 }
 
 const BIRD_SHADOW_SCALE = 0.5;
+const STAGED_STOP_DIST = 225; // tu staje spłoszona sarna z lekcji
 const EVENING_FROM = 17.5;
 const NIGHT_FROM = 20.5;
 const MORNING_FROM = 5;
@@ -517,6 +518,16 @@ function trySpawnDeer(state, leaderX, leaderY, isBlockedFn) {
   return null;
 }
 
+/** Spokojna sarna na widoku, do pierwszej lekcji polowania: pasie się w miejscu, a spłoszona staje kawałek dalej. */
+export function stageDeer(state, x, y, facing) {
+  const deer = {
+    id: state.nextId++, x, y, facing, state: 'graze', isStaged: true, hasAntlers: false, headDown: true, grazeTimer: 3,
+    walkTimer: 0, walkAngle: 0, alertTimer: 0, fleeAngle: 0, fleeBias: 0, fleeSpeed: WILDLIFE_CONFIG.deerFleeSpeedMax, animPhase: 0
+  };
+  state.deers.push(deer);
+  return deer;
+}
+
 /** Płoszy sarnę: ucieka w przeciwną stronę niż punkt (x, y). */
 export function scareDeer(deer, x, y) {
   deer.state = 'flee';
@@ -588,7 +599,7 @@ function updateDeers(state, dt, leaderX, leaderY, weather, isBlockedFn) {
       } else {
         deer.grazeTimer -= dt;
         if (deer.grazeTimer <= 0) {
-          if (rng() < 0.42) {
+          if (!deer.isStaged && rng() < 0.42) {
             deer.walkAngle = randRange(rng, 0, Math.PI * 2);
             deer.walkTimer = randRange(rng, 0.8, 1.9);
             deer.headDown = false;
@@ -638,6 +649,11 @@ function updateDeers(state, dt, leaderX, leaderY, weather, isBlockedFn) {
         deer.facing = Math.cos(deer.fleeAngle) >= 0 ? 1 : -1;
       }
       deer.animPhase += dt * 14.5;
+    }
+
+    if (deer.isStaged) {
+      if (deer.state === 'flee' && Math.hypot(deer.x - leaderX, deer.y - leaderY) > STAGED_STOP_DIST) deer.state = 'graze';
+      continue;
     }
 
     // Usuń jelenia po ucieczce poza kamerę lub gdy gracz oddalił się bardzo daleko

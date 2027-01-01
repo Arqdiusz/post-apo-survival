@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.58`.
+- **Aktualna wersja gry:** `v0.5.59`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -45,6 +45,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/dialogue.js` | ~230 | **Gameplay** | Kolejka kwestii rodziny (`4/4..1/4`) + Kronika | `createDialogueState`, `queueDialogue`, `dismissDialogue`, `recordChronicle` |
 | `js/gameLog.js` | ~100 | **Gameplay / narzędzia** | Dziennik diagnostyczny: stan rodziny i zapasów przed czynnością i po niej z ostatnich 8 h gry, kopiowany z menu | `createGameLog`, `copyText` |
 | `js/childTalk.js` | ~230 | **Gameplay** | Pytania Dziecka: teksty, wybór rozmowy, odtwarzanie kwestii | `pickChildTalk`, `createTalkPlayer` |
+| `js/huntLesson.js` | ~270 | **Gameplay** | Pierwsza lekcja polowania: ujęcia filmowe, podejście, podpowiedzi, rozmowa | `createHuntLesson` |
 | `js/hunting.js` | ~200 | **Gameplay** | Łuk: szansa, wprawa, wybór sarny, „poluj”, lot strzały | `createHunt`, `resolveHunt` |
 | `js/canvasLoss.js` | ~65 | **Engine** | Po powrocie z innej aplikacji zamawia ponowne narysowanie terenu, cieni i koron, które telefon skasował w tle | `watchCanvasLoss` |
 | `js/natureSigns.js` | ~130 | **Engine** | Rosa, poranna mgiełka i świetliki liczone z pory dnia i pogody, bez zapisywanego stanu | `getNatureSigns`, `renderDew`, `renderGroundMist`, `renderFireflies` |
