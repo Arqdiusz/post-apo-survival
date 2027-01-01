@@ -18,6 +18,8 @@ import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow } from './s
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
 import { createHunt, createHuntingState, getHuntObstacle, resolveHunt } from './hunting.js';
 import { LESSON_SHOT, createHuntLesson } from './huntLesson.js';
+import { createFilm } from './film.js';
+import { createChildCrawl, createCrawlState } from './childCrawl.js';
 import { getWindowLight } from './skyLight.js';
 import { createChildTalkState, createTalkPlayer, pickChildTalk, sanitizeChildTalk } from './childTalk.js';
 import { createDialogueView } from './dialogueView.js';
@@ -69,7 +71,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.59';
+  const GAME_VERSION = 'v0.5.60';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -642,8 +644,9 @@ import { createInteractionController } from './interactions.js';
       dialogueView.sync(sceneTalk.state, sceneTalk.point && toWindowPoint(sceneTalk.point.x, sceneTalk.point.y), false, true);
       return;
     }
-    if (huntLesson.isActive()) {
-      const { view } = huntLesson.talk;
+    const lesson = getLesson();
+    if (lesson) {
+      const { view } = lesson.talk;
       dialogueView.sync(view, view.active && getFamilyPoints()[view.active.speakerRole], hud.isMenuOpen() || hud.isCampOpen(), true);
       return;
     }
@@ -928,7 +931,7 @@ import { createInteractionController } from './interactions.js';
   function updateChildTalk(dt) {
     // Kwestie czekają na dotknięcie; przeczytana, lecz niezamknięta nie może uciszyć Dziecka na zawsze
     const isLineFresh = dialogueState.active && dialogueState.active.elapsed < READ_LINE_SEC;
-    if (isLineFresh || huntLesson.isActive() || locationState.mode !== 'exterior' || entryState.transition !== 'idle') {
+    if (isLineFresh || getLesson() || locationState.mode !== 'exterior' || entryState.transition !== 'idle') {
       talkPlayer.stop();
       return;
     }
@@ -1119,6 +1122,12 @@ import { createInteractionController } from './interactions.js';
         fog_milk: 'Mleczna mgła'
       };
       hud.showSearchToast(`[Dev] Pogoda: ${labels[val] || val}`);
+      hud.closeGameMenu();
+      return;
+    }
+    if (val === 'crawl') {
+      survivalState.crawls = createCrawlState();
+      hud.showSearchToast('[Dev] Następne auto i szopa w drodze są znów pierwsze.');
       hud.closeGameMenu();
       return;
     }
@@ -1340,11 +1349,21 @@ import { createInteractionController } from './interactions.js';
       passTime(minutes);
     }
   });
+  const holdFamily = () => {
+    clearNavPath();
+    input.clearMoveTarget();
+  };
+  const film = createFilm(() => ({ x: familyByRole.father.x, y: familyByRole.father.y - 6 }));
+  const childCrawl = createChildCrawl({ film, getFather: () => familyByRole.father, getChild: () => familyByRole.child, isBusy: () => Boolean(exteriorSearchState.activeEvent), onHold: holdFamily });
+  /** Scena, która właśnie rządzi kadrem i rozmową. */
+  const getLesson = () => (childCrawl.isActive() ? childCrawl : huntLesson.isActive() ? huntLesson : null);
+  const isFilming = () => childCrawl.isActive() || huntLesson.isCinematic();
   const huntLesson = createHuntLesson({
+    film,
     getHunter: () => familyByRole.father,
     getHunting: () => survivalState.hunting,
     isCalm() {
-      if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || exteriorSearchState.activeEvent || hazardWatch.warning) return false;
+      if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || exteriorSearchState.activeEvent || hazardWatch.warning || childCrawl.isActive()) return false;
       const { nightFactor, isDownpour, fogDensity } = getWeatherSeverityInfo(weatherState);
       if (nightFactor > 0.3 || isDownpour || fogDensity > 0.5) return false;
       return !getHuntObstacle(survivalState.hunting, survivalState.members.father, weatherState.gameHours, nightFactor);
@@ -1358,10 +1377,7 @@ import { createInteractionController } from './interactions.js';
     },
     getHunt: () => ({ hasTarget: hunt.hasTarget(), shotPoint: hunt.getShotPoint() }),
     getControls: () => (currentLayout.mode === LayoutMode.DESKTOP ? 'mouse' : document.body.dataset.pad === 'on' ? 'pad' : 'touch'),
-    onHold() {
-      clearNavPath();
-      input.clearMoveTarget();
-    }
+    onHold: holdFamily
   });
   /** Miejsce dla sarny z lekcji: otwarta trawa w kadrze, do której da się podejść prosto od rodziny. */
   function findDeerStage() {
@@ -1429,6 +1445,7 @@ import { createInteractionController } from './interactions.js';
     isSnowy: () => getActiveSnowLevel() > 0,
     getFloodAtShelter,
     isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
+    playCrawl: childCrawl.play,
     hud
   });
   const { chooseMicroEventOption, startEntryTransition, updateEntryState } = interactions;
@@ -1447,7 +1464,7 @@ import { createInteractionController } from './interactions.js';
       updateSearchToast(dt);
       return;
     }
-    if (snap.panelPressed && !huntLesson.isCinematic()) {
+    if (snap.panelPressed && !isFilming()) {
       toggleCampPanel();
     }
     if (hud.isCampOpen()) {
@@ -1553,6 +1570,7 @@ import { createInteractionController } from './interactions.js';
     updateChildTalk(dt);
     hunt.update(dt);
     huntLesson.update(dt);
+    childCrawl.update(dt);
     updateFloatingTexts(floatingTextState, dt);
     updateFootprints();
     updateForestHazards(dt, severity);
@@ -1586,8 +1604,9 @@ import { createInteractionController } from './interactions.js';
         input.clearMoveTarget();
       }
     }
-    if (huntLesson.isCinematic()) {
-      if (snap.contextPressed || snap.cancelPressed) huntLesson.skip();
+    if (isFilming()) {
+      if (snap.contextPressed || snap.cancelPressed) getLesson().skip();
+      if (childCrawl.isActive()) return;
       return updateFamily(family, 0, 0, dt, resolveActivePos);
     }
     if (hunt.isShooting()) return updateFamily(family, 0, 0, dt, resolveActivePos);
@@ -2036,9 +2055,10 @@ import { createInteractionController } from './interactions.js';
     renderWildlifeGround(bctx, wildlifeState, camX, camY, W, H);
     drawMoveTargetMarker(bctx, input.state.moveTarget, gameElapsedSec, 'exterior');
     renderWorldEntities(bctx, worldScene, camX, camY, W, H);
-    interactions.renderActiveTriggerHighlight(bctx, gameElapsedSec);
+    if (!isFilming()) interactions.renderActiveTriggerHighlight(bctx, gameElapsedSec);
     huntLesson.renderLine(bctx, gameElapsedSec);
     hunt.renderArrow(bctx);
+    childCrawl.renderDust(bctx);
     renderGroundMist(bctx, signs, view, gameElapsedSec);
     renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
     bctx.restore();
@@ -2101,7 +2121,9 @@ import { createInteractionController } from './interactions.js';
   }
   function presentLesson(dt) {
     const isHidden = startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen() || locationState.mode !== 'exterior';
-    filmView = huntLesson.present(dt, isHidden, { camX: lastCamX, camY: lastCamY, w: W, h: H });
+    const lesson = childCrawl.isActive() || childCrawl.getView(false).text ? childCrawl : huntLesson;
+    lesson.moveCamera(dt);
+    filmView = film.present(lesson.getView(isHidden), { camX: lastCamX, camY: lastCamY, w: W, h: H });
     if (filmView && !isHidden) ctx.drawImage(buffer, filmView.x, filmView.y, W / filmView.zoom, H / filmView.zoom, 0, 0, W, H);
   }
   let lastTs=0; function loop(ts){
@@ -2205,7 +2227,7 @@ import { createInteractionController } from './interactions.js';
   let clickAction = null;
   let lastClick = null;
   function runDoubleTap(bufX, bufY) {
-    if (huntLesson.isCinematic()) return;
+    if (isFilming()) return;
     const { x, y } = toScenePoint(bufX, bufY);
     // Kwadrat obiektu przed rodziną: stojąc obok, można go przeszukać mimo ciasnoty
     if (interactions.hitTestActiveTrigger(x, y, true)) startEntryTransition(entryState.activeTrigger);
@@ -2224,8 +2246,8 @@ import { createInteractionController } from './interactions.js';
     onCanvasTap(bufX, bufY, pointerType) {
       clickAction = null;
       if (hud.isMenuOpen() || hud.isCampOpen()) return;
-      if (huntLesson.isCinematic()) {
-        huntLesson.skip();
+      if (isFilming()) {
+        getLesson().skip();
         return;
       }
       if (isFamilyTapped(bufX, bufY)) return;

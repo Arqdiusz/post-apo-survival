@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.59`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.60`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -18,6 +18,7 @@ Zmienia je tylko Arek.
 | Pytania Dziecka | Zabawne i takie, które powoli odkrywają, co się stało. Najwyżej 3 rozmowy na dobę, w marszu co najmniej 5 h od poprzedniej, w scenie 3 h. Odsłona tajemnicy raz na 20 h, wieczorem przy ogniu albo pod dachem. Cisza przy chorobie, urazie, morale poniżej 25 i w ulewie. Nie dają morale. |
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
+| Pierwsze wejścia Dziecka | Pierwsze przeszukane auto: plecak za uchyloną szybą, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem jest zawalonych: łom nie pomoże, wejdzie tylko Dziecko, a obowiązują zwykłe zasady szczeliny. |
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
@@ -172,6 +173,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.57` | Gra tylko w poziomie; teren wraca po przełączeniu aplikacji |
 | `v0.5.58` | Łuk w piwnicy albo szopie, znaleziska pasują do mebli |
 | `v0.5.59` | Łuk w aucie albo szopie po drodze i pierwsza lekcja polowania |
+| `v0.5.60` | Dziecko wchodzi do zakleszczonego auta i zawalonych szop, pierwsze ostrzeżenie Matki |
 
 ## 5. Znane braki
 

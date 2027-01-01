@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { createCrawlState, createJammedGap, isShedJammed, sanitizeCrawls } from '../js/childCrawl.js';
 import { ALL_TALKS, createChildTalkState, pickChildTalk, sanitizeChildTalk } from '../js/childTalk.js';
 import { getWindowLight } from '../js/skyLight.js';
 import { FOREST_LAYOUT, getForestDepth, getForestTrailDistance, RELIEF, getHillInCell, getReliefHeight, isOnSlope } from '../js/worldGeo.js';
@@ -1685,6 +1686,19 @@ runTest('Polowanie: celność, wprawa, jedna próba na dobę i stały los', () =
   // Łuk: auto albo szopa w drodze, nigdy na ranczu
   assert.ok(isBowPlace({ kind: 'shed', id: 'poi_1' }) && isBowPlace({ kind: 'wreck', id: 'poi_2' }));
   assert.ok(!isBowPlace({ kind: 'wreck', id: 'ranch_wreck_1' }) && !isBowPlace({ kind: 'silo', id: 'poi_3' }));
+});
+
+runTest('Szopy tylko dla Dziecka: rancho otwarte, pierwsza uczy bez śmierci, zapis pamięta lekcje', () => {
+  const shed = { id: 'poi_shed_1_1', shelterOnly: true };
+  assert.ok(isShedJammed(shed, 119) && !isShedJammed(shed, 120) && !isShedJammed({ ...shed, id: 'ranch_barn' }, 0) && !isShedJammed({ id: 'poi_house' }, 0));
+  for (let seed = 0; seed < 300; seed++) {
+    const first = createJammedGap(mulberry32(seed), true);
+    assert.deepEqual([first.worry, resolveGap(first, { warmth: 5, fatigue: 95 })], [true, 'scratch']);
+    const next = createJammedGap(mulberry32(seed), false);
+    assert.ok(next.resource !== 'meds' && (next.worry || resolveGap(next, null) !== 'death'));
+  }
+  assert.deepEqual(sanitizeCrawls(undefined), createCrawlState());
+  assert.deepEqual(sanitizeCrawls({ car: true, shedId: 'poi_1' }), { car: true, shedId: 'poi_1' });
 });
 
 runTest('Zaryglowane szopy: część otwiera łom, rancho otwarte, w środku nigdy pusto', () => {

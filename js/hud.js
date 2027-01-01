@@ -265,7 +265,7 @@ export function createHudController(ctx) {
         const actionLabels = {
           search: 'Przeszukaj',
           ext_search: 'Przeszukaj',
-          enter: 'Wejdź',
+          enter: activeTrigger.isJammed ? 'Przeszukaj' : 'Wejdź',
           exit: 'Wyjdź',
           collect_wood: 'Przeszukaj',
           chop_tree: 'Porąb',
@@ -273,7 +273,7 @@ export function createHudController(ctx) {
           shore: 'Nabierz',
           generator: 'Sprawdź'
         };
-        const isShed = activeTrigger.action === 'enter' && activeTrigger.building.shelterOnly;
+        const isShed = activeTrigger.action === 'enter' && activeTrigger.building.shelterOnly && !activeTrigger.isJammed;
         const shortLabel = (isShed ? 'Schroń się' : actionLabels[activeTrigger.action])
           || String(activeTrigger.label || 'Akcja').replace(/^\[E\]\s*/i, '').split(':')[0].trim();
         els.mobileActionBtn.textContent = shortLabel;

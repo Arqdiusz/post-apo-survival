@@ -104,6 +104,9 @@ function placeFamily(state, x, y) {
   state.family.forEach((m, i) => Object.assign(m, { x: x + (i ? i * 2 : 0), y }));
 }
 
+/** Świat z otwartą trawą przy pierwszym aucie; w lesie lekcja czeka na lepsze miejsce. */
+const LESSON_SEED = 'lekcja-1';
+
 /** Lekcja polowania z panelu testowego, na otwartym polu przy aucie. */
 async function startLessonFromPanel(page, press, isPad = false) {
     await page.route('**/js/wildlife.js', async (route) => {
@@ -111,6 +114,7 @@ async function startLessonFromPanel(page, press, isPad = false) {
       await route.fulfill({ body, contentType: 'text/javascript' });
     });
     await loadModified(page, (s) => {
+    Object.assign(s, { worldSeed: LESSON_SEED, worldMemory: null });
     setActiveWorldSeed(s.worldSeed);
     for (let c = 0; ; c++) {
       const wreck = buildChunkData(c % 20, Math.floor(c / 20), WORLD_CONFIG).props.find((p) => p.kind === 'wreck' && isBowPlace(p));
@@ -1157,8 +1161,7 @@ const scenarios = {
       const body = (await (await route.fetch()).text()).replace('function updateDeers(state, dt, leaderX, leaderY, weather, isBlockedFn) {', '$& globalThis.__deers = { list: state.deers, x: leaderX, y: leaderY };');
       await route.fulfill({ body, contentType: 'text/javascript' });
     });
-    const worldSeed = (await saved(page)).worldSeed;
-    setActiveWorldSeed(worldSeed);
+    setActiveWorldSeed(LESSON_SEED);
     const wrecks = [];
     for (let cx = -14; cx <= 14; cx++) for (let cy = -14; cy <= 14; cy++) wrecks.push(...buildChunkData(cx, cy, WORLD_CONFIG).props.filter((p) => p.kind === 'wreck' && isBowPlace(p)));
     const line = page.locator('#family-line');
@@ -1175,7 +1178,10 @@ const scenarios = {
       await page.touchscreen.tap(...(await canvasPoint(page, dx * k, (dy - 2) * k)));
     };
 
-    await loadModified(page, (s) => placeFamily(s, wrecks[0].x, wrecks[0].y + 24));
+    await loadModified(page, (s) => {
+      Object.assign(s, { worldSeed: LESSON_SEED, worldMemory: null });
+      placeFamily(s, wrecks[0].x, wrecks[0].y + 24);
+    });
     await page.tap('#mobile-action-btn');
     await page.waitForTimeout(300);
     await shot(page, 'lekcja-0-znalezisko');
@@ -1234,6 +1240,71 @@ const scenarios = {
     assert.ok(!(await isFilm()), 'Dotknięcie przewija rozmowę');
     await page.waitForTimeout(700);
     await shot(page, 'lekcja-8-koniec');
+    return page;
+  },
+
+  /** Dziecko w aucie (bez ryzyka), potem w zawalonej szopie (Matka ostrzega), dotykiem. */
+  async crawl(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const options = page.locator('#micro-event-options button');
+    const card = page.locator('#micro-event-card');
+    const waitFilm = (on) => page.waitForFunction((v) => document.body.classList.contains('is-cinematic') === v, on, { timeout: 20000 });
+    const wreck = createRanchProps(...RANCH_ORIGIN).find((p) => p.id === 'ranch_wreck_1');
+    await loadModified(page, (s) => placeFamily(s, wreck.x, wreck.y + 20));
+    await page.tap('#mobile-action-btn');
+    await options.first().waitFor();
+    await shot(page, 'dziecko-1-karta-auto');
+    await options.last().tap();
+    assert.ok(!(await saved(page)).survivalState.crawls.car, 'Rezygnacja nic nie zamyka');
+    await page.tap('#mobile-action-btn');
+    const before = await saved(page);
+    await options.first().tap();
+    await waitFilm(true);
+    await page.waitForTimeout(2600);
+    await shot(page, 'dziecko-2-w-aucie');
+    await page.waitForFunction(() => /Patrzcie/.test(document.querySelector('#family-line').textContent), null, { timeout: 20000 });
+    await shot(page, 'dziecko-3-wraca');
+    await waitFilm(false);
+    await page.waitForTimeout(700);
+    await shot(page, 'dziecko-4-po-aucie');
+    const after = await saved(page);
+    assert.ok(after.survivalState.crawls.car);
+    assert.deepEqual([after.inventory.food - before.inventory.food, after.survivalState.members.child.health], [2, before.survivalState.members.child.health]);
+
+    setActiveWorldSeed(after.worldSeed);
+    let shed = null;
+    for (let c = 0; !shed; c++) shed = buildChunkData(c % 20, Math.floor(c / 20), WORLD_CONFIG).buildings.find((b) => b.shelterOnly && sampleFloodDepth(seedToUint32(after.worldSeed), b.x, b.y, 3) <= 0);
+    const spots = [];
+    for (let y = shed.y - 60; y < shed.y + 60; y += 2) for (let x = shed.x - 60; x < shed.x + 60; x += 2) if (getActiveEntryTrigger([shed], x, y)) spots.push([x, y]);
+    await loadModified(page, (s) => {
+      s.inventory.meds = 1;
+      placeFamily(s, ...[0, 1].map((i) => spots.reduce((sum, p) => sum + p[i], 0) / spots.length));
+    });
+    await page.tap('#mobile-action-btn');
+    await options.first().waitFor();
+    assert.match(await card.innerText(), /Zawalone wejście/);
+    await shot(page, 'dziecko-5-karta-szopa');
+    await options.first().tap();
+    assert.match(await card.innerText(), /Matka łapie Dziecko/);
+    await shot(page, 'dziecko-6-matka');
+    const start = await saved(page);
+    await options.last().tap();
+    await waitFilm(true);
+    await page.waitForFunction(() => /trzeszczy/.test(document.querySelector('#family-line').textContent), null, { timeout: 20000 });
+    await shot(page, 'dziecko-7-w-szopie');
+    await page.touchscreen.tap(460, 300);
+    await page.waitForTimeout(350);
+    await shot(page, 'dziecko-8-trzask');
+    await card.waitFor({ timeout: 20000 });
+    await shot(page, 'dziecko-9-zadrapania');
+    assert.match(await card.innerText(), /Zadrapania/);
+    await options.first().tap();
+    await page.waitForTimeout(700);
+    await shot(page, 'dziecko-10-koniec');
+    const end = await saved(page);
+    assert.equal(end.survivalState.crawls.shedId, shed.id);
+    assert.equal(end.inventory.parts - start.inventory.parts, 3);
+    assert.equal(await page.locator('#mobile-action-btn').getAttribute('aria-disabled'), 'true', 'Do pustej zawalonej szopy nie ma po co wracać');
     return page;
   },
 

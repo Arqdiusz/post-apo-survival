@@ -13,6 +13,7 @@ import {
 } from './inventory.js';
 
 import { createHuntingState } from './hunting.js';
+import { createCrawlState } from './childCrawl.js';
 import { RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getOpenMeal, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
@@ -242,6 +243,8 @@ export function createSurvivalState() {
     meals: createMealState(),
     /** Łuk i wprawa (patrz js/hunting.js). */
     hunting: createHuntingState(),
+    /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
+    crawls: createCrawlState(),
     /** Licznik zagrożeń w lesie (patrz js/forestHazards.js) i świeże wieści o urazach do wypowiedzenia. */
     forestHazards: { day: -1, injuries: 0, severe: 0, calmUntil: 0, lostUntil: 0 },
     injuryNews: [],
