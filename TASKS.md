@@ -1011,7 +1011,8 @@ Zakres:
 ### Kroki na dworze (`v0.5.75`)
 - [x] Nagranie Arka (Stable Audio 3.0) pocięte na 9 pojedynczych kroków, 1 plik około 15 KB.
 - [x] Krok słychać w chwili postawienia stopy; żwir, asfalt, trawa i śnieg różnią się filtrem, głośnością i tempem.
-- [ ] Kroki na deskach w domu, skrzypienie drzwi, przeszukiwanie, blacha: czekają na nagrania.
+- [x] Kroki na deskach (`v0.5.78`), skrzypienie drzwi (`v0.5.76`).
+- [ ] Przeszukiwanie czeka na nagranie, blacha na wietrze ma powstać w kodzie.
 - [ ] Brzmienie do oceny przez Arka.
 
 ### Drzwi i deszcz (`v0.5.76`)
@@ -1023,6 +1024,10 @@ Zakres:
 - [x] Sześć utworów z Pixabay skróconych do najlepszego miejsca na zakończenie, wyrównanych do jednej głośności i przytłumionych; razem około 5 MB, pobierane pojedynczo.
 - [x] Pod muzyką wiatr i deszcz cichną, ale nie znikają. Panel testowy: „Muzyka (następna)”.
 - [ ] Głośność i częstość do oceny przez Arka.
+
+### Kroki w domu (`v0.5.78`)
+- [x] Dziewięć stąpnięć na deskach z nagrania wybranego przez Arka; jaśniejsze, żeby było je słychać z głośnika telefonu.
+- [x] Podłoga pokoju wybiera brzmienie: deski, linoleum, kafelki, beton w piwnicy.
 
 ## Kolejność pracy
 
