@@ -1,6 +1,6 @@
 # Spis raportów
 
-Stan na `v0.5.71`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
+Stan na `v0.5.72`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
 
 Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_V2_ROADMAP.md](WORLD_V2_ROADMAP.md) §4.3. Raport jest propozycją, nie zleceniem.
 
@@ -10,7 +10,7 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 |---|---|---|---|
 | [ANIMAL_ENCOUNTER_SPEC.md](ANIMAL_ENCOUNTER_SPEC.md) | Pierwszy wilk: ślady, wrony, oczy w świetle, obejście, rany. Wątek lisa | Lis przy plecaku na postoju (`v0.5.26`) | Wilk, potem lis. Do poprawienia: Dziecko ma w grze zdrowie, a żółta smuga obejścia kłóci się z minimalistycznym ekranem |
 | [ENCOUNTERS_TURN_SPEC.md](ENCOUNTERS_TURN_SPEC.md) | Przebieg spotkania: dystans, napięcie, cztery reakcje rodziny | Tylko „Zły sen” | Całość (`v0.6.0`) |
-| [AUDIO_SPEC.md](AUDIO_SPEC.md) | 15 dźwięków po kolei, kierunek, telefon, muzyka | Nic | Całość. Pierwszy krok: wiatr z kodu, głośność i wyciszenie w menu |
+| [AUDIO_SPEC.md](AUDIO_SPEC.md) | 15 dźwięków po kolei, kierunek, telefon, muzyka | Wiatr z kodu, głośność i wyciszenie w menu (`v0.5.72`) | Kroki, deszcz, reszta listy, napisy dźwiękowe, muzyka |
 | [VEHICLES_SPEC.md](VEHICLES_SPEC.md) | Stary diesel na jeden etap drogi | Nic, wraki tylko się przeszukuje | Całość. Do przeliczenia: rodzina idzie 28 px/s, a Paliwa jest mało |
 
 ## Częściowo w grze
@@ -46,7 +46,7 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 ## Pomysły, które mają już kilka raportów
 
 - **Ciężka kontuzja i 2–3 dni w domu (Arek, 2027-01-01).** Jest: postój 1–5 dni i jego przebieg dzień po dniu ([WORLD_GENERATION.md](../WORLD_GENERATION.md) §8–§9), opieka nad chorym (FAMILY_MODEL §4), rany od wilka (ANIMAL_ENCOUNTER §5), Matka prowadzi przy rannym Ojcu (FOREST_HAZARDS §4). Brakuje: jak jedna osoba wychodzi sama, gdy reszta zostaje w domu.
-- **Dźwięk.** Wystarczy AUDIO_SPEC. Nagrania może dać ElevenLabs (roadmapa, krok 7).
+- **Dźwięk.** Wystarczy AUDIO_SPEC. Skąd wziąć nagrania i na jakiej licencji: roadmapa, krok 7.
 
 ## Nowy raport
 

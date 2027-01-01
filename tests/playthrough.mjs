@@ -1592,6 +1592,68 @@ const scenarios = {
     return page;
   },
 
+  async sound(browser) {
+    const context = await browser.newContext({ viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    page.problems = [];
+    page.on('pageerror', (e) => page.problems.push(e.message));
+    await page.addInitScript(() => {
+      globalThis.__audio = [];
+      globalThis.AudioContext = class extends AudioContext {
+        constructor(options) {
+          super(options);
+          globalThis.__audio.push(this);
+          this.meter = new AnalyserNode(this, { fftSize: 2048 });
+        }
+        get destination() {
+          const real = super.destination;
+          this.meter.connect(real);
+          return this.meter;
+        }
+      };
+    });
+    const states = () => page.evaluate(() => globalThis.__audio.map((a) => a.state));
+    const level = () => page.evaluate(() => {
+      const data = new Float32Array(2048);
+      globalThis.__audio[0].meter.getFloatTimeDomainData(data);
+      return Math.hypot(...data) / Math.sqrt(data.length);
+    });
+    await page.goto(`${ORIGIN}/index.html`);
+    await page.waitForTimeout(500);
+    assert.deepEqual(await states(), [], 'Przed dotknięciem nic nie gra');
+    await page.tap('#start-go');
+    await page.waitForFunction(() => globalThis.__audio[0]?.state === 'running');
+    let peak = 0;
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(200);
+      peak = Math.max(peak, await level());
+    }
+    assert.ok(peak > 0.0005, `Wiatr słychać: ${peak}`);
+
+    await page.tap('#menu-btn');
+    await page.locator('#sound-row').waitFor();
+    await shot(page, 'menu-dzwiek');
+    const card = await page.locator('#game-menu-card').boundingBox();
+    assert.ok(card.y >= 0 && card.y + card.height <= 423, `Menu mieści się na ekranie: ${card.y} ${card.height}`);
+    await page.tap('#sound-btn');
+    await page.waitForFunction(() => globalThis.__audio[0].state === 'suspended');
+    await page.reload();
+    await page.tap('#start-go');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await states(), [], 'Wyciszenie zostaje po odświeżeniu');
+    await page.tap('#menu-btn');
+    const slider = await page.locator('#sound-volume').boundingBox();
+    await page.touchscreen.tap(slider.x + slider.width * 0.3, slider.y + slider.height / 2);
+    await page.waitForFunction(() => globalThis.__audio[0]?.state === 'running');
+    const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('postapo.audio.v1')));
+    assert.ok(!settings.isMuted && settings.volume >= 15 && settings.volume <= 45, JSON.stringify(settings));
+    assert.equal(await page.locator('#sound-btn').textContent(), 'Dźwięk: tak');
+    await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#game-menu-card').isHidden(), 'Po suwaku Esc zamyka menu');
+    assert.equal((await states()).length, 1, 'Jeden AudioContext');
+    return page;
+  },
+
   async searched(browser) {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
     // Stos najdalej na południe stoi z dala od innych obiektów
