@@ -25,8 +25,6 @@ export const WILDLIFE_CONFIG = Object.freeze({
   birdSevereEscapeSpeed: 108,
   birdAltitudeMin: 36,
   birdAltitudeMax: 56,
-  birdShadowDxPerAlt: -0.42, // cień w lewo-dół (spójny ze STYLE_GUIDE.md)
-  birdShadowDyPerAlt: 0.34,
   birdSpawnDistMin: 340,
   birdSpawnDistMax: 520,
   birdDespawnDist: 780,
@@ -137,9 +135,16 @@ function isDeerPointBlocked(x, y, isBlockedFn) {
   return false;
 }
 
+const BIRD_SHADOW_SCALE = 0.5;
+const EVENING_FROM = 17.5;
+const NIGHT_FROM = 20.5;
+const MORNING_FROM = 5;
+const EVENING_ANGLE = 2.9; // na zachód
+
 function parseWeather(weatherInfo) {
   if (!weatherInfo || typeof weatherInfo !== 'object') {
     return {
+      hour: 12,
       phase: 'WINDOW',
       approachProgress: 0,
       windDir: 0.35,
@@ -175,6 +180,7 @@ function parseWeather(weatherInfo) {
     intensity,
     isSevere,
     isFrontWarning,
+    hour: Number.isFinite(weatherInfo.gameHours) ? weatherInfo.gameHours % 24 : 12,
   };
 }
 
@@ -449,8 +455,12 @@ function updateFlocks(state, dt, leaderX, leaderY, weather) {
       );
     }
   } else if (state.flocks.length < state.calmFlockTarget && state.flockSpawnTimer <= 0) {
-    const mode = rng() < 0.48 ? 'circle' : 'glide';
-    spawnFlock(state, leaderX, leaderY, mode, NaN);
+    // Przed zmrokiem wszystkie klucze ciągną w jedną stronę, na nocleg; po ciemku nikt nie lata
+    const { hour } = weather;
+    const isEvening = hour >= EVENING_FROM && hour < NIGHT_FROM;
+    const isNight = hour >= NIGHT_FROM || hour < MORNING_FROM;
+    const mode = isEvening || rng() >= 0.48 ? 'glide' : 'circle';
+    if (!isNight) spawnFlock(state, leaderX, leaderY, mode, isEvening ? EVENING_ANGLE + randRange(rng, -0.15, 0.15) : NaN);
     state.calmFlockTarget = randInt(
       rng,
       WILDLIFE_CONFIG.calmFlockTargetMin,
@@ -785,8 +795,9 @@ export function renderWildlifeGround(ctx, state, camX, camY, viewW = WILDLIFE_CO
   ctx.fillStyle = PALETTE.birdShadow;
   for (let f = 0; f < state.flocks.length; f++) {
     const flock = state.flocks[f];
-    const sdx = flock.altitude * WILDLIFE_CONFIG.birdShadowDxPerAlt;
-    const sdy = flock.altitude * WILDLIFE_CONFIG.birdShadowDyPerAlt;
+    if (!state.sun) break; // po zachodzie i pod gęstymi chmurami ptaki nie rzucają cienia
+    const sdx = flock.altitude * state.sun.x * BIRD_SHADOW_SCALE;
+    const sdy = flock.altitude * state.sun.y * BIRD_SHADOW_SCALE;
 
     for (let b = 0; b < flock.birds.length; b++) {
       const bird = flock.birds[b];
