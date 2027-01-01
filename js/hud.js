@@ -85,6 +85,7 @@ export function createHudController(ctx) {
     clockHudEl: document.getElementById('clock-hud'),
     clockHudStatusesEl: document.getElementById('clock-hud-statuses'),
     menuBtn: document.getElementById('menu-btn'),
+    familyBtn: document.getElementById('family-btn'),
     gameMenuBackdropEl: document.getElementById('game-menu-backdrop'),
     gameMenuClockEl: document.getElementById('game-menu-clock'),
     menuResumeBtn: document.getElementById('menu-resume-btn'),
@@ -538,6 +539,10 @@ export function createHudController(ctx) {
       else openGameMenu();
     });
   }
+  els.familyBtn.addEventListener('click', () => {
+    els.familyBtn.blur();
+    toggleCampPanel();
+  });
   els.mobileLightBtn.addEventListener('click', () => {
     els.mobileLightBtn.blur();
     if (!menuOpen && !isCardBlocking() && entryState.transition === 'idle') switchFlashlight();

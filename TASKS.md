@@ -799,6 +799,13 @@ Zakres:
 - Jedno dotknięcie obiektu tylko do niego prowadzi. Schody, drabiny i wyjście z domu nadal działają od jednego.
 - Czynności uruchamia `click`, a nie uniesienie palca, żeby to samo dotknięcie nie wybrało opcji karty. Scenariusze `floors` i `phone`.
 
+### Przycisk „rodzina” (`v0.5.45`)
+
+**Status:** ukończone  
+**Pliki:** `index.html`, `css/ui.css`, `js/hud.js`
+
+- Drugie wejście do panelu rodziny na telefonie: małe słowo pod ikoną menu. Scenariusz `phone`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
