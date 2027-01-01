@@ -435,6 +435,8 @@ const FOREST_CROWN_SHAPES = 7;
 export const TREE_VARIANT = Object.freeze({ broadleaf: TREE_TYPE_BROADLEAF, dried: TREE_TYPE_DRIED, conifer: TREE_TYPE_CONIFER });
 const crownTemplates = new Map();
 const crownSprites = new Map();
+/** Korony narysują się od nowa przy następnym użyciu. */
+export const forgetCrownSprites = () => crownSprites.clear();
 
 function getCrownTemplate(variant, r, shape) {
   const key = variant * 10000 + r * 100 + shape;

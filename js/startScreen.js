@@ -1,6 +1,6 @@
-// startScreen.js — ekran startowy: tytuł na tle świata widzianego z większej odległości, wybór drogi i zachęta do gry w poziomie.
+// startScreen.js — ekran startowy: tytuł na tle świata widzianego z większej odległości, wybór drogi.
 // Po wyborze kamera zbliża się do rodziny (`zoomFrames` w js/game.js), a dopiero potem rusza gra.
-// Zachęta tylko podpowiada: w pionie gra działa tak samo. Style są w css/ui.css (#start-screen).
+// Style są w css/ui.css (#start-screen).
 
 const SKIP_KEY = 'postapo_skip_start';
 const START_KEYS = new Set(['Enter', ' ', 'e', 'E']);
@@ -26,10 +26,10 @@ function consumeSkip() {
 }
 
 /**
- * @param {{ saveLabel: string, isSkipped: boolean, onNewGame: () => void, onLeave: () => void, onRotate: () => void }} options
+ * @param {{ saveLabel: string, isSkipped: boolean, onNewGame: () => void, onLeave: () => void }} options
  *   `saveLabel` opisuje zapis, pusty oznacza brak zapisu; `onLeave` woła się tuż przed zbliżeniem kamery.
  */
-export function createStartScreen({ saveLabel, isSkipped, onNewGame, onLeave, onRotate }) {
+export function createStartScreen({ saveLabel, isSkipped, onNewGame, onLeave }) {
   const root = document.getElementById('start-screen');
   const goBtn = document.getElementById('start-go');
   const newBtn = document.getElementById('start-new');
@@ -79,7 +79,6 @@ export function createStartScreen({ saveLabel, isSkipped, onNewGame, onLeave, on
     }
     onNewGame();
   });
-  document.getElementById('start-rotate').addEventListener('click', onRotate);
   // Skróty gry (Tab, P, F) nie mogą działać pod ekranem startowym
   window.addEventListener('keydown', (e) => {
     if (phase === 'done') return;

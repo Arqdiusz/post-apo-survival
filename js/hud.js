@@ -148,8 +148,18 @@ export function createHudController(ctx) {
     els.fullscreenBtn.textContent = isFullscreenActive() ? '[×] Okno' : '[⛶] Pełny ekran';
   }
 
-  /** @param {string} [orientation] blokada kierunku; bez niej zostaje tak, jak gracz trzyma telefon */
-  async function toggleFullscreen(orientation = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait') {
+  /** Działa tylko w pełnym ekranie i nie w każdej przeglądarce; bez blokady gracz obraca telefon sam. */
+  function lockLandscape() {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') screen.orientation.lock('landscape').catch(() => {});
+  }
+
+  /** Dotknięcie prośby o obrót. */
+  function goLandscape() {
+    if (isFullscreenActive()) lockLandscape();
+    else toggleFullscreen();
+  }
+
+  async function toggleFullscreen() {
     const root = document.documentElement;
     try {
       if (!isFullscreenActive()) {
@@ -159,9 +169,7 @@ export function createHudController(ctx) {
           return;
         }
         await req.call(root);
-        if (screen.orientation && typeof screen.orientation.lock === 'function') {
-          screen.orientation.lock(orientation).catch(() => {});
-        }
+        lockLandscape();
       } else {
         const exit = document.exitFullscreen || document.webkitExitFullscreen;
         if (exit) await exit.call(document);
@@ -698,6 +706,7 @@ export function createHudController(ctx) {
     rest,
     getCurrentNightKind,
     toggleFullscreen,
+    goLandscape,
     openGameMenu,
     closeGameMenu,
     syncClockAndStatusHud,

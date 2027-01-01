@@ -439,6 +439,11 @@ export function createRestScene({ family, getPlace }) {
       const p = who && toScreen({ x: who.x, y: who.y - who.top });
       return { state: talkPlayer.view, point: p ? { x: (p.x - x) * zoom, y: (p.y - y) * zoom } : null };
     },
+    /** Łuna i cień chmury narysują się od nowa przy następnym użyciu. */
+    forgetSprites() {
+      glow = null;
+      cloud = null;
+    },
     /** Ognisko, które ma rozjaśnić noc, albo `null`. */
     getFire: () => (scene?.stage.light && scene.t >= Math.max(SIT_AT, scene.stage.lightFrom ?? 0) && scene.t < LEAVE_AT ? scene.stage.light : null),
     /** Blask ognia i cienie chmur na gotowym kadrze, potem zbliżenie na rodzinę. */

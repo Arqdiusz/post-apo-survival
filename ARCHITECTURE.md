@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.56`.
+- **Aktualna wersja gry:** `v0.5.57`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -29,7 +29,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/interactions.js` | ~385 | **Gameplay** | Wyzwalacze `[E]`, klikanie podświetlonych obiektów, wejścia/wyjścia z domów, przeszukiwanie mebli/POI, opał i karta mikro-eventów | `createInteractionController` |
 | `js/engine.js` | 705 | **Engine** | Kolizje (OBB, koła, odcinki), sortowanie głębi DAG, lokalny A* `findPath` i `snapTargetToWalkable` | `WORLD_CONFIG`, `resolveCollisions`, `findPath`, `snapTargetToWalkable`, `renderWorldEntities` |
 | `js/weather.js` | 2076 | **Engine** | Rozregulowany klimat (9 typów, brak pór roku), płynna rampa mgły → mleko, MEGA ulewa, noc, stożek latarki (`backscatter`), krąg pochodni, znaczniki zmysłowe | `createWeatherState`, `advanceWeather`, `getWeatherSeverityInfo`, `computeVisibilityLightParams`, `renderWeatherAtmosphere`, `renderDarknessSensoryCues` |
-| `js/input.js` | 827 | **Engine** | Jednolite sterowanie PC (WASD + click-to-move) i Mobile (pion i poziom na cały ekran, `Dotyk / Pad`), konwersja współrzędnych bufora | `createInputController`, `computeViewportLayout`, `clientToBufferCoords`, `drawMoveTargetMarker` |
+| `js/input.js` | 827 | **Engine** | Jednolite sterowanie PC (WASD + click-to-move) i Mobile (tylko poziom, na cały ekran, `Dotyk / Pad`), konwersja współrzędnych bufora | `createInputController`, `computeViewportLayout`, `clientToBufferCoords`, `drawMoveTargetMarker` |
 | `js/worldGeo.js` | ~230 | **World** | Deterministyczna makro-geografia (W2.1/W2.3b): prawdziwe lasy, meandrujące rzeki, stawy (z wykluczeniem szosy), mosty, płytkie brody i ochrona rancza `(0,0)` | `GEO_CONFIG`, `FOREST_LAYOUT`, `getForestDepth`, `getForestType`, `RELIEF`, `getReliefHeight`, `isOnSlope`, `traceScarp`, `getBiomeAt`, `getWaterAt`, `sampleForestStrength`, `sampleWaterSignedDepth` |
 | `js/poiPrefabs.js` | ~890 | **World** | Kompozycyjny, przyczynowy generator rzadkich POI (W2.3a+b): Wielka Pustka, Duże Farmy (`[E]`), rzadkie Wioski Outbackowe (3–5 budynków), trucki/przyczepy/zatoczki z kontenerem, samotne szopy i powalone drzewa w lesie | `generateChunkCausalPois` |
 | `js/world.js` | ~2520 | **World** | Zunifikowany generator terenu (`Bayer 4×4` + fBm, zero szwów z `(0,0)`), lasy ze ściółką, rzeki/stawy/mosty/brody, drogi boczne z rozwidleniami, ogrodzenia pól z wyrwami, `blendPoiGround` | `ChunkManager`, `blendPoiGround` |
@@ -46,6 +46,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/gameLog.js` | ~100 | **Gameplay / narzędzia** | Dziennik diagnostyczny: stan rodziny i zapasów przed czynnością i po niej z ostatnich 8 h gry, kopiowany z menu | `createGameLog`, `copyText` |
 | `js/childTalk.js` | ~230 | **Gameplay** | Pytania Dziecka: teksty, wybór rozmowy, odtwarzanie kwestii | `pickChildTalk`, `createTalkPlayer` |
 | `js/hunting.js` | ~200 | **Gameplay** | Łuk: szansa, wprawa, wybór sarny, „poluj”, lot strzały | `createHunt`, `resolveHunt` |
+| `js/canvasLoss.js` | ~65 | **Engine** | Po powrocie z innej aplikacji zamawia ponowne narysowanie terenu, cieni i koron, które telefon skasował w tle | `watchCanvasLoss` |
 | `js/natureSigns.js` | ~130 | **Engine** | Rosa, poranna mgiełka i świetliki liczone z pory dnia i pogody, bez zapisywanego stanu | `getNatureSigns`, `renderDew`, `renderGroundMist`, `renderFireflies` |
 | `js/sunShadow.js` | ~220 | **Engine** | Kierunek i siła cieni, barwa dnia, warstwa cieni pod postaciami | `getSunShadow`, `getDayTint`, `createSunShadowLayer` |
 | `js/restScene.js` | ~400 | **Gameplay / UI** | Scena upływu czasu: układ postaci i rzeczy, zdania, pasek czasu, zbliżenie | `createRestScene` |
@@ -96,7 +97,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 
 ## 3. Niezmienniki projektu (NIE ZMIENIAJ bez wyraźnej decyzji użytkownika)
 
-- **Rozdzielczość logiczna `960×540`** (w pionie na telefonie bufor ma rozmiar ekranu w CSS px: `computeViewportLayout` → `setViewSize`; kod liczy kadr z `WORLD_CONFIG.viewW/viewH`, a mapę z `chunkW/chunkH`), ostre skalowanie `nearest-neighbor` (1:1), kąt kamery na zewnątrz `~80°`, mikro-skala postaci.
+- **Rozdzielczość logiczna `960×540`** (ekran startowy pokazuje na chwilę szerszy kadr: `setViewSize`; kod liczy kadr z `WORLD_CONFIG.viewW/viewH`, a mapę z `chunkW/chunkH`), ostre skalowanie `nearest-neighbor` (1:1), kąt kamery na zewnątrz `~80°`, mikro-skala postaci.
 - **Zunifikowany świat bez szwów:** chunk `(0,0)` i wszystkie pozostałe chunki muszą korzystać z tego samego generatora w `js/world.js`.
 - **Determinizm:** wyłącznie `mulberry32` / funkcje haszujące — **zero `Math.random()`** w logice świata, pogody, lootu i potrzeb. Jedyny wyjątek od determinizmu to wylosowanie seeda nowej gry (`createNewWorldSeed`).
 - **Wnętrza w Stylu B:** kąt `-3.5°`, wysoka ściana północna `22 px` nad podłogą, niskie cokoły działowe `4 px`, aktywny pokój z półmrokiem sąsiednich.

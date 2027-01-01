@@ -4,7 +4,6 @@
 export const DEFAULT_LOGICAL_W = 960;
 export const DEFAULT_LOGICAL_H = 540;
 export const DESKTOP_MIN_WIDTH = 820;
-const PORTRAIT_MAX_PIXELS = 600000;
 export const JOYSTICK_DEAD_ZONE = 0.18;
 export const JOYSTICK_MAX_RADIUS_RATIO = 0.34;
 export const TAP_MOVE_THRESHOLD_PX = 12;
@@ -121,12 +120,9 @@ export function isTouchDevice() {
   return Boolean(hasTouchApi && (vw < DESKTOP_MIN_WIDTH || vh < DESKTOP_MIN_WIDTH));
 }
 
-/** Parzyście, żeby środek kadru wypadał na całym pikselu; w górę, żeby nie został pusty brzeg. */
-const toEven = (n) => Math.ceil(n / 2) * 2;
-
 /**
  * Oblicza układ gry dla zadanego viewportu: rozmiar bufora (viewW × viewH) i jego skalę w CSS.
- * W poziomie i na komputerze bufor ma 960x540, w pionie tyle, ile mieści ekran.
+ * Bufor ma zawsze 960x540. W pionie gra stoi za prośbą o obrót (`#rotate-screen`).
  */
 export function computeViewportLayout(
   viewportW,
@@ -156,25 +152,9 @@ export function computeViewportLayout(
     };
   }
 
-  if (vh > vw) {
-    // Piksel gry = piksel CSS, więc świat wypełnia cały ekran bez zbliżania; duże tablety dostają większy piksel
-    const canvasScale = Math.max(1, Math.sqrt((vw * vh) / PORTRAIT_MAX_PIXELS));
-    return {
-      mode: LayoutMode.MOBILE_PORTRAIT,
-      stageW: vw,
-      stageH: vh,
-      viewW: toEven(vw / canvasScale),
-      viewH: toEven(vh / canvasScale),
-      canvasW: Math.ceil(toEven(vw / canvasScale) * canvasScale),
-      canvasH: Math.ceil(toEven(vh / canvasScale) * canvasScale),
-      canvasScale,
-      isTouch: touch
-    };
-  }
-
   const canvasScale = Math.max(vw / lw, vh / lh);
   return {
-    mode: LayoutMode.MOBILE_LANDSCAPE,
+    mode: vh > vw ? LayoutMode.MOBILE_PORTRAIT : LayoutMode.MOBILE_LANDSCAPE,
     stageW: vw,
     stageH: vh,
     viewW: lw,

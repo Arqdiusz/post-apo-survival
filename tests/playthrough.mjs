@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, hunt, power, floors, stairs, scenario, risk, stop, scene, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -379,7 +379,7 @@ const scenarios = {
 
   /** Telefon: schody samym joystickiem, przycisk akcji drugim palcem, napis o znalezisku nad ciemnością piwnicy. */
   async stairs(browser) {
-    const page = await openGame(browser, devices['Pixel 7']);
+    const page = await openGame(browser, devices['Pixel 7 landscape']);
     const interior = enterInterior(createLocationState((await saved(page)).worldSeed), HOUSE, 0, 0, 0, ranchHouse());
     const link = interior.floors[0].links.find((l) => l.to === -1);
     await loadModified(page, (s) => {
@@ -433,7 +433,7 @@ const scenarios = {
   },
 
   async scenario(browser) {
-    const page = await openGame(browser, devices['Pixel 7']);
+    const page = await openGame(browser, devices['Pixel 7 landscape']);
     const card = page.locator('#micro-event-card');
     await page.tap('#menu-btn');
     await page.tap('#dev-panel-toggle-btn');
@@ -964,7 +964,7 @@ const scenarios = {
   },
 
   async hazards(browser) {
-    const page = await openGame(browser, devices['Pixel 7']);
+    const page = await openGame(browser, devices['Pixel 7 landscape']);
     const dev = () => page.evaluate(() => document.querySelector('[data-dev-action="hazard:next"]').click());
     const card = page.locator('#micro-event-card');
     // Skręcenie: ostrzeżenie, a kto przystanie, temu nic się nie dzieje
@@ -996,7 +996,50 @@ const scenarios = {
     return page;
   },
 
-  /** Joystick: przycisk czynności pod prawym kciukiem, w obu orientacjach, także do polowania. */
+  /** Telefon kasuje obrazki gry w tle: po powrocie teren rysuje się od nowa. */
+  async comeback(browser) {
+    const page = await openGame(browser, devices['Pixel 7 landscape']);
+    await page.addInitScript(() => {
+      const create = document.createElement.bind(document);
+      window.canvases = [];
+      document.createElement = (tag, ...rest) => {
+        const el = create(tag, ...rest);
+        if (tag === 'canvas') window.canvases.push(el);
+        return el;
+      };
+      window.lose = () => window.canvases.forEach((c) => { c.width = c.width; }); // czyści tak jak utrata pamięci grafiki
+      window.setVisibility = (value) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+    });
+    await loadModified(page, (s) => placeFamily(s, 340 + 0.4 * 270, 270));
+    const isGroundDark = () => page.evaluate(() => {
+      const copy = Object.assign(document.createElement('canvas'), { width: 64, height: 36 });
+      const c = copy.getContext('2d');
+      c.drawImage(document.querySelector('#gameCanvas'), 0, 0, 64, 36);
+      const { data } = c.getImageData(0, 0, 64, 36);
+      let black = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 24) black++;
+      return black > 64 * 36 * 0.5;
+    });
+    assert.equal(await isGroundDark(), false);
+    await page.evaluate(() => { window.setVisibility('hidden'); window.lose(); });
+    await page.waitForTimeout(1200);
+    assert.ok(await isGroundDark(), 'Utrata obrazków daje czarny teren');
+    await shot(page, 'powrot-przed');
+    await page.evaluate(() => window.setVisibility('visible'));
+    await page.waitForTimeout(600);
+    assert.equal(await isGroundDark(), false, 'Po powrocie teren jest narysowany');
+    await shot(page, 'powrot-po');
+    // Utrata dopiero po powrocie, bez zgłoszenia od przeglądarki
+    await page.evaluate(() => window.lose());
+    await page.waitForTimeout(2600);
+    assert.equal(await isGroundDark(), false, 'Późna utrata też się naprawia');
+    return page;
+  },
+
+  /** Joystick: przycisk czynności pod prawym kciukiem, także do polowania. */
   async pad(browser) {
     const size = { width: 919, height: 423 };
     const page = await openGame(browser, { viewport: size, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -1011,13 +1054,10 @@ const scenarios = {
     const button = page.locator('#pad-action-btn');
     assert.ok(await button.isHidden(), 'W trybie Dotyk bez przycisku');
     for (const id of ['#menu-btn', '#mobile-mode-btn', '#menu-resume-btn']) await page.tap(id);
-    for (const [name, viewport] of [['pion', { width: size.height, height: size.width }], ['poziom', size]]) {
-      await page.setViewportSize(viewport);
-      await page.waitForTimeout(400);
-      const box = await button.boundingBox();
-      assert.ok(box.x > viewport.width / 2 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, `Przycisk po prawej: ${name}`);
-      await shot(page, `pad-${name}`);
-    }
+    await page.waitForTimeout(400);
+    const box = await button.boundingBox();
+    assert.ok(box.x > size.width / 2 && box.x + box.width <= size.width && box.y + box.height <= size.height, 'Przycisk po prawej');
+    await shot(page, 'pad-poziom');
     assert.equal(await button.textContent(), 'Sprawdź');
     await button.tap();
     await page.locator('#micro-event-options button').first().waitFor();
@@ -1169,24 +1209,30 @@ const scenarios = {
   },
 
   async phone(browser) {
-    const page = await openGame(browser, devices['Pixel 7']);
-    // W pionie świat wypełnia cały ekran, a zachęta do poziomu nie blokuje gry
+    const page = await openGame(browser, devices['Pixel 7 landscape']);
     const fills = () => page.evaluate(() => {
       const r = document.querySelector('#gameCanvas').getBoundingClientRect();
       return r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight;
     });
-    assert.ok(await fills(), 'Pion: pełny ekran');
+    assert.ok(await fills(), 'Pełny ekran');
     const { width, height } = page.viewportSize();
     await page.reload();
-    assert.ok(await page.locator('#start-rotate').isVisible(), 'Zachęta w pionie');
-    await page.setViewportSize({ width: height, height: width });
-    await page.locator('#start-rotate').waitFor({ state: 'hidden' }); // w poziomie bez zachęty
     const canvasWidth = () => page.evaluate(() => document.querySelector('#gameCanvas').width);
     const farWidth = await canvasWidth();
     await start(page);
     assert.ok(Math.abs(farWidth / (await canvasWidth()) - 1.25) < 0.01, 'Na ekranie startowym widać o 25% szerszy świat');
-    assert.ok(await fills(), 'Poziom: pełny ekran');
+
+    // W pionie gra stoi pod prośbą o obrót
+    const rotate = page.locator('#rotate-screen');
+    assert.ok(await rotate.isHidden());
+    await page.setViewportSize({ width: height, height: width });
+    await rotate.waitFor();
+    await shot(page, 'telefon-obroc');
+    const clock = (await saved(page)).weather.gameHours;
+    await page.waitForTimeout(700);
+    assert.equal((await saved(page)).weather.gameHours, clock, 'W pionie czas stoi');
     await page.setViewportSize({ width, height });
+    await rotate.waitFor({ state: 'hidden' });
 
     await loadModified(page, (s) => placeFamily(s, 340 + 0.4 * 270, 270));
     await expectMove(page, 'Dotknięcie terenu', async () => {
@@ -1248,11 +1294,11 @@ const scenarios = {
     assert.equal(await page.locator('.cp-label .cp-btn').count(), 0, 'Przy postaciach są same statusy');
     await page.waitForTimeout(250);
     await shot(page, 'telefon-rodzina');
-    await assertApart('pion');
+    await assertApart('stan rodziny');
     await page.locator('[data-key="father"]').tap();
     assert.equal(await page.locator('.cp-label .cp-btn').count(), 3, 'Dotknięcie osoby rozwija opcje');
     await shot(page, 'telefon-opcje');
-    await assertApart('pion, rozwinięta osoba');
+    await assertApart('rozwinięta osoba');
     await page.locator('[data-key="act-resources"]').tap();
     await page.locator('[data-key="res-water"]').tap();
     await shot(page, 'telefon-zasoby');
@@ -1262,9 +1308,6 @@ const scenarios = {
     await page.locator('[data-key="close"]').tap();
     assert.ok(await isOpen(), '× w module wraca do stanu rodziny');
     assert.match(await side.innerText(), /Nastrój/);
-    await page.setViewportSize({ width: height, height: width });
-    await page.waitForTimeout(300);
-    await assertApart('poziom po obróceniu');
     for (const module of ['rest', 'cook', 'tools', 'chronicle']) {
       await page.locator(`[data-key="act-${module}"]`).tap();
       await assertApart(`poziom, ${module}`);
@@ -1290,7 +1333,6 @@ const scenarios = {
     await assertApart('w domu');
     await shot(page, 'telefon-dom-panel');
     await page.keyboard.press('Tab');
-    await page.setViewportSize({ width, height });
     await loadModified(page, (s) => { s.mode = 'exterior'; placeFamily(s, 340 + 0.4 * 270, 270); });
 
     await page.tap('#menu-btn');

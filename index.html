@@ -11,16 +11,11 @@
     #mobile-controls-deck, #mobile-action-btn, #pad-action-btn, #mobile-light-btn, #torch-btn, #mobile-mode-btn, #fullscreen-btn, #menu-btn, #family-btn, #entry-prompt, #game-menu-backdrop, #reset-save-btn { touch-action: none; }
     .joystick-base { background: rgba(16, 15, 11, 0.54); border: 1.5px solid rgba(196, 178, 132, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(0, 0, 0, 0.45); touch-action: none; }
     .joystick-knob { background: rgba(114, 86, 48, 0.85); border: 1.5px solid rgba(236, 203, 133, 0.88); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65); touch-action: none; will-change: transform; }
-      /* Menu szopy: bez zasłony, z boku kadru (pionowo na dole), żeby było widać budynek i pogodę */
+      /* Menu szopy: bez zasłony, z boku kadru żeby było widać budynek i pogodę */
     #micro-event-backdrop.is-shelter { background: transparent; pointer-events: none; justify-content: flex-end; padding-right: 3vw; }
     #micro-event-backdrop.is-shelter > * { pointer-events: auto; max-width: 300px; }
-    @media (orientation: portrait) {
-      #micro-event-backdrop.is-shelter { align-items: flex-end; justify-content: center; padding: 0 12px 12px; }
-      #micro-event-backdrop.is-shelter > * { max-width: 340px; }
-    }
     /* Obszar, w którym można złapać joystick: lewy dolny róg ekranu */
     #joystick-wrap { touch-action: none; position: fixed; left: 0; bottom: 0; width: 42vw; height: 64vh; align-items: flex-end; padding: 0 0 38px max(24px, env(safe-area-inset-left, 24px)); }
-    .is-portrait #joystick-wrap { width: 56vw; height: 40vh; padding-bottom: 92px; }
     #joystick-wrap.hidden { display: none; }
     /* Stały rozmiar: przycisk nie skacze, gdy zmienia się napis */
     #mobile-action-btn { width: 112px; height: 60px; padding: 0 8px; flex: none; }
@@ -61,8 +56,8 @@
       <button id="start-go" type="button" data-ui-hit><span></span><small></small></button>
       <button id="start-new" type="button" data-ui-hit>nowa droga</button>
     </div>
-    <button id="start-rotate" type="button" data-ui-hit><i aria-hidden="true"></i><span>Najlepiej gra się w poziomie.<small>dotknij, żeby obrócić</small></span></button>
   </div>
+  <button id="rotate-screen" type="button" data-ui-hit><i aria-hidden="true"></i><span>Obróć telefon albo dotknij ekranu.<small>gra działa tylko w poziomie</small></span></button>
   <div id="rest-scene" data-ui-hit hidden>
     <div id="rest-bar"><span id="rest-start"></span><i><b></b></i><span id="rest-end"></span></div>
     <div id="rest-now"></div>
