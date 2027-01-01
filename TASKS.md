@@ -1051,6 +1051,9 @@ Zakres:
 - [x] Scena pierwszego wieczoru (`js/nightLesson.js`), do powtórzenia w trybie testowym: „Lekcja: wieczór”.
 - [ ] Do decyzji Arka: co nocą pcha rodzinę do schronienia. Dziś noc na dworze nie jest zimniejsza niż dzień.
 
+### Teksty pierwszego wieczoru (`v0.5.83`)
+- [x] Podpowiedź nie mówi „przed nocą” po zmroku, opał nie jest wymagany w ciepłą noc.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
