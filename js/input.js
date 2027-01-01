@@ -4,7 +4,7 @@
 export const DEFAULT_LOGICAL_W = 960;
 export const DEFAULT_LOGICAL_H = 540;
 export const DESKTOP_MIN_WIDTH = 820;
-export const PORTRAIT_STAGE_RATIO = 0.65;
+const PORTRAIT_MAX_PIXELS = 600000;
 export const JOYSTICK_DEAD_ZONE = 0.18;
 export const JOYSTICK_MAX_RADIUS_RATIO = 0.34;
 export const TAP_MOVE_THRESHOLD_PX = 12;
@@ -121,9 +121,12 @@ export function isTouchDevice() {
   return Boolean(hasTouchApi && (vw < DESKTOP_MIN_WIDTH || vh < DESKTOP_MIN_WIDTH));
 }
 
+/** Parzyście, żeby środek kadru wypadał na całym pikselu; w górę, żeby nie został pusty brzeg. */
+const toEven = (n) => Math.ceil(n / 2) * 2;
+
 /**
- * Oblicza układ strefy gry i strefy kontrolnej dla zadanego viewportu.
- * Logiczny bufor pozostaje 960x540; skala dotyczy wyłącznie warstwy CSS.
+ * Oblicza układ gry dla zadanego viewportu: rozmiar bufora (viewW × viewH) i jego skalę w CSS.
+ * W poziomie i na komputerze bufor ma 960x540, w pionie tyle, ile mieści ekran.
  */
 export function computeViewportLayout(
   viewportW,
@@ -144,7 +147,8 @@ export function computeViewportLayout(
       mode: LayoutMode.DESKTOP,
       stageW: vw,
       stageH: vh,
-      controlsH: 0,
+      viewW: lw,
+      viewH: lh,
       canvasW: Math.max(1, Math.floor(lw * canvasScale)),
       canvasH: Math.max(1, Math.floor(lh * canvasScale)),
       canvasScale,
@@ -153,16 +157,16 @@ export function computeViewportLayout(
   }
 
   if (vh > vw) {
-    const stageH = Math.max(1, Math.round(vh * PORTRAIT_STAGE_RATIO));
-    const controlsH = Math.max(0, vh - stageH);
-    const canvasScale = Math.max(vw / lw, stageH / lh);
+    // Piksel gry = piksel CSS, więc świat wypełnia cały ekran bez zbliżania; duże tablety dostają większy piksel
+    const canvasScale = Math.max(1, Math.sqrt((vw * vh) / PORTRAIT_MAX_PIXELS));
     return {
       mode: LayoutMode.MOBILE_PORTRAIT,
       stageW: vw,
-      stageH,
-      controlsH,
-      canvasW: Math.max(1, Math.ceil(lw * canvasScale)),
-      canvasH: Math.max(1, Math.ceil(lh * canvasScale)),
+      stageH: vh,
+      viewW: toEven(vw / canvasScale),
+      viewH: toEven(vh / canvasScale),
+      canvasW: Math.ceil(toEven(vw / canvasScale) * canvasScale),
+      canvasH: Math.ceil(toEven(vh / canvasScale) * canvasScale),
       canvasScale,
       isTouch: touch
     };
@@ -173,7 +177,8 @@ export function computeViewportLayout(
     mode: LayoutMode.MOBILE_LANDSCAPE,
     stageW: vw,
     stageH: vh,
-    controlsH: 0,
+    viewW: lw,
+    viewH: lh,
     canvasW: Math.max(1, Math.ceil(lw * canvasScale)),
     canvasH: Math.max(1, Math.ceil(lh * canvasScale)),
     canvasScale,

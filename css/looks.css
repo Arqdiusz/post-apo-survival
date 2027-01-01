@@ -20,10 +20,8 @@ body[data-ui] #joystick-base { background: rgba(16, 15, 11, .1); border: 1px sol
 body[data-ui] #joystick-base > div:first-child { display: none; }
 body[data-ui] #joystick-knob { background: rgba(236, 227, 204, .28); border: 0; box-shadow: none; }
 
-/* Dolny panel telefonu w pionie: ziemia przechodzi w ciemność bez krawędzi */
-body[data-ui] #mobile-controls-deck.relative { border: 0; background: linear-gradient(#17160f, #100f0b) !important; }
-body[data-ui] #mobile-controls-deck.relative::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 84px; background: linear-gradient(rgba(23, 22, 15, 0), #17160f); pointer-events: none; }
-body[data-ui] #mobile-controls-deck.fixed { background: none !important; }
+/* W pionie pasek zapasów ma cały dół dla siebie, a sterowanie stoi wyżej */
+.is-portrait #mobile-controls-deck > div:last-child { padding-bottom: 66px; }
 
 #family-line { position: fixed; left: 0; top: 0; z-index: 15; max-width: min(340px, 86vw); font: var(--fs)/1.45 monospace; color: var(--ink); text-align: center; text-wrap: balance; cursor: pointer; padding: 4px 9px; }
 #family-line:not(.has-speaker) { max-width: min(520px, 62vw); }
@@ -78,6 +76,9 @@ body[data-ui] #camp-panel-backdrop .cp-tile small { font-size: var(--fs-s); colo
 body[data-ui] #camp-panel-backdrop .cp-tile[aria-pressed="true"] { border: 0; }
 body[data-ui] #camp-panel-backdrop .cp-tile[aria-pressed="true"] small { color: var(--act); text-decoration: underline; text-underline-offset: 3px; }
 body[data-ui] #camp-panel-backdrop .cp-entry { font-size: var(--fs-s); border: 0; }
+
+/* Panel sam pokazuje ten komunikat */
+body:has(#camp-panel-backdrop.is-open) #search-toast { visibility: hidden; }
 
 /* ── Szept i Przy rodzinie: słowa wprost na krajobrazie ── */
 body:is([data-ui="whisper"], [data-ui="family"]) :is(#clock-hud, #inventory-hud, #entry-prompt, #search-toast, #mobile-action-btn, #mobile-light-btn, #family-line, #micro-event-card, #game-menu-card, .cp-panel) { text-shadow: var(--shadow); }
@@ -171,3 +172,22 @@ body[data-ui="family"] #camp-panel-backdrop .cp-side > .cp-row .cp-name { flex-b
   .cp-around .cp-label:is(.is-father, .is-child) { max-width: 148px; }
   .cp-side { left: 32px; right: 32px; width: auto; top: calc(var(--fy) + 136px); }
 }
+
+/* ── Ekran startowy ── */
+#start-screen { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(9vh, 26px) 20px max(5vh, 18px); font: 13px/1.5 monospace; color: var(--ink); text-align: center; text-shadow: var(--shadow); background: radial-gradient(ellipse 60vmax 50vmax, rgba(10, 10, 14, .1), rgba(10, 10, 12, .74)); transition: opacity .7s; }
+#start-screen[hidden], #start-screen [hidden] { display: none; }
+#start-screen.is-leaving { opacity: 0; pointer-events: none; }
+#start-screen h1 { margin: 0; font-size: 22px; font-weight: 400; letter-spacing: .34em; text-indent: .34em; }
+#start-screen h1 small { display: block; font-size: 11px; letter-spacing: .5em; text-indent: .5em; color: var(--dim); }
+#start-screen button { font: inherit; color: inherit; text-shadow: inherit; background: none; border: 0; cursor: pointer; }
+#start-choices { display: flex; flex-direction: column; align-items: center; margin-top: auto; padding-bottom: 3vh; }
+#start-screen button small { display: block; font-size: 11px; color: var(--dim); }
+#start-go { min-height: 60px; padding: 6px 30px; font-size: 16px !important; color: var(--act) !important; }
+#start-new { min-height: 48px; padding: 6px 24px; }
+#start-rotate { display: none; align-items: center; gap: 18px; min-height: 60px; padding: 6px 12px; text-align: left; font-size: 12px !important; }
+/* Zarys telefonu kładzie się na bok; w środku jaśnieje pas drogi */
+#start-rotate i { flex: none; width: 23px; height: 42px; margin: 0 9px; border: 1px solid rgba(236, 227, 204, .75); border-radius: 4px; background: linear-gradient(90deg, transparent 46%, rgba(224, 194, 133, .6) 46% 54%, transparent 54%); animation: start-turn 5s ease-in-out infinite; }
+@keyframes start-turn { 0%, 25% { transform: none; } 50%, 85% { transform: rotate(90deg); } 100% { transform: none; } }
+.is-portrait #start-rotate { display: flex; }
+.is-starting :is(#clock-hud, #menu-btn, #inventory-hud, #mobile-controls-deck, #entry-prompt, #search-toast) { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #start-rotate i { animation: none; transform: rotate(90deg); } }

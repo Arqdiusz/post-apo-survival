@@ -10,6 +10,7 @@ export const LOOKS = Object.freeze([
 const STORAGE_KEY = 'postapo_ui_look';
 const LINE_GAP = 14; // od postaci do końca kreski pod kwestią
 const EDGE = 12;
+const LOW_SCREEN_H = 500; // telefon w poziomie: nazwa domu jest poza kadrem, więc kwestia stoi przy samej górze
 
 const indexOfLook = (id) => Math.max(0, LOOKS.findIndex((look) => look.id === id));
 
@@ -73,7 +74,7 @@ export function createDialogueView(onDismiss) {
       const halfW = box.offsetWidth / 2;
       const x = speaker ? speaker.x : window.innerWidth / 2;
       const left = Math.max(EDGE + halfW, Math.min(window.innerWidth - EDGE - halfW, x));
-      const top = speaker ? Math.max(44, speaker.y - LINE_GAP - box.offsetHeight) : 10;
+      const top = speaker ? Math.max(44, speaker.y - LINE_GAP - box.offsetHeight) : window.innerHeight < LOW_SCREEN_H ? 10 : 58;
       box.style.transform = `translate(${Math.round(left - halfW)}px, ${Math.round(top)}px)`;
       box.style.setProperty('--tail-x', `${Math.round(halfW + x - left)}px`);
       box.classList.toggle('has-speaker', Boolean(speaker));

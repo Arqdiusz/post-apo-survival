@@ -24,8 +24,9 @@
     #inventory-hud.fixed { min-height: 48px; }
     #inventory-hud.fixed .family-key { display: none; }
     .family-key { font-size: 10px; color: #a99d84; }
-    #joystick-wrap { flex: 1 1 0; align-self: stretch; align-items: center; justify-content: flex-start; padding-bottom: 72px; touch-action: none; }
-    #joystick-wrap.is-landscape { position: fixed; left: 0; bottom: 0; width: 42vw; height: 64vh; align-items: flex-end; padding: 0 0 38px max(24px, env(safe-area-inset-left, 24px)); }
+    /* Obszar, w którym można złapać joystick: lewy dolny róg ekranu */
+    #joystick-wrap { touch-action: none; position: fixed; left: 0; bottom: 0; width: 42vw; height: 64vh; align-items: flex-end; padding: 0 0 38px max(24px, env(safe-area-inset-left, 24px)); }
+    .is-portrait #joystick-wrap { width: 56vw; height: 40vh; padding-bottom: 92px; }
     #joystick-wrap.hidden { display: none; }
     /* Stały rozmiar: przycisk nie skacze, gdy zmienia się napis */
     #mobile-action-btn { width: 112px; height: 60px; padding: 0 8px; flex: none; }
@@ -59,6 +60,14 @@
       <p id="micro-event-text" class="text-[11px] leading-snug text-[#d4cab0] mb-2.5"></p>
       <div id="micro-event-options" class="flex flex-col gap-1.5"></div>
     </div>
+  </div>
+  <div id="start-screen" data-ui-hit>
+    <h1>POST-APO<small>survival</small></h1>
+    <div id="start-choices">
+      <button id="start-go" type="button" data-ui-hit><span></span><small></small></button>
+      <button id="start-new" type="button" data-ui-hit>nowa droga</button>
+    </div>
+    <button id="start-rotate" type="button" data-ui-hit><i aria-hidden="true"></i><span>Najlepiej gra się w poziomie.<small>dotknij, żeby obrócić</small></span></button>
   </div>
   <div id="game-menu-backdrop" data-ui-hit class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 bg-[#0b0b09]/65">
     <div id="game-menu-card" role="dialog" aria-modal="true" aria-label="Menu pauzy" class="w-[min(88vw,280px)] bg-[#14120e]/95 border border-[#c4b284]/55 rounded-sm p-4 font-mono text-[#e2d5b5] shadow-xl flex flex-col gap-2.5">

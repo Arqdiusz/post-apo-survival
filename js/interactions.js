@@ -43,8 +43,6 @@ const LINK_WALK_SEC = 0.25;
  */
 export function createInteractionController(ctx) {
   const {
-    W,
-    H,
     family,
     familyByRole,
     TREES,
@@ -225,7 +223,7 @@ export function createInteractionController(ctx) {
   }
 
   function getNearestGenerator(px, py) {
-    return getActiveWorldProps(px - W / 2, py - H / 2)
+    return getActiveWorldProps(px - WORLD_CONFIG.viewW / 2, py - WORLD_CONFIG.viewH / 2)
       .find((p) => p.kind === 'generator' && Math.hypot(px - p.x, py - p.y) <= GENERATOR.reach) || null;
   }
 
@@ -390,7 +388,7 @@ export function createInteractionController(ctx) {
       }
     }
     const chunkManager = getChunkManager ? getChunkManager() : null;
-    const poiProps = chunkManager ? chunkManager.getVisibleProps(px - W / 2, py - H / 2) : [];
+    const poiProps = chunkManager ? chunkManager.getVisibleProps(px - WORLD_CONFIG.viewW / 2, py - WORLD_CONFIG.viewH / 2) : [];
     for (let i = 0; i < poiProps.length; i++) {
       const p = poiProps[i];
       if (!p || exteriorSearchState.searchedIds.has(p.id)) continue;
@@ -609,8 +607,8 @@ export function createInteractionController(ctx) {
     if (trigger.action === 'enter' && trigger.building) {
       const house = trigger.building;
       const baseCam = updateCamera(family[0], WORLD_CONFIG);
-      entryState.baseCamCenterX = baseCam.camX + W / 2;
-      entryState.baseCamCenterY = baseCam.camY + H / 2;
+      entryState.baseCamCenterX = baseCam.camX + WORLD_CONFIG.viewW / 2;
+      entryState.baseCamCenterY = baseCam.camY + WORLD_CONFIG.viewH / 2;
       entryState.targetBuilding = house;
       entryState.transition = 'entering';
       const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, INTERIOR_TARGET_ANGLE, house);
@@ -618,8 +616,8 @@ export function createInteractionController(ctx) {
     } else if (trigger.action === 'exit') {
       if (locationState.returnPos) {
         const retCam = updateCamera(locationState.returnPos, WORLD_CONFIG);
-        entryState.baseCamCenterX = retCam.camX + W / 2;
-        entryState.baseCamCenterY = retCam.camY + H / 2;
+        entryState.baseCamCenterX = retCam.camX + WORLD_CONFIG.viewW / 2;
+        entryState.baseCamCenterY = retCam.camY + WORLD_CONFIG.viewH / 2;
       }
       entryState.transition = 'exiting';
     }
@@ -665,7 +663,7 @@ export function createInteractionController(ctx) {
       entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
     } else {
       const extTrigger = getActiveEntryTrigger(
-        getActiveWorldBuildings(family[0].x - W / 2, family[0].y - H / 2),
+        getActiveWorldBuildings(family[0].x - WORLD_CONFIG.viewW / 2, family[0].y - WORLD_CONFIG.viewH / 2),
         family[0].x,
         family[0].y
       );

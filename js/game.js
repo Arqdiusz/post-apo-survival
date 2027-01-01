@@ -1,6 +1,6 @@
 // game.js — główny punkt wejścia gry, inicjalizacja świata/rancza, pętla update/render i obsługa resize.
 // Wydzielone z index.html w Etapie 4 porządkowania fundamentów.
-import { WORLD_CONFIG, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, isNearScarp, getScarpsInBounds, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
+import { WORLD_CONFIG, setViewSize, setActiveWorldSeed, activateNewWorld, ROAD_CONFIG, BAYER4, seedToUint32, fbmTerrain, getGlobalMainRoadX, getRanchDirtRoadY, ChunkManager, updateCamera, rememberVisibleChunks, getTerrainSpeed, isOnRoad, isNearScarp, getScarpsInBounds, setFloodLevel, getActiveFloodLevel, setSnowLevel, getActiveSnowLevel, getWorldMemory, setWorldMemory, dreamWorldAnew } from './world.js';
 import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './worldCondition.js';
 import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt, FOREST_LAYOUT, getForestDepth, getForestTrailDistance, getForestType, isForestGlade } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeShadow, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, setSnowOnTrees } from './trees.js';
@@ -11,12 +11,13 @@ import { createRanchProps, createRanchFence } from './ranchProps.js';
 import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
+import { createStartScreen } from './startScreen.js';
 import { restoreLook, getLook, createDialogueView } from './looks.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts } from './floatingText.js';
-import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev } from './weather.js';
+import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky } from './wildlife.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, applyBadDreamWake, LIGHT_CONFIG } from './familyNeeds.js';
-import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, createNewWorldSeed } from './save.js';
+import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { getPropCollider, drawSearchedProp } from './searchedLook.js';
@@ -42,8 +43,9 @@ import { createInteractionController } from './interactions.js';
     setWorldMemory(initialSave.worldMemory);
   }
   else activateNewWorld(createNewWorldSeed);
-  const W = WORLD_CONFIG.viewW;
-  const H = WORLD_CONFIG.viewH;
+  // Rozmiar bufora: zmienia go resizeCanvas, gdy telefon stoi pionowo
+  let W = WORLD_CONFIG.viewW;
+  let H = WORLD_CONFIG.viewH;
   const FOOTPRINT = Object.freeze({ step: 5, lifeSec: 10 });
   // Słowa Matki, gdy odmiana świata się zaczyna, słabnie i mija
   const CONDITION_LINES = {
@@ -58,7 +60,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.37';
+  const GAME_VERSION = 'v0.5.38';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -97,10 +99,10 @@ import { createInteractionController } from './interactions.js';
   function initRanchFlora() {
     const rand = makeRng(20261230);
     for (let i = 0; i < 120; i++) {
-      const tx = Math.floor(rand() * W);
-      const ty = Math.floor(rand() * H);
+      const tx = Math.floor(rand() * WORLD_CONFIG.chunkW);
+      const ty = Math.floor(rand() * WORLD_CONFIG.chunkH);
       // Bezpieczny margines od krawędzi chunku (0,0), by cienie nie ucinały się na granicy
-      if (tx < 24 || tx > W - 24 || ty < 24 || ty > H - 24) continue;
+      if (tx < 24 || tx > WORLD_CONFIG.chunkW - 24 || ty < 24 || ty > WORLD_CONFIG.chunkH - 24) continue;
       const roadX = getGlobalMainRoadX(ty);
       const dirtY = getRanchDirtRoadY(tx);
       if (Math.abs(tx - roadX) < 34 || Math.abs(ty - dirtY) < 18) continue;
@@ -126,13 +128,13 @@ import { createInteractionController } from './interactions.js';
       const cosA = Math.cos(-CROSS_ANGLE);
       const sinA = Math.sin(-CROSS_ANGLE);
       const minX = Math.max(0, Math.floor(cx - 132));
-      const maxX = Math.min(W - 1, Math.ceil(cx + 132));
+      const maxX = Math.min(WORLD_CONFIG.chunkW - 1, Math.ceil(cx + 132));
       const minY = Math.max(0, Math.floor(cy - 108));
-      const maxY = Math.min(H - 1, Math.ceil(cy + 108));
+      const maxY = Math.min(WORLD_CONFIG.chunkH - 1, Math.ceil(cy + 108));
       for (let y = minY; y <= maxY; y++) {
         const roadX = getGlobalMainRoadX(y);
         const bayerRow = BAYER4[y & 3];
-        const rowOff = y * W;
+        const rowOff = y * WORLD_CONFIG.chunkW;
         for (let x = minX; x <= maxX; x++) {
           if (Math.abs(x - roadX) < 20) continue;
           if (Math.abs(y - getRanchDirtRoadY(x)) < 9.5) continue;
@@ -204,7 +206,7 @@ import { createInteractionController } from './interactions.js';
   }
   const exteriorSearchState = { searchedIds: new Set(), dryStreak: 0, lastWasEvent: false, activeEvent: null };
   let input = null;
-  let currentLayout = computeViewportLayout(window.innerWidth, window.innerHeight, W, H, isTouchDevice());
+  let currentLayout = computeViewportLayout(window.innerWidth, window.innerHeight, undefined, undefined, isTouchDevice());
   const locationState = createLocationState(WORLD_CONFIG.seed);
   const inventory = createInventory();
   const survivalState = createSurvivalState();
@@ -610,7 +612,7 @@ import { createInteractionController } from './interactions.js';
   function syncDialogueView() {
     const { active } = dialogueState;
     const speaker = active && locationState.mode === 'exterior' && active.speakerRole ? getFamilyPoints()[active.speakerRole] : null;
-    dialogueView.sync(dialogueState, speaker, hud.isMenuOpen() || hud.isCampOpen() || entryState.transition !== 'idle');
+    dialogueView.sync(dialogueState, speaker, startScreen.isOpen() || hud.isMenuOpen() || hud.isCampOpen() || entryState.transition !== 'idle');
   }
   function getVisibleBufferRect() {
     if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
@@ -1103,6 +1105,16 @@ import { createInteractionController } from './interactions.js';
     }
   }
   restoreLook();
+  // Przed HUD-em: jego skróty klawiszowe mają czekać, aż zniknie ekran startowy
+  const startScreen = createStartScreen({
+    saveLabel: initialSave ? getFormattedGameClock(initialSave.weather).label.toLowerCase() : '',
+    isSkipped: Boolean(scenarioNumber),
+    onNewGame: () => {
+      clearSave();
+      window.location.reload();
+    },
+    onRotate: () => hud.toggleFullscreen('landscape')
+  });
   const dialogueView = createDialogueView(() => dismissDialogue(dialogueState));
   const hud = createHudController({
     gameTimeScale: GAME_TIME_SCALE,
@@ -1150,8 +1162,6 @@ import { createInteractionController } from './interactions.js';
     toggleCampPanel
   } = hud;
   const interactions = createInteractionController({
-    W,
-    H,
     family,
     familyByRole,
     TREES,
@@ -1193,6 +1203,7 @@ import { createInteractionController } from './interactions.js';
       if (updateBadDream(badDream, dt)) wakeFromBadDream();
       return;
     }
+    if (startScreen.isOpen()) return;
     if (hud.isMenuOpen()) {
       updateSearchToast(dt);
       return;
@@ -1707,12 +1718,27 @@ import { createInteractionController } from './interactions.js';
     if (badDream.active) renderBadDream(ctx, badDream, W, H);
     if (chunkManager && locationState.mode === 'exterior') chunkManager.prefetchAround(lastCamX, lastCamY);
     requestAnimationFrame(loop); }
+  function setBufferSize(w, h) {
+    for (const m of dustMotes) {
+      m.x *= w / W;
+      m.y *= h / H;
+    }
+    W = w;
+    H = h;
+    const config = setViewSize(W, H);
+    if (chunkManager) chunkManager.config = config;
+    if (input) Object.assign(input, { logicalW: W, logicalH: H });
+    Object.assign(buffer, { width: W, height: H });
+    Object.assign(canopyCanvas, { width: W, height: H });
+    bctx.imageSmoothingEnabled = false;
+  }
   function resizeCanvas(){
     const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-    const layout = computeViewportLayout(vw, vh, W, H, isTouchDevice());
+    const layout = computeViewportLayout(vw, vh, undefined, undefined, isTouchDevice());
     currentLayout = layout;
     currentInteriorZoom = getAdaptiveInteriorZoom(vw);
+    if (layout.viewW !== W || layout.viewH !== H) setBufferSize(layout.viewW, layout.viewH);
     canvas.width = W;
     canvas.height = H;
     canvas.style.width = layout.canvasW + 'px';
@@ -1728,22 +1754,16 @@ import { createInteractionController } from './interactions.js';
       if (layout.mode === LayoutMode.DESKTOP) {
         mobileControlsDeckEl.className = 'hidden';
         mobileControlsDeckEl.style.cssText = '';
-      } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
-        mobileControlsDeckEl.className = 'relative z-20 flex items-center justify-between w-full shrink-0 px-5 bg-[#0b0b09] border-t border-[#c4b284]/25 pointer-events-auto';
-        mobileControlsDeckEl.style.height = layout.controlsH + 'px';
-        mobileControlsDeckEl.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)';
       } else {
         mobileControlsDeckEl.className = 'fixed bottom-0 left-0 right-0 z-20 flex items-end justify-between w-full pointer-events-none';
         mobileControlsDeckEl.style.height = 'auto';
-        mobileControlsDeckEl.style.background = 'linear-gradient(to top, rgba(11,11,9,0.52), rgba(11,11,9,0))';
         mobileControlsDeckEl.style.paddingTop = '12px';
         mobileControlsDeckEl.style.paddingBottom = 'max(14px, env(safe-area-inset-bottom, 14px))';
         mobileControlsDeckEl.style.paddingLeft = 'max(16px, env(safe-area-inset-left, 16px))';
         mobileControlsDeckEl.style.paddingRight = 'max(16px, env(safe-area-inset-right, 16px))';
       }
     }
-    // Obszar, w którym można złapać joystick: w pionie lewa część panelu, w poziomie lewy dolny róg ekranu
-    hud.els.joystickWrapEl.classList.toggle('is-landscape', layout.mode === LayoutMode.MOBILE_LANDSCAPE);
+    document.body.classList.toggle('is-portrait', layout.mode === LayoutMode.MOBILE_PORTRAIT);
     if (bottomRightHudEl) {
       bottomRightHudEl.className = layout.mode === LayoutMode.DESKTOP
         ? 'fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-1.5'
@@ -1753,13 +1773,6 @@ import { createInteractionController } from './interactions.js';
       if (layout.mode === LayoutMode.DESKTOP) {
         inventoryHudEl.className = 'px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
         inventoryHudEl.style.cssText = '';
-      } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
-        inventoryHudEl.className = 'fixed z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
-        inventoryHudEl.style.top = (layout.stageH + 10) + 'px';
-        inventoryHudEl.style.bottom = 'auto';
-        inventoryHudEl.style.left = '50%';
-        inventoryHudEl.style.right = 'auto';
-        inventoryHudEl.style.transform = 'translateX(-50%)';
       } else {
         inventoryHudEl.className = 'fixed z-20 px-2.5 py-1 flex items-center gap-2 text-[11px] font-mono tracking-wider text-[#d4cab0] bg-[#14120e]/85 border border-[#c4b284]/40 rounded-sm whitespace-nowrap';
         inventoryHudEl.style.top = 'auto';
@@ -1773,7 +1786,7 @@ import { createInteractionController } from './interactions.js';
       if (layout.mode === LayoutMode.DESKTOP) {
         searchToastEl.style.bottom = '';
       } else if (layout.mode === LayoutMode.MOBILE_PORTRAIT) {
-        searchToastEl.style.bottom = (layout.controlsH + 10) + 'px';
+        searchToastEl.style.bottom = '210px';
       } else {
         searchToastEl.style.bottom = 'max(78px, calc(env(safe-area-inset-bottom, 0px) + 78px))';
       }
