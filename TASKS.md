@@ -1224,6 +1224,10 @@ Zakres:
 - [ ] Ocena Arka: trudność, czytelność na telefonie, dźwięk pomruku.
 - [ ] Później: wilk przy domu, trop na samotnej wyprawie, broń palna z 1–2 nabojami.
 
+### Teksty wilka (`v0.5.114`)
+- [x] Po ugryzieniu rodzina mówi o opatrzeniu rany, nie o znudzonym wilku. Wpis w Kronice pasuje też do stania murem.
+- [x] Usunięty nieaktualny zapis „Łuk nie działa na wilka” z `docs/GAME_RULES.md`.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
