@@ -68,6 +68,7 @@ import { LEGS, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, sanitizeS
 import { getInjurySpeed, injuryNeedsMeds, sanitizeInjury, tickInjury, treatInjury } from '../js/injuries.js';
 import { BAD_LEG, careForLeg, createLegState, fallOnStep, getLaidUp, isStepRotten, leaveWithBadLeg, sanitizeLegState } from '../js/badLeg.js';
 import { WOLF, applyBite, canWolfAppear, createWolfFight, createWolfState, getNextKind, getPlans, playTurn, sanitizeWolfState, settleWolf } from '../js/wolf.js';
+import { getEnding } from '../js/wolfScene.js';
 import { TRIPS, TRIP_EVENTS, finishTrip, getTripObstacle, getTripRole } from '../js/expedition.js';
 import { getStopEventChance } from '../js/roadStop.js';
 import { getLitArea } from '../js/roomLight.js';
@@ -1209,6 +1210,9 @@ runTest('Wilk: pierwszy uczy, czytanie zamiaru się opłaca, a Dziecko nigdy nie
   applyBite(s, { role: 'father', isDeep: true }, mulberry32(3));
   assert.equal(getLaidUp(s.members), 'father', 'Głęboka rana to dni w domu');
   assert.deepEqual(sanitizeWolfState(null), createWolfState());
+  assert.equal(getEnding('bored', 1), getEnding('mauled', 2), 'Po ugryzieniu rodzina mówi o ranie');
+  assert.notEqual(getEnding('bored', 0), getEnding('mauled', 2));
+  assert.notEqual(getEnding('killed', 1), getEnding('mauled', 2));
 });
 
 runTest('Nastrój: kłopoty psują go szybciej, a zły męczy, zwalnia i sprzyja chorobom', () => {

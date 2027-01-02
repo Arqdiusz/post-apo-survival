@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.113`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.114`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -14,7 +14,7 @@ Zmienia je tylko Arek.
 | Ślady ludzi | Żadnych porzuconych obozowisk, ognisk ani innych znaków, że ktoś jest w pobliżu. Kusić może błysk drzwi szopy albo kontenera. |
 | Domy | Dawno splądrowane, służą głównie jako schronienie. Nietknięta bywa zamknięta piwnica, piętro albo poddasze. |
 | Łom i nóż | Rodzina ma je od początku, widać je w Sprzęcie. Łom otwiera piwnice, zabite klapy i część szop, nóż służy do oprawiania zwierzyny. Nóż się nie zużywa. Łom po 8 użyciach się wygina: praca trwa o połowę dłużej i bardziej męczy, ale nadal otwiera. Prostowanie kosztuje 1 Część. |
-| Łuk i polowanie | Jeden przedmiot fabularny: leży w pierwszym aucie albo szopie, które rodzina przeszuka w drodze (decyzja Arka), nigdy na ranczu ani w meblach. Zaraz potem, za dnia i przy spokojnej pogodzie, w pobliżu pasie się sarna i rodzina przechodzi pierwszą lekcję: pierwszy strzał z bliska zawsze trafia. „Poluj” po dotknięciu sarny (przy joysticku bliska sarna zaznacza się sama), losowy wynik, chybiona ucieka, wprawa rośnie z każdą próbą. Nie ma limitu na dobę: każda próba męczy Ojca, a zmęczony nie strzela (Arek, `v0.5.91`). Upolowana sarna leży, trzeba po nią podejść i ją „zebrać”; po dobie znika. Bez strzał, skór, osobnego mięsa i minigry. Łuk nie działa na wilka. |
+| Łuk i polowanie | Jeden przedmiot fabularny: leży w pierwszym aucie albo szopie, które rodzina przeszuka w drodze (decyzja Arka), nigdy na ranczu ani w meblach. Zaraz potem, za dnia i przy spokojnej pogodzie, w pobliżu pasie się sarna i rodzina przechodzi pierwszą lekcję: pierwszy strzał z bliska zawsze trafia. „Poluj” po dotknięciu sarny (przy joysticku bliska sarna zaznacza się sama), losowy wynik, chybiona ucieka, wprawa rośnie z każdą próbą. Nie ma limitu na dobę: każda próba męczy Ojca, a zmęczony nie strzela (Arek, `v0.5.91`). Upolowana sarna leży, trzeba po nią podejść i ją „zebrać”; po dobie znika. Bez strzał, skór, osobnego mięsa i minigry. Na wilka łuk ma jeden strzał (niżej, `v0.5.113`). |
 | Pytania Dziecka | Zabawne i takie, które powoli odkrywają, co się stało. Najwyżej 3 rozmowy na dobę, w marszu co najmniej 5 h od poprzedniej, w scenie 3 h. Odsłona tajemnicy raz na 20 h, wieczorem przy ogniu albo pod dachem. Cisza przy chorobie, urazie, morale poniżej 25 i w ulewie. Nie dają morale. |
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
@@ -296,6 +296,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.111` | Ciężko skręcona noga po zgniłym stopniu, 2–3 dni w domu, okład i samotna wyprawa drugiego rodzica |
 | `v0.5.112` | Przegląd tekstów o skręconej nodze i samotnej wyprawie, zasady bez zmian |
 | `v0.5.113` | Wilk na skraju lasu: ślady, obejście i tury, w których działa cała rodzina |
+| `v0.5.114` | Przegląd tekstów wilka: po ugryzieniu rodzina mówi o ranie, zasady bez zmian |
 
 ## 5. Znane braki
 

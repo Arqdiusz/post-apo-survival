@@ -89,7 +89,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.113';
+  const GAME_VERSION = 'v0.5.114';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1595,7 +1595,7 @@ import { createInteractionController } from './interactions.js';
     onAvoided: () => avoidWolf(survivalState, weatherState.gameHours),
     onDone(result) {
       settleWolf(survivalState, inventory, result, weatherState.gameHours);
-      const how = { scared: 'Wspólny krzyk go przepłoszył.', escaped: 'Rodzina powoli się wycofała.', bored: 'W końcu odszedł.', fed: 'Dostał jedzenie i odszedł.', wounded: 'Uciekł ranny.', killed: 'Nie przeżył.', mauled: 'Odszedł dopiero, gdy polała się krew.' };
+      const how = { scared: 'Przestraszył się, gdy stanęli razem.', escaped: 'Rodzina powoli się wycofała.', bored: 'W końcu odszedł.', fed: 'Dostał jedzenie i odszedł.', wounded: 'Uciekł ranny.', killed: 'Nie przeżył.', mauled: 'Odszedł dopiero, gdy polała się krew.' };
       recordChronicle(dialogueState, { kind: 'event', speakerRole: 'father', text: `Wilk na skraju lasu. ${how[result.outcome]}` });
       passTime(WOLF.minutes);
     }

@@ -29,7 +29,7 @@ const SIGNS = Object.freeze({
 });
 const INTRO = Object.freeze({
   curious: say(['child', 'On idzie do nas…'], ['mother', 'Nie biegnij. Młody jest, sam nie wie, czego chce. Stójmy blisko siebie.']),
-  hungry: say(['mother', 'Widać mu żebra. Ten się tak łatwo nie wystraszy.'], ['father', 'Patrzcie, co robi. Ruszymy się dopiero, gdy będę wiedział.']),
+  hungry: say(['mother', 'Widać mu żebra. Ten się tak łatwo nie wystraszy.'], ['father', 'Nie spuszczajcie go z oczu. Najpierw zobaczmy, co zrobi.']),
   guard: say(['father', 'Nie podchodzi, tylko stoi na przejściu. Czegoś tu pilnuje.'], ['mother', 'To oddajmy mu to miejsce.']),
   hurt: say(['child', 'To ten sam. Kuleje.'], ['mother', 'Ranny jest gorszy niż głodny. Ostrożnie.'])
 });
@@ -55,6 +55,8 @@ const ENDINGS = Object.freeze({
   killed: say(['child', 'Już się nie rusza.'], ['father', 'Nie chciałem tego. Nie zostawił mi wyboru.']),
   mauled: say(['mother', 'Poszedł. Trzeba to opatrzyć, szybko.'], ['father', 'Pod dach. Tam się tym zajmiemy.'])
 });
+/** Po ugryzieniu nikt się nie cieszy, że wilk sam odszedł: najpierw rana. */
+export const getEnding = (outcome, bites) => ENDINGS[bites > 0 && ['scared', 'escaped', 'bored'].includes(outcome) ? 'mauled' : outcome];
 
 /**
  * @param {object} options
@@ -347,7 +349,7 @@ export function createWolfScene({ film, people, survivalState, inventory, rng, g
       }
       if (sec > LEAVE_SEC) {
         enter('after');
-        talk.play(ENDINGS[turn.outcome]);
+        talk.play(getEnding(turn.outcome, fight.bites));
       }
     } else if (phase === 'after' && !talk.isActive()) {
       const result = { kind, outcome: turn.outcome };
