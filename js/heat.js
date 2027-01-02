@@ -32,9 +32,9 @@ const LINES = Object.freeze({
   better: { speakerRole: 'mother', text: 'Już lepiej. Ale dalej idziemy cieniem.' }
 });
 const STROKE_LINES = Object.freeze({
-  father: { speakerRole: 'mother', text: 'Ojciec ma udar. Do cienia, natychmiast, i niech odpocznie.' },
-  mother: { speakerRole: 'father', text: 'Matka słania się na nogach. To udar. Szybko do cienia!' },
-  child: { speakerRole: 'mother', text: 'Dziecko całe płonie, to udar. Do cienia, natychmiast!' }
+  father: { speakerRole: 'mother', text: 'Siadaj, ledwo stoisz. To udar. Do cienia, natychmiast!' },
+  mother: { speakerRole: 'father', text: 'Słaniasz się na nogach. To udar. Szybko do cienia!' },
+  child: { speakerRole: 'mother', text: 'Maluch cały płonie, to udar. Do cienia, natychmiast!' }
 });
 const LEVELS = ['hint', 'warn', 'weak'];
 

@@ -87,7 +87,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.109';
+  const GAME_VERSION = 'v0.5.110';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1679,6 +1679,7 @@ import { createInteractionController } from './interactions.js';
     passTime,
     getShorePoint,
     isSnowy: () => getActiveSnowLevel() > 0,
+    isWet: () => getWeatherSeverityInfo(weatherState).isWet,
     getFloodAtShelter,
     isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
     playCrawl: childCrawl.play,

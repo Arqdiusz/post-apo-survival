@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.109`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.110`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -270,6 +270,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.107` | Pochodnie na ścianach w domu bez prądu, koszt zależny od trudności, lepszy nastrój i sen |
 | `v0.5.108` | Licznik postoju w drodze, Dziecko męczy się długim marszem, nastrój wpływa na marsz, zmęczenie i choroby |
 | `v0.5.109` | Siedem nowych zdarzeń na postoju: pies, tabliczka, mrówki, ciepły kamień, zając, rosa, kamyk w bucie |
+| `v0.5.110` | Przegląd tekstów postoju i udaru. W deszczu nie trafia się rosa, mrówki ani ciepły kamień |
 
 ## 5. Znane braki
 

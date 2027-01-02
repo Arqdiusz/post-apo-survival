@@ -53,7 +53,7 @@ export function recoverOnRoad({ members, spirits }, before, hours, env, rng) {
   }
   relieveLegs(spirits, getLegsRelief(hours, settle, quality));
   const { tired, left, isBetter } = compare(before, members, spirits.legs);
-  if (!tired.length) return 'Posiedzieliście chwilę. Nikt nie był zmęczony.';
+  if (!tired.length) return 'Posiedzieliście spokojnie. Nikt i tak nie był zmęczony.';
   if (!left.length) return 'Odpoczęliście. Zmęczenie puściło.';
   if (!isBetter) return 'To było za krótko. Zmęczenie nie puściło.';
   return left.length === 1 ? `Trochę pomogło, ale ${NAMES[left[0]]} potrzebuje więcej czasu.` : 'Trochę pomogło, ale potrzebujecie więcej czasu.';

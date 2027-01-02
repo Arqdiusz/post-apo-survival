@@ -33,7 +33,7 @@ function heaviest(inventory) {
 const LEFT_BEHIND = { wood: 'Opału', meds: 'Leków', fuel: 'Paliwa', parts: 'Części' };
 
 /**
- * `when(ctx)` sprawdza warunek, a `options(ctx)` buduje wybory. `ctx`: { inventory, survivalState, hoursToRain, isSnowy, hour }.
+ * `when(ctx)` sprawdza warunek, a `options(ctx)` buduje wybory. `ctx`: { inventory, survivalState, hoursToRain, isSnowy, isWet, hour }.
  * `run(ctx, rng)` wprowadza skutki i zwraca { message, minutes }.
  */
 export const ROAD_EVENTS = Object.freeze([
@@ -176,8 +176,8 @@ export const ROAD_EVENTS = Object.freeze([
   },
   {
     id: 'dog',
-    title: 'Pies na poboczu',
-    text: 'Po drugiej stronie stoi chudy pies. Nie szczeka i nie podchodzi, tylko patrzy.',
+    title: 'Chudy pies',
+    text: 'Kawałek dalej stoi pies, same żebra. Nie szczeka i nie podchodzi, tylko patrzy.',
     when: () => true,
     options: ({ inventory }) => [
       {
@@ -221,7 +221,7 @@ export const ROAD_EVENTS = Object.freeze([
         run({ survivalState }) {
           spendResource(inventory, 'parts', 1);
           shift(survivalState, FAMILY_ROLES, { morale: 5 });
-          return { minutes: 15, message: 'Robi się cicho. Matka mówi, że teraz ktoś mógłby tu mieszkać (-1 Część).' };
+          return { minutes: 15, message: 'Robi się cicho. Matka mówi, że wisi prosto jak dawniej (-1 Część).' };
         }
       },
       {
@@ -245,7 +245,7 @@ export const ROAD_EVENTS = Object.freeze([
     id: 'ants',
     title: 'Mrówki w zapasach',
     text: 'Po plecaku ciągnie się cienka, czarna nitka. Mrówki znalazły drogę do jedzenia.',
-    when: ({ inventory, isSnowy }) => inventory.food >= 1 && !isSnowy,
+    when: ({ inventory, isSnowy, isWet }) => inventory.food >= 1 && !isSnowy && !isWet,
     options: ({ inventory }) => [
       {
         label: 'Matka przebiera wszystko po kolei (20 min)',
@@ -263,7 +263,7 @@ export const ROAD_EVENTS = Object.freeze([
       {
         label: 'Strząsacie je i idziecie',
         run(_, rng) {
-          if (rng() < 0.5) return { minutes: 0, message: 'Kilka mrówek jedzie z wami. Reszta zapasów jest cała.' };
+          if (rng() < 0.5) return { minutes: 0, message: 'Kilka mrówek idzie z wami. Reszta zapasów jest cała.' };
           spendResource(inventory, 'food', 1);
           return { minutes: 0, message: 'Dopiero po drodze widać, ile ich zostało w środku. Jedna porcja jest do wyrzucenia (-1 Jedzenie).' };
         }
@@ -273,8 +273,8 @@ export const ROAD_EVENTS = Object.freeze([
   {
     id: 'warm_stone',
     title: 'Ciepły kamień',
-    text: 'Duży, ciemny kamień jest cieplejszy niż ziemia wokół. Trzyma w sobie cały dzień.',
-    when: ({ hour, isSnowy, survivalState }) => hour >= 14 && hour < 21 && !isSnowy && !survivalState.heat.mode,
+    text: 'Duży, ciemny kamień jest cieplejszy niż ziemia wokół. Trzyma w sobie ciepło z całego dnia.',
+    when: ({ hour, isSnowy, isWet, survivalState }) => hour >= 14 && hour < 21 && !isSnowy && !isWet && !survivalState.heat.mode,
     options: () => [
       {
         label: 'Siadacie na nim wszyscy (20 min)',
@@ -294,7 +294,7 @@ export const ROAD_EVENTS = Object.freeze([
   },
   {
     id: 'hare',
-    title: 'Zając w trawie',
+    title: 'Zając',
     text: 'Kilka kroków dalej zając staje słupka. Jeszcze was nie zauważył.',
     when: ({ hour }) => hour >= 5 && hour < 21,
     options: () => [
@@ -322,7 +322,7 @@ export const ROAD_EVENTS = Object.freeze([
     id: 'dew',
     title: 'Rosa',
     text: 'Trawa jest ciężka od rosy. Każde źdźbło trzyma jedną kroplę.',
-    when: ({ hour, isSnowy }) => hour >= 4 && hour < 9 && !isSnowy,
+    when: ({ hour, isSnowy, isWet }) => hour >= 4 && hour < 9 && !isSnowy && !isWet,
     options: () => [
       {
         label: 'Matka zbiera ją szmatką (20 min)',
@@ -332,11 +332,11 @@ export const ROAD_EVENTS = Object.freeze([
             return { minutes: 20, message: 'Matka wyżyma szmatkę raz za razem. Zbiera się prawie cała butelka (+1 Woda).' };
           }
           shift(survivalState, ['mother'], { warmth: -5 });
-          return { minutes: 20, message: 'Słońce było szybsze. Zostały mokre rękawy i kilka łyków.' };
+          return { minutes: 20, message: 'Trawa jest tu za rzadka. Zostały mokre rękawy i kilka łyków.' };
         }
       },
       {
-        label: 'Dziecko zlizuje krople z liści',
+        label: 'Dziecko zlizuje krople z liści (5 min)',
         run({ survivalState }) {
           shift(survivalState, ['child'], { water: 10, morale: 4 });
           return { minutes: 5, message: 'Dziecko mówi, że rosa smakuje jak zimny kamień.' };

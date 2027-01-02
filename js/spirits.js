@@ -29,7 +29,7 @@ export const LEGS = Object.freeze({
 
 const LINES = Object.freeze({
   tired: { speakerRole: 'child', text: 'Nie tak szybko… Bolą mnie nogi. Usiądziemy na chwilę?' },
-  worn: { speakerRole: 'mother', text: 'Dziecko już nie nadąża. Zróbmy porządny postój.' },
+  worn: { speakerRole: 'mother', text: 'Popatrz na te małe nogi, już nie nadążają. Zróbmy porządny postój.' },
   low: { speakerRole: 'mother', text: 'Od dawna nikt się nie odzywa. Przydałby się nam spokojny wieczór przy świetle.' },
   awful: { speakerRole: 'child', text: 'Nie chcę już iść. Chcę do domu…' }
 });
