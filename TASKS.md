@@ -1286,6 +1286,9 @@ Zakres:
 - [x] Scena gotowania zna wywar z ziół, a test sprawdza każde danie i posiłek.
 - [x] Wygładzone opisy śniadania, kolacji i premii pod gołym niebem.
 
+### Do rozważenia: szybszy start po odświeżeniu
+- [ ] Przy odświeżeniu czołówka już się nie gra, a widoczny teren liczy się cały przed pierwszą klatką (`getChunkRecord` → `fillTerrainPixels`, ok. 2,6 s na komputerze testowym, na telefonie niezmierzone). Pomysł: liczyć go w porcjach z widocznym paskiem albo w osobnym wątku.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

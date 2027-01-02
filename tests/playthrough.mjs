@@ -71,7 +71,8 @@ async function openGame(browser, contextOptions) {
 
 /** Przechodzi przez ekran startowy. */
 async function start(page) {
-  await page.locator('#start-go').click();
+  // Układanie świata trwa kilka sekund, a przy kilku scenariuszach naraz dłużej niż zwykły limit
+  await page.locator('#start-go').click({ timeout: 25000 });
   await page.locator('#start-screen').waitFor({ state: 'hidden' });
 }
 async function reload(page) {
