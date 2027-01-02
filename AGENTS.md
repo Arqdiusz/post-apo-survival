@@ -25,7 +25,7 @@ Projekt jest rozwijany w trybie modułowym z wyraźnym podziałem odpowiedzialno
 
 ## Zasady techniczne
 
-- Zawsze zachowuj rozdzielczość logiczną `960×540` i ostre skalowanie `nearest-neighbor` (1:1).
+- Podstawą kadru jest rozdzielczość logiczna `960×540`; na komputerze kadr poszerza się albo podwyższa do okna (Arek, `v0.5.128`), więc licz go z `W/H` albo `WORLD_CONFIG.viewW/viewH`, nigdy na sztywno. Zachowuj ostre skalowanie `nearest-neighbor` (1:1).
 - Nie zmieniaj kąta kamery (~80° z lotu ptaka) ani palety barw opisanej w `STYLE_GUIDE.md`.
 - Budynki, drogi i elementy podwórza muszą być dopasowane kątowo do sieci dróg (zachowujemy ukośny charakter świata).
 - Nie powiększaj sztucznie postaci — trzymaj mikro-skalę A1 (~8 px) pasującą do oddalonej mapy i drzwi wejściowych.
@@ -77,7 +77,7 @@ Każdy agent po ukończeniu powierzonego zadania ma bezwzględny obowiązek:
 Ustalone z Arkiem 2026-12-31. Testy nie mogą zjadać zasobów bez powodu.
 
 1. **Każda zmiana:** `node tests/smoke.mjs` raz, na końcu pracy (kilka sekund, bez przeglądarki).
-2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `axe` (siekiera w ręku i rąbanie), `evening` (pierwszy wieczór, pogoda w panelu), `night` (noc na dworze, senne Dziecko), `floors` (poddasze i piwnica), `risk` (łom, szczelina, śmierć Dziecka i „Zły sen”), `stop` (postój w drodze, menu szopy, pogoda wokół domu), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `lesson`, `lessonkeys`, `lessonpad` (pierwsza lekcja polowania: dotyk, klawiatura, joystick), `crawl` (Dziecko w aucie i zawalonej szopie, odgruzowanie), `hints` (podpowiedzi sterowania), `notes` (teksty z krzyżykiem), `known` („znam już drogę”, podwórze), `guitar` (gitara w salonie i granie w Postoju), `demo` (wersja demo i plansza końcowa), `clothes` (małe misje: kurtka, buty, dach), `searchcards` (karty wyboru przy aucie, ciężarówce, skrzyniach i kontenerze), `halfshed` (szopa leżąca w połowie, wygięty łom), `nights` (ciepła noc i załamanie pogody we śnie), `music` (muzyka co jakiś czas), `sound` (wiatr, kroki, drzwi, deszcz, głośność i wyciszenie), `phone` (dotyk i joystick na emulowanym telefonie). Pełna lista: `tests/playthrough.mjs`.
+2. **Zmiana wyglądu lub sterowania:** dodatkowo jeden pasujący scenariusz, np. `node tests/playthrough.mjs home`. Dostępne: `desktop` (WSAD i klik), `home` (dom, mebel, nocleg, F5), `axe` (siekiera w ręku i rąbanie), `evening` (pierwszy wieczór, pogoda w panelu), `night` (noc na dworze, senne Dziecko), `floors` (poddasze i piwnica), `risk` (łom, szczelina, śmierć Dziecka i „Zły sen”), `stop` (postój w drodze, menu szopy, pogoda wokół domu), `searched` (obiekty po przeszukaniu), `dream` („Zły sen” i nowa gra), `lesson`, `lessonkeys`, `lessonpad` (pierwsza lekcja polowania: dotyk, klawiatura, joystick), `crawl` (Dziecko w aucie i zawalonej szopie, odgruzowanie), `hints` (podpowiedzi sterowania), `notes` (teksty z krzyżykiem), `known` („znam już drogę”, podwórze), `guitar` (gitara w salonie i granie w Postoju), `demo` (wersja demo i plansza końcowa), `window` (okno komputera inne niż 16:9), `clothes` (małe misje: kurtka, buty, dach), `searchcards` (karty wyboru przy aucie, ciężarówce, skrzyniach i kontenerze), `halfshed` (szopa leżąca w połowie, wygięty łom), `nights` (ciepła noc i załamanie pogody we śnie), `music` (muzyka co jakiś czas), `sound` (wiatr, kroki, drzwi, deszcz, głośność i wyciszenie), `phone` (dotyk i joystick na emulowanym telefonie). Pełna lista: `tests/playthrough.mjs`.
 3. **Przed większą wersją (np. `v0.6.0`):** całe `node tests/playthrough.mjs` (około minuty), a potem kilka minut gry na prawdziwym telefonie. Emulacja nie zastąpi oceny palcem ani płynności na prawdziwym sprzęcie.
 
 Po nieudanym teście powtarzaj tylko to, co nie przeszło.
@@ -98,7 +98,7 @@ Ustalone z Arkiem 2026-12-31.
 
 ## Aktualny milestone
 
-Aktualna wersja gry to **`v0.5.127`** (`tests/smoke.mjs`: `96 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
+Aktualna wersja gry to **`v0.5.128`** (`tests/smoke.mjs`: `97 OK, 0 FAIL`). Co weszło w której wersji: `docs/GAME_RULES.md` §4. Następne zadania i decyzje do podjęcia: `docs/WORLD_V2_ROADMAP.md` §4.3.
 
 Zgłoszenie „test 1234” odtworzysz adresem `index.html?test=1234` (kasuje bieżącą grę; `js/testScenario.js`).
 

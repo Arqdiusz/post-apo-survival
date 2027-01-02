@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.127`.
+- **Aktualna wersja gry:** `v0.5.128`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -152,7 +152,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 
 ## 3. Niezmienniki projektu (NIE ZMIENIAJ bez wyraźnej decyzji użytkownika)
 
-- **Rozdzielczość logiczna `960×540`** (ekran startowy pokazuje na chwilę szerszy kadr: `setViewSize`; kod liczy kadr z `WORLD_CONFIG.viewW/viewH`, a mapę z `chunkW/chunkH`), ostre skalowanie `nearest-neighbor` (1:1), kąt kamery na zewnątrz `~80°`, mikro-skala postaci.
+- **Rozdzielczość logiczna `960×540`** (na komputerze kadr dopasowuje się do proporcji okna: `computeViewportLayout` w `js/input.js`, od `960×540` do `1306×540` albo `960×724`; ekran startowy pokazuje na chwilę jeszcze szerszy: `setViewSize`; kod liczy kadr z `WORLD_CONFIG.viewW/viewH`, a mapę z `chunkW/chunkH`), ostre skalowanie `nearest-neighbor` (1:1), kąt kamery na zewnątrz `~80°`, mikro-skala postaci.
 - **Zunifikowany świat bez szwów:** chunk `(0,0)` i wszystkie pozostałe chunki muszą korzystać z tego samego generatora w `js/world.js`.
 - **Determinizm:** wyłącznie `mulberry32` / funkcje haszujące — **zero `Math.random()`** w logice świata, pogody, lootu i potrzeb. Jedyny wyjątek od determinizmu to wylosowanie seeda nowej gry (`createNewWorldSeed`).
 - **Wnętrza w Stylu B:** kąt `-3.5°`, wysoka ściana północna `22 px` nad podłogą, niskie cokoły działowe `4 px`, aktywny pokój z półmrokiem sąsiednich.

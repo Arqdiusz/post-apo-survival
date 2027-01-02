@@ -1306,6 +1306,12 @@ Zakres:
 
 **Zrobione:** przycisk na ekranie startowym (`#screen-btn`, `js/hud.js`), w demo także ikona obok menu. Scenariusz `demo` sprawdza go w ramce z innego adresu, tak jak osadza grę itch.io.
 
+### Całe okno bez czarnych pasów (`v0.5.128`)
+
+**Prośba Arka (2027-01-02):** gra ma wypełniać całe okno przeglądarki, bez czarnych pasów po bokach.
+
+**Zrobione:** kadr na komputerze dopasowuje się do proporcji okna (`computeViewportLayout` w `js/input.js`): szersze okno widzi szerszy świat, węższe wyższy. Obraz nie jest rozciągany. Scenariusz `window` sprawdza szerokie, wąskie i bardzo szerokie okno, wnętrze oraz trafianie myszą.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

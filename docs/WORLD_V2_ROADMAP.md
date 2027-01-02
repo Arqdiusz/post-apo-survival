@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.127`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.128`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -159,7 +159,7 @@ Stan na `v0.5.127`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każ
 | **10b. Małe misje** | Pomysł Arka z 2027-01-01: co jakiś czas zdarzenie z celem, np. zimowe ubrania się przecierają, rodzina szuka materiału przy zwykłym przeszukiwaniu i naprawia je w domu. Bez nowego zasobu. Raport `docs/QUESTS_SPEC.md`. Od `v0.5.96` w grze jest 12 misji (`js/missions.js`, `MISSION_LIST`): ubrania, sprzęt i dom, wszystkie z raportu. Zostały warianty tekstów od pogody i miejsca | Ocena częstości i kar przez Arka | częściowo |
 | **10c. Wspólny czas** | W grze od `v0.5.101`, czeka na ocenę. Pomysł Arka z 2027-01-02: Piosenka 30 min, Gra w karty 1 h, Czytanie książki 1,5 h (po znalezieniu książki, bez nowej pozycji w zasobach), Opowieść przy ogniu 2 h i 1 Opał | Wypełnia czas przed snem na postoju i daje nastrojowi odczuwalny skutek | — |
 | **10d. Gitara** | W grze od `v0.5.125`, czeka na ocenę. Prośba Arka z 2027-01-02: Ojciec był muzykiem, gitara jako przedmiot, sam instrument bez śpiewu. Gra utwór przysłany przez Arka | Daje Postojowi własną chwilę i dźwięk | Ocena brzmienia w grze |
-| **10e. Demo i zajawka** | Od `v0.5.125`, czekają na ocenę. Arek wgrał demo na itch.io; od `v0.5.127` ma widoczny przycisk pełnego ekranu. Arek wybrał pierwszą dobę (15–20 min) i zajawkę 10–15 s z muzyką | Można pokazać grę innym | Przejście demo na prawdziwym telefonie, podmiana paczki na itch.io (`DEMO_I_ZAJAWKA.md`) |
+| **10e. Demo i zajawka** | Od `v0.5.125`, czekają na ocenę. Arek wgrał demo na itch.io; od `v0.5.127` ma widoczny przycisk pełnego ekranu, a od `v0.5.128` wypełnia całe okno na komputerze. Arek wybrał pierwszą dobę (15–20 min) i zajawkę 10–15 s z muzyką | Można pokazać grę innym | Przejście demo na prawdziwym telefonie, podmiana paczki na itch.io (`DEMO_I_ZAJAWKA.md`) |
 | **11. Pojazdy** | Pierwszy sprawny pojazd (`VEHICLES_SPEC.md`), po przeliczeniu Paliwa | Drugi cel dla Paliwa | D5 |
 
 Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bilansem w kroku 3 . Pozostałe kroki mają raporty.
