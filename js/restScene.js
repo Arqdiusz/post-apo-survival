@@ -82,7 +82,7 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
   if (kind === 'trip') {
     const isMotherAway = away === 'mother';
     return [
-      pick('Drzwi się zamykają. W domu zostaje dwoje.', isMotherAway ? 'Matka zarzuca pusty plecak i znika za drzwiami.' : 'Ojciec zarzuca pusty plecak i znika za drzwiami.'),
+      pick('W domu zostaje dwoje. Robi się bardzo cicho.', 'Na podłodze leży wszystko, co było w plecaku.'),
       isMotherAway ? pick('Dziecko siada przy Ojcu i liczy jego oddechy.', 'Ojciec opowiada coś po cichu. Dziecko patrzy na drzwi.')
         : pick('Dziecko siada przy Matce i podaje jej wodę.', 'Matka opowiada coś po cichu. Dziecko patrzy na drzwi.'),
       pick('Kroki przed domem. Te właściwe.', 'Dziecko słyszy pierwsze. Biegnie otworzyć.')

@@ -1213,6 +1213,10 @@ Zakres:
 - [x] Samotna wyprawa drugiego rodzica z wyborem po drodze i sceną w domu.
 - [ ] Ocena Arka: jak często, jak długo i ile przynosi wyprawa.
 
+### Teksty skręconej nogi i wyprawy (`v0.5.112`)
+- [x] Zdania pasują do schodów i drabiny, szopy bez okien, śniegu i suchej pogody.
+- [x] Scena w domu nie pokazuje już wyjścia po tym, co spotkało idącą osobę na drodze.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

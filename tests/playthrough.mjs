@@ -243,7 +243,6 @@ const scenarios = {
       const body = (await (await route.fetch()).text()).replace('firstChance: 0.5', 'firstChance: 1').replace('father: 0.7', 'father: 1');
       await route.fulfill({ body, contentType: 'text/javascript' });
     });
-    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
     const interior = enterInterior(createLocationState((await saved(page)).worldSeed), HOUSE, 0, 0, 0, ranchHouse());
     const link = interior.floors[0].links.find((l) => l.to === 2);
     await loadModified(page, (s) => {
@@ -254,6 +253,8 @@ const scenarios = {
       s.survivalState.meals.wokeAt = 30;
       Object.assign(s.inventory, { water: 3, food: 3, wood: 2, parts: 0 });
     });
+    // Po wczytaniu, bo przesunięty zegar losuje nową pogodę, a w ulewę nikt nie wyrusza
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
     const card = page.locator('#micro-event-card');
     await page.keyboard.press('e');
     await card.waitFor();
