@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.99`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.100`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -120,6 +120,8 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Śnieg: droga / pole i las / zaspa | ×90% / ×80% / ×65% |
 
 Udźwig rodziny to 57 kg w pełni sił. Powyżej 70% idzie się na 82% tempa, powyżej 100% na 58%.
+
+Zasoby w panelu to lista: w wierszu liczba sztuk i ich ciężar, po rozwinięciu ciężar jednej sztuki, opis i „wyrzuć 1” (`v0.5.100`). Wyrzucona rzecz leży jako tobołek tam, gdzie stoi rodzina (z szopy bez wnętrza: przed nią), i można ją „podnieść” przez 48 godzin gry; potem przepada. Decyzja Arka z 2027-01-02; czas leżenia to mój wybór.
 
 ### Światło i prąd
 
@@ -249,6 +251,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.97` | Szopa bez wnętrza ma „Schronienie” z panelem rodziny; „ugotuj” jak zwykły przycisk |
 | `v0.5.98` | „i” w panelu rodziny: krótki poradnik przy pięciu widokach |
 | `v0.5.99` | Panel dalej od prawej krawędzi, numer wersji poza zaokrąglonym rogiem telefonu |
+| `v0.5.100` | Zasoby jako lista; „wyrzuć 1” po rozwinięciu wiersza, wyrzucone rzeczy leżą dwie doby i można je podnieść |
 
 ## 5. Znane braki
 

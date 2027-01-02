@@ -36,6 +36,7 @@ import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatPart
 import { rollRoadEvent } from './roadEvents.js';
 import { DRAWER_KINDS } from './homeFurniture.js';
 import { getCarcassInReach, isBowPlace } from './hunting.js';
+import { getDropInReach } from './drops.js';
 import { addStrain } from './bodyLuck.js';
 import { searchForMaterial, tearClothes } from './missions.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
@@ -62,6 +63,8 @@ export function createInteractionController(ctx) {
     playSound,
     shootDeer,
     collectDeer,
+    collectDrop,
+    getDropSpace,
     family,
     familyByRole,
     TREES,
@@ -696,6 +699,13 @@ export function createInteractionController(ctx) {
       return;
     }
 
+    if (trigger.action === 'collect_drop') {
+      entryState.activeTrigger = null;
+      hud.syncEntryPrompt();
+      collectDrop(trigger.pile);
+      return;
+    }
+
     if (trigger.action === 'collect_wood' && trigger.prop) {
       const prop = trigger.prop;
       exteriorSearchState.searchedIds.add(prop.id);
@@ -871,6 +881,11 @@ export function createInteractionController(ctx) {
     hud.syncAxeButton(noTreeSec < AXE_LINGER_SEC, isAxeHeld);
   }
 
+  function getDropTrigger() {
+    const pile = getDropInReach(survivalState.drops, getGameHours(), getDropSpace(), family[0].x, family[0].y);
+    return pile && { action: 'collect_drop', pile, label: '[E] Podnieś' };
+  }
+
   function updateTrigger(dt) {
     if (entryState.transition === 'entering') {
       entryState.interiorBlend = Math.min(1, entryState.interiorBlend + dt / INTERIOR_TRANSITION_SEC);
@@ -905,7 +920,7 @@ export function createInteractionController(ctx) {
         return;
       }
       if (interior.switchFade > 0) interior.switchFade = Math.max(0, interior.switchFade - dt / 0.35);
-      entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y);
+      entryState.activeTrigger = getInteriorInteractionTrigger(locationState.activeInterior, family[0].x, family[0].y) ?? getDropTrigger();
     } else {
       if ((lessonSec += dt) > 1) {
         lessonSec = 0;
@@ -932,6 +947,8 @@ export function createInteractionController(ctx) {
           entryState.activeTrigger = prop.searchableWood
             ? { action: 'collect_wood', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Sterta drewna') }
             : { action: 'ext_search', prop, label: '[E] Przeszukaj: ' + (prop.label || 'Obiekt') };
+        } else if (getDropTrigger()) {
+          entryState.activeTrigger = getDropTrigger();
         } else {
           // Przy brzegu woda jest ważniejsza niż drzewo: tych nad rzeką rośnie mnóstwo
           const spot = getShorePoint(family[0].x, family[0].y);
@@ -959,6 +976,7 @@ export function createInteractionController(ctx) {
     }
     if (trigger.action === 'collect_deer') return { x: trigger.carcass.x, y: trigger.carcass.y - 1, r: 16 };
     if (trigger.action === 'shore') return { ...trigger.spot, r: 16 };
+    if (trigger.action === 'collect_drop') return { x: trigger.pile.x, y: trigger.pile.y - 2, r: 16 };
     if (trigger.action === 'generator') return { x: trigger.generator.x, y: trigger.generator.y, r: 20 };
     if (trigger.action === 'enter' && trigger.building) {
       const b = trigger.building;

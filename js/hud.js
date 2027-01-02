@@ -273,6 +273,7 @@ export function createHudController(ctx) {
           collect_wood: 'Przeszukaj',
           chop_tree: 'Porąb',
           collect_deer: 'Zbierz',
+          collect_drop: 'Podnieś',
           gap: 'Przeszukaj',
           shore: 'Nabierz',
           generator: 'Sprawdź'
@@ -568,7 +569,8 @@ export function createHudController(ctx) {
     onEatTogether: eatTogether,
     onDropResource(key) {
       if (!spendResource(inventory, key, 1)) return { ok: false };
-      const msg = `Zostawiono 1 szt.: ${RESOURCE_LABELS[key] || key}.`;
+      ctx.leaveOnGround(key);
+      const msg = `Wyrzucono 1 szt.: ${RESOURCE_LABELS[key] || key}. Leży obok, można podnieść.`;
       syncClockAndStatusHud();
       if (campPanelUI) campPanelUI.setFeedback(msg);
       refreshCampPanel();

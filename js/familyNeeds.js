@@ -252,6 +252,7 @@ export function createSurvivalState() {
     hunting: createHuntingState(),
     /** Małe misje rodziny (patrz js/missions.js). */
     missions: createMissionState(),
+    drops: [],
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
     crowbar: createCrowbar(),
