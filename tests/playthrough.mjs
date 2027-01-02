@@ -190,6 +190,26 @@ function furnitureSpot(worldSeed, kinds = null) {
 }
 
 const scenarios = {
+  /** Nocą w domu: latarka i pochodnia świecą tylko do ścian. */
+  async light(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    await loadModified(page, (s) => { s.weather.gameHours = 23; s.inventory.wood = 3; placeFamily(s, ...houseEntrance()); });
+    await page.keyboard.press('e');
+    await page.waitForTimeout(1800);
+    await page.keyboard.press('f');
+    await page.waitForTimeout(400);
+    await shot(page, 'swiatlo-drzwi');
+    await loadModified(page, (s) => placeFamily(s, ...furnitureSpot(s.worldSeed)));
+    await page.waitForTimeout(600);
+    await shot(page, 'swiatlo-latarka');
+    await loadModified(page, (s) => { s.survivalState.flashlight.active = false; s.survivalState.torch = { active: true, burnHoursLeft: 1.5, wetTimer: 0 }; });
+    await page.waitForTimeout(600);
+    await shot(page, 'swiatlo-pochodnia');
+    assert.equal((await saved(page)).mode, 'interior');
+    return page;
+  },
+
   /** Trudność na ekranie startowym i w menu; w upał słońce i cień widać od razu w statusach. */
   async heat(browser) {
     const context = await browser.newContext({ viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });

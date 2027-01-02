@@ -1367,9 +1367,23 @@ function cutFlashlightCone(mctx, fx, fy, fl) {
   }
 }
 
+/** Światło nie przechodzi przez ściany: dalsze rysowanie zostaje w tym, co widać z miejsca, w którym stoi. */
+function clipToLitArea(c, w, h, { area, origin, angle, zoom }) {
+  const before = c.getTransform();
+  c.translate(w / 2, h / 2);
+  c.rotate(angle);
+  c.scale(zoom, zoom);
+  c.translate(-origin.x, -origin.y);
+  c.beginPath();
+  for (const p of area) c.lineTo(p.x, p.y);
+  c.closePath();
+  c.setTransform(before);
+  c.clip();
+}
+
 /**
  * Mrok we wnętrzu: zasłania sam dom (pogodę wokół dalej widać), a odsłania go krąg rodziny, latarka i pochodnia.
- * `room`: { rect: {w, h} wyśrodkowany na ekranie, angle, zoom, dark }.
+ * `room`: { rect: {w, h} wyśrodkowany na ekranie, angle, zoom, dark, area: obszar światła (js/roomLight.js), origin: środek piętra }.
  */
 function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light) {
   const mask = getLightMaskBuffer(w, h);
@@ -1388,6 +1402,7 @@ function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light) {
   mctx.fillRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
   mctx.setTransform(1, 0, 0, 1, 0, 0);
   mctx.globalCompositeOperation = 'destination-out';
+  clipToLitArea(mctx, w, h, room);
   // Bez źródła światła nic nie widać; tylko scena postoju (przygaszona przez `dim`) pokazuje, kto co robi
   if (room.dim < 1) cutRadialHole(mctx, fx, fy, SCENE_CLEAR_RADIUS * zoom, SCENE_OUTER_RADIUS * zoom, SCENE_SELF_STRENGTH);
   const { torch, flashlight } = light;
@@ -2001,6 +2016,7 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     const glowR = light.torch.range * 0.92 * (room ? room.zoom : 1);
     const glowAlpha = clamp(TORCH_WARM_GLOW_ALPHA * (0.94 + (light.torch.pulse - 1) * 1.1), 0.09, 0.16);
     ctx.save();
+    if (room) clipToLitArea(ctx, w, h, room);
     if (typeof ctx.createRadialGradient === 'function') {
       const torchGlow = ctx.createRadialGradient(fx, fy, 2, fx, fy, glowR);
       torchGlow.addColorStop(0.0, `rgba(255, 190, 105, ${glowAlpha.toFixed(3)})`);

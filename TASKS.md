@@ -1186,6 +1186,11 @@ Zakres:
 - [ ] Ocena Arka na telefonie: czy „właściwa” jest dość trudna, czy udar przychodzi w dobrym tempie.
 - [ ] Następny krok z roadmapy: drganie powietrza, falowanie traw i grad (za zgodą Arka).
 
+### Światło w domu (`v0.5.106`)
+
+- [x] Latarka i pochodnia świecą tylko do ścian i przez drzwi (`js/roomLight.js`).
+- [ ] Małe pochodnie na ścianach w domu bez agregatu, za Opał i Części (pomysł Arka, wariant do wyboru).
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
