@@ -216,6 +216,23 @@ const scenarios = {
     assert.ok(survivalState.spirits.legs < 2.5 && survivalState.members.father.fatigue < 40);
     assert.doesNotMatch(await statuses.textContent(), /nie nadąża/);
     await shot(page, 'postoj-po');
+
+    // Długa karta zdarzenia mieści się na telefonie; po wyborze „na barana” Dziecku lżej, a Ojcu ciężej
+    await loadModified(page, (s) => {
+      s.survivalState.spirits.legs = 4.4;
+      s.survivalState.roadEventsSeen = ['rustle', 'berries', 'strap', 'rain_smell', 'where_to', 'dog', 'sign', 'ants', 'warm_stone', 'hare', 'dew'];
+    });
+    const card = page.locator('#micro-event-card');
+    for (let i = 0; i < 12 && !(await card.isVisible()); i++) {
+      if (!(await page.locator('[data-key="rest-short"]').isVisible())) await openPanel(page, 'rest');
+      await page.locator('[data-key="rest-short"]').tap();
+      await page.evaluate(() => 0);
+    }
+    assert.match(await card.innerText(), /Kamyk w bucie/);
+    await shot(page, 'zdarzenie-kamyk');
+    await card.getByText('na barana').tap();
+    await shot(page, 'zdarzenie-kamyk-skutek');
+    await card.getByText('Idziemy dalej').tap();
     return page;
   },
 

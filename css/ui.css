@@ -38,6 +38,7 @@ body #mobile-light-btn:not(.hidden, .is-forgotten) + #torch-btn:not(.hidden, .is
 body :is(#mobile-light-btn, #torch-btn, #house-light-btn, #axe-btn)[aria-pressed="true"]:not(.is-forgotten) { color: var(--ink); opacity: .6; }
 body :is(#mobile-light-btn, #torch-btn).is-forgotten { left: var(--light-x, 50%); top: var(--light-y, 50%); right: auto; transform: translateX(-100%); }
 
+body:has(#micro-event-backdrop:not(.hidden)) #family-line { visibility: hidden; }
 #family-line { position: fixed; left: 0; top: 0; z-index: 15; max-width: min(340px, 86vw); font: var(--fs)/1.45 monospace; color: var(--ink); text-align: center; text-wrap: balance; cursor: pointer; padding: 4px 9px; }
 #family-line:not(.has-speaker) { max-width: min(520px, 62vw); }
 #family-line[hidden] { display: none; }

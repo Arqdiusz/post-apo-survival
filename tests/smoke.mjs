@@ -1260,12 +1260,16 @@ runTest('Błysk w oddali: szopy i kontenery migają z daleka, a z bliska i poza 
 
 runTest('Zdarzenia na postoju: nie powtarzają się, a żaden wybór nie zabija i nie robi długów', () => {
   const rngOf = (...values) => () => (values.length > 1 ? values.shift() : values[0]);
-  const make = () => ({ survivalState: createSurvivalState(), inventory: createInventory({ food: 1, water: 2, wood: 3, meds: 0, fuel: 0, parts: 1 }), hoursToRain: 3 });
+  const make = () => ({ survivalState: createSurvivalState(), inventory: createInventory({ food: 1, water: 2, wood: 3, meds: 0, fuel: 0, parts: 1 }), hoursToRain: 3, hour: 7 });
   const seen = make();
-  const ids = ROAD_EVENTS.map(() => rollRoadEvent(seen, rngOf(0, 0.5)).id);
-  assert.equal(new Set(ids).size, ROAD_EVENTS.length, 'Najpierw każde zdarzenie raz');
+  const possible = ROAD_EVENTS.filter((e) => e.when(seen));
+  assert.deepEqual(ROAD_EVENTS.filter((e) => !possible.includes(e)).map((e) => e.id), ['warm_stone', 'pebble'], 'Rano kamień jest zimny, a Dziecko wypoczęte');
+  const ids = possible.map(() => rollRoadEvent(seen, rngOf(0, 0.5)).id);
+  assert.equal(new Set(ids).size, possible.length, 'Najpierw każde zdarzenie raz');
   assert.ok(rollRoadEvent(seen, rngOf(0, 0.5)), 'Potem mogą wrócić');
   assert.equal(rollRoadEvent(make(), rngOf(0.99)), null);
+  const can = (id, ctx) => ROAD_EVENTS.find((e) => e.id === id).when({ ...make(), ...ctx });
+  assert.ok(can('warm_stone', { hour: 18 }) && !can('warm_stone', { hour: 18, isSnowy: true }) && !can('dew', { hour: 14 }) && !can('hare', { hour: 23 }));
   for (const event of ROAD_EVENTS) {
     const count = event.options(make()).length;
     for (let i = 0; i < count; i++) {
