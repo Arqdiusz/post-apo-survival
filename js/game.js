@@ -16,6 +16,7 @@ import { introStarted, markGameReady } from './intro.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
+import { createWetGround } from './wetGround.js';
 import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow, isInShade } from './sunShadow.js';
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
 import { createHunt, createHuntingState, COLLECT, getCarcasses, getHuntObstacle, resolveHunt } from './hunting.js';
@@ -36,7 +37,7 @@ import { consumeLessonSkip, knowsLessons, rememberLessons, requestLessonSkip, sk
 import { createControlHints } from './controlHints.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
-import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
+import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, computeVisibilityLightParams, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer, stageDeer } from './wildlife.js';
 import { addStrain, setBodyClock } from './bodyLuck.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getExtraWood, getNightKind, getNightWood, LIGHT_CONFIG, toggleFlashlight } from './familyNeeds.js';
@@ -89,7 +90,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.114';
+  const GAME_VERSION = 'v0.5.115';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -2082,6 +2083,20 @@ import { createInteractionController } from './interactions.js';
     c.drawImage(canopyCanvas, camX, camY);
   }
   const sunShadows = createSunShadowLayer();
+  const wetGround = createWetGround({ isWater: (x, y) => getWaterInfo(x, y).isWater });
+  /** Ziemia pod śniegiem nie jest mokra. */
+  const getWetness = () => (getActiveSnowLevel() > 0 ? 0 : weatherState.wetness);
+  /** Światło odbite w kałużach i na mokrym asfalcie. */
+  function renderWetShine(c, camX, camY, focusPos, lightInfo) {
+    const { nightFactor, downpourFactor } = getWeatherSeverityInfo(weatherState);
+    const light = { ...computeVisibilityLightParams(weatherState, lightInfo), time: weatherState.visualTime };
+    wetGround.drawShine(c, camX, camY, W, H, light, focusPos, {
+      wetness: getWetness(),
+      darkness: Math.max(nightFactor, downpourFactor * 0.5),
+      flash: weatherState.lightningFlash,
+      lamps: lightInfo.lamps
+    });
+  }
   const RANCH_CASTERS = { trees: TREES, buildings: RANCH_BUILDINGS, props: RANCH_PROPS, fences: RANCH_FENCE.segments, poles: [] };
   function getShadowCasters(x, y, w, h) {
     const ground = chunkManager.getCasters(x, y, w, h);
@@ -2124,6 +2139,13 @@ import { createInteractionController } from './interactions.js';
     }
     chunkManager.renderVisible(c, camX, camY);
     const clarity = getSunClarity();
+    wetGround.drawGround(c, camX, camY, W, H, {
+      wetness: getWetness(),
+      day: 1 - getWeatherSeverityInfo(weatherState).nightFactor,
+      rain: weatherState.rain,
+      seed: WORLD_CONFIG.seed,
+      seconds: weatherState.visualTime
+    });
     sunShadows.draw(c, camX, camY, W, H, weatherState.gameHours, clarity, getShadowCasters);
     const sun = getSunShadow(weatherState.gameHours, clarity);
     setFigureSun(sun);
@@ -2391,6 +2413,7 @@ import { createInteractionController } from './interactions.js';
     const signs = getSigns();
     const view = { x: camX, y: camY, w: W, h: H };
     renderDew(bctx, signs, view, gameElapsedSec, isGrassAt);
+    wetGround.drawReflections(bctx, worldScene.family.map((ch) => ({ x: ch.x, y: ch.y, height: ch.role === 'child' ? 7 : 10 })), getWetness());
     drawFootprints(bctx);
     wolfScene.renderGround(bctx);
     renderWildlifeGround(bctx, wildlifeState, camX, camY, W, H);
@@ -2410,7 +2433,9 @@ import { createInteractionController } from './interactions.js';
     }
     renderDayTint(bctx);
     const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
-    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), isScene: restScene.isActive() || wolfScene.isHolding(), lamps: getLamps(camX, camY).concat(getFireLamp(camX, camY)) });
+    const lightInfo = { ...getCurrentLightInfo(), isScene: restScene.isActive() || wolfScene.isHolding(), lamps: getLamps(camX, camY).concat(getFireLamp(camX, camY)) };
+    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, lightInfo);
+    renderWetShine(bctx, camX, camY, focusPos, lightInfo);
     bctx.save();
     bctx.translate(-camX, -camY);
     wolfScene.renderEyes(bctx);
@@ -2666,6 +2691,7 @@ import { createInteractionController } from './interactions.js';
       forgetCloudSprite();
       forgetShedRuins();
       sunShadows.forget();
+      wetGround.forget();
       restScene.forgetSprites();
       bctx.imageSmoothingEnabled = false;
       resizeCanvas();

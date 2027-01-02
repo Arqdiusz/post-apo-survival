@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -303,6 +303,60 @@ const scenarios = {
     await card.getByText('na barana').tap();
     await shot(page, 'zdarzenie-kamyk-skutek');
     await card.getByText('Idziemy dalej').tap();
+    return page;
+  },
+
+  /** Mokra ziemia: kałuże w ulewie, odbicia latarki i pochodni, schnięcie i płynność. */
+  async wet(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const click = (action) => page.evaluate((a) => document.querySelector(`[data-dev-action="${a}"]`).click(), action);
+    await page.route('**/js/weather.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('  syncDerivedFields(state);\n  return state;\n}', '  globalThis.testWeather = state;\n  syncDerivedFields(state);\n  return state;\n}');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    const getWetness = () => page.evaluate(() => globalThis.testWeather.wetness);
+    await click('weather:clear');
+    const place = async (change) => {
+      await loadModified(page, (s) => {
+        s.worldSeed = 'q2';
+        s.weather.gameHours = 11;
+        s.location.activeBuildingId = null;
+        s.mode = 'exterior';
+        placeFamily(s, Math.round(getGlobalMainRoadX(330)) - 6, 330);
+        change(s.survivalState);
+      });
+      await holdKey(page, 's', 300);
+      await page.addStyleTag({ content: '#family-line, #search-toast, .toast, #dialogue-line { opacity: 0 !important }' });
+    };
+    await place((s) => Object.assign(s.flashlight, { owned: true, active: true, charge: 90 }));
+    assert.equal(await getWetness(), 0);
+    await shot(page, 'mokro-sucho');
+    await click('weather:downpour');
+    await page.waitForTimeout(700);
+    await shot(page, 'mokro-ulewa');
+    await click('time:23');
+    await page.waitForTimeout(700);
+    await shot(page, 'mokro-noc-latarka');
+    await page.evaluate(() => { globalThis.testWeather.lightningFlash = 1; });
+    await shot(page, 'mokro-blysk');
+    await click('weather:clear');
+    await page.waitForTimeout(700);
+    await shot(page, 'mokro-noc-po-deszczu');
+    await click('time:11');
+    await page.waitForTimeout(700);
+    await shot(page, 'mokro-po-deszczu');
+    const wet = await getWetness();
+    await page.waitForTimeout(1500);
+    assert.ok(wet > 0.8 && await getWetness() < wet, 'Po deszczu ziemia schnie');
+    await page.evaluate(() => { globalThis.testWeather.wetness = 0.4; });
+    await page.waitForTimeout(300);
+    await shot(page, 'mokro-schnie');
+
+    await place((s) => { s.torch = { active: true, burnHoursLeft: 1.4, wetTimer: 0 }; s.flashlight.active = false; });
+    await click('weather:downpour');
+    await click('time:23');
+    await page.waitForTimeout(500);
+    await shot(page, 'mokro-noc-pochodnia');
     return page;
   },
 
@@ -2531,7 +2585,8 @@ const scenarios = {
     await page.setViewportSize({ width, height });
     await rotate.waitFor({ state: 'hidden' });
 
-    await loadModified(page, (s) => placeFamily(s, 340 + 0.4 * 270, 270));
+    // Stały świat: w losowym przy rodzinie stoi czasem wrak i przejmuje dotknięcia oraz przycisk akcji
+    await loadModified(page, (s) => { s.worldSeed = 'telefon'; placeFamily(s, 340 + 0.4 * 270, 270); });
     await expectMove(page, 'Dotknięcie terenu', async () => {
       await page.touchscreen.tap(...(await canvasPoint(page, 10, 60)));
       await page.waitForTimeout(1500);

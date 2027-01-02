@@ -132,6 +132,12 @@ const SCENE_OUTER_RADIUS = 40;
 const ROOM_NIGHT_ALPHA = 0.93;
 const TORCHLIT_SHADE = 0.6; // półmrok domu z pochodniami na ścianach
 
+/** Mżawka zostawia tylko wilgoć i pierwsze kałuże. */
+const DRIZZLE_RAIN = 0.25;
+const DRIZZLE_CAP = 0.45;
+/** Dłuższe skoki czasu (sen, wczytanie gry) liczone są po kawałku, żeby ziemia zmokła i wyschła w dobrej kolejności. */
+const MAX_STEP_HOURS = 0.5;
+
 const SENSORY_MIN_DIST = 58;
 const SENSORY_MAX_DIST = 360;
 const SENSORY_EDGE_MIN_R = 56;
@@ -548,6 +554,8 @@ export function createWeatherState(worldSeed = 1337, options = {}) {
     // Pola pomocnicze dla płynnego renderera (tylko do odczytu w widoku)
     visualTime: 0,
     lightningFlash: 0,
+    /** Jak mokra jest ziemia: 0 sucho, 1 stoją kałuże (js/wetGround.js). */
+    wetness: 0,
 
     // Wewnętrzne pola maszyny stanów i deduplikacji komunikatów Matki
     _cycle: firstCycle,
@@ -563,6 +571,20 @@ export function createWeatherState(worldSeed = 1337, options = {}) {
 }
 
 /**
+ * Wilgotność ziemi po `hours` godzinach: w deszczu rośnie, potem schnie, najszybciej w słońcu i na wietrze.
+ * @param {number} wetness 0 (sucho) do 1 (stoją kałuże)
+ * @param {{ rain: number, clarity?: number, isDay?: boolean, windSpeed?: number, isHot?: boolean }} sky
+ */
+export function tickWetness(wetness, hours, { rain, clarity = 1, isDay = true, windSpeed = 0, isHot = false }) {
+  if (rain > 0.02) {
+    const cap = rain < DRIZZLE_RAIN ? Math.max(wetness, DRIZZLE_CAP) : 1;
+    return Math.min(cap, wetness + hours * (0.3 + rain * 1.9));
+  }
+  const sun = isDay ? 0.11 * clarity + (isHot ? 0.12 : 0) : 0;
+  return Math.max(0, wetness - hours * (0.07 + sun + Math.min(1, windSpeed / 60) * 0.06));
+}
+
+/**
  * Przesuwa zegar pogody o `dtSec` sekund realnych (1 h gry = 60 s realnych * timeScale).
  * Obsługuje również duże skoki czasu (np. przewijanie wielu godzin naraz).
  */
@@ -575,9 +597,14 @@ export function advanceWeather(state, dtSec, timeScaleOverride) {
     ? timeScaleOverride
     : (state.timeScale || 1.0);
 
+  const dtHours = (dtSec * scale) / REAL_SECONDS_PER_GAME_HOUR;
+  if (dtHours > MAX_STEP_HOURS) {
+    const steps = Math.ceil(dtHours / MAX_STEP_HOURS);
+    for (let i = 0; i < steps; i++) advanceWeather(state, dtSec / steps, scale);
+    return state;
+  }
   state.visualTime += dtSec;
 
-  const dtHours = (dtSec * scale) / REAL_SECONDS_PER_GAME_HOUR;
   state.gameHours += dtHours;
 
   // Przejście przez ewentualne granice cykli
@@ -599,6 +626,13 @@ export function advanceWeather(state, dtSec, timeScaleOverride) {
   }
 
   syncDerivedFields(state);
+  state.wetness = tickWetness(state.wetness || 0, dtHours, {
+    rain: state.rain,
+    clarity: getSkyClarity(state),
+    isDay: computeNightInfo(state.gameHours).nightFactor < 0.5,
+    windSpeed: state.wind.speed,
+    isHot: state.type === 'heat'
+  });
 
   // Deterministyczny daleki błysk podczas burzy (bez Math.random)
   if (state.phase === 'FRONT_ACTIVE' && state.type === 'storm') {
@@ -1623,34 +1657,106 @@ function renderDepartingBirds(ctx, state, viewW, viewH) {
 }
 
 /** Opady, płatki i niesiony wiatrem kurz na całym kadrze. */
+/** Ile kropel, jakich i jak szybkich przy tej pogodzie; `null`, gdy nie pada. */
+function getRainSpec(state, severity, wind) {
+  if (severity.isDownpour) {
+    const df = severity.downpourFactor;
+    return {
+      count: Math.min(MAX_RAIN_DROPS, Math.max(180, Math.round(180 + df * 60))),
+      slopeX: clamp(wind.vx * 0.09, -7, 7),
+      fallSpeed: 420 + df * 160,
+      drift: wind.vx * 2.4,
+      getLength: (p) => p.len + 4,
+      color: state.type === 'storm' ? '#a6bad0' : '#b7cadc',
+      alpha: clamp(0.50 + df * 0.28, 0.48, 0.78)
+    };
+  }
+  if (severity.isDrizzle) {
+    // Drobne, rzadkie, wolniejsze krople zwiastujące możliwą ulewę
+    const power = clamp(Math.max(state.rain || 0, 0.08) / 0.28, 0.15, 1.0);
+    return {
+      count: Math.max(14, Math.min(44, Math.round(14 + power * 28))),
+      slopeX: clamp(wind.vx * 0.04, -2.5, 2.5),
+      fallSpeed: 175 + power * 45,
+      drift: wind.vx * 1.2,
+      getLength: (p) => (p.size === 2 ? 3 : 2),
+      color: '#c4d1dc',
+      alpha: clamp(0.22 + power * 0.16, 0.20, 0.38)
+    };
+  }
+  if (!(state.rain > 0.02)) return null;
+  return {
+    count: Math.min(140, Math.max(24, Math.round(state.rain * 140))),
+    slopeX: clamp(wind.vx * 0.06, -4, 4),
+    fallSpeed: 240 + state.rain * 140,
+    drift: wind.vx * 1.8,
+    getLength: (p) => p.len,
+    color: state.type === 'storm' ? '#aebfd2' : '#bccad6',
+    alpha: clamp(0.28 + state.rain * 0.36, 0.24, 0.66)
+  };
+}
+
+function getDrop(rain, i, t, w, h) {
+  const p = PARTICLE_SEEDS[i];
+  return {
+    x: Math.round(posMod(p.x * w + rain.drift * t * p.speed, w)),
+    y: Math.round(posMod(p.y * h + rain.fallSpeed * t * p.speed, h)),
+    steps: rain.getLength(p)
+  };
+}
+
+function drawDrop(ctx, rain, { x, y, steps }) {
+  for (let s = 0; s < steps; s++) ctx.fillRect(Math.round(x + (rain.slopeX * s) / steps), y + s, 1, 1);
+}
+
+/** Krople, które w ciemności przelatują przez światło latarki, pochodni albo lampy, na moment się zapalają. */
+function renderLitDrops(ctx, state, severity, w, h, fx, fy, { flashlight, torch }, lamps) {
+  const darkness = Math.max(severity.nightFactor, severity.downpourFactor * 0.5);
+  const rain = darkness > 0.1 ? getRainSpec(state, severity, getWeatherWindVector(state)) : null;
+  if (!rain || (!flashlight.active && !torch.active && !lamps.length)) return;
+  const sources = lamps.map(({ x, y, r }) => ({ x, y, r, power: 0.7, color: '#ffcf94' }));
+  if (torch.active) sources.push({ x: fx, y: fy, r: torch.range, power: 0.85, color: '#ffcf94' });
+  if (flashlight.active) sources.push({ x: fx, y: fy, r: flashlight.range, power: 1.1 * flashlight.flicker, color: '#f2f0e2', cone: flashlight });
+  ctx.save();
+  for (const { x, y, r, power, color, cone } of sources) {
+    // Własne krople wokół światła: w nim widać także te, które w mroku giną
+    const count = Math.min(PARTICLE_SEEDS.length, Math.round(rain.count * (r / 190) * 0.75));
+    ctx.fillStyle = color;
+    for (let i = 0; i < count; i++) {
+      const drop = getDrop(rain, i, state.visualTime || 0, r * 2, r * 2);
+      drop.x += Math.round(x - r);
+      drop.y += Math.round(y - r);
+      const turn = cone ? Math.atan2(drop.y - y, drop.x - x) - cone.aimAngle : 0;
+      const off = cone ? Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) / (cone.coneAngleRad * 0.5) : 0;
+      if (off >= 1) continue;
+      const alpha = (1 - Math.hypot(drop.x - x, drop.y - y) / r) * (1 - off * 0.5) * power * darkness;
+      if (alpha < 0.06) continue;
+      ctx.globalAlpha = Math.min(0.85, alpha);
+      drawDrop(ctx, rain, drop);
+    }
+  }
+  ctx.restore();
+}
+
 function renderPrecipitation(ctx, state, w, h) {
   const t = state.visualTime || 0;
   const wind = getWeatherWindVector(state);
   const severity = getWeatherSeverityInfo(state);
 
-  // 2. Deszcz: lekki deszczyk (drizzle), zwykły deszcz oraz MEGA ULEWA (downpour)
-  if (severity.isDownpour) {
-    const df = severity.downpourFactor;
-    const dropCount = Math.min(MAX_RAIN_DROPS, Math.max(180, Math.round(180 + df * 60)));
-    const slopeX = clamp(wind.vx * 0.09, -7, 7);
-    const fallSpeed = 420 + df * 160;
-
+  // 2. Deszcz: lekki deszczyk, zwykły deszcz albo MEGA ULEWA
+  const rain = getRainSpec(state, severity, wind);
+  if (rain) {
     ctx.save();
-    ctx.fillStyle = state.type === 'storm' ? '#a6bad0' : '#b7cadc';
-    ctx.globalAlpha = clamp(0.50 + df * 0.28, 0.48, 0.78);
-
-    for (let i = 0; i < dropCount; i++) {
-      const p = PARTICLE_SEEDS[i];
-      const px = Math.round(posMod(p.x * w + wind.vx * t * 2.4 * p.speed, w));
-      const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
-      const steps = p.len + 4;
-      for (let s = 0; s < steps; s++) {
-        ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
-      }
-    }
-
+    ctx.fillStyle = rain.color;
+    ctx.globalAlpha = rain.alpha;
+    for (let i = 0; i < rain.count; i++) drawDrop(ctx, rain, getDrop(rain, i, t, w, h));
+    ctx.restore();
+  }
+  if (severity.isDownpour) {
     // Drobne pikselowe rozpryski na ziemi podczas ulewy
+    const df = severity.downpourFactor;
     const splashCount = Math.min(MAX_RAIN_SPLASHES, Math.max(28, Math.round(32 + df * 36)));
+    ctx.save();
     ctx.fillStyle = '#cad8e6';
     for (let i = 0; i < splashCount; i++) {
       const sp = SPLASH_SEEDS[i];
@@ -1664,47 +1770,6 @@ function renderPrecipitation(ctx, state, w, h) {
       } else {
         ctx.fillRect(sx - 1, sy, 1, 1);
         ctx.fillRect(sx + 1, sy, 1, 1);
-      }
-    }
-    ctx.restore();
-  } else if (severity.isDrizzle) {
-    // Lekki deszczyk — drobne, rzadkie, wolniejsze krople zwiastujące możliwą ulewę
-    const drizzlePower = clamp(Math.max(state.rain || 0, 0.08) / 0.28, 0.15, 1.0);
-    const dropCount = Math.max(14, Math.min(44, Math.round(14 + drizzlePower * 28)));
-    const slopeX = clamp(wind.vx * 0.04, -2.5, 2.5);
-    const fallSpeed = 175 + drizzlePower * 45;
-
-    ctx.save();
-    ctx.fillStyle = '#c4d1dc';
-    ctx.globalAlpha = clamp(0.22 + drizzlePower * 0.16, 0.20, 0.38);
-
-    for (let i = 0; i < dropCount; i++) {
-      const p = PARTICLE_SEEDS[i];
-      const px = Math.round(posMod(p.x * w + wind.vx * t * 1.2 * p.speed, w));
-      const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
-      const steps = p.size === 2 ? 3 : 2;
-      for (let s = 0; s < steps; s++) {
-        ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
-      }
-    }
-    ctx.restore();
-  } else if (state.rain > 0.02) {
-    // Zwykły deszcz — ukośne pikselowe krople
-    const dropCount = Math.min(140, Math.max(24, Math.round(state.rain * 140)));
-    const slopeX = clamp(wind.vx * 0.06, -4, 4);
-    const fallSpeed = 240 + state.rain * 140;
-
-    ctx.save();
-    ctx.fillStyle = state.type === 'storm' ? '#aebfd2' : '#bccad6';
-    ctx.globalAlpha = clamp(0.28 + state.rain * 0.36, 0.24, 0.66);
-
-    for (let i = 0; i < dropCount; i++) {
-      const p = PARTICLE_SEEDS[i];
-      const px = Math.round(posMod(p.x * w + wind.vx * t * 1.8 * p.speed, w));
-      const py = Math.round(posMod(p.y * h + fallSpeed * t * p.speed, h));
-      const steps = p.len;
-      for (let s = 0; s < steps; s++) {
-        ctx.fillRect(Math.round(px + (slopeX * s) / steps), py + s, 1, 1);
       }
     }
     ctx.restore();
@@ -2086,6 +2151,8 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     ctx.restore();
   }
 
+  if (!isInterior) renderLitDrops(ctx, state, severity, w, h, fx, fy, light, (lightInfo && lightInfo.lamps) || []);
+
   // 10. Sporadyczny daleki błysk podczas burzy (nad warstwą nocy, aby rozświetlał mrok)
   if (state.lightningFlash > 0.01) {
     const flashAlpha = (isInterior ? 0.06 : 0.16) * clamp(state.lightningFlash, 0, 1);
@@ -2258,6 +2325,7 @@ export function setWeatherPresetForDev(state, preset = 'clear') {
   const now = Number.isFinite(state.gameHours) ? state.gameHours : 9;
   state.frontIndex = (state.frontIndex || 0) + 1;
   state.forecast = null;
+  if (preset === 'downpour') state.wetness = 1; // po „pogodnie” widać, jak ziemia schnie
 
   const baseCycle = state._cycle || buildCycle(state.weatherSeed || 1337, state.frontIndex, now, 'clear', false, 0);
   const c = {
