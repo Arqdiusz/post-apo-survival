@@ -19,6 +19,7 @@ const WEATHER_SEED_XOR = 0x9E3779B9;
 const DEFAULT_START_HOUR = 9.0;
 const MIN_WINDOW_HOURS = 6;
 const WINDOW_HOURS_SPAN = 6;      // 6–12 h
+const EVENING_CALM_HOURS = 8;
 const MIN_APPROACH_HOURS = 1;
 const APPROACH_HOURS_SPAN = 5;    // 1–6 h
 const MIN_QUIET_WINDOW_HOURS = 1;
@@ -273,7 +274,9 @@ function buildCycle(weatherSeed, frontIndex, cycleStartHours, prevFrontType, pre
     windowType = pickWeighted(winWeights, rng);
   }
 
-  const windowHours = MIN_WINDOW_HOURS + rng() * WINDOW_HOURS_SPAN;
+  // Nowa gra od wieczora: pierwsza noc i poranek są spokojne
+  const calmHours = frontIndex === 0 && cycleStartHours > 12 ? EVENING_CALM_HOURS : 0;
+  const windowHours = calmHours + MIN_WINDOW_HOURS + rng() * WINDOW_HOURS_SPAN;
   const rawApproach = MIN_APPROACH_HOURS + rng() * APPROACH_HOURS_SPAN;
   const maxApproach = Math.max(MIN_APPROACH_HOURS, Math.min(6, windowHours - MIN_QUIET_WINDOW_HOURS));
   const approachHours = clamp(rawApproach, MIN_APPROACH_HOURS, maxApproach);
@@ -530,6 +533,8 @@ export function createWeatherState(worldSeed = 1337, options = {}) {
     frontIndex: 0,
     phase: 'WINDOW',
     type: firstCycle.windowType,
+    /** Od tej godziny liczy się cała pogoda świata, więc jest w zapisie gry. */
+    startHour,
     gameHours: startHour,
     gameTimeMs: Math.round(startHour * MS_PER_HOUR),
     timeScale,

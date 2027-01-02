@@ -22,9 +22,10 @@ const ROOF_TALK = say(['father', 'Tam jest dach. Chodźmy, póki mamy siły.']);
 const SEARCH_TALK = say(['father', 'Szukajmy domu albo szopy. Byle z dachem.']);
 
 /** Co mówi Matka, gdy pierwszego wieczoru rodzina jest już pod dachem. */
-export function getShelterLine({ mood, hasPower, hasWood }) {
+export function getShelterLine({ mood, hasPower, hasWood, canPower = false }) {
   const stay = 'Tu moglibyśmy zostać na noc.';
   if (hasPower) return `${stay} Grzejnik działa, nie zmarzniemy.`;
+  if (canPower) return `${stay} Przy ścianie stoi agregat, jedno paliwo da nam prąd do rana.`;
   if (mood === 'mild') return `${stay} Jest ciepło, obejdzie się bez ognia.`;
   return hasWood ? `${stay} Przy ogniu prześpimy się do rana.` : `${stay} Opału nie starczy, więc będzie zimno. Ale mamy dach.`;
 }

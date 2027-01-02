@@ -49,13 +49,14 @@ export function getGuitarTalk(songs) {
 /** W ciepłą porę opowieść nie wymaga ognia; przy prądzie z agregatu też nikt nie dokłada. */
 export const needsFire = (activity, powerHours, isWarm) => Boolean(activity.wood) && !powerHours && !isWarm;
 
-export const createTogetherState = () => ({ hasBook: false, hasGuitar: false, songs: 0, done: [], calm: 0, isLit: false });
+export const createTogetherState = () => ({ hasBook: false, hasGuitar: false, isAsked: false, songs: 0, done: [], calm: 0, isLit: false });
 
 export function sanitizeTogether(raw) {
   const ids = TOGETHER.map((a) => a.id);
   return {
     hasBook: raw?.hasBook === true,
     hasGuitar: raw?.hasGuitar === true,
+    isAsked: raw?.isAsked === true, // Dziecko już zapytało „Zagrasz?” (js/guitarScene.js)
     songs: Number.isInteger(raw?.songs) ? Math.max(0, raw.songs) : 0,
     done: Array.isArray(raw?.done) ? ids.filter((id) => raw.done.includes(id)) : [],
     calm: Number.isFinite(raw?.calm) ? Math.max(0, Math.min(12, raw.calm)) : 0,

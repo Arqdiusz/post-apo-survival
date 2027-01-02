@@ -1585,6 +1585,7 @@ export function takeShoreWater(survivalState, inventory, { boil, isDownpour = fa
 }
 
 /** Opał na ciepłą noc zależnie od pogody na zewnątrz i skutki zimnej nocy, która nic nie kosztuje. */
+const FIRST_DAWN_HOUR = 29.5; // 5:30 drugiego dnia
 export const NIGHT_REST = Object.freeze({
   hours: 6,
   wood: Object.freeze({ usual: 2, cold: 3, snowy: 4 }),
@@ -1616,6 +1617,10 @@ export function getNightWood(kind, powerHours = 0) {
 /** Koszt i porcje posiłku. Obiad wymaga ognia, chyba że dom ma prąd. */
 export const getMealPlan = (meal, survivalState, inventory, powerHours = 0) =>
   planMeal(meal, powerHours > 0 ? withoutWood(meal.cost) : meal.cost, survivalState.members, inventory);
+
+/** Pierwszej nocy rodzina śpi po całym dniu drogi aż do świtu, każdej następnej zwykłe 6 h. */
+export const getNightHours = (isFirstNight, gameHours) =>
+  isFirstNight ? Math.max(NIGHT_REST.hours, FIRST_DAWN_HOUR - gameHours) : NIGHT_REST.hours;
 
 /** Powód, dla którego rodzina nie może teraz zjeść razem, albo `null`. */
 export function getMealObstacle(inventory, cost, isInterior, isDownpour) {
@@ -1649,10 +1654,10 @@ export function eatSharedMeal(survivalState, inventory, gameHours, env, mealId =
  * ale daje połowę sił, nie leczy i rodzina wstaje zmarznięta. Łagodna noc (`mild`) też jest za darmo,
  * a odpoczywa się w niej jak przy ogniu. `wakeWood`: ogień rozpalony dopiero po przebudzeniu (js/nightWeather.js).
  */
-function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours, wakeWood) {
+function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours, wakeWood, hours) {
   const isCold = mode === 'cold';
   const isMild = mode === 'mild';
-  const { hours, coldFatigueRecovery, coldWarmth } = NIGHT_REST;
+  const { coldFatigueRecovery, coldWarmth } = NIGHT_REST;
   const needed = wakeWood ?? getNightWood(kind, powerHours);
   const wood = isCold || isMild || !needed ? 0 : needed + (wakeWood === null ? getExtraWood(survivalState) : getMissionWood(survivalState.missions));
   if (!spendResource(inventory, 'wood', wood)) {
@@ -1690,11 +1695,11 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
   const calm = togetherCalm + (isLit ? WALL_TORCHES.calm : 0);
   for (const role of FAMILY_ROLES) survivalState.members[role].fatigue = clamp(survivalState.members[role].fatigue - calm, 0, 100);
   Object.assign(survivalState.together, { done: [], calm: 0, isLit: false });
-  let message = `Rodzina przespała noc w cieple (6 h, -${wood} Opał).`;
-  if (isCold) message = 'Rodzina przespała noc bez ognia i zmarzła (6 h).';
-  else if (isMild) message = 'Noc była ciepła. Rodzina wyspała się bez ognia (6 h).';
+  let message = `Rodzina przespała noc w cieple (${Math.round(hours)} h, -${wood} Opał).`;
+  if (isCold) message = `Rodzina przespała noc bez ognia i zmarzła (${Math.round(hours)} h).`;
+  else if (isMild) message = `Noc była ciepła. Rodzina wyspała się bez ognia (${Math.round(hours)} h).`;
   else if (wakeWood) message = `Ojciec rozpalił ogień i do rana było ciepło (-${wood} Opał).`;
-  else if (!wood) message = 'Rodzina przespała noc przy cieple z agregatu (6 h).';
+  else if (!wood) message = `Rodzina przespała noc przy cieple z agregatu (${Math.round(hours)} h).`;
   return {
     ok: true,
     mode: 'night',
@@ -1732,9 +1737,9 @@ export function spendTimeTogether(survivalState, inventory, id, powerHours = 0, 
 }
 
 /** Nocleg pod dachem, zawsze z zapisem: 'night', 'cold' albo 'mild', patrz `sleepNight`. */
-export function restInShelter(survivalState, inventory, mode = 'night', powerHours = 0, nightKind = 'usual', gameHours = 0, wakeWood = null) {
+export function restInShelter(survivalState, inventory, mode = 'night', powerHours = 0, nightKind = 'usual', gameHours = 0, wakeWood = null, hours = NIGHT_REST.hours) {
   if (!survivalState || !survivalState.members || !inventory) {
     return { ok: false, hours: 0, timeMin: 0, savedCheckpoint: false, message: 'Nie można teraz odpocząć.' };
   }
-  return sleepNight(survivalState, inventory, mode, powerHours, nightKind, gameHours, wakeWood);
+  return sleepNight(survivalState, inventory, mode, powerHours, nightKind, gameHours, wakeWood, hours);
 }

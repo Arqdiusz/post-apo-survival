@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, meals, searchscene, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, nightfall, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, meals, searchscene, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -53,7 +53,7 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
 /** Sceny upływu czasu (js/restScene.js) gra pomija przy ograniczonym ruchu; ogląda je scenariusz `scene`. */
-async function openGame(browser, contextOptions) {
+async function openGame(browser, { isEvening = false, ...contextOptions }) {
   const context = await browser.newContext({ reducedMotion: 'reduce', ...contextOptions });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -65,6 +65,13 @@ async function openGame(browser, contextOptions) {
   page.on('request', (r) => {
     if (/^https?:/.test(r.url()) && !r.url().startsWith(ORIGIN)) page.problems.push(`Zewnętrzne żądanie: ${r.url()}`);
   });
+  // Nowa gra rusza o zmierzchu; sam początek ogląda scenariusz `nightfall`, pozostałe wolą dzień
+  if (!isEvening) {
+    await page.route('**/js/powerLesson.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('EVENING_START_HOUR = 20.25', 'EVENING_START_HOUR = 9');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+  }
   await page.goto(`${ORIGIN}/index.html`);
   await page.waitForFunction((k) => localStorage.getItem(k), SAVE);
   await start(page);
@@ -100,6 +107,7 @@ const father = (state) => state.family.find((m) => m.role === 'father');
 /** Podstawia zmieniony zapis i ładuje grę od nowa (gra nie nadpisze go przy zamykaniu strony). */
 async function loadModified(page, change, checkpoint = null) {
   const state = await saved(page);
+  state.prologFlags.firstPower = true;
   state.prologFlags.firstNight = true; // scena pierwszego wieczoru ma własny scenariusz
   change(state);
   await page.evaluate(([save, cp, a, b]) => {
@@ -1001,6 +1009,88 @@ const scenarios = {
     return page;
   },
 
+  async nightfall(browser) {
+    const page = await openGame(browser, { isEvening: true, viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const line = page.locator('#family-line:not([hidden])');
+    const waitLine = (re) => page.waitForFunction((src) => {
+      const el = document.querySelector('#family-line');
+      return !el.hidden && new RegExp(src).test(el.textContent);
+    }, re.source, { timeout: 25000 });
+    await waitLine(/przenocujmy/);
+    await page.waitForTimeout(900);
+    await shot(page, 'zmierzch-start');
+    const [x, y] = houseEntrance();
+    const first = await saved(page);
+    assert.deepEqual([first.weather.startHour, first.prologFlags.firstPower], [20.25, false]);
+    await page.keyboard.down('w');
+    await waitLine(/zupełnie ciemno/);
+    await page.keyboard.up('w');
+    await page.waitForTimeout(900);
+    await shot(page, 'zmierzch-prog');
+    await page.touchscreen.tap(300, 380);
+    await waitLine(/stoi chyba agregat/);
+    await page.touchscreen.tap(300, 380);
+    await waitLine(/Jeśli ruszy/);
+    await page.waitForTimeout(900);
+    await shot(page, 'zmierzch-agregat');
+    await page.touchscreen.tap(300, 380);
+    await page.locator('#lesson-hint.is-shown').waitFor();
+    await page.waitForTimeout(1500);
+    await shot(page, 'zmierzch-podpowiedz');
+    assert.match(await page.locator('#lesson-hint').innerText(), /agregat/);
+
+    // Dalszy ciąg przy agregacie, z tego samego zapisu
+    const state = await saved(page);
+    placeFamily(state, 524, 205);
+    await page.evaluate(([save, key]) => {
+      localStorage[key] = save;
+      Storage.prototype.setItem = () => {};
+    }, [JSON.stringify(state), SAVE]);
+    await reload(page);
+    await waitLine(/zupełnie ciemno/);
+    await page.waitForFunction(() => !document.body.classList.contains('is-cinematic'), null, { timeout: 25000 });
+    await page.locator('#mobile-action-btn').tap();
+    await page.waitForTimeout(300);
+    await shot(page, 'zmierzch-karta-naprawa');
+    const option = page.locator('#micro-event-options button').first();
+    await option.tap();
+    await page.waitForTimeout(300);
+    await shot(page, 'zmierzch-karta-bak');
+    assert.match(await page.locator('#micro-event-card').innerText(), /8 h prądu/);
+    await option.tap();
+    await waitLine(/Świeci się/);
+    await page.waitForTimeout(900);
+    await shot(page, 'zmierzch-okna');
+    await page.touchscreen.tap(300, 380);
+    await waitLine(/na całą noc warto/);
+    await page.touchscreen.tap(300, 380);
+    await page.waitForTimeout(600);
+    assert.match(await line.textContent(), /na całą noc warto/, 'Zdanie Matki czeka na ×');
+    await shot(page, 'zmierzch-matka');
+    await page.locator('#family-line .note-x').tap();
+    await page.waitForFunction(() => /wejdźcie do domu/.test(document.querySelector('#lesson-hint.is-shown')?.textContent ?? ''));
+    await shot(page, 'zmierzch-do-domu');
+
+    const lit = await saved(page);
+    placeFamily(lit, x, y);
+    await page.evaluate(([save, key]) => {
+      localStorage[key] = save;
+      Storage.prototype.setItem = () => {};
+    }, [JSON.stringify(lit), SAVE]);
+    await reload(page);
+    await page.waitForTimeout(900);
+    await page.locator('#mobile-action-btn').tap();
+    await waitLine(/Grzejnik działa/);
+    await shot(page, 'zmierzch-dom');
+    await openPanel(page, 'rest');
+    await shot(page, 'zmierzch-postoj');
+    await page.tap('[data-key="rest-night"]');
+    const slept = await stored(page);
+    assert.deepEqual([slept.inventory.wood, slept.inventory.fuel, slept.weather.phase], [2, 0, 'WINDOW'], 'Noc przy prądzie nie zużywa Opału, a poranek jest spokojny');
+    assert.ok(slept.weather.gameHours >= 29.5 && slept.weather.gameHours < 30);
+    return page;
+  },
+
   async floors(browser) {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
     const interior = enterInterior(createLocationState((await saved(page)).worldSeed), HOUSE, 0, 0, 0, ranchHouse());
@@ -1859,7 +1949,16 @@ const scenarios = {
     await page.waitForTimeout(500);
     await shot(page, 'gitara-przed');
     await page.keyboard.press('e');
-    await page.waitForFunction(() => /Gitara/.test(document.querySelector('#search-toast').textContent));
+    await page.waitForTimeout(1200);
+    await shot(page, 'gitara-zblizenie');
+    await page.waitForFunction(() => /nie grałeś/.test(document.querySelector('#family-line').textContent));
+    await page.waitForTimeout(500);
+    await shot(page, 'gitara-matka');
+    await page.waitForFunction(() => /z tego żyłem/.test(document.querySelector('#family-line').textContent));
+    await page.waitForTimeout(500);
+    await shot(page, 'gitara-ojciec');
+    await page.waitForFunction(() => /Macie gitarę/.test(document.querySelector('#search-toast').textContent), null, { timeout: 15000 });
+    await page.waitForFunction(() => /Zagrasz\?/.test(document.querySelector('#family-line').textContent), null, { timeout: 40000 });
     await shot(page, 'gitara-wzieta');
     await openPanel(page, 'rest');
     await page.locator('[data-key="do-guitar"]').scrollIntoViewIfNeeded();

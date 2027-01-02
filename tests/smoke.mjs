@@ -85,6 +85,9 @@ import { getRainMix } from '../js/rainSound.js';
 import { COOK_RECIPES, getUnitWord } from '../js/inventory.js';
 import { MEALS, splitPremiums, describeMainPremium, getMealWait, listBonuses } from '../js/meals.js';
 import { createNightLesson, getShelterLine } from '../js/nightLesson.js';
+import { EVENING_START_HOUR, createPowerLesson } from '../js/powerLesson.js';
+import { createGuitarScene } from '../js/guitarScene.js';
+import { getStartHour } from '../js/save.js';
 import { SURFACES, createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
 import { createRanchBuildings, createHouseShape, getActiveEntryTrigger, getBuildingColliders } from '../js/buildings.js';
@@ -142,6 +145,7 @@ import {
   cookMealByMother,
   describeRoadStop,
   restOnRoad,
+  getNightHours,
   restInShelter,
   eatSharedMeal,
   getNightKind,
@@ -1922,6 +1926,63 @@ runTest('„Znam już drogę”: bez lekcji, a reszta gry bez zmian', () => {
   const [flags, hunting] = [{ intro: false, firstNight: false, firstLight: false }, createHuntingState()];
   skipLessons(flags, hunting);
   assert.deepEqual([flags.intro, flags.firstNight, flags.firstLight, hunting.lesson, hunting.hasBow], [false, true, false, 'done', false]);
+});
+
+runTest('Start po zmroku: agregat w trzech ujęciach, spokojna noc i stare zapisy bez zmian', () => {
+  const flags = { firstPower: false };
+  const s = { hour: EVENING_START_HOUR, power: false, indoors: false, father: { x: 0, y: 190 } };
+  const shots = new Set();
+  let shown = 0;
+  const make = () => createPowerLesson({
+    film: { aim: (plan) => plan && shots.add(plan.x) }, flags, house: { x: 1, y: 1 }, getGenerator: () => ({ x: 50, y: 0 }), getFather: () => s.father,
+    getGameHours: () => s.hour, isDark: () => true, isIndoors: () => s.indoors, hasPower: () => s.power, canPower: () => true, isCalm: () => true, onShow: () => shown++, onHold: () => {}
+  });
+  const lesson = make();
+  const run = (sec) => { for (let t = 0; t < sec; t += 0.1) { lesson.update(0.1); lesson.moveCamera(0.1); } };
+  run(5);
+  assert.deepEqual([lesson.isActive(), lesson.isEvening()], [false, true], 'Z daleka cisza');
+  s.father = { x: 0, y: 40 };
+  run(20);
+  assert.ok(shots.has(50) && shown === 1, 'Kamera i latarka pokazują agregat');
+  assert.match(lesson.getView(false).text, /agregat/);
+  s.power = true;
+  run(20);
+  assert.equal(lesson.isActive(), true, 'Zdanie o Paliwie czeka na ×');
+  lesson.skip(true);
+  assert.equal(lesson.isActive(), true);
+  lesson.skip();
+  run(1);
+  assert.deepEqual([flags.firstPower, /do domu/.test(lesson.getView(false).text)], [true, true]);
+  s.indoors = true;
+  run(1);
+  assert.equal(lesson.getView(false).text, '');
+  flags.firstPower = false;
+  Object.assign(s, { power: false, indoors: false, father: { x: 0, y: 900 } });
+  make().update(0.1);
+  assert.equal(flags.firstPower, true, 'Kto odszedł, temu lekcja nie przeszkadza');
+
+  for (let seed = 1; seed < 60; seed++) {
+    const w = createWeatherState(seed * 31, { startHour: EVENING_START_HOUR });
+    advanceWeather(w, (31 - EVENING_START_HOUR) * 60, 1);
+    assert.equal(['storm', 'rain', 'windstorm'].includes(w.type), false, `Świat ${seed}: pierwsza noc jest spokojna`);
+  }
+  assert.deepEqual([getStartHour({ startHour: 20.25 }), getStartHour({ gameHours: 50 }), getStartHour(undefined)], [20.25, 9, 9]);
+  assert.deepEqual([getNightHours(true, 21.5), getNightHours(true, 26), getNightHours(false, 21.5)], [8, 6, 6]);
+});
+
+runTest('Gitara: scena z rozmową, a Dziecko pyta raz i dopiero później', () => {
+  let done = 0;
+  const p = { x: 5, y: 5 };
+  const scene = createGuitarScene({ film: { aim() {} }, getPoint: () => p, toPoint: () => p, getFather: () => p, onHold() {} });
+  const together = { hasGuitar: true, isAsked: false, songs: 0 };
+  scene.play({ x: 40, y: 9 }, () => done++);
+  scene.update(0.1);
+  assert.equal(scene.getGuitar().x, 40, 'Najpierw stoi przy ścianie');
+  for (let t = 0; t < 30; t += 0.1) { scene.update(0.1); scene.moveCamera(0.1); }
+  assert.deepEqual([done, scene.isActive(), scene.getGuitar()], [1, false, null]);
+  let asked = 0;
+  for (let t = 0; t < 60; t += 1) asked += scene.isTimeToAsk(together, t > 5, 1);
+  assert.equal(asked, 1);
 });
 
 runTest('Pierwszy wieczór: scena na dworze, zdanie pod dachem i tylko raz', () => {
