@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.116`.
+- **Aktualna wersja gry:** `v0.5.117`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -75,6 +75,9 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/natureSigns.js` | ~130 | **Engine** | Rosa, poranna mgiełka i świetliki liczone z pory dnia i pogody, bez zapisywanego stanu | `getNatureSigns`, `renderDew`, `renderGroundMist`, `renderFireflies` |
 | `js/sunShadow.js` | ~220 | **Engine** | Kierunek i siła cieni, barwa dnia, warstwa cieni pod postaciami | `getSunShadow`, `getDayTint`, `createSunShadowLayer` |
 | `js/wetGround.js` | ~400 | **Engine** | Mokra ziemia: kałuże z numeru świata, mokry asfalt, kręgi po kroplach, odbicia postaci i światła. Wilgotność liczy `js/weather.js` (`tickWetness`) | `createWetGround`, `getPuddles` |
+| `js/windField.js` | ~140 | **Engine** | Fale wiatru w trawie i zbożu: kępy z numeru świata, podmuch biegnący z wiatrem, kafle malowane 12 razy na sekundę | `createWindField`, `getGustAt`, `getWavePower` |
+| `js/frontShadow.js` | ~125 | **Engine** | Cień frontu: brzeg chmury nasuwa się od strony wiatru, po froncie zjeżdża z pola | `createFrontShadow`, `getFrontShade` |
+| `js/hail.js` | ~145 | **Engine** | Grad w burzy: pora z numeru frontu, ziarna w locie, odbicia, warstwa na ziemi i topnienie. Tylko wygląd i dźwięk | `getHail`, `getHailWindow`, `createHailGround`, `drawHailFall` |
 | `js/nightWeather.js` | ~75 | **Gameplay** | Ocena nadchodzącej nocy, zdania na wieczór i karty po załamaniu pogody we śnie | `getNightSign`, `getEveningLine`, `NIGHT_BREAKS`, `WAKE_WOOD` |
 | `js/nightMarch.js` | ~45 | **Gameplay** | Noc na dworze: większy chłód, cięższy marsz, senne Dziecko, ulga z pochodni | `getNightCold`, `getNightFatigue`, `isChildSleepy`, `getSleepyLine` |
 | `js/generator.js` | ~170 | **Gameplay** | Żółte agregaty: usterki, naprawa za Części, prąd z Paliwa, rysunek | `GENERATOR`, `GENERATOR_FAULTS`, `getPowerHours`, `drawGenerator` |

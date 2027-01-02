@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, indoor, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, indoor, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -600,6 +600,36 @@ const scenarios = {
   },
 
   /** Przeczucie Matki przed frontem: zbliżenie, jej zdanie i powrót kadru. */
+  async storm(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    const click = (action) => page.evaluate((a) => document.querySelector(`[data-dev-action="${a}"]`).click(), action);
+    const isScene = (on) => page.waitForFunction((want) => document.body.classList.contains('is-cinematic') === want, on, { timeout: 30000 });
+    await loadModified(page, (s) => {
+      s.worldSeed = 'q2';
+      s.weather.gameHours = 11;
+      placeFamily(s, Math.round(getGlobalMainRoadX(330)) - 150, 330);
+    });
+    await click('weather:clear');
+    await page.waitForTimeout(1500);
+    await shot(page, 'burza-cisza');
+    await click('weather:front');
+    await isScene(true);
+    await page.waitForTimeout(1200);
+    await shot(page, 'burza-scena-1');
+    await page.waitForTimeout(3000);
+    await shot(page, 'burza-scena-2');
+    await isScene(false);
+    for (const [i, wait] of [4000, 6000].entries()) {
+      await page.waitForTimeout(wait);
+      await shot(page, `burza-front-${i + 1}`);
+    }
+    await click('weather:hail');
+    await page.waitForTimeout(9000);
+    await shot(page, 'burza-grad');
+    await expectMove(page, 'S w gradzie', () => holdKey(page, 's'), 0, 1);
+    return page;
+  },
+
   async omen(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
     const { worldSeed } = await saved(page);

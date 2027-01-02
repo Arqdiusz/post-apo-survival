@@ -3,10 +3,12 @@ import { mulberry32 } from './world.js';
 
 const LOOP_SEC = 5;
 const DROPS_RATE = 24000; // wystarcza na krople, a liczy się dwa razy szybciej
-/** Krople: ile na sekundę, jak długo brzmi jedna (s) i jej barwa (Hz). Dach dudni niżej i dłużej niż ziemia. */
+/** Krople: ile na sekundę, jak długo brzmi jedna (s) i jej barwa (Hz). Dach dudni niżej i dłużej niż ziemia, a grad stuka twardo. */
 const DROPS = Object.freeze({
   ground: { perSec: 160, decay: 0.006, tone: [1400, 4200], rms: 0.06 },
-  roof: { perSec: 90, decay: 0.018, tone: [260, 900], rms: 0.09 }
+  roof: { perSec: 90, decay: 0.018, tone: [260, 900], rms: 0.09 },
+  hailGround: { perSec: 55, decay: 0.01, tone: [900, 2600], rms: 0.07 },
+  hailRoof: { perSec: 45, decay: 0.03, tone: [380, 1500], rms: 0.1 }
 });
 
 /** Co słychać w danym miejscu: szum (`air`, `cutoff` w Hz), krople na ziemi i na dachu. */
@@ -19,12 +21,12 @@ const PLACES = Object.freeze({
   cellar: { air: 0.06, cutoff: 500, ground: 0, roof: 0.06 }
 });
 
-/** @param {{ rain: number, place: keyof PLACES }} scene `rain` 0..1 z pogody */
-export function getRainMix({ rain, place }) {
+/** @param {{ rain: number, hail?: number, place: keyof PLACES }} scene `rain` i `hail` 0..1 z pogody */
+export function getRainMix({ rain, hail = 0, place }) {
   const { air, cutoff, ground, roof } = PLACES[place];
   const power = Math.max(0, Math.min(1, rain));
   const drops = Math.pow(power, 0.6); // w mżawce słychać krople, w ulewie przykrywa je szum
-  return { air: air * Math.pow(power, 1.3) * 0.42, cutoff, ground: ground * drops * 0.5, roof: roof * drops * 0.8 };
+  return { air: air * Math.pow(power, 1.3) * 0.42, cutoff, ground: ground * drops * 0.5, roof: roof * drops * 0.8, hailGround: ground * hail * 0.6, hailRoof: roof * hail * 0.9 };
 }
 
 /** Zapętlone krople: krótkie, gasnące tony o losowej wysokości i sile. */

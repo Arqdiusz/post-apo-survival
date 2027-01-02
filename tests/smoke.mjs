@@ -156,6 +156,9 @@ import {
   describeWeatherEffects, tickWetness } from '../js/weather.js';
 import { getCastShadow, getStretch } from '../js/indoorLight.js';
 import { getPuddles } from '../js/wetGround.js';
+import { getGustAt, getWavePower } from '../js/windField.js';
+import { createFrontShadow, getFrontShade } from '../js/frontShadow.js';
+import { getHail, getHailWindow } from '../js/hail.js';
 
 import {
   serializeGameState,
@@ -1177,6 +1180,44 @@ runTest('Światło w domu: cień mebla ucieka od światła, a wysoki mebel rzuca
   assert.ok(Math.min(...fromRight.map((p) => p.x)) < 30 && Math.max(...fromRight.map((p) => p.x)) === 70);
   assert.ok(Math.max(...reach({ x: 20, y: 55 }, 'wardrobe').map((p) => p.x)) > 200);
   assert.equal(reach({ x: 55, y: 55 }, 'coffee_table'), null, 'Światło na stole nie rzuca cienia stołu');
+});
+
+runTest('Burza nad polem: fala wiatru, cień frontu i krótki grad', () => {
+  assert.ok(getWavePower(2) === 0 && getWavePower(10) < 0.3 && getWavePower(48) === 1);
+  for (let i = 0; i < 400; i++) {
+    const gust = getGustAt(i * 7, i * 3, i * 11);
+    assert.ok(gust >= 0 && gust <= 1);
+  }
+
+  const weather = { phase: 'FRONT_APPROACH', approachProgress: 0.01, gameHours: 9, type: 'clear', wind: { dir: 0 }, nextFront: { type: 'storm', windDir: 0 } };
+  const family = { x: 500, y: 300 };
+  const shadow = createFrontShadow();
+  shadow.advance(0.05, weather, family, 550);
+  assert.equal(shadow.getMode(), 'none');
+  shadow.enter(weather, family, 250);
+  assert.ok(shadow.getCover(100, 300) === 1 && shadow.getCover(900, 300) === 0, 'Chmura idzie od strony wiatru');
+  for (let i = 0; i < 20 * 60; i++) shadow.advance(0.05, weather, family, 550);
+  assert.equal(shadow.getMode(), 'full');
+  Object.assign(weather, { phase: 'FRONT_DECAY', type: 'clear' });
+  for (let i = 0; i < 20 * 60; i++) shadow.advance(0.05, weather, family, 550);
+  assert.equal(shadow.getMode(), 'none', 'Po froncie cień schodzi z pola');
+  assert.equal(getFrontShade({ phase: 'FRONT_APPROACH', nextFront: { type: 'fog' } }), 0, 'Mgła nie rzuca cienia');
+
+  let withHail = 0;
+  for (let frontIndex = 0; frontIndex < 200; frontIndex++) {
+    const storm = { weatherSeed: 77, frontIndex, _cycle: { frontType: 'storm', frontStartHours: 50, frontHours: 14 } };
+    const span = getHailWindow(storm);
+    if (!span) continue;
+    withHail++;
+    assert.ok(span.from >= 50 && span.to <= 64 && span.to - span.from <= 2 / 3 + 1e-9, 'Grad trwa najwyżej 40 minut');
+    assert.deepEqual(getHailWindow(storm), span);
+    assert.ok(getHail({ ...storm, gameHours: (span.from + span.to) / 2 }).fall === 1);
+    const after = getHail({ ...storm, gameHours: span.to + 0.1 });
+    assert.ok(after.fall === 0 && after.lie > 0.5 && getHail({ ...storm, gameHours: span.to + 1 }).lie === 0, 'Ziarna topnieją');
+  }
+  assert.ok(withHail > 80 && withHail < 170);
+  assert.equal(getHailWindow({ frontIndex: 1, _cycle: { frontType: 'rain', frontStartHours: 5, frontHours: 9 } }), null);
+  assert.ok(getRainMix({ rain: 1, hail: 1, place: 'attic' }).hailRoof > 0 && getRainMix({ rain: 1, place: 'open' }).hailGround === 0);
 });
 
 runTest('Mokra ziemia: moknie, schnie i trzyma kałuże w tych samych miejscach', () => {

@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.116`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.117`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -167,6 +167,8 @@ Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko 
 
 **Mokra ziemia (`js/wetGround.js`, wybór Arka 2027-01-02).** To tylko wygląd, na marsz i zdrowie nie wpływa. W mżawce ziemia robi się wilgotna i stają pierwsze kałuże, w ulewie mokra jest po niecałej godzinie. Potem schnie: w słońcu około 5 godzin, nocą i pod chmurami dłużej, szybciej na wietrze i w upale. Kałuże leżą zawsze w tych samych miejscach. Nocą widać je tylko wtedy, gdy odbijają latarkę, ogień, światło domu albo błyskawicę. Krople jaśnieją, gdy przelatują przez światło.
 
+**Burza nad polem (wybór Arka 2027-01-02).** To też tylko wygląd. Wiatr kładzie trawę i zboże falą (`js/windField.js`): w ciszy ledwo, w burzy na całym polu; na zoranej ziemi, drogach, wodzie i śniegu fali nie ma. Przed deszczem, burzą, śniegiem i wichurą na pole nasuwa się cień chmury od strony, z której idzie front (`js/frontShadow.js`), a po froncie zjeżdża. Gdy Matka wyczuwa zmianę pogody, kamera powoli odjeżdża od niej w tę stronę i staje. Około dwie trzecie burz ma grad (`js/hail.js`): od 24 do 40 minut gry, ziarna leżą i topnieją przez niecałą godzinę. Grad na razie nikomu nie szkodzi; skutki z `WEATHER_DIFFICULTY_SPEC.md` wymagają osobnej zgody Arka.
+
 **Wilk (`js/wolf.js`, decyzje Arka 2027-01-02).** Starcie to ostateczność. W marszu skrajem lasu widać najpierw ślady, potem zrywają się wrony, potem wilk staje przy drzewach. Kto zawróci albo go obejdzie, ten nie walczy. Podejście bliżej albo czekanie zaczyna spotkanie, a czas gry wtedy stoi.
 
 Co turę widać zamiar wilka i jedno dotknięcie wybiera wspólny plan rodziny, najwyżej 5 tur:
@@ -303,6 +305,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.114` | Przegląd tekstów wilka: po ugryzieniu rodzina mówi o ranie, zasady bez zmian |
 | `v0.5.115` | Mokry świat: kałuże, mokry asfalt, odbicia światła i błyskawic, powolne schnięcie. Tylko wygląd |
 | `v0.5.116` | Światło w domu: cienie mebli od latarki i ognia, kurz w smugach, dom odsłaniany po wejściu. Tylko wygląd |
+| `v0.5.117` | Burza nad polem: fale wiatru w trawie i zbożu, cień frontu, grad, wolny ruch kamery przed burzą. Tylko wygląd i dźwięk |
 
 ## 5. Znane braki
 
