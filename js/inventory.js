@@ -20,11 +20,19 @@ export const RESOURCE_LABELS = Object.freeze({
 export const RESOURCE_META = Object.freeze({
   food:  Object.freeze({ label: 'Jedzenie', short: 'JEDZ', max: 99, need: 'food',  points: 30, desc: 'Konserwy, suchary i prowiant do szybkiego jedzenia lub gotowania.' }),
   water: Object.freeze({ label: 'Woda',     short: 'WODA', max: 99, need: 'water', points: 60, desc: 'Czysta woda do picia w drodze i przygotowania ciepłych posiłków.' }),
-  wood:  Object.freeze({ label: 'Opał',     short: 'OPAŁ', max: 24, need: null,    points: 0,  desc: 'Suche szczapy i chrust potrzebne do gotowania w schronieniu.' }),
+  wood:  Object.freeze({ label: 'Opał',     short: 'OPAŁ', max: 24, need: null,    points: 0,  unit: Object.freeze(['ciężka szczapa', 'ciężkie szczapy', 'ciężkich szczap']), desc: 'Sękate, grube drewno. Ciągnie plecy w dół, ale bez niego nie ma ciepłej nocy ani gorącego garnka.' }),
   meds:  Object.freeze({ label: 'Leki',     short: 'LEKI', max: 12, need: null,    points: 0,  desc: 'Bandaże, tabletki i wsparcie przy wychłodzeniu lub chorobie.' }),
   fuel:  Object.freeze({ label: 'Paliwo',   short: 'PAL',  max: 24, need: null,    points: 0,  desc: 'Rzadka resztka benzyny. 1 Paliwo to 8 h prądu z żółtego agregatu przy domu.' }),
   parts: Object.freeze({ label: 'Części',   short: 'CZĘŚ', max: 12, need: null,    points: 0,  desc: 'Śruby, narzędzia i materiały do naprawy siekiery i sprzętu.' })
 });
+
+/** Ile tego jest, słowem: Opał liczy się w ciężkich szczapach (wybór Arka), reszta w sztukach. */
+export function getUnitWord(key, count) {
+  const { unit } = RESOURCE_META[key];
+  if (!unit) return 'szt.';
+  const [ones, tens] = [count % 10, count % 100];
+  return count === 1 ? unit[0] : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? unit[1] : unit[2];
+}
 
 const INITIAL_INVENTORY = Object.freeze({
   food: 4,
@@ -146,9 +154,9 @@ export const FLAVOR = Object.freeze({
   }),
   wood: Object.freeze({
     find: Object.freeze([
-      'Wiązka suchych szczap schowana pod okapem.',
-      'Połamane deski z płotu — suche i lekkie.',
-      'Naręcze suchego chrustu i kory brzozowej.'
+      'Ciężkie szczapy, suche w środku.',
+      'Sękate polana z korą. Ramiona bolą już po kilku krokach.',
+      'Ciężkie, pęknięte klocki. Pachną żywicą.'
     ]),
     quick: Object.freeze([
       'suche polana dorzucone do paleniska',

@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.129`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.130`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -177,7 +177,7 @@ Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko 
 
 **Burza nad polem (wybór Arka 2027-01-02).** To też tylko wygląd. Wiatr kładzie trawę i zboże falą (`js/windField.js`): w ciszy ledwo, w burzy na całym polu; na zoranej ziemi, drogach, wodzie i śniegu fali nie ma. Przed deszczem, burzą, śniegiem i wichurą na pole nasuwa się cień chmury od strony, z której idzie front (`js/frontShadow.js`), a po froncie zjeżdża. Gdy Matka wyczuwa zmianę pogody, kamera powoli odjeżdża od niej w tę stronę i staje. Ziarna gradu: `js/hail.js`. Skutki gradu opisuje następny akapit.
 
-**Ciężki Opał i wyjście po niego (decyzja Arka 2027-01-02, od `v0.5.121`, `js/woodTrip.js`).** Opał waży 5 kg za sztukę (wcześniej 1,2), więc zapas na jedną noc da się nieść, a na kilka nocy już spowalnia. Liczby to wybór Claude, czekają na ocenę.
+**Ciężki Opał i wyjście po niego (decyzja Arka 2027-01-02, od `v0.5.121`, `js/woodTrip.js`).** Jeden Opał to ciężka szczapa i waży 5 kg (wcześniej 1,2; „ciężkie szczapy” to słowa Arka, od `v0.5.130`), więc zapas na jedną noc da się nieść, a na kilka nocy już spowalnia. Liczby to wybór Claude, czekają na ocenę.
 
 - Pod dachem, gdy Opału jest mniej niż 6, w „Postoju” jest „Po opał”: idzie Ojciec albo Matka, drugie zostaje z Dzieckiem. Blisko 1 h (2 Opału), dalej 2 h (4 Opału). Ojciec bierze o 1 więcej, Matka rzadziej robi sobie krzywdę, w śniegu jest o 1 mniej.
 - Najwyżej 2 wyjścia na dobę, od 5 do 21, nie w ulewie i gradzie. Nie idzie ktoś bez sił, zdrowia albo ze zranioną nogą; gdy ktoś leży ze skręconą nogą, zostaje wyprawa po zapasy.
@@ -346,6 +346,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.127` | Widoczny przycisk pełnego ekranu na ekranie startowym, a w demo także ikona obok menu |
 | `v0.5.128` | Na komputerze gra wypełnia całe okno przeglądarki, bez czarnych pasów |
 | `v0.5.129` | Scenki przy zdarzeniu podczas szukania z komentarzem Matki; przy nich i przy zapowiedzi pogody gra stoi i czeka na ×; przełącznik „Scenki” w menu |
+| `v0.5.130` | Opał liczony w „ciężkich szczapach” (słowa Arka); opisy oddają jego ciężar |
 
 ## 5. Znane braki
 

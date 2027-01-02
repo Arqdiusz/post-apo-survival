@@ -1975,6 +1975,14 @@ const scenarios = {
     }
     await openPanel(page, 'resources');
     assert.equal(await page.locator('[data-key="info"]').count(), 0);
+    await page.tap('[data-key="res-wood"]');
+    assert.match(await page.locator('.cp-side').innerText(), /ciężkie szczapy[\s\S]*Jedna szczapa waży 5 kg/);
+    await shot(page, 'zasoby-opal');
+    await loadModified(page, (s) => { s.inventory.wood = 14; });
+    await openPanel(page, 'resources');
+    const rowHeight = (key) => page.locator(`[data-key="res-${key}"]`).evaluate((el) => el.getBoundingClientRect().height);
+    assert.equal(await rowHeight('wood'), await rowHeight('food'), 'Dużo Opału mieści się w jednym wierszu');
+    await shot(page, 'zasoby-duzo-opalu');
     await openPanel(page, 'rest');
     await shot(page, 'wieczor-panel');
     return page;

@@ -97,7 +97,7 @@ export const WOOD_EVENTS = Object.freeze([
     text: 'Mokre drewno tylko dymi, a pod świerkiem zostało jeszcze suche.',
     options: [
       { label: 'Wracać od razu', share: 0.5, told: 'To, co jest, jest suche.' },
-      { label: 'Wyciągnąć jeszcze to spod świerka', soak: 0.6, told: 'Drewno jechało pod kurtką.' }
+      { label: 'Wyciągnąć jeszcze to spod świerka', soak: 0.6, told: 'Drewno wracało przykryte kurtką.' }
     ]
   },
   {
@@ -144,8 +144,8 @@ export function finishWoodTrip({ members }, inventory, { role, distance, option 
   const isLate = returnHour >= DUSK || returnHour < DAWN;
   if (isLate) for (const r of [OTHER[role], 'child']) members[r].morale = Math.max(0, members[r].morale - 3);
   const message = [
-    isLate ? `${WHO[role]} wraca po ciemku.` : `${WHO[role]} wraca z naręczem drewna.`,
-    option.told ?? (isSnowy ? 'Gałęzie trzeba było wygrzebywać spod śniegu.' : 'Było cicho. Tylko gałęzie trzaskały pod butami.'),
+    isLate ? `${WHO[role]} wraca po ciemku.` : `${WHO[role]} wraca i zrzuca drewno z pleców.`,
+    option.told ?? (isSnowy ? 'Konary trzeba było wygrzebywać spod śniegu.' : 'Szczapy są grube i ciężkie, po drodze trzeba było stawać.'),
     isHurt && (option.hurt === 'cut' ? 'Na ręce jest świeże skaleczenie.' : 'Kostka puchnie.'),
     isSoaked && 'Ubranie jest mokre do ostatniej nitki.'
   ].filter(Boolean).join(' ');
