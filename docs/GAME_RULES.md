@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.123`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.124`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -335,6 +335,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.121` | Ciężki Opał i samotne wyjście po niego; rozwijany opis urazów w panelu rodziny |
 | `v0.5.122` | Przegląd tekstów wyjścia po Opał, zasady bez zmian |
 | `v0.5.123` | Ciepły posiłek daje jedną premię z celem (marsz, odpoczynek, leczenie), w wersji pełnej albo skromnej; mniejsze posiłki ją wzmacniają; obfite śniadanie i „Zahartowani” |
+| `v0.5.124` | Naprawiona scena gotowania wywaru („Matka gotuje undefined”), przegląd tekstów posiłków |
 
 ## 5. Znane braki
 

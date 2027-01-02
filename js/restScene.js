@@ -28,7 +28,7 @@ const ease = (t, a, b) => {
 };
 
 const isDarkAt = (hours) => hours % 24 < 5.5 || hours % 24 >= 20.5;
-const DISHES = { broth: 'rosół', stew: 'zacierkę', groats: 'kaszę z warzywami' };
+const DISHES = { broth: 'rosół', stew: 'zacierkę', groats: 'kaszę z warzywami', herbal: 'wywar z ziół' };
 const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybki lunch', dinner: 'kolację', hearty: 'obfite śniadanie' };
 const WARM_MEAL_WORDS = { breakfast: 'ciepłe śniadanie', lunch: 'ciepły obiad', quickLunch: 'szybki lunch', dinner: 'ciepłą kolację', hearty: 'obfite, ciepłe śniadanie' };
 
@@ -72,7 +72,7 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
     return [
       pick(isPowered ? 'Matka stawia garnek na kuchence.' : 'Matka stawia garnek na ogniu.', 'Matka odmierza wszystko po trochu, żeby starczyło.'),
       `Matka gotuje ${DISHES[dish]}. Pachnie w ${isHouse ? 'całym domu' : 'całej szopie'}.`,
-      pick('Siadają razem, jak kiedyś.', 'Miski są gorące. Nikt się nie spieszy.')
+      pick('Siadają razem, jak kiedyś.', dish === 'herbal' ? 'Kubki parzą w palce. Nikt się nie spieszy.' : 'Miski są gorące. Nikt się nie spieszy.')
     ];
   }
   if (kind === 'mend') return MISSION_LIST[garment].scene;

@@ -23,7 +23,7 @@ export const MEALS = Object.freeze([
   Object.freeze({
     id: 'breakfast', name: 'Śniadanie', accusative: 'śniadanie', hours: 0.75, from: 6, to: 12,
     cost: Object.freeze({ food: 1, water: 1 }), food: 10, water: 20, warmth: 2,
-    desc: 'Tanie i szybkie. Marsz jest szybszy i trochę mniej męczy przez {h} h.',
+    desc: 'Tanie i szybkie. Przez {h} h idziecie szybciej i trochę mniej się męczycie.',
     buff: Object.freeze({ id: 'breakfast', label: 'Rozbudzeni', moveSpeed: 1.1, fatigueRate: 0.9 })
   }),
   Object.freeze({
@@ -41,7 +41,7 @@ export const MEALS = Object.freeze([
   Object.freeze({
     id: 'dinner', name: 'Kolacja', accusative: 'kolację', hours: 0.75, from: 16, to: 26,
     cost: Object.freeze({ food: 1, water: 1 }), food: 15, water: 20, warmth: 4,
-    desc: 'Nocleg w ciągu {h} h daje więcej sił. Śniadanie i kolacja przed noclegiem poprawiają też morale.',
+    desc: 'Nocleg w ciągu {h} h daje więcej sił. Śniadanie i kolacja przed noclegiem poprawiają też nastrój.',
     buff: Object.freeze({ id: 'dinner', label: 'Ciepły wieczór', restEfficiency: 1.15, warmthLoss: 0.9 })
   })
 ]);
@@ -176,7 +176,7 @@ export function listBonuses({ members: { father } }) {
 /** Zdanie na górze panelu „Posiłki”: co działa i co się stanie z premią. */
 export function describeMainPremium({ members: { father } }, isInterior) {
   const { buff } = father;
-  if (!buff) return isInterior ? 'Ciepły posiłek daje jedną premię: na marsz, na odpoczynek albo na leczenie.' : `Premia z posiłku trwa tu ${BUFF_HOURS} h.`;
+  if (!buff) return isInterior ? 'Ciepły posiłek daje jedną premię: na marsz, na odpoczynek albo na leczenie.' : `Pod gołym niebem premia z posiłku trwa ${BUFF_HOURS} h.`;
   const name = `Działa premia: ${buff.label.toLowerCase()}.`;
   if (!isInterior) return `${name} Posiłek ją przedłuży.`;
   return `${name} ${isModest(buff) ? 'Nowe danie ją zastąpi' : 'Nowe pełne danie ją zastąpi, skromne tylko przedłuży'}. Mniejsze posiłki też ją przedłużają.`;

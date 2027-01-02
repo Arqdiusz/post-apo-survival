@@ -1282,6 +1282,10 @@ Zakres:
 - [x] Obfite śniadanie i „Zahartowani”.
 - [ ] Ocena Arka: siła premii, długość i koszt obfitego śniadania.
 
+### Teksty posiłków i scena wywaru (`v0.5.124`)
+- [x] Scena gotowania zna wywar z ziół, a test sprawdza każde danie i posiłek.
+- [x] Wygładzone opisy śniadania, kolacji i premii pod gołym niebem.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
