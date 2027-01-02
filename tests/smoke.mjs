@@ -79,7 +79,7 @@ import { getTogetherObstacle, spendTimeTogether } from '../js/familyNeeds.js';
 import { TRACKS, createMusicClock, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
 import { COOK_RECIPES } from '../js/inventory.js';
-import { MEALS, getMealWait, listBonuses } from '../js/meals.js';
+import { MEALS, splitPremiums, describeMainPremium, getMealWait, listBonuses } from '../js/meals.js';
 import { createNightLesson, getShelterLine } from '../js/nightLesson.js';
 import { SURFACES, createStepWatch } from '../js/footsteps.js';
 import { drawSpill } from '../js/homeFurniture.js';
@@ -1505,7 +1505,7 @@ runTest('S6: po dwóch domach bez jedzenia w trzecim zawsze coś zostało', () =
   assert.ok(helped > 2, `Zasada zadziałała ${helped} razy`);
 });
 
-runTest('S7: przy gotowaniu rodzina odpoczywa, a rosół wzmacnia następny nocleg', () => {
+runTest('S7: przy gotowaniu rodzina odpoczywa, a kasza wzmacnia następny nocleg', () => {
   const tired = () => {
     const s = createSurvivalState();
     for (const m of Object.values(s.members)) Object.assign(m, { fatigue: 90, food: 40, water: 60 });
@@ -1520,6 +1520,7 @@ runTest('S7: przy gotowaniu rodzina odpoczywa, a rosół wzmacnia następny nocl
   assert.ok(father.fatigue < 60 && father.food > 70 && father.water > 60 && father.water < 80, 'Odpoczęli, zjedli, napili się, a czas minął');
   assert.equal(father.buff.hours, 10, 'Bonus liczy się od posiłku');
   const plain = tired();
+  cookMealByMother(cooked, pot, 'groats', true);
   plain.members.father.fatigue = father.fatigue = 100;
   restInShelter(cooked, pot, 'night');
   restInShelter(plain, stock(), 'night');
@@ -1810,7 +1811,10 @@ runTest('Nocleg: sam Opał zależnie od pogody, zimna noc za darmo, głód na ś
   const asleep = (buff, brew) => Math.round(night('night', 'usual', { buff: buff && { ...buff, hours: 10 }, brew: brew && { ...brew, hours: 10 } }).health - warm.health);
   const dish = (id) => COOK_RECIPES.find((recipe) => recipe.id === id).effects;
   assert.equal(asleep(MEALS.find((meal) => meal.id === 'dinner').buff), 0, 'Kolacja nie leczy');
-  assert.deepEqual([asleep(dish('broth').buff), asleep(dish('groats').buff), asleep(null, dish('herbal').brew), asleep(dish('broth').buff, dish('herbal').brew)], [6, 6, 6, 12], 'Leczą dania, a wywar dokłada swoje');
+  const [broth, groats, herbal, both] = [asleep(dish('broth').buff), asleep(dish('groats').buff), asleep(null, dish('herbal').brew), asleep(dish('broth').buff, dish('herbal').brew)];
+  assert.deepEqual([groats, herbal, both - broth], [0, 6, 6], 'Leczy rosół, a wywar dokłada swoje');
+  assert.ok(broth >= 9 && broth <= 12, `Rosół ${broth}`);
+  assert.ok(night('night', 'usual', { buff: { ...dish('groats').buff, hours: 10 } }).morale >= warm.morale + 9, 'Po kaszy wraca nastrój');
 
   const hunger = (env) => {
     const s = createSurvivalState();
@@ -1850,12 +1854,11 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   assert.equal(eat(12, { isInterior: false, coldMultiplier: 1 }).ok, true);
   assert.equal(inv.wood, 3, 'Obiad gotuje się na Opale');
   assert.ok(father.warmth > chilled, 'Obiad grzeje także w drodze');
-  assert.equal(father.buff.id, 'lunch');
-  assert.ok(father.buff.hours > 10 && father.buff.hours <= 16, 'Posiłek przedłuża śniadanie');
+  assert.deepEqual([father.buff, father.boost.id, father.boost.hours], [null, 'lunch', 6], 'Działa dodatek z ostatniego posiłku');
   assert.equal(cookMealByMother(s, inv, 'broth', true).ok, true);
-  assert.deepEqual([father.buff.id, father.buff.hours], ['warm_meal', 10], 'Drugi raz już nie przedłuża');
+  assert.deepEqual([father.buff.id, father.buff.hours, father.boost.id], ['heal', 10, 'lunch'], 'Premia główna działa obok dodatku');
   assert.equal(eat(18).ok, true);
-  assert.equal(father.buff.id, 'warm_meal', 'Kolacja nie kasuje premii rosołu');
+  assert.ok(father.buff.id === 'heal' && father.buff.hours > 12 && father.boost.id === 'dinner', 'Kolacja przedłuża premię rosołu i daje swój dodatek');
   assert.match(restInShelter(s, inv, 'night', 0, 'usual', 21).message, /spokojny dzień/);
   assert.equal(eat(27.5).ok, true, 'Po pobudce śniadanie o każdej porze');
   assert.doesNotMatch(restInShelter(s, inv, 'night', 0, 'usual', 28).message, /spokojny dzień/, 'Nagroda raz na dobę');
@@ -1885,7 +1888,7 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
 runTest('Pory posiłków zazębiają się, a kolacja trwa do drugiej w nocy', () => {
   const meals = createSurvivalState().meals;
   const open = (hour) => MEALS.filter((meal) => !getMealWait(meal, meals, hour)).map((meal) => meal.id).join();
-  assert.deepEqual([5, 7, 11.5, 14, 16.5, 22, 25.5, 26].map(open), ['', 'breakfast', 'breakfast,lunch', 'lunch', 'lunch,dinner', 'dinner', 'dinner', '']);
+  assert.deepEqual([5, 7, 11.5, 14, 16.5, 22, 25.5, 26].map(open), ['', 'breakfast,hearty', 'breakfast,hearty,lunch', 'lunch', 'lunch,dinner', 'dinner', 'dinner', '']);
 });
 
 runTest('Startowa farma: inne podwórze w każdym świecie, te same rzeczy i szerokie przejścia', () => {
@@ -1986,29 +1989,28 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
   for (const m of Object.values(s.members)) Object.assign(m, { food: 5, water: 10 });
   assert.match(cookMealByMother(s, inv, 'broth', true, 0, 12).message, /ugotowała obiad/);
   assert.ok(Object.values(s.members).every((m) => m.food >= 50 && m.water >= 50), 'Po obiedzie nikt nie jest głodny');
-  assert.equal(eatSharedMeal(s, inv, 13, { isInterior: false }).ok, false, 'Jeden obiad na dobę');
+  assert.equal(eatSharedMeal(s, inv, 13, { isInterior: false }).ok, false, 'Po daniu gra nie przypomina o obiedzie');
   cookMealByMother(s, inv, 'herbal', true, 0, 17);
-  assert.deepEqual([s.members.child.buff.id, s.members.child.brew.id, s.meals.dinner], ['warm_meal', 'herbal', null], 'Wywar działa obok premii i nie zajmuje pory kolacji');
+  assert.deepEqual([s.members.child.buff.id, s.members.child.brew.id, s.meals.dinner], ['heal', 'herbal', null], 'Wywar działa obok premii i nie zajmuje pory kolacji');
   const bonuses = listBonuses(s);
-  assert.deepEqual(bonuses.map((bonus) => bonus.name), ['ciepły posiłek', 'wywar']);
-  for (const { text } of bonuses) assert.ok(/sen leczy/.test(text) && !/\d|undefined/.test(text), text);
+  assert.deepEqual(bonuses.map((bonus) => bonus.name), ['na leczenie', 'wywar']);
+  for (const { text } of bonuses) assert.ok(/sen leczy/i.test(text) && !/\d|undefined/.test(text), text);
   const fed = [true, false].map((isInterior) => {
     const t = createSurvivalState();
     eatSharedMeal(t, { ...inv }, 19, { isInterior });
-    return t.members.child.buff.hours;
+    return t.members.child.boost.hours;
   });
   assert.deepEqual(fed, [10, 6], 'Posiłek pod dachem działa dłużej');
   const campfire = MEALS.find((meal) => meal.id === 'lunch').buff;
-  for (const { id, effects } of COOK_RECIPES.filter((recipe) => recipe.effects.buff)) {
-    assert.ok(1 - effects.buff.fatigueRate > 1.4 * (1 - campfire.fatigueRate) && 1 - effects.buff.warmthLoss > 1.4 * (1 - campfire.warmthLoss), `${id} wzmacnia marsz mocniej niż obiad z ogniska`);
-  }
+  const march = COOK_RECIPES.find((recipe) => recipe.id === 'stew').effects.buff;
+  assert.ok(1 - march.fatigueRate > 1.4 * (1 - campfire.fatigueRate) && 1 - march.warmthLoss > 1.4 * (1 - campfire.warmthLoss), 'Zacierka wzmacnia marsz mocniej niż obiad z ogniska');
   const hiker = createSurvivalState();
   const bag = createInventory({ food: 5, water: 5, wood: 0, meds: 0, fuel: 0, parts: 0 });
   assert.equal(eatSharedMeal(hiker, bag, 13, { isInterior: false }, 'quickLunch').hours, 0.5, 'Szybki lunch bez Opału');
-  assert.equal(hiker.members.child.buff, null, 'Szybki lunch nie daje premii');
+  assert.equal(hiker.members.child.boost, null, 'Szybki lunch nie daje premii');
   assert.equal(eatSharedMeal(hiker, { ...bag, wood: 3 }, 14, { isInterior: false }, 'quickLunch').ok, false, 'Lunch raz na dobę');
   assert.equal(eatSharedMeal(hiker, { ...bag, wood: 3 }, 14, { isInterior: false }, 'lunch').ok, true, 'Po lunchu dalej jest obiad');
-  assert.equal(hiker.members.child.buff.hours, 6, 'Obiad w terenie działa 6 h');
+  assert.equal(hiker.members.child.boost.hours, 6, 'Obiad w terenie działa 6 h');
   const wood = inv.wood;
   assert.doesNotMatch(cookMealByMother(s, inv, 'groats', true, 0, 14).message, /obiad/, 'Gotować można też po obiedzie');
   assert.equal(inv.wood, wood - 1);
@@ -2017,6 +2019,71 @@ runTest('Danie z garnka: w porze posiłku jest tym posiłkiem i syci głodną ro
   assert.equal(eatSharedMeal(s, inv, 36.8, { isInterior: false }, 'lunch').meal, 'lunch');
   s.members.mother.health = 10;
   assert.equal(cookMealByMother(s, inv, 'broth', true, 0, 60).ok, false);
+});
+
+runTest('Premie z posiłków: jedna główna z celem, skromna nie kasuje pełnej, mniejsze posiłki ją wzmacniają', () => {
+  const s = createSurvivalState();
+  const inv = createInventory({ food: 40, water: 40, wood: 40, meds: 0, fuel: 0, parts: 0 });
+  const { child } = s.members;
+  const cook = (id, at = 2) => assert.equal(cookMealByMother(s, inv, id, true, 0, at).ok, true, id);
+  const keys = (buff) => Object.keys(buff).filter((key) => !['id', 'label'].includes(key));
+  const dishes = COOK_RECIPES.filter((recipe) => recipe.modest);
+  assert.equal(new Set(dishes.flatMap(({ effects }) => keys(effects.buff))).size, dishes.flatMap(({ effects }) => keys(effects.buff)).length, 'Każde danie pomaga w czymś innym');
+  for (const { id, cost, hours, effects, modest } of dishes) {
+    assert.deepEqual(keys(modest.effects.buff), keys(effects.buff), id);
+    assert.ok(modest.cost.food < cost.food && modest.hours < hours && modest.effects.food < effects.food, id);
+    for (const key of keys(effects.buff)) {
+      const base = ['healthRegen', 'restMorale'].includes(key) ? 0 : 1;
+      const share = (modest.effects.buff[key] - base) / (effects.buff[key] - base);
+      assert.ok(share >= 0.45 && share <= 0.6, `${id} ${key}: ${share}`);
+    }
+  }
+  cook('stew_small');
+  assert.deepEqual([child.buff.id, child.buff.hours], ['march_small', 6]);
+  cook('groats');
+  assert.deepEqual([child.buff.id, child.buff.hours], ['rest', 10], 'Nowe danie zastępuje skromne');
+  cook('broth_small');
+  assert.ok(child.buff.id === 'rest' && child.buff.hours > 11, 'Skromne nie kasuje pełnego, tylko je przedłuża');
+  cook('stew');
+  assert.equal(child.buff.id, 'march');
+  assert.match(describeMainPremium(s, true), /na marsz.*zastąpi/);
+
+  const eat = (at, id, isInterior = true) => assert.equal(eatSharedMeal(s, inv, at, { isInterior }, id).ok, true, id);
+  eat(7, 'hearty');
+  assert.equal(eatSharedMeal(s, inv, 8, { isInterior: true }, 'breakfast').ok, false, 'Jedno z dwóch śniadań');
+  assert.deepEqual([child.buff.id, child.boost.id], ['march', 'hearty']);
+  const before = child.boost.hours;
+  eat(13, 'lunch', false);
+  assert.ok(child.boost.id === 'hearty' && child.boost.hours > before, 'Obiad przedłuża obfite śniadanie');
+  const texts = listBonuses(s);
+  assert.deepEqual(texts.map(({ title }) => title), ['Premia', 'Dodatek']);
+  assert.match(texts[1].text, /mróz, upał/);
+  for (const { text } of texts) assert.ok(!/\d|undefined/.test(text), text);
+  for (let day = 2, at = 31; day < 5; day++, at += 24) eat(at, 'breakfast');
+  assert.ok(child.buff === null || child.buff.hours <= 16, 'Premii nie da się przedłużać bez końca');
+
+  // „Zahartowani”: mniej marzną i mniej piją w upale; rosół skraca uraz
+  const walk = (boost, env) => {
+    const t = createSurvivalState();
+    for (const m of Object.values(t.members)) m.boost = boost && { ...boost, hours: 9 };
+    tickSurvivalNeeds(t, 3, { isInterior: false, coldMultiplier: 1, ...env }, null);
+    return t;
+  };
+  const { buff: hearty } = MEALS.find((meal) => meal.id === 'hearty');
+  assert.ok(walk(hearty, { coldMultiplier: 2 }).members.child.warmth > walk(null, { coldMultiplier: 2 }).members.child.warmth + 3);
+  const [hard, soft] = [walk(hearty, { heat: 'sun' }), walk(null, { heat: 'sun' })];
+  assert.ok(hard.members.child.water > soft.members.child.water && hard.heat.exposure < soft.heat.exposure);
+  const heal = (buff) => {
+    const m = { injury: { id: 'hail', t: 20, age: 0, infected: false }, buff };
+    tickInjury(m, 5, true);
+    return 20 - m.injury.t;
+  };
+  assert.ok(heal(dishes.find(({ id }) => id === 'broth').effects.buff) > heal(null) * 1.3);
+
+  const old = createSurvivalState();
+  old.members.child.buff = { id: 'dinner', label: 'Ciepły wieczór', hours: 5, restEfficiency: 1.15 };
+  const loaded = splitPremiums(old.members.child);
+  assert.deepEqual([loaded.buff, loaded.boost.id], [null, 'dinner'], 'Starszy zapis');
 });
 
 runTest('Śnieg: po śnieżycy przeczekanej pod dachem, woda z topienia kosztuje opał', () => {

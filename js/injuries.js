@@ -1,6 +1,8 @@
 // injuries.js — urazy członków rodziny: znacznik `member.injury`, bez osobnych pasków.
 // Zasady: sam uraz nie zabija, tempo nie spada poniżej 50%, każdy uraz leczy odpoczynek (Leki tylko przyspieszają).
-// Czysta logika bez zależności; używają jej familyNeeds.js i forestHazards.js.
+// Czysta logika bez DOM; używają jej familyNeeds.js i forestHazards.js.
+
+import { getPremium } from './meals.js';
 
 /** Odpoczynek leczy tyle razy szybciej niż marsz: 6 h noclegu zabiera 12 h urazu. */
 export const REST_HEALING = 2;
@@ -99,13 +101,14 @@ export function tickInjury(member, dtHours, isResting, isInterior = false) {
     return 'tickRemoved';
   }
   injury.age += dtHours;
+  const healing = getPremium(member, 'injuryRecovery');
   if (injury.stay > 0) {
-    if (isInterior) injury.stay -= dtHours;
+    if (isInterior) injury.stay -= dtHours * healing;
     if (injury.stay > 0) return null;
     injury.stay = 0;
     return 'canWalk';
   }
-  injury.t -= dtHours * (isResting ? REST_HEALING : 1);
+  injury.t -= dtHours * (isResting ? REST_HEALING : 1) * healing;
   if (injury.infected && injury.age >= INFECTION_HOURS) {
     injury.infected = false;
     if (injury.id === 'tick') member.injury = null;

@@ -1,6 +1,7 @@
 // save.js — serializacja, walidacja i zapis stanu gry w localStorage.
 // Separacja warstw: wyłącznie Model / Persistence (zero zależności od Canvas/DOM).
 
+import { splitPremiums } from './meals.js';
 import { sanitizeWoodTrips } from './woodTrip.js';
 import { sanitizeChildTalk } from './childTalk.js';
 import { sanitizeWorldCondition } from './worldCondition.js';
@@ -63,7 +64,7 @@ export function createNewWorldSeed() {
   return `droga-${n.toString(36)}`;
 }
 
-const BUFF_EFFECTS = ['fatigueRecovery', 'restEfficiency', 'illnessRecovery', 'moveSpeed', 'fatigueRate', 'warmthLoss', 'sleepHealing', 'healthRegen', 'sleepHealth'];
+const BUFF_EFFECTS = ['fatigueRecovery', 'restEfficiency', 'illnessRecovery', 'moveSpeed', 'fatigueRate', 'warmthLoss', 'sleepHealing', 'healthRegen', 'sleepHealth', 'injuryRecovery', 'restMorale', 'weather'];
 
 function sanitizeBuff(rawBuff) {
   if (!rawBuff || typeof rawBuff !== 'object' || Array.isArray(rawBuff)) return null;
@@ -159,7 +160,7 @@ function sanitizeSurvivalState(raw) {
         t: Number.isFinite(srcIl?.t) ? Math.max(0, srcIl.t) : 0,
         severity: Number.isFinite(srcIl?.severity) ? clamp(Math.floor(srcIl.severity), 0, 3) : 0
       },
-      buff: sanitizeBuff(srcM?.buff),
+      ...splitPremiums({ buff: sanitizeBuff(srcM?.buff), boost: sanitizeBuff(srcM?.boost) }),
       brew: sanitizeBuff(srcM?.brew),
       injury: sanitizeInjury(srcM?.injury)
     };

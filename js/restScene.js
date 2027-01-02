@@ -29,7 +29,8 @@ const ease = (t, a, b) => {
 
 const isDarkAt = (hours) => hours % 24 < 5.5 || hours % 24 >= 20.5;
 const DISHES = { broth: 'rosół', stew: 'zacierkę', groats: 'kaszę z warzywami' };
-const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybki lunch', dinner: 'kolację' };
+const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybki lunch', dinner: 'kolację', hearty: 'obfite śniadanie' };
+const WARM_MEAL_WORDS = { breakfast: 'ciepłe śniadanie', lunch: 'ciepły obiad', quickLunch: 'szybki lunch', dinner: 'ciepłą kolację', hearty: 'obfite, ciepłe śniadanie' };
 
 /**
  * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.
@@ -100,7 +101,7 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
     const word = MEAL_WORDS[meal];
     return [
       isWarm && !isInside ? 'Ojciec rozpala ogień, a Dziecko znosi patyki.' : pick('Matka dzieli jedzenie na trzy równe części.', 'Dziecko rozkłada wszystko na trzy kupki.'),
-      isWarm ? `Matka szykuje dla wszystkich ciepły ${word}.` : pick(`Jedzą ${word} na zimno. I tak smakuje.`, `Matka szykuje ${word}. Ogień musi poczekać.`),
+      isWarm ? `Matka szykuje dla wszystkich ${WARM_MEAL_WORDS[meal]}.` : pick(`Jedzą ${word} na zimno. I tak smakuje.`, `Matka szykuje ${word}. Ogień musi poczekać.`),
       pick('Jedzą powoli. Przez chwilę nikt nie patrzy na drogę.', 'Dziecko wylizuje łyżkę. Ojciec udaje, że nie widzi.', 'Matka oddaje Dziecku kawałek swojej porcji.')
     ];
   }

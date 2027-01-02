@@ -21,8 +21,9 @@ export const PANEL_GUIDE = Object.freeze({
   ],
   cook: [
     ['Pory', 'Śniadanie, obiad i kolacja mają swoje godziny. Lunch na zimno można zjeść w drodze obok obiadu.'],
-    ['Premia', 'Wspólny posiłek pomaga przez jakiś czas. Pod dachem trwa dłużej niż pod gołym niebem.'],
-    ['Ciepły posiłek', 'Matka gotuje pod dachem i przy okazji zapisujecie grę. To jej dania leczą, sama kolacja nie.'],
+    ['Premia', 'Ciepły posiłek daje jedną premię główną: na marsz, na odpoczynek albo na leczenie. Nowe danie ją zastępuje, ale skromne nigdy nie skasuje pełnego.'],
+    ['Mniejsze posiłki', 'Przedłużają premię główną i dodają coś od siebie. Działa dodatek z ostatniego posiłku, a pod dachem trwa dłużej. Obfite śniadanie pomaga znosić pogodę.'],
+    ['Ciepły posiłek', 'Matka gotuje pod dachem i przy okazji zapisujecie grę. Skromna wersja jest tańsza, krótsza i słabsza. Leczy rosół, a wywar mu pomaga.'],
     ['Głodna rodzina', 'Kto jest głodny albo spragniony, zjada i wypija więcej porcji. Gdy nie starczy dla wszystkich, przycisk o tym ostrzega.']
   ],
   tools: [

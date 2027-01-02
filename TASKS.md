@@ -1276,6 +1276,12 @@ Zakres:
 ### Teksty wyjścia po Opał (`v0.5.122`)
 - [x] Zdarzenia pasują też do śniegu i do wyjścia po grubsze drewno, scena czekania do szopy i domu z prądem.
 
+### Nowy układ premii z posiłków (`v0.5.123`)
+- [x] Ciepły posiłek: jedna premia główna (marsz, odpoczynek, leczenie), danie pełne albo skromne (Arek).
+- [x] Mniejsze posiłki przedłużają ją i dokładają swoją małą premię; starsze zapisy przenoszone.
+- [x] Obfite śniadanie i „Zahartowani”.
+- [ ] Ocena Arka: siła premii, długość i koszt obfitego śniadania.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
