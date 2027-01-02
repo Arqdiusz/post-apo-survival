@@ -151,7 +151,7 @@ export const getLineSec = (text) => 2.4 + text.length * 0.055;
 
 /** Odtwarza rozmowę kwestia po kwestii. `view` ma kształt, którego oczekuje js/dialogueView.js. */
 export function createTalkPlayer() {
-  const view = { active: null, queue: [], stackPeak: 0 };
+  const view = { active: null, queue: [], stackPeak: 0, isHeld: false };
   let lines = [];
   let elapsed = 0;
   const next = () => {
@@ -162,8 +162,10 @@ export function createTalkPlayer() {
   return {
     view,
     isActive: () => Boolean(view.active),
+    /** `talk.isHeld`: kwestia nie znika sama, czeka na × */
     play(talk) {
       lines = [...talk.lines];
+      view.isHeld = Boolean(talk.isHeld);
       next();
     },
     stop() {
@@ -174,7 +176,7 @@ export function createTalkPlayer() {
     update(dt) {
       if (!view.active) return;
       elapsed += dt;
-      const left = getLineSec(view.active.text) - elapsed;
+      const left = view.isHeld ? Infinity : getLineSec(view.active.text) - elapsed;
       view.active.alpha = Math.max(0, Math.min(1, elapsed / 0.25, left / 0.3));
       if (left <= 0) next();
     }
