@@ -1273,6 +1273,9 @@ Zakres:
 - [x] Opis każdego urazu w panelu rodziny.
 - [ ] Ocena Arka: ciężar, ilość przynoszonego Opału, częstość zdarzeń, teksty.
 
+### Teksty wyjścia po Opał (`v0.5.122`)
+- [x] Zdarzenia pasują też do śniegu i do wyjścia po grubsze drewno, scena czekania do szopy i domu z prądem.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

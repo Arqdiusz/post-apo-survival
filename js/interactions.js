@@ -756,7 +756,7 @@ export function createInteractionController(ctx) {
     hud.showSearchToast('');
     const goer = (role, label) => {
       const obstacle = getGoerObstacle(survivalState, role);
-      return { label: obstacle ? `${label}, ${obstacle}` : label, disabled: Boolean(obstacle), onChoose: () => openWoodDistanceCard(role) };
+      return { label: obstacle ? `${label} (${obstacle})` : label, disabled: Boolean(obstacle), onChoose: () => openWoodDistanceCard(role) };
     };
     openChoiceCard('Po opał', 'Ktoś musi wyjść po drewno, a ktoś zostać z Dzieckiem. Ojciec weźmie więcej na plecy. Matka uważniej patrzy pod nogi.', [
       goer('father', 'Idzie Ojciec'),
