@@ -29,14 +29,15 @@ export const TOGETHER = Object.freeze([
 /** W ciepłą porę opowieść nie wymaga ognia; przy prądzie z agregatu też nikt nie dokłada. */
 export const needsFire = (activity, powerHours, isWarm) => Boolean(activity.wood) && !powerHours && !isWarm;
 
-export const createTogetherState = () => ({ hasBook: false, done: [], calm: 0 });
+export const createTogetherState = () => ({ hasBook: false, done: [], calm: 0, isLit: false });
 
 export function sanitizeTogether(raw) {
   const ids = TOGETHER.map((a) => a.id);
   return {
     hasBook: raw?.hasBook === true,
     done: Array.isArray(raw?.done) ? ids.filter((id) => raw.done.includes(id)) : [],
-    calm: Number.isFinite(raw?.calm) ? Math.max(0, Math.min(12, raw.calm)) : 0
+    calm: Number.isFinite(raw?.calm) ? Math.max(0, Math.min(12, raw.calm)) : 0,
+    isLit: raw?.isLit === true // wieczór przy pochodniach na ścianach
   };
 }
 

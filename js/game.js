@@ -51,6 +51,7 @@ import { getClothesMarks, leaveHouse } from './missions.js';
 import { createGameLog } from './gameLog.js';
 import { addDrop, getDrops } from './drops.js';
 import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
+import { areTorchesLit, getFlame, getTorchSpots, isHouseTorchlit } from './wallTorches.js';
 import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { createInteractionController } from './interactions.js';
 
@@ -86,7 +87,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.106';
+  const GAME_VERSION = 'v0.5.107';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -362,6 +363,16 @@ import { createInteractionController } from './interactions.js';
     const house = locationState.mode === 'interior' ? entryState.targetBuilding : null;
     return house ? getPowerHours(survivalState, house.generatorId, weatherState.gameHours) : 0;
   }
+  /** Pochodnie na ścianach piętra, na którym jest rodzina. */
+  function getWallTorches() {
+    const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
+    const house = entryState.targetBuilding;
+    if (!interior || interior.shelterOnly || !house) return { hasBrackets: false, isLit: false };
+    return {
+      hasBrackets: Boolean(survivalState.wallTorches[house.id]),
+      isLit: getHousePower() <= 0 && areTorchesLit(survivalState, house.id, interior.currentFloor, weatherState.gameHours)
+    };
+  }
   /** Skąd rodzina słucha wiatru i deszczu i czy to dobra chwila na muzykę. */
   function getSoundScene() {
     const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
@@ -402,7 +413,7 @@ import { createInteractionController } from './interactions.js';
     const interior = locationState.activeInterior;
     // Sama ulewa za dnia przygasza świat, ale nie jest ciemnością
     if (locationState.mode !== 'interior' || !interior) return Math.max(severity.nightFactor, 0.45 * (severity.downpourFactor || 0));
-    if (interior.shelterOnly || getHousePower() > 0) return 0;
+    if (interior.shelterOnly || getHousePower() > 0 || getWallTorches().isLit) return 0;
     return Math.max(severity.nightFactor, FLOOR_DARKNESS[interior.currentFloor] || 0);
   }
   /** Prostokąt domu na ekranie i jego ciemność dla `renderWeatherAtmosphere`. */
@@ -417,13 +428,14 @@ import { createInteractionController } from './interactions.js';
       angle: currentInteriorAngle,
       rect: { w: floor.w * zoom, h: h * zoom },
       origin: { x: floor.w / 2, y: (floor.h - floor.backWallH + floor.foundationH) / 2 },
+      torches: getWallTorches().isLit ? getTorchSpots(floor).map((spot) => ({ ...getFlame(spot), area: spot.area })) : [],
       area: getLitArea(floor, restScene.getFire() ?? family[0])
     };
   }
-  /** Domy z pracującym agregatem świecą w nocy. */
+  /** Domy z pracującym agregatem i z pochodniami na ścianach świecą w nocy. */
   function getLamps(camX, camY) {
     return getActiveWorldBuildings(camX, camY)
-      .filter((b) => getPowerHours(survivalState, b.generatorId, weatherState.gameHours) > 0)
+      .filter((b) => getPowerHours(survivalState, b.generatorId, weatherState.gameHours) > 0 || isHouseTorchlit(survivalState, b.id, weatherState.gameHours))
       .map((b) => ({ x: b.x - camX, y: b.y - camY + 6, r: b.w * 1.5 }));
   }
   /** Ognisko ze sceny postoju świeci w nocy tak jak lampa. */
@@ -1420,6 +1432,7 @@ import { createInteractionController } from './interactions.js';
     clearNavPath,
     saveRest,
     getHousePower,
+    isDarkHere: () => getDarknessHere(getWeatherSeverityInfo(weatherState)) > 0.5,
     audio,
     onAxeSwitch: () => interactions.switchAxe(),
     onRoadStop: () => interactions.openRoadEvent(),
@@ -1755,6 +1768,7 @@ import { createInteractionController } from './interactions.js';
       {
         isInterior: locationState.mode === 'interior',
         coldMultiplier: getOutdoorCold(severity),
+        moraleMultiplier: getWallTorches().isLit ? 0 : 1,
         nightFatigue: locationState.mode === 'interior' ? 1 : getNightFatigue(severity.nightFactor),
         hungerMultiplier: getGroundHunger(),
         isDownpour: severity.isDownpour,
@@ -2218,6 +2232,7 @@ import { createInteractionController } from './interactions.js';
         zoom: interiorZoom,
         alpha: interiorAlpha,
         powered: getHousePower() > 0,
+        wallTorches: { ...getWallTorches(), timeSec: gameElapsedSec },
         drops: getDrops(survivalState.drops, weatherState.gameHours, getDropSpace()),
         flooded: getFloodAtShelter(),
         sunlight: windowLight && !windowLight.isMoon ? windowLight : null,
@@ -2258,7 +2273,7 @@ import { createInteractionController } from './interactions.js';
       if (interiorAlpha > 0.01) {
         useRoomSpace();
         // Księżyc kładzie się na podłodze nad ciemnością, ale pokoju nie rozjaśnia
-        if (windowLight?.isMoon && getHousePower() <= 0) drawWindowLight(bctx, interior.floors[interior.currentFloor], windowLight);
+        if (windowLight?.isMoon && getHousePower() <= 0 && !getWallTorches().isLit) drawWindowLight(bctx, interior.floors[interior.currentFloor], windowLight);
         renderFloatingTexts(bctx, floatingTextState, 'interior');
         bctx.restore();
       }

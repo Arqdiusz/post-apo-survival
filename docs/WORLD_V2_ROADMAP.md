@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.106`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.107`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -195,7 +195,8 @@ Arek: core gry jest świetny, czas dopieszczać konkrety. Dziś pogoda prawie ty
 | Skutki pogody | Upał: pragnienie, cień, udar; silny wiatr, grad | upał w grze od `v0.5.105`, czeka na ocenę; wiatr i grad czekają na zgodę |
 | Trzy poziomy trudności | Większe zużycie i częstsze zmęczenie; gra ma być trudniejsza przez zużycie, nie przez mniej znalezisk | w grze od `v0.5.105`, czeka na ocenę |
 | Zimne domy | Gdy na dworze zimno, w domu i schronieniu trzeba palić; kominki, czasem zepsute | raport jest, czeka na zgodę |
-| Pochodnie na ścianach | Oświetlenie domu bez agregatu, koszt Opał i Części (Arek, 2027-01-02) | czeka na wybór wariantu |
+| Pochodnie na ścianach | Oświetlenie domu bez agregatu, koszt Opał i Części (Arek, 2027-01-02) | w grze od `v0.5.107` |
+| Nastrój, Dziecko i odpoczynek | Nastrój wpływa na marsz, zmęczenie i choroby; tempo bywa za szybkie dla Dziecka; postój trwa różnie i różnie pomaga, bez sztywnych 30 min (Arek, 2027-01-02) | propozycja, czeka na zgodę |
 | Zagrożenia w domach | Coś musi grozić w chatach | raport jest, czeka na zgodę |
 | Dużo questów | „Dużo, dużo” | raport jest, czeka na zgodę |
 | Efekty | Dopieszczone światło i pogoda; darmowe narzędzia z GitHuba i Hugging Face | raport jest: piszemy sami, bez bibliotek |

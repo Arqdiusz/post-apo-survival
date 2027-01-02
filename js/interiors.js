@@ -12,6 +12,7 @@
 //               getInteriorInteractionTrigger(), searchInteriorFurniture()
 // - Renderer:   renderInterior()
 
+import { drawWallTorches } from './wallTorches.js';
 import { drawDrop } from './drops.js';
 import { LINK_RISE, drawChildGap, drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
 import { drawSpill } from './homeFurniture.js';
@@ -1758,7 +1759,7 @@ function drawBulbLight(ctx, room) {
  * Aktualizuje i rysuje płynny półmrok sąsiednich pokoi (Aktywny Pokój — znak rozpoznawczy Stylu B).
  * Pokój z liderem rodziny jest w pełni rozświetlony, sąsiednie pokoje toną w ciepłym półmroku.
  */
-function drawActiveRoomLighting(ctx, floor, family, powered) {
+function drawActiveRoomLighting(ctx, floor, family, powered, torchlit) {
   const lead = family && family[0];
   const activeRoomId = lead ? getActiveRoomId(floor, lead.x, lead.y) : floor.rooms[0].id;
 
@@ -1778,6 +1779,7 @@ function drawActiveRoomLighting(ctx, floor, family, powered) {
       drawBulbLight(ctx, r);
       continue;
     }
+    if (torchlit) continue;
     const dim = Math.min(0.8, ROOM_DIM_ALPHA * (1 - next) + (AMBIENT_DARK[floor.level] || 0));
     if (dim <= 0.005) continue;
 
@@ -2033,7 +2035,9 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   }
 
   // Aktywny Pokój: ciepły półmrok sąsiednich pokoi przed narysowaniem korony ścian
-  drawActiveRoomLighting(ctx, floor, family, opts.powered === true);
+  const { hasBrackets = false, isLit = false, timeSec = 0 } = opts.wallTorches ?? {};
+  drawActiveRoomLighting(ctx, floor, family, opts.powered === true, isLit);
+  if (hasBrackets) drawWallTorches(ctx, floor, isLit, timeSec);
   drawWallCapsAndEntry(ctx, floor);
   ctx.restore();
 

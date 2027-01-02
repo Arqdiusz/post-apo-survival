@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.106`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.107`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -131,6 +131,8 @@ Zasoby w panelu to lista: w wierszu liczba sztuk i ich ciężar, po rozwinięciu
 ### Światło i prąd
 
 Latarka zużywa 12,5% na godzinę, 1 Część ładuje 30%. Pochodnia Matki pali się 1,5 h za 1 Opał i gaśnie w ulewie. Zgaszoną wcześniej można rozpalić znowu bez Opału, na tyle, ile zostało. Agregat stoi przy ok. 40% domów, prawie każdy zepsuty: lekko (35%: 1 Część, 30 min), średnio (30%: 2 Części, 60 min) albo mocno (20%: 3 Części, 90 min). Mniej więcej co siódmy jest sprawny i wymaga tylko Paliwa. Agregat na ranczu ma zawsze drobną usterkę. Przycisk mówi „Sprawdź” (życzenia Arka). 1 Paliwo daje 8 h prądu: światło, ładowanie latarki, gotowanie i nocleg bez Opału.
+
+Pochodnie na ścianach (`v0.5.107`, Arek): w ciemnym domu bez prądu świecą na całym piętrze do 6 rano. Uchwyty płaci się raz w danym domu (Części: łagodna 1, właściwa 2, ostra 3), zapalenie piętra za każdym razem (Opał: 1, 2, 3). Pierwsze światło wieczoru: nastrój +6, przy świetle nastrój nie spada, po najbliższej nocy zmęczenie −4. Nie grzeją i nie zastępują ognia na noc.
 
 ### Odmiany świata
 
@@ -263,6 +265,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.104` | Zbliżenie na Matkę przy przeczuciu frontu, dłuższe scenki i kwestie, wiatr z przerwami, głosy ptaków i samotny przelot, opowieść bez ognia, gdy ciepło |
 | `v0.5.105` | Trzy poziomy trudności i upał: pragnienie, cień, osłabienie, udar |
 | `v0.5.106` | W domu światło latarki i pochodni nie przechodzi przez ściany |
+| `v0.5.107` | Pochodnie na ścianach w domu bez prądu, koszt zależny od trudności, lepszy nastrój i sen |
 
 ## 5. Znane braki
 

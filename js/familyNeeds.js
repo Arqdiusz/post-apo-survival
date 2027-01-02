@@ -21,6 +21,7 @@ import { HEAT, coolByDrink, createHeatState, isOverheated, tickHeat } from './he
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
+import { WALL_TORCHES } from './wallTorches.js';
 import { TOGETHER, createTogetherState, needsFire } from './together.js';
 import { ROOF_BUFF_HOURS, MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
 
@@ -244,6 +245,7 @@ export function createSurvivalState() {
     },
     /** Naprawione i zatankowane agregaty: id -> { fixed, until } (patrz js/generator.js). */
     generators: {},
+    wallTorches: {},
     dayNumber: 1,
     signalCooldownHours: 0,
     lastSignalKey: null,
@@ -1640,9 +1642,10 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
     if (inRhythm) m.morale = clamp(m.morale + RHYTHM_MORALE, 0, 100);
   });
   // Po wspólnym czasie śpi się spokojniej; nowy dzień to znowu wszystkie zajęcia
-  const calm = survivalState.together.calm;
+  const { calm: togetherCalm, isLit } = survivalState.together;
+  const calm = togetherCalm + (isLit ? WALL_TORCHES.calm : 0);
   for (const role of FAMILY_ROLES) survivalState.members[role].fatigue = clamp(survivalState.members[role].fatigue - calm, 0, 100);
-  Object.assign(survivalState.together, { done: [], calm: 0 });
+  Object.assign(survivalState.together, { done: [], calm: 0, isLit: false });
   let message = `Rodzina przespała noc w cieple (6 h, -${wood} Opał).`;
   if (isCold) message = 'Rodzina przespała noc bez ognia i zmarzła (6 h).';
   else if (isMild) message = 'Noc była ciepła. Rodzina wyspała się bez ognia (6 h).';
