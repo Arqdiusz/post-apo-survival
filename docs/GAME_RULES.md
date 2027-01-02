@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.117`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.118`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -61,6 +61,7 @@ Zmienia je tylko Arek.
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
 | Bałagan na podłodze | Gazety, książki i ubrania to ślad po kimś, kto szukał tu przed rodziną. Leżą od początku przy części splądrowanych mebli. Rodzina niczego nie wyrzuca na podłogę. |
+| Wycinki gazet | Na parterze mniej więcej co drugiego domu leży stara gazeta (pomysł Arka, wybór 2027-01-02). „Przeczytaj” pokazuje ją z bliska, czas gry wtedy stoi, a po odłożeniu rodzina zamienia kilka zdań. Osiem wycinków idzie po kolei: od bocianów, które nie przyleciały, do ostatniego numeru. Nic nie dają ani nie zabierają. Po ciemku bez światła, w szopie, sklepie i zalanym domu gazety nie ma. Przeczytana zostaje na miejscu (`js/clippings.js`). |
 | Ustawienie mebli | Front zawsze w stronę pokoju. Mebel pod ścianą na dole obrazu widać od tyłu (blat i plecy), pod boczną stoi bokiem. |
 | Dźwięk | Podstawą są cisza, wiatr i natura. Muzyka idzie za tym, co robi rodzina (Arek): w domu utwór wchodzi 3–7 s po wejściu, następne po 40–90 s ciszy; w drodze po 12–20 s marszu, następne po 3–5 min marszu. Po każdym utworze jest co najmniej 45 s ciszy. W domu i w drodze grają inne utwory. W czasie akcji (ostrzeżenie, strzał, karta zdarzenia, czołganie) muzyka schodzi w tło. Nie zaczyna się, gdy ktoś mówi albo gracz wybiera. Sześć utworów wybrał Arek: „Lonely Night” tylko w nocy i ciężkiej pogodzie, gitara tylko w spokojny dzień, „Desolation” wraca częściej. Wiatr robi sama gra: słaby to pojedyncze podmuchy i cisza, w wichurze dochodzi świst, pod dachem jest ciszej, w piwnicy prawie nic. Na dworze słychać kroki: Ojca co krok, Matkę i Dziecko co drugi, ciszej; inaczej na żwirze, asfalcie, trawie i śniegu. W domu kroki stukają o deski, ciszej i inaczej na linoleum, kafelkach i betonie. Drzwi skrzypią przy wejściu i wyjściu (zawalona szopa drzwi nie ma). Przy przeszukaniu komody, biurka, kredensu i stolika nocnego słychać szufladę. Deszcz szumi i kapie na dworze, na strychu i w szopie dudni o dach, na parterze jest cichy, w piwnicy prawie go nie ma. W menu są wyciszenie i suwak głośności, ustawienie zostaje na stałe. W tle gra milknie. |
 | Gdzie leżą rzeczy | Przedmiot leży tam, gdzie ktoś naprawdę by go trzymał. |
@@ -306,6 +307,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.115` | Mokry świat: kałuże, mokry asfalt, odbicia światła i błyskawic, powolne schnięcie. Tylko wygląd |
 | `v0.5.116` | Światło w domu: cienie mebli od latarki i ognia, kurz w smugach, dom odsłaniany po wejściu. Tylko wygląd |
 | `v0.5.117` | Burza nad polem: fale wiatru w trawie i zbożu, cień frontu, grad, wolny ruch kamery przed burzą. Tylko wygląd i dźwięk |
+| `v0.5.118` | Wycinki gazet w domach: osiem krótkich historii z bliska i rozmowa rodziny po każdej |
 
 ## 5. Znane braki
 

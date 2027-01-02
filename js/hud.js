@@ -293,6 +293,7 @@ export function createHudController(ctx) {
           collect_deer: 'Zbierz',
           collect_drop: 'Podnieś',
           gap: 'Przeszukaj',
+          paper: 'Przeczytaj',
           shore: 'Nabierz',
           generator: 'Sprawdź'
         };

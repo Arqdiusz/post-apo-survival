@@ -155,6 +155,7 @@ import {
   setTimeOfDayForDev,
   describeWeatherEffects, tickWetness } from '../js/weather.js';
 import { getCastShadow, getStretch } from '../js/indoorLight.js';
+import { CLIPPINGS, createClippingState, getClippingTalk, getPaper, readPaper, sanitizeClippings } from '../js/clippings.js';
 import { getPuddles } from '../js/wetGround.js';
 import { getGustAt, getWavePower } from '../js/windField.js';
 import { createFrontShadow, getFrontShade } from '../js/frontShadow.js';
@@ -1218,6 +1219,31 @@ runTest('Burza nad polem: fala wiatru, cień frontu i krótki grad', () => {
   assert.ok(withHail > 80 && withHail < 170);
   assert.equal(getHailWindow({ frontIndex: 1, _cycle: { frontType: 'rain', frontStartHours: 5, frontHours: 9 } }), null);
   assert.ok(getRainMix({ rain: 1, hail: 1, place: 'attic' }).hailRoof > 0 && getRainMix({ rain: 1, place: 'open' }).hailGround === 0);
+});
+
+runTest('Wycinki gazet: stała kolejność, stałe miejsce i zapis', () => {
+  assert.equal(new Set(CLIPPINGS.map((c) => c.id)).size, CLIPPINGS.length);
+  for (const clipping of CLIPPINGS) {
+    for (const { speakerRole, text } of getClippingTalk(clipping).lines) assert.ok(speakerRole && text.length <= 60, text);
+  }
+  const state = createClippingState();
+  const location = createLocationState('gazety');
+  const enter = (i) => enterInterior(location, `dom${i}`, 0, 0);
+  let found = 0;
+  for (let i = 0; i < 40; i++) {
+    const interior = enter(i);
+    const paper = getPaper(state, interior, 'gazety');
+    if (!paper) continue;
+    if (found < CLIPPINGS.length) assert.equal(paper.clipping, CLIPPINGS[found], 'Wycinki idą po kolei');
+    assert.equal(readPaper(state, paper), true);
+    found++;
+    const again = getPaper(sanitizeClippings(JSON.parse(JSON.stringify(state))), enter(i), 'gazety');
+    assert.ok(again.isRead && again.clipping === paper.clipping && again.x === paper.x && again.y === paper.y, 'Gazeta zostaje w swoim domu');
+    const free = resolveCollision(paper.x, paper.y, 8, interior.floors[0].colliders);
+    assert.ok(Math.hypot(free.x - paper.x, free.y - paper.y) < 0.01);
+  }
+  assert.equal(found, CLIPPINGS.length, 'Po ostatnim numerze nie ma następnych');
+  assert.deepEqual(sanitizeClippings({ read: ['x', 'storks', 'storks'], houses: { a: 'x' } }), { read: ['storks'], houses: {} });
 });
 
 runTest('Mokra ziemia: moknie, schnie i trzyma kałuże w tych samych miejscach', () => {

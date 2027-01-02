@@ -17,6 +17,8 @@ import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
 import { drawBeamDust, drawCarriedDust, drawReveal } from './indoorLight.js';
+import { CLIPPINGS, PAPER_RANGE, getClippingTalk, getPaper, readPaper } from './clippings.js';
+import { createClippingView } from './clippingView.js';
 import { createWetGround } from './wetGround.js';
 import { createWindField } from './windField.js';
 import { createFrontShadow } from './frontShadow.js';
@@ -94,7 +96,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.117';
+  const GAME_VERSION = 'v0.5.118';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -260,6 +262,9 @@ import { createInteractionController } from './interactions.js';
   const badDream = createBadDreamState();
   const childTalk = createChildTalkState();
   const talkPlayer = createTalkPlayer();
+  /** Rozmowa po przeczytaniu starej gazety; w przeciwieństwie do `talkPlayer` działa pod dachem. */
+  const paperTalk = createTalkPlayer();
+  const clippingView = createClippingView();
   const READ_LINE_SEC = 12;
   let litInBrightSec = 0;
   let nextTalkCheck = 90; // sekundy gry; na początku rodzina idzie w ciszy
@@ -677,6 +682,7 @@ import { createInteractionController } from './interactions.js';
     const checkpoint = loadCheckpoint(WORLD_CONFIG.seed);
     const seenProlog = { ...prologFlags };
     interactions.closeMicroEventCard();
+    paperTalk.stop();
     dialogueState.active = null;
     dialogueState.queue = [];
     dialogueState.recentLines = [];
@@ -782,6 +788,10 @@ import { createInteractionController } from './interactions.js';
     if (talkPlayer.isActive()) {
       const isHidden = hud.isMenuOpen() || hud.isCampOpen() || restScene.isActive() || entryState.transition !== 'idle' || Boolean(exteriorSearchState.activeEvent);
       dialogueView.sync(talkPlayer.view, getSpeakerPoint(talkPlayer.view.active.speakerRole), isHidden, true);
+      return;
+    }
+    if (paperTalk.isActive()) {
+      dialogueView.sync(paperTalk.view, getSpeakerPoint(paperTalk.view.active.speakerRole), hud.isMenuOpen() || hud.isCampOpen() || restScene.isActive() || clippingView.isOpen(), true);
       return;
     }
     const { active } = dialogueState;
@@ -931,6 +941,7 @@ import { createInteractionController } from './interactions.js';
   }
   // Zagrożenia w głębi lasu: minuta marszu to jedno losowanie, potem ostrzeżenie i czas na reakcję
   const hazardWatch = { x: 0, y: 0, marchMin: 0, warning: null, devIndex: 0 };
+  let paperDevIndex = 0;
   function warnAboutHazard(threat, onPath) {
     const { warnings } = threat.hazard;
     const text = warnings.find((line) => !dialogueState.recentLines.includes(line));
@@ -1298,6 +1309,11 @@ import { createInteractionController } from './interactions.js';
       hud.closeGameMenu();
       return;
     }
+    if (group === 'paper') {
+      hud.closeGameMenu();
+      showClipping(CLIPPINGS[paperDevIndex++ % CLIPPINGS.length], true);
+      return;
+    }
     if (group === 'music') {
       audio.skipToMusic();
       hud.closeGameMenu();
@@ -1422,7 +1438,7 @@ import { createInteractionController } from './interactions.js';
     },
     onLeave: leaveFarView
   });
-  const dialogueView = createDialogueView(() => dismissDialogue(dialogueState));
+  const dialogueView = createDialogueView(() => (paperTalk.isActive() ? paperTalk.next() : dismissDialogue(dialogueState)));
   const restScene = createRestScene({
     family,
     getPlace() {
@@ -1548,6 +1564,25 @@ import { createInteractionController } from './interactions.js';
     }
   });
   /** Miejsce, w którym rodzina teraz stoi: dwór albo piętro domu. Z szopy bez wnętrza rzeczy lądują przed nią. */
+  /** Stara gazeta na podłodze. Po ciemku i w zalanym domu jej nie widać. */
+  function getPaperHere() {
+    const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
+    if (!interior || interior.shelterOnly || getFloodAtShelter() || isWithoutLight(getWeatherSeverityInfo(weatherState))) return null;
+    return getPaper(survivalState.clippings, interior, WORLD_CONFIG.seed);
+  }
+  function showClipping(clipping, isFirst) {
+    paperTalk.stop();
+    clippingView.open(clipping, {
+      isDark: getDarknessHere(getWeatherSeverityInfo(weatherState)) > 0.5,
+      onClose: () => isFirst && paperTalk.play(getClippingTalk(clipping))
+    });
+  }
+  function openPaper(paper) {
+    holdFamily();
+    const isFirst = readPaper(survivalState.clippings, paper);
+    if (isFirst) recordChronicle(dialogueState, { speakerRole: 'mother', text: `Stara gazeta: „${paper.clipping.title}”.` });
+    showClipping(paper.clipping, isFirst);
+  }
   function getDropSpace() {
     const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
     return interior && !interior.shelterOnly ? `${locationState.locationId}:${interior.currentFloor}` : 'ext';
@@ -1750,6 +1785,8 @@ import { createInteractionController } from './interactions.js';
     collectDeer,
     collectDrop,
     getDropSpace,
+    getPaperHere,
+    openPaper,
     family,
     familyByRole,
     TREES,
@@ -1803,6 +1840,12 @@ import { createInteractionController } from './interactions.js';
     if (hud.isMenuOpen()) {
       return;
     }
+    if (clippingView.isOpen()) {
+      if (snap.contextPressed || snap.cancelPressed) clippingView.close();
+      return;
+    }
+    if (entryState.transition === 'idle') paperTalk.update(dt);
+    else paperTalk.stop();
     if (wolfScene.isHolding()) {
       weatherState.visualTime += dt;
       if (snap.contextPressed || snap.cancelPressed) wolfScene.skip();
@@ -2381,6 +2424,7 @@ import { createInteractionController } from './interactions.js';
       setFigureSun(null);
       const carried = getCarriedLight(interior);
       const darkHere = getDarknessHere(getWeatherSeverityInfo(weatherState));
+      const paperHere = getPaperHere();
       renderInterior(bctx, interior, restScene.getCast() ?? family, DEFAULT_FAMILY_VARIANT, restScene.drawPerson, {
         centerX: W / 2,
         centerY: H / 2,
@@ -2390,6 +2434,7 @@ import { createInteractionController } from './interactions.js';
         powered: getHousePower() > 0,
         wallTorches: { ...getWallTorches(), timeSec: gameElapsedSec },
         drops: getDrops(survivalState.drops, weatherState.gameHours, getDropSpace()),
+        paper: paperHere && { ...paperHere, isNear: entryState.activeTrigger?.action === 'paper', timeSec: gameElapsedSec },
         flooded: getFloodAtShelter(),
         sunlight: windowLight && !windowLight.isMoon ? windowLight : null,
         castLight: {
@@ -2645,7 +2690,12 @@ import { createInteractionController } from './interactions.js';
     return { x: sx * cosNeg - sy * sinNeg + originX, y: sx * sinNeg + sy * cosNeg + originY };
   }
   function getTappedObject(x, y) {
-    return locationState.mode === 'interior' ? getInteriorTapTarget(locationState.activeInterior, x, y) : null;
+    if (locationState.mode !== 'interior') return null;
+    const paper = getPaperHere();
+    if (paper && Math.hypot(paper.x - x, paper.y - y) <= 13) {
+      return { trigger: { action: 'paper', paper }, x: paper.x, y: paper.y, inReach: (px, py) => Math.hypot(paper.x - px, paper.y - py) <= PAPER_RANGE };
+    }
+    return getInteriorTapTarget(locationState.activeInterior, x, y);
   }
   // Czynności dopiero przy `click`: karta albo panel otwarte przy uniesieniu palca dostałyby jeszcze to samo dotknięcie
   let clickAction = null;
@@ -2678,7 +2728,8 @@ import { createInteractionController } from './interactions.js';
       if (exteriorSearchState.activeEvent || entryState.transition !== 'idle') return;
       const { x, y } = toScenePoint(bufX, bufY);
       const tapped = getTappedObject(x, y);
-      const isPassage = Boolean(tapped) && tapped.trigger.action === 'floor';
+      // Przejście i gazetę wystarczy wskazać raz
+      const isPassage = Boolean(tapped) && ['floor', 'paper'].includes(tapped.trigger.action);
       if (tapped && tapped.inReach(family[0].x, family[0].y)) {
         if (isPassage) clickAction = () => startEntryTransition(tapped.trigger);
         return;

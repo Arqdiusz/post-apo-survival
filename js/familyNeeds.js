@@ -26,6 +26,7 @@ import { createWolfState } from './wolf.js';
 import { LEGS, MOOD, createSpirits, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, getMoodLevel, tickSpirits } from './spirits.js';
 import { ROAD_STOP, getStopForecast, recoverOnRoad } from './roadStop.js';
 import { WALL_TORCHES } from './wallTorches.js';
+import { createClippingState } from './clippings.js';
 import { TOGETHER, createTogetherState, needsFire } from './together.js';
 import { ROOF_BUFF_HOURS, MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
 
@@ -271,6 +272,7 @@ export function createSurvivalState() {
     /** Spotkania z wilkiem (patrz js/wolf.js). */
     wolf: createWolfState(),
     together: createTogetherState(),
+    clippings: createClippingState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
     crowbar: createCrowbar(),
