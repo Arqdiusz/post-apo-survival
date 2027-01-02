@@ -25,7 +25,7 @@ Projekt jest rozwijany w trybie modułowym z wyraźnym podziałem odpowiedzialno
 
 ## Zasady techniczne
 
-- Podstawą kadru jest rozdzielczość logiczna `960×540`; na komputerze kadr poszerza się albo podwyższa do okna (Arek, `v0.5.129`), więc licz go z `W/H` albo `WORLD_CONFIG.viewW/viewH`, nigdy na sztywno. Zachowuj ostre skalowanie `nearest-neighbor` (1:1).
+- Podstawą kadru jest rozdzielczość logiczna `960×540`; na komputerze kadr poszerza się albo podwyższa do okna (Arek, `v0.5.130`), więc licz go z `W/H` albo `WORLD_CONFIG.viewW/viewH`, nigdy na sztywno. Zachowuj ostre skalowanie `nearest-neighbor` (1:1).
 - Nie zmieniaj kąta kamery (~80° z lotu ptaka) ani palety barw opisanej w `STYLE_GUIDE.md`.
 - Budynki, drogi i elementy podwórza muszą być dopasowane kątowo do sieci dróg (zachowujemy ukośny charakter świata).
 - Nie powiększaj sztucznie postaci — trzymaj mikro-skalę A1 (~8 px) pasującą do oddalonej mapy i drzwi wejściowych.

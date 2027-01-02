@@ -780,7 +780,7 @@ export function createInteractionController(ctx) {
     const isFarOpen = canGoFarForWood(getGameHours());
     const text = role === 'father' ? 'Ojciec zarzuca pusty plecak i bierze sznurek.' : 'Matka zarzuca pusty plecak i bierze sznurek.';
     openChoiceCard('Dokąd?', text, [
-      { label: `Blisko, po chrust (${WOOD_TRIPS.near.hours} h)`, onChoose: () => startWoodTrip(role, 'near') },
+      { label: `Blisko, po kilka szczap (${WOOD_TRIPS.near.hours} h)`, onChoose: () => startWoodTrip(role, 'near') },
       { label: `Dalej, po grubsze drewno (${WOOD_TRIPS.far.hours} h)${isFarOpen ? '' : ', zastałaby noc'}`, disabled: !isFarOpen, onChoose: () => startWoodTrip(role, 'far') },
       { label: 'Jednak zostajemy', onChoose: () => {} }
     ]);
@@ -913,7 +913,7 @@ export function createInteractionController(ctx) {
         color: getResourceFloatColor('wood'),
         space: 'exterior'
       });
-      say('Zebrano suche szczapy (+2 Opał).');
+      say('Dwie ciężkie szczapy. Plecak od razu ciągnie w dół (+2 Opał).');
       recordChronicle(dialogueState, {
         kind: 'resource',
         speakerRole: 'father',

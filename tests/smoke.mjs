@@ -82,7 +82,7 @@ import { DEMO_SEEDS, isDemo, isDemoOver } from '../js/demo.js';
 import { getTogetherObstacle, spendTimeTogether } from '../js/familyNeeds.js';
 import { TRACKS, createMusicClock, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
-import { COOK_RECIPES } from '../js/inventory.js';
+import { COOK_RECIPES, getUnitWord } from '../js/inventory.js';
 import { MEALS, splitPremiums, describeMainPremium, getMealWait, listBonuses } from '../js/meals.js';
 import { createNightLesson, getShelterLine } from '../js/nightLesson.js';
 import { SURFACES, createStepWatch } from '../js/footsteps.js';
@@ -1346,6 +1346,11 @@ runTest('Duży grad: z cienia da się zejść, a stanie w miejscu kończy się �
   assert.deepEqual(sanitizeHailState(JSON.parse(JSON.stringify(state))), state);
   assert.deepEqual(sanitizeHailState({ craters: [null, { x: 'a' }], id: 'x' }), createHailState());
   for (const kind of ['warn', 'start', 'saved', 'passed', 'inside', 'caught']) assert.ok(getHailLine(kind, 7).text.length < 90);
+});
+
+runTest('Opał liczy się w ciężkich szczapach, reszta zapasów w sztukach', () => {
+  assert.deepEqual([0, 1, 2, 5, 12, 22].map((n) => getUnitWord('wood', n)), ['ciężkich szczap', 'ciężka szczapa', 'ciężkie szczapy', 'ciężkich szczap', 'ciężkich szczap', 'ciężkie szczapy']);
+  assert.equal(getUnitWord('food', 2), 'szt.');
 });
 
 runTest('Wycinki gazet: stała kolejność, stałe miejsce i zapis', () => {

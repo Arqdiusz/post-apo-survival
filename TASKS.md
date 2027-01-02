@@ -1317,6 +1317,10 @@ Zakres:
 
 **Zrobione:** kadr na komputerze dopasowuje się do proporcji okna (`computeViewportLayout` w `js/input.js`): szersze okno widzi szerszy świat, węższe wyższy. Obraz nie jest rozciągany. Scenariusz `window` sprawdza szerokie, wąskie i bardzo szerokie okno, wnętrze oraz trafianie myszą.
 
+### Ciężar Opału w opisach, przegląd komentarzy Matki (`v0.5.130`)
+- [x] Uwaga Arka: opis Opału nie oddawał ciężaru. Lista zasobów liczy „ciężkie szczapy” (wybór Arka), a znaleziska i powroty mówią o ciężarze.
+- [ ] Ocena Arka.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

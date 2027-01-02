@@ -10,6 +10,7 @@ import { isCrowbarBent } from './verticalAccess.js';
 import {
   RESOURCE_TYPES,
   RESOURCE_META,
+  getUnitWord,
   COOK_RECIPES
 } from './inventory.js';
 
@@ -754,12 +755,13 @@ export function createCampPanelUI(callbacks = {}) {
     for (const key of RESOURCE_TYPES) {
       const count = Math.floor(inv[key] ?? 0);
       const id = `res-${key}`;
+      const isHeavy = Boolean(RESOURCE_META[key].unit); // pełne kilogramy, żeby „ciężkich szczap” zmieściło się w wierszu
       addRow({
         key: id,
         name: '',
-        details: [`${count} szt. · ${formatKg(count * RESOURCE_WEIGHTS[key], 1)} kg`],
+        details: [`${count} ${getUnitWord(key, count)} · ${formatKg(count * RESOURCE_WEIGHTS[key], isHeavy ? 0 : 1)} kg`],
         more: () => moreBox(
-          `Sztuka waży ${formatKg(RESOURCE_WEIGHTS[key], 2)} kg. ${RESOURCE_META[key].desc}`,
+          `${isHeavy ? 'Jedna szczapa' : 'Sztuka'} waży ${formatKg(RESOURCE_WEIGHTS[key], isHeavy ? 0 : 2)} kg. ${RESOURCE_META[key].desc}`,
           actionButton('Wyrzuć 1', `drop-${key}`, count < 1, cb.onDropResource, key)
         )
       });
