@@ -49,7 +49,7 @@ export const CLIPPINGS = Object.freeze([
     talk: ['D To wtedy się zaczęło?', 'M Nie. Wtedy to usłyszeliśmy.', 'O Kroiłem chleb. Pamiętam, jak głośno.']
   },
   {
-    id: 'notice', paper: 'Głos Doliny', day: 'wydanie jednodniowe', picture: 'candle',
+    id: 'notice', paper: 'Głos Doliny', day: 'wydanie nadzwyczajne', picture: 'candle',
     title: 'Zostańcie w domach',
     text: ['Szkoły i urzędy zamknięte do odwołania. Prąd rano i wieczorem, po dwie godziny.', 'Nalejcie wody do wanien. Zajrzyjcie do sąsiadów.'],
     talk: ['D Zaglądaliśmy do sąsiadów?', 'O Codziennie.', 'M A oni do nas.']
