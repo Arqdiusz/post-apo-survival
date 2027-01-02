@@ -5,9 +5,9 @@
 
 import { addResource, spendResource } from './inventory.js';
 import { FAMILY_ROLES, RESOURCE_WEIGHTS } from './familyNeeds.js';
+import { ROAD_STOP } from './roadStop.js';
 import { addStrain } from './bodyLuck.js';
 
-export const ROAD_EVENT_CHANCE = 0.45;
 const HEAVY_DROP = 2; // tyle sztuk zostaje, gdy pasek pęknie
 
 /** Zmienia potrzeby podanych osób; zdrowie nigdy nie spada przez zdarzenie do zera. */
@@ -207,8 +207,8 @@ export const ROAD_EVENTS = Object.freeze([
 ]);
 
 /** Losuje zdarzenie na postój albo `null`; zapamiętuje je w `survivalState.roadEventsSeen`. */
-export function rollRoadEvent(ctx, rng) {
-  if (rng() >= ROAD_EVENT_CHANCE) return null;
+export function rollRoadEvent(ctx, rng, chance = ROAD_STOP.eventChance) {
+  if (rng() >= chance) return null;
   const { survivalState } = ctx;
   const possible = ROAD_EVENTS.filter((e) => e.when(ctx));
   let fresh = possible.filter((e) => !survivalState.roadEventsSeen.includes(e.id));

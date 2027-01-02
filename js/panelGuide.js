@@ -7,6 +7,8 @@ export const PANEL_GUIDE = Object.freeze({
     ['Rodzina', 'Słowo na górze mówi, jak się macie. Jest tak dobre, jak najsłabsza potrzeba najsłabszej osoby.'],
     ['Pogoda i marsz', 'Zła pogoda, ciężki bagaż i słaba forma spowalniają. Dotknij „Marsz”, a zobaczysz dlaczego.'],
     ['Upał', 'W pełnym słońcu szybciej chce się pić, a po dłuższym czasie grozi udar. Cień drzew i ścian, dach i woda pomagają ochłonąć.'],
+    ['Nastrój', 'Głód, zimno, ciemność i choroby psują nastrój. Gdy jest ciężki, szybciej się męczycie, wolniej idziecie i łatwiej chorujecie. Pomaga światło w domu, wspólny czas, ciepły posiłek i sen.'],
+    ['Dziecko', 'Długi marsz bez przerwy jest dla niego za szybki. Gdy poprosi o postój, warto usiąść, zanim wszyscy zwolnią.'],
     ['Osoby', 'Dotknij Ojca, Matki albo Dziecka, żeby dać wodę, jedzenie lub leki tylko tej osobie.'],
     ['Premie i kłopoty', 'Premia po posiłku jest na dole. Gdy coś się popsuje, pojawia się osobny wiersz z tym, czego szukać, i z przyciskiem naprawy.']
   ],
@@ -15,7 +17,7 @@ export const PANEL_GUIDE = Object.freeze({
     ['Noc bez ognia', 'Nie zużywa Opału, ale w zimną noc zmarzniecie i wypoczniecie tylko częściowo.'],
     ['Przeczekaj', 'Pod dachem ustawiasz, ile czekać. Mija tylko czas, bez odpoczynku, a gra się zapisuje.'],
     ['Wspólny czas', 'Poprawia nastrój, a w najbliższą noc śpi się lepiej. Każde zajęcie raz przed snem, bez zapisu gry. Na książkę trzeba najpierw trafić.'],
-    ['W drodze', 'Postój pomaga złapać oddech. Nie zapisuje gry, a w ulewie się nie uda.']
+    ['W drodze', 'Ustawiasz, ile odpoczywać. Za krótki postój nic nie da, a mocno zmęczeni potrzebują więcej czasu. Nie zapisuje gry, a w ulewie się nie uda.']
   ],
   cook: [
     ['Pory', 'Śniadanie, obiad i kolacja mają swoje godziny. Lunch na zimno można zjeść w drodze obok obiadu.'],

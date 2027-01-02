@@ -190,6 +190,35 @@ function furnitureSpot(worldSeed, kinds = null) {
 }
 
 const scenarios = {
+  /** Dziecko nie nadąża i ciężki nastrój: statusy, licznik postoju z przeczuciem i ulga po odpoczynku. */
+  async spirits(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    await saved(page);
+    await loadModified(page, (s) => {
+      s.weather.gameHours = 11;
+      s.survivalState.spirits = { legs: 4.45, legsTold: 1, moodTold: 0 };
+      for (const m of Object.values(s.survivalState.members)) Object.assign(m, { morale: 40, fatigue: 45 });
+    });
+    const statuses = page.locator('#clock-hud-statuses');
+    for (const key of ['d', 'a', 'd', 'a']) await holdKey(page, key, 1800);
+    assert.match(await statuses.textContent(), /Dziecko nie nadąża.*Ciężki nastrój/);
+    await shot(page, 'dziecko-nie-nadaza');
+    await openPanel(page, 'rest');
+    const panel = page.locator('.cp-side');
+    await shot(page, 'postoj-licznik');
+    for (let i = 0; i < 5; i++) await page.locator('[data-key="stop-more"]').tap();
+    assert.match(await panel.innerText(), /3,5 h[\s\S]*powinno wystarczyć/);
+    assert.ok(await panel.locator('.cp-more').isHidden(), 'Licznik nie otwiera wyjaśnienia');
+    await shot(page, 'postoj-licznik-dlugo');
+    await page.locator('[data-key="rest-short"]').tap();
+    const { survivalState } = await saved(page);
+    assert.ok(survivalState.spirits.legs < 2.5 && survivalState.members.father.fatigue < 40);
+    assert.doesNotMatch(await statuses.textContent(), /nie nadąża/);
+    await shot(page, 'postoj-po');
+    return page;
+  },
+
   /** Nocą w domu: latarka i pochodnia świecą tylko do ścian. */
   async light(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -694,6 +723,11 @@ const scenarios = {
     const before = await saved(page);
     await openPanel(page, 'rest');
     await shot(page, 'postoj-panel');
+    const timer = page.locator('.cp-stepper');
+    await page.locator('[data-key="stop-more"]').click();
+    assert.match(await timer.innerText(), /1,5 h/);
+    await page.locator('[data-key="stop-less"]').click();
+    assert.match(await timer.innerText(), /1 h/);
     await page.locator('[data-key="rest-short"]').click();
     const stored = await page.evaluate((k) => JSON.parse(localStorage[k]).weather.gameHours, SAVE);
     assert.ok(stored < before.weather.gameHours + 0.5, 'Postój w drodze nie zapisuje gry');

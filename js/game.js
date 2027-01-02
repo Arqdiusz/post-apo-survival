@@ -87,7 +87,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.107';
+  const GAME_VERSION = 'v0.5.108';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -415,6 +415,11 @@ import { createInteractionController } from './interactions.js';
     if (locationState.mode !== 'interior' || !interior) return Math.max(severity.nightFactor, 0.45 * (severity.downpourFactor || 0));
     if (interior.shelterOnly || getHousePower() > 0 || getWallTorches().isLit) return 0;
     return Math.max(severity.nightFactor, FLOOR_DARKNESS[interior.currentFloor] || 0);
+  }
+  /** Ciemno i nikt nie świeci. */
+  function isWithoutLight(severity) {
+    const { flashlightOn, torchOn } = getCurrentLightInfo();
+    return getDarknessHere(severity) > 0.5 && !flashlightOn && !torchOn;
   }
   /** Prostokąt domu na ekranie i jego ciemność dla `renderWeatherAtmosphere`. */
   function getRoomLight(interior, zoom) {
@@ -932,8 +937,7 @@ import { createInteractionController } from './interactions.js';
     const inForest = Boolean(warning && warning.isForced) ||
       (getForestDepth(WORLD_SEED_U32, x, y) > FOREST_LAYOUT.coreDepth && !isForestGlade(WORLD_SEED_U32, x, y) && !isOnRoad(x, y, chunkManager.getSideRoadDistance(x, y)));
     const onPath = inForest && getForestTrailDistance(WORLD_SEED_U32, x, y) < FOREST_LAYOUT.trailHalf;
-    const { flashlightOn, torchOn } = getCurrentLightInfo();
-    const isDark = getDarknessHere(severity) > 0.5 && !flashlightOn && !torchOn;
+    const isDark = isWithoutLight(severity);
     if (warning) {
       const outcome = stepWarning(warning, { dt, movedPx, onPath, inForest, isDark });
       if (!outcome) return;
@@ -1435,7 +1439,8 @@ import { createInteractionController } from './interactions.js';
     isDarkHere: () => getDarknessHere(getWeatherSeverityInfo(weatherState)) > 0.5,
     audio,
     onAxeSwitch: () => interactions.switchAxe(),
-    onRoadStop: () => interactions.openRoadEvent(),
+    onRoadStop: (hours) => interactions.openRoadEvent(hours),
+    getHoursToRain,
     onNightBreak: (night) => interactions.openNightBreak(night),
     playRestScene,
     getFloodAtShelter,
@@ -1773,6 +1778,9 @@ import { createInteractionController } from './interactions.js';
         hungerMultiplier: getGroundHunger(),
         isDownpour: severity.isDownpour,
         heat: getHeatMode(),
+        isMarching: locationState.mode === 'exterior' && family[0].isMoving,
+        groundLoad: locationState.mode === 'exterior' ? Math.max(1, Math.min(1.5, 1 / getGroundSpeed(family[0].x, family[0].y))) : 1,
+        isDark: isWithoutLight(severity),
         dtSec: dt,
         inventory,
         hasFire: housePower > 0,

@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.107`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.108`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -85,7 +85,9 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 |---|---|---|
 | Zapotrzebowanie rodziny na dobę | samym dojadaniem 3,7 Jedzenia i 3,2 Wody; z rosołem 2,3 i ok. 3,2 (od `v0.5.81` woda z garnka też poi, przeliczone bez symulacji); z trzema wspólnymi posiłkami 4 i 3,1 (symulacja 10 dób, 18 h marszu dziennie) | `familyNeeds.js` `FAMILY_RATES` |
 | Co daje świat na dobę, gdy przeszuka się wszystko | średnio ok. 6 Jedzenia i 5,6 Wody, najgorszy świat 3,8 Jedzenia | symulacje w `TASKS.md` (S6, W2.5), sprzed śniegu i nowych lasów |
-| Postój w drodze | 1 h, bez kosztu wody (Arek, `v0.5.103`), bez zapisu, nie w ulewie, w 45% zdarzenie | `ROAD_STOP`, `roadEvents.js` |
+| Postój w drodze | licznik od 30 min do 4 h (Arek, `v0.5.108`), bez zapisu, nie w ulewie, deszcz go przerywa. Przez pierwsze 15–45 min (bardzo zmęczeni 15 min dłużej) nic nie daje, potem zmęczenie schodzi jak we śnie, najniżej do 25. Cień x1,1, słońce w upał x0,5, zimno x0,7, noc x0,8. Zdarzenie: 45% na godzinę, najwyżej 75% | `roadStop.js`, `roadEvents.js` |
+| Dziecko w marszu | po 2,5 h marszu bez przerwy bolą je nogi (tempo x0,9), po 4,5 h nie nadąża (x0,78). Noc, upał i śnieg skracają ten czas; trudność x0,8/1/1,25. Godzina skutecznego postoju zdejmuje 3,5 h marszu, pod dachem 1,5 h na godzinę, we śnie 4 h (Arek, `v0.5.108`) | `spirits.js` |
+| Nastrój | poniżej średnio 45 „Ciężki nastrój” (tempo x0,94), poniżej 25 x0,88. Zmęczenie osoby od x0,92 do x1,3, ryzyko choroby od x0,7 do x1,8. Każdy kłopot (głód, pragnienie, zimno, zmęczenie, choroba, uraz, ciemność bez światła, ulewa) psuje nastrój o połowę szybciej, najwyżej cztery naraz; trudność x1,3/1,9/2,4 (Arek, `v0.5.108`) | `spirits.js` |
 | Przeczekaj (pod dachem) | od 30 min do 12 h, ustawiane co 30 min; mija tylko czas, bez odpoczynku i premii, zapis (Arek, `v0.5.103`, zamiast odpoczynku za wodę) | `waitUnderRoof` |
 | Leczenie w ciepłą noc | +6 zdrowia (w gorączce +3); po rosole, zacierce albo kaszy x2; wywar jeszcze +6. Razem najwyżej 18 (w gorączce 12) | `NIGHT_REST`, `sleepHealing`, `sleepHealth` |
 | Ciepła noc | 6 h, tylko Opał: 2, przy deszczu i wichurze 3, na śniegu 4; 0, gdy prądu starczy na 6 h; zapis | `NIGHT_REST` |
@@ -266,6 +268,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.105` | Trzy poziomy trudności i upał: pragnienie, cień, osłabienie, udar |
 | `v0.5.106` | W domu światło latarki i pochodni nie przechodzi przez ściany |
 | `v0.5.107` | Pochodnie na ścianach w domu bez prądu, koszt zależny od trudności, lepszy nastrój i sen |
+| `v0.5.108` | Licznik postoju w drodze, Dziecko męczy się długim marszem, nastrój wpływa na marsz, zmęczenie i choroby |
 
 ## 5. Znane braki
 
