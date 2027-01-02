@@ -1234,6 +1234,12 @@ Zakres:
 - [x] Odbicia latarki, pochodni, domów i błyskawic; krople jasne w świetle.
 - [ ] Ocena Arka na telefonie: wygląd i płynność w ulewie nocą.
 
+### Światło w domu (`v0.5.116`)
+- [x] Cienie mebli i ludzi od latarki, pochodni i ognia, słabsze przy pochodniach na ścianach.
+- [x] Kurz w smugach z okien i w świetle niesionym przez rodzinę.
+- [x] Dom odsłaniany od drzwi, latarka po wejściu świeci w głąb.
+- [ ] Ocena Arka: siła cieni, ilość kurzu, płynność na telefonie.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

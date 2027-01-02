@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, indoor, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -511,6 +511,54 @@ const scenarios = {
     await page.waitForTimeout(500);
     await shot(page, 'pochodnie-po');
     assert.equal((await saved(page)).mode, 'interior');
+    return page;
+  },
+
+  /** Światło w pokoju: cienie mebli uciekają od latarki i ognia, kurz w smugach, dom odsłaniany po wejściu. */
+  async indoor(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    const worldSeed = 'q2';
+    setActiveWorldSeed(worldSeed);
+    const location = createLocationState(worldSeed);
+    enterInterior(location, HOUSE, 0, 0, 0, ranchHouse());
+    const floor = getActiveFloor(location.activeInterior);
+    const salon = floor.rooms.find((r) => r.id === 'salon');
+    const stand = async (part, hour, change) => {
+      await loadModified(page, (s) => {
+        Object.assign(s, { worldSeed, mode: 'interior' });
+        s.weather.gameHours = hour;
+        s.location.activeBuildingId = HOUSE;
+        s.location.returnPos = { x: houseEntrance()[0], y: houseEntrance()[1] };
+        placeFamily(s, Math.round(salon.x + salon.w * part), Math.round(salon.y + salon.h * 0.55));
+        s.survivalState.flashlight.active = false;
+        s.survivalState.torch.active = false;
+        change(s.survivalState);
+      });
+      await page.addStyleTag({ content: '#family-line, #search-toast { opacity: 0 !important }' });
+    };
+    await stand(0.5, 10, () => {});
+    await page.waitForTimeout(900);
+    await shot(page, 'pokoj-slonce');
+    await stand(0.2, 23, (s) => { s.torch = { active: true, burnHoursLeft: 1.4, wetTimer: 0 }; });
+    await shot(page, 'pokoj-ogien-1');
+    await holdKey(page, 'd', 1300);
+    await shot(page, 'pokoj-ogien-2');
+    await stand(0.2, 23, (s) => Object.assign(s.flashlight, { owned: true, active: true, charge: 90 }));
+    await holdKey(page, 'd', 350);
+    await shot(page, 'pokoj-latarka-1');
+    await holdKey(page, 'w', 350);
+    await shot(page, 'pokoj-latarka-2');
+    for (const [name, hour] of [['dzien', 11], ['noc', 23]]) {
+      await loadModified(page, (s) => { s.mode = 'exterior'; s.location.activeBuildingId = null; s.weather.gameHours = hour; placeFamily(s, ...houseEntrance()); });
+      await page.keyboard.press('e');
+      for (let i = 1; i <= 3; i++) {
+        await page.waitForTimeout(180);
+        await shot(page, `pokoj-wejscie-${name}-${i}`);
+      }
+      await page.waitForTimeout(900);
+      assert.equal((await saved(page)).mode, 'interior');
+    }
     return page;
   },
 
