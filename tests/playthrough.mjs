@@ -190,6 +190,43 @@ function furnitureSpot(worldSeed, kinds = null) {
 }
 
 const scenarios = {
+  /** Trudność na ekranie startowym i w menu; w upał słońce i cień widać od razu w statusach. */
+  async heat(browser) {
+    const context = await browser.newContext({ viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    const first = await context.newPage();
+    await first.goto(`${ORIGIN}/index.html`);
+    await first.locator('#start-difficulty button').first().waitFor();
+    await first.locator('#intro').waitFor({ state: 'hidden', timeout: 20000 });
+    await shot(first, 'trudnosc-start');
+    await first.locator('#start-difficulty button', { hasText: 'ostra' }).tap();
+    assert.equal(await first.evaluate(() => localStorage['postapo.difficulty.v1']), 'harsh');
+    await context.close();
+
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.tap('#menu-btn');
+    await page.locator('#difficulty-btn').waitFor();
+    assert.match(await page.locator('#difficulty-btn').innerText(), /właściwa/);
+    await shot(page, 'trudnosc-menu');
+    await page.locator('#difficulty-btn').tap();
+    assert.match(await page.locator('#difficulty-btn').innerText(), /ostra/);
+    const card = await page.locator('#game-menu-card').boundingBox();
+    assert.ok(card.y >= 0 && card.y + card.height <= 423, `Menu mieści się na ekranie: ${card.y} ${card.height}`);
+    await page.keyboard.press('Escape');
+
+    await loadModified(page, (s) => { s.weather.gameHours = 12; placeFamily(s, 380, 290); });
+    await page.evaluate(() => { document.querySelector('[data-dev-action="weather:heat"]').click(); });
+    const statuses = page.locator('#clock-hud-statuses');
+    await page.waitForFunction(() => /Pełne słońce/.test(document.getElementById('clock-hud-statuses').textContent));
+    await shot(page, 'upal-slonce');
+    // Rodzina staje pod ścianą domu
+    await loadModified(page, (s) => placeFamily(s, ...houseEntrance()));
+    await page.evaluate(() => { document.querySelector('[data-dev-action="weather:heat"]').click(); });
+    await page.waitForFunction(() => /W cieniu/.test(document.getElementById('clock-hud-statuses').textContent));
+    await shot(page, 'upal-cien');
+    assert.ok(await statuses.isVisible());
+    return page;
+  },
+
   /** Przeczucie Matki przed frontem: zbliżenie, jej zdanie i powrót kadru. */
   async omen(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });

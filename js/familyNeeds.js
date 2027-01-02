@@ -16,6 +16,8 @@ import { createHuntingState } from './hunting.js';
 import { createMissionState, getMissionFactor, getMissionMarch, getMissionTag, getMissionWood } from './missions.js';
 import { getSleepySpeed } from './nightMarch.js';
 import { describeWeatherSlowdown } from './weather.js';
+import { getDifficulty } from './difficulty.js';
+import { HEAT, coolByDrink, createHeatState, isOverheated, tickHeat } from './heat.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
@@ -254,6 +256,8 @@ export function createSurvivalState() {
     /** Małe misje rodziny (patrz js/missions.js). */
     missions: createMissionState(),
     drops: [],
+    /** Przegrzanie i udar (patrz js/heat.js). */
+    heat: createHeatState(),
     together: createTogetherState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
@@ -620,6 +624,9 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       : 1.0;
 
   const { missions } = survivalState;
+  const difficulty = getDifficulty(survivalState);
+  const heatMode = safeEnv.isInterior ? null : env.heat ?? null;
+  const { water: heatWater, fatigue: heatFatigue } = HEAT[heatMode] ?? { water: 1, fatigue: 1 };
 
   const sleepFactor = safeEnv.sleeping ? 0.5 : 1.0;
 
@@ -639,8 +646,8 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
         ? member.buff.restEfficiency
         : 1.0;
 
-    member.water = clamp(member.water - rates.water * dtHours * sleepFactor * getNeedFactor(member, role, 'water'), 0, 100);
-    member.food = clamp(member.food - rates.food * dtHours * sleepFactor * safeEnv.hungerMultiplier * getNeedFactor(member, role, 'food'), 0, 100);
+    member.water = clamp(member.water - rates.water * dtHours * sleepFactor * heatWater * difficulty.water * getNeedFactor(member, role, 'water'), 0, 100);
+    member.food = clamp(member.food - rates.food * dtHours * sleepFactor * difficulty.food * safeEnv.hungerMultiplier * getNeedFactor(member, role, 'food'), 0, 100);
 
     // Ciepło: we wnętrzu powoli wraca do komfortu, na zewnątrz spada (znacznie szybciej w ulewie)
     if (safeEnv.isInterior) {
@@ -670,7 +677,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult * getMissionFactor(missions, 'sleep', role), 0, 100);
     } else {
       member.fatigue = clamp(
-        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * getMissionFactor(missions, 'fatigue', role) * getNeedFactor(member, role, 'fatigue'),
+        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * heatFatigue * difficulty.fatigue * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * getMissionFactor(missions, 'fatigue', role) * getNeedFactor(member, role, 'fatigue'),
         0,
         100
       );
@@ -727,6 +734,15 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     }
   }
 
+  const { heat } = survivalState;
+  tickHeat(heat, survivalState.members, dtHours, heatMode, difficulty.heat);
+  // Przy przeskoku czasu (postój, przeszukiwanie) nowina czeka, aż rodzina znowu może mówić
+  if (!lightSignal && heat.news && Number.isFinite(env?.dtSec)) {
+    const line = heat.news;
+    heat.news = null;
+    return line;
+  }
+
   return lightSignal || pickDiscreetSignal(survivalState, safeEnv);
 }
 
@@ -753,6 +769,7 @@ export function getMemberQualitativeStatus(survivalState, role) {
 
   const injuryTag = getInjuryTag(member, role);
   if (injuryTag) tags.push(injuryTag);
+  if (survivalState.heat?.stroke?.role === role) tags.push('ma udar');
   const missionTag = getMissionTag(survivalState.missions, role);
   if (missionTag) tags.push(missionTag);
 
@@ -909,6 +926,9 @@ export function getMarchFactors(survivalState, inventory, weatherSeverity = null
   if (weak.length) add(0.85, `Brakuje zdrowia: ${names(weak)}. Reszta dopasowuje krok.`);
   const freezing = some((m) => m.warmth < 30);
   if (freezing.length) add(0.92, `Zimno odbiera siły: ${names(freezing)}.`);
+  const { heat } = survivalState;
+  if (heat?.stroke) add(HEAT.strokeSpeed, `${ROLE_LABELS[heat.stroke.role]} ma udar. Potrzebny jest odpoczynek w cieniu albo pod dachem.`);
+  else if (heat && isOverheated(heat)) add(HEAT.weakSpeed, 'Upał odbiera siły. Pomoże cień i woda.');
   const hurt = some((m) => m.injury && INJURIES[m.injury.id].speed < 1).sort((a, b) => INJURIES[members[a].injury.id].speed - INJURIES[members[b].injury.id].speed)[0];
   if (hurt) add(getInjurySpeed(members), `${ROLE_LABELS[hurt]}: ${getInjuryTag(members[hurt], hurt)}. Idziecie tempem tej osoby.`);
   add(getMissionFactor(survivalState.missions, 'speed'), getMissionMarch(survivalState.missions));
@@ -955,6 +975,11 @@ export function getGroupActiveStatuses(
   } else if (carry.tier === 'heavy') {
     statuses.push('Ciężki plecak');
   }
+
+  const heat = survivalState?.heat;
+  if (heat?.stroke) statuses.push('Udar');
+  else if (heat && isOverheated(heat)) statuses.push('Przegrzani');
+  if (!isInterior && heat?.mode) statuses.push(heat.mode === 'shade' ? 'W cieniu' : 'Pełne słońce');
 
   const members = survivalState?.members;
   if (members) {
@@ -1150,6 +1175,7 @@ export function quickDrinkFamily(survivalState, inventory, rngFn = null, targetR
 
   const target = survivalState.members[chosenRole];
   target.water = clamp(target.water + 60, 0, 100);
+  coolByDrink(survivalState.heat);
 
   const flavor = pickFlavor('water', 'quick', rngFn) || 'letnia woda z metalowym posmakiem';
   return {
@@ -1431,10 +1457,10 @@ export function getRoadStopObstacle(isDownpour) {
 }
 
 /** Postój w drodze: godzina siedzenia, płaci się tylko czasem. Chłód działa tak jak w marszu. */
-export function restOnRoad(survivalState, inventory, { isDownpour = false, coldMultiplier = 1, hungerMultiplier = 1 } = {}) {
+export function restOnRoad(survivalState, inventory, { isDownpour = false, coldMultiplier = 1, hungerMultiplier = 1, heat = null } = {}) {
   const obstacle = getRoadStopObstacle(isDownpour);
   if (obstacle) return { ok: false, mode: 'road', hours: 0, savedCheckpoint: false, message: obstacle };
-  tickSurvivalNeeds(survivalState, ROAD_STOP.hours, { isInterior: false, isDownpour, coldMultiplier, hungerMultiplier, sleeping: true, inventory }, null);
+  tickSurvivalNeeds(survivalState, ROAD_STOP.hours, { isInterior: false, isDownpour, coldMultiplier, hungerMultiplier, heat, sleeping: true, inventory }, null);
   for (const role of FAMILY_ROLES) {
     const m = survivalState.members[role];
     m.morale = clamp(m.morale + ROAD_STOP.morale, 0, 100);
@@ -1444,7 +1470,7 @@ export function restOnRoad(survivalState, inventory, { isDownpour = false, coldM
     mode: 'road',
     hours: ROAD_STOP.hours,
     savedCheckpoint: false,
-    message: 'Krótki postój w drodze (1 h). Bez zapisu, bo nie ma dachu.'
+    message: heat === 'sun' ? 'Godzina postoju w pełnym słońcu. W cieniu odpoczęlibyście lepiej.' : heat === 'shade' ? 'Godzina w cieniu. Od razu lżej się oddycha.' : 'Krótki postój w drodze (1 h). Bez zapisu, bo nie ma dachu.'
   };
 }
 
@@ -1534,6 +1560,9 @@ export function getNightKind(isSnowy, coldMultiplier) {
 /** Przy dymiącym kominie to samo danie stoi na ogniu dłużej. */
 export const getCookHours = (recipe, survivalState) => Math.round(recipe.hours * getMissionFactor(survivalState.missions, 'cook') * 2) / 2;
 
+/** Opał ponad zwykłą noc: nieszczelne okno (misja) i ostra trudność. */
+export const getExtraWood = (survivalState) => getMissionWood(survivalState.missions) + getDifficulty(survivalState).nightWood;
+
 export function getNightWood(kind, powerHours = 0) {
   return powerHours >= NIGHT_REST.hours ? 0 : NIGHT_REST.wood[kind];
 }
@@ -1579,7 +1608,7 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
   const isMild = mode === 'mild';
   const { hours, coldFatigueRecovery, coldWarmth } = NIGHT_REST;
   const needed = wakeWood ?? getNightWood(kind, powerHours);
-  const wood = isCold || isMild || !needed ? 0 : needed + getMissionWood(survivalState.missions);
+  const wood = isCold || isMild || !needed ? 0 : needed + (wakeWood === null ? getExtraWood(survivalState) : getMissionWood(survivalState.missions));
   if (!spendResource(inventory, 'wood', wood)) {
     return { ok: false, mode: 'night', hours: 0, timeMin: 0, savedCheckpoint: false, message: `Na ciepłą noc potrzeba ${wood} Opału.` };
   }

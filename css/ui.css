@@ -77,6 +77,8 @@ body:has(#lesson-hint.is-shown) #search-toast { bottom: 88px; }
 #sound-volume::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 12px; height: 22px; margin-top: -10px; background: var(--act); border: 0; border-radius: 1px; }
 #sound-volume::-moz-range-thumb { width: 12px; height: 22px; background: var(--act); border: 0; border-radius: 1px; }
 #sound-row.is-muted #sound-volume { opacity: .4; }
+#difficulty-btn { font-family: monospace; cursor: pointer; }
+#difficulty-btn small { display: block; font-size: 11px; color: var(--dim); }
 body #dev-panel-toggle-btn { min-height: 36px; padding-left: 0; background: none; border: 0; }
 #game-menu-card > div:last-child { border-color: var(--hair); }
 :is(#micro-event-options, #game-menu-card) button:hover:not(:disabled) { color: var(--ink); }
@@ -188,6 +190,11 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #start-screen button { font: inherit; color: inherit; text-shadow: inherit; background: none; border: 0; cursor: pointer; }
 #start-choices { display: flex; flex-direction: column; align-items: center; margin-top: auto; padding-bottom: 3vh; }
 #start-screen button small { display: block; font-size: 11px; color: var(--dim); }
+#start-difficulty { order: 1; min-height: 62px; }
+#start-difficulty p { margin: 0; color: var(--dim); }
+#start-difficulty button { min-height: 44px; padding: 6px 10px; color: var(--ink); opacity: .6; }
+#start-difficulty button[aria-pressed="true"] { color: var(--act); opacity: 1; text-decoration: underline; text-underline-offset: 5px; }
+#start-difficulty small { display: block; font-size: 11px; color: var(--dim); }
 #start-go { min-height: 60px; padding: 6px 30px; font-size: 16px !important; color: var(--act) !important; }
 :is(#start-new, #start-known) { min-height: 48px; padding: 6px 24px; }
 /* Gra działa tylko w poziomie: w pionie stoi pod tą prośbą */

@@ -627,6 +627,13 @@ export function drawTreeShadow(c, t, sun) {
   for (let s = 0; s <= steps; s++) c.fillRect(Math.round(ox + (dx * s) / steps), Math.round(oy + (dy * s) / steps), 2, 1);
 }
 
+/** Czy punkt leży w plamie cienia korony. Krzaki są za niskie, żeby dać schronienie. */
+export function isInTreeShadow(t, px, py, sun, pad = 3) {
+  if (t.r < TREE_MIN_RADIUS) return false;
+  const height = t.trunkH + t.r * SHADOW_CROWN_HEIGHT;
+  return Math.hypot(px - t.x - sun.x * height, (py - t.y - sun.y * height) / CROWN_RY_SCALE) <= t.r + pad;
+}
+
 /** Stały cień przy samym pniu: w deszczu i nocą drzewo nie wisi w powietrzu. */
 export function drawTreeContact(c, t) {
   c.fillStyle = TREE_CONTACT_COLOR;

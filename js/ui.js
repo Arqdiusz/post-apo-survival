@@ -27,13 +27,14 @@ import {
   getRoadStopObstacle, getTogetherObstacle,
   NIGHT_REST,
   getCookHours,
+  getExtraWood,
   getNightWood,
   getMealPlan,
   getDishPlan,
   getPotObstacle,
   getMealObstacle
 } from './familyNeeds.js';
-import { describeMission, getMissionWood } from './missions.js';
+import { describeMission } from './missions.js';
 import { TOGETHER, needsFire } from './together.js';
 import { PANEL_GUIDE } from './panelGuide.js';
 import { getHuntingSkill } from './hunting.js';
@@ -463,7 +464,7 @@ export function createCampPanelUI(callbacks = {}) {
       });
     }
     const needed = getNightWood(snapshot.nightKind, snapshot.powerHours);
-    const wood = needed && needed + getMissionWood(state.missions);
+    const wood = needed && needed + getExtraWood(state);
     addWaitRow();
     addRow({
       key: 'night',

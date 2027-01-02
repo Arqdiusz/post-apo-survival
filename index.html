@@ -54,6 +54,7 @@
   <div id="start-screen" data-ui-hit>
     <h1>POST-APO<small>survival</small></h1>
     <div id="start-choices">
+      <div id="start-difficulty" role="group" aria-label="Trudność" hidden><p></p><small></small></div>
       <button id="start-go" type="button" data-ui-hit><span></span><small></small></button>
       <button id="start-new" type="button" data-ui-hit>nowa droga</button>
       <button id="start-known" type="button" data-ui-hit hidden>znam już drogę<small>nowa droga bez pierwszych lekcji</small></button>
@@ -78,6 +79,7 @@
           <button id="sound-btn" type="button" data-ui-hit></button>
           <input id="sound-volume" type="range" min="0" max="100" step="5" data-ui-hit aria-label="Głośność">
         </div>
+        <button id="difficulty-btn" type="button" data-ui-hit></button>
         <button id="fullscreen-btn" type="button" data-ui-hit aria-label="Pełny ekran" class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">[⛶] Pełny ekran</button>
         <button id="mobile-mode-btn" type="button" data-ui-hit aria-label="Przełącz tryb sterowania Dotyk lub Pad" class="hidden w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">Sterowanie: przełącz na Pad</button>
         <button id="copy-log-btn" type="button" data-ui-hit class="w-full min-h-[38px] px-3 py-2 text-xs font-mono tracking-wide text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] active:bg-[#332d22] border border-[#c4b284]/35 rounded-sm cursor-pointer">Kopiuj dziennik</button>
@@ -104,7 +106,8 @@
             <button type="button" data-ui-hit data-dev-action="weather:drizzle" class="px-1.5 py-1 text-[10px] font-mono text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] border border-[#c4b284]/30 rounded-sm cursor-pointer">Mżawka</button>
             <button type="button" data-ui-hit data-dev-action="weather:downpour" class="px-1.5 py-1 text-[10px] font-mono text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] border border-[#c4b284]/30 rounded-sm cursor-pointer">MEGA Ulewa</button>
             <button type="button" data-ui-hit data-dev-action="weather:fog_rising" class="px-1.5 py-1 text-[10px] font-mono text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] border border-[#c4b284]/30 rounded-sm cursor-pointer">Rampa mgły</button>
-            <button type="button" data-ui-hit data-dev-action="weather:fog_milk" class="col-span-2 px-1.5 py-1 text-[10px] font-mono text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] border border-[#c4b284]/30 rounded-sm cursor-pointer">Mleczna mgła</button>
+            <button type="button" data-ui-hit data-dev-action="weather:heat" class="px-1.5 py-1 text-[10px] font-mono text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] border border-[#c4b284]/30 rounded-sm cursor-pointer">Upał</button>
+            <button type="button" data-ui-hit data-dev-action="weather:fog_milk" class="px-1.5 py-1 text-[10px] font-mono text-[#e2d5b5] bg-[#1d1a14] hover:bg-[#2a251c] border border-[#c4b284]/30 rounded-sm cursor-pointer">Mleczna mgła</button>
           </div>
           <div class="text-[9px] uppercase tracking-wider text-[#9c9278]">Odmiana świata</div>
           <div class="grid grid-cols-2 gap-1">

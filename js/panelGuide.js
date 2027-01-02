@@ -6,6 +6,7 @@ export const PANEL_GUIDE = Object.freeze({
   family: [
     ['Rodzina', 'Słowo na górze mówi, jak się macie. Jest tak dobre, jak najsłabsza potrzeba najsłabszej osoby.'],
     ['Pogoda i marsz', 'Zła pogoda, ciężki bagaż i słaba forma spowalniają. Dotknij „Marsz”, a zobaczysz dlaczego.'],
+    ['Upał', 'W pełnym słońcu szybciej chce się pić, a po dłuższym czasie grozi udar. Cień drzew i ścian, dach i woda pomagają ochłonąć.'],
     ['Osoby', 'Dotknij Ojca, Matki albo Dziecka, żeby dać wodę, jedzenie lub leki tylko tej osobie.'],
     ['Premie i kłopoty', 'Premia po posiłku jest na dole. Gdy coś się popsuje, pojawia się osobny wiersz z tym, czego szukać, i z przyciskiem naprawy.']
   ],

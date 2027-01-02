@@ -2,8 +2,8 @@
 // Słońce jest umowne i zgodne z oknami (js/skyLight.js): rano świeci od wschodu, w południe od północy, wieczorem od zachodu.
 // Sylwetki wszystkich obiektów trafiają jako jednolite plamy na jedną warstwę, którą gra kładzie pod postaciami.
 
-import { drawTreeShadow } from './trees.js';
-import { drawBuildingShadow } from './buildings.js';
+import { drawTreeShadow, isInTreeShadow, isUnderTreeCrown } from './trees.js';
+import { drawBuildingShadow, isInBuildingShadow } from './buildings.js';
 
 const SUNRISE = 5.5;
 const SUNSET = 20.5;
@@ -34,6 +34,13 @@ export function getSunShadow(gameHours, clarity = 1) {
     y: SOUTH,
     alpha: MAX_ALPHA * Math.min(1, Math.sin(angle) * 3) * clarity
   };
+}
+
+/** Czy w tym miejscu da się schronić przed słońcem: pod koroną, w jej cieniu albo przy ścianie. */
+export function isInShade(x, y, sun, casters) {
+  return casters.some(({ trees, buildings }) =>
+    trees.some((t) => t.inCore ? isUnderTreeCrown(t, x, y) : isInTreeShadow(t, x, y, sun) || (t.r >= 6 && isUnderTreeCrown(t, x, y)))
+    || buildings.some((b) => isInBuildingShadow(b, x, y, sun)));
 }
 
 /** Barwa dnia: mnoży kolory świata, biel niczego nie zmienia. Nocą mrok rysuje pogoda. */

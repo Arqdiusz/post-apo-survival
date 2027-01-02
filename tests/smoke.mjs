@@ -59,6 +59,10 @@ import {
 
 import { getWindMix } from '../js/audio.js';
 import { isBirdWeather } from '../js/birdSound.js';
+import { DIFFICULTIES, getDifficulty } from '../js/difficulty.js';
+import { HEAT, isScorching, sanitizeHeat } from '../js/heat.js';
+import { isInShade } from '../js/sunShadow.js';
+import { getExtraWood, quickDrinkFamily, getGroupActiveStatuses } from '../js/familyNeeds.js';
 import { TOGETHER } from '../js/together.js';
 import { getTogetherObstacle, spendTimeTogether } from '../js/familyNeeds.js';
 import { TRACKS, createMusicClock, pickTrack } from '../js/music.js';
@@ -2088,6 +2092,60 @@ runTest('Zgaszona pochodnia czeka niedopalona i zapala się bez Opału', () => {
   s.torch.burnHoursLeft = 0.9;
   assert.equal(putOutTorch(s).ok, true);
   assert.deepEqual([igniteTorch(s, inv).ok, s.torch.burnHoursLeft, inv.wood], [true, 0.9, 0]);
+});
+
+runTest('Trudność: rośnie zużycie jedzenia i zmęczenie, ostra dokłada Opał na noc', () => {
+  const day = (difficulty) => {
+    const s = { ...createSurvivalState(), difficulty };
+    for (let i = 0; i < 100; i++) tickSurvivalNeeds(s, 0.1, { isInterior: true });
+    return s;
+  };
+  const [plain, mild, fair, harsh] = [undefined, 'mild', 'fair', 'harsh'].map(day);
+  const food = (s) => s.members.mother.food;
+  assert.ok(food(plain) > food(mild) && food(mild) > food(fair) && food(fair) > food(harsh));
+  assert.ok(harsh.members.child.fatigue > fair.members.child.fatigue && fair.members.child.fatigue > mild.members.child.fatigue);
+  assert.deepEqual(DIFFICULTIES.map(({ id }) => getExtraWood({ ...createSurvivalState(), difficulty: id })), [0, 0, 1]);
+  assert.equal(getDifficulty({}).food, 1);
+});
+
+runTest('Upał: trzy ostrzeżenia przed udarem, cień i woda chłodzą, udar mija po odpoczynku i nie zabija', () => {
+  const walk = (s, hours, heat) => {
+    const said = [];
+    for (let t = 0; t < hours; t += 0.02) {
+      const line = tickSurvivalNeeds(s, 0.02, { isInterior: false, heat, dtSec: 1.6 });
+      if (line && !said.includes(line.text)) said.push(line.text);
+    }
+    return said;
+  };
+  const sunny = createSurvivalState();
+  const said = walk(sunny, 3.9, 'sun').filter((t) => /cień|cieni|Cień/.test(t));
+  assert.equal(said.length, 3, said.join(' | '));
+  assert.equal(sunny.heat.stroke, null, 'Przed progiem nikt nie pada');
+  assert.ok(getGroupActiveStatuses(sunny, createInventory(), null, false).includes('Przegrzani'));
+  walk(sunny, 0.3, 'sun');
+  assert.ok(sunny.heat.stroke && sunny.members[sunny.heat.stroke.role].health >= HEAT.strokeHealthFloor);
+  assert.ok(getFamilyMoveSpeedMultiplier(sunny, createInventory()) >= 0.48, 'Zawsze da się dojść do cienia');
+  assert.ok(sanitizeHeat(JSON.parse(JSON.stringify(sunny.heat))).stroke, 'Udar przechodzi przez zapis');
+  walk(sunny, 2.1, 'shade');
+  assert.equal(sunny.heat.stroke, null);
+
+  const shady = createSurvivalState();
+  walk(shady, 8, 'shade');
+  assert.ok(shady.heat.exposure === 0 && shady.members.father.water > 30, 'Cały dzień w cieniu jest bezpieczny');
+  const s = createSurvivalState();
+  walk(s, 2, 'sun');
+  const before = s.heat.exposure;
+  quickDrinkFamily(s, createInventory({ water: 1 }));
+  assert.ok(s.heat.exposure < before);
+
+  assert.equal(isScorching({ type: 'heat', gameHours: 37 }, 1), true);
+  for (const [type, gameHours, clarity] of [['clear', 13, 1], ['heat', 20, 1], ['heat', 13, 0.3]]) assert.equal(isScorching({ type, gameHours }, clarity), false);
+
+  const tree = { x: 100, y: 100, r: 12, trunkH: 10 };
+  const shed = { x: 300, y: 100, w: 60, d: 40, wallH: 14, angle: 0 };
+  const near = (x, y, sun = { x: 1, y: 0.45 }) => isInShade(x, y, sun, [{ trees: [tree, { ...tree, x: 200, r: 4 }], buildings: [shed] }]);
+  assert.ok(near(115, 107) && near(340, 110) && near(300, 124), 'Cień drzewa, cień domu i miejsce pod ścianą');
+  assert.ok(!near(150, 100) && !near(215, 107) && !near(240, 100), 'Otwarte pole, krzak i słoneczna strona domu');
 });
 
 runTest('Opowieść w ciepłą porę nie bierze Opału; ptaki milkną przed frontem i w deszczu', () => {

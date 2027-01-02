@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.104`.
+- **Aktualna wersja gry:** `v0.5.105`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -55,6 +55,8 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/hunting.js` | ~200 | **Gameplay** | Łuk: szansa, wprawa, wybór sarny, „poluj”, lot strzały, leżąca sarna i „zbierz” | `createHunt`, `resolveHunt`, `getCarcassInReach` |
 | `js/missions.js` | ~300 | **Gameplay** | Małe misje: lista `MISSION_LIST` (co, komu, skutek, skąd rzeczy, koszt, teksty), start, naprawa. Nowa misja to jeden wpis | `tearClothes`, `startOnRest`, `searchForMaterial`, `mendMission` |
 | `js/birdSound.js` | ~75 | **Engine** | Ptasie głosy robione w kodzie: ćwierkanie w spokojny dzień i krakanie samotnego ptaka | `createBirdVoices`, `isBirdWeather` |
+| `js/difficulty.js` | ~40 | **Gameplay** | Trzy poziomy trudności: mnożniki zużycia i wybór zapamiętany na urządzeniu | `DIFFICULTIES`, `getDifficulty`, `loadDifficulty` |
+| `js/heat.js` | ~150 | **Gameplay** | Upał: słońce i cień, przegrzanie, ostrzeżenia, udar | `HEAT`, `tickHeat`, `isScorching` |
 | `js/weatherOmen.js` | ~65 | **Gameplay** | Przeczucie Matki przed frontem: zbliżenie kamery i jej zdanie | `createWeatherOmen` |
 | `js/together.js` | ~60 | **Gameplay** | Wspólny czas: zajęcia, skutki, zdania do sceny, znalezienie książki | `TOGETHER`, `findBook`, `sanitizeTogether` |
 | `js/drops.js` | ~70 | **Gameplay** | Wyrzucone rzeczy na ziemi: paczki, czas leżenia, rysunek | `addDrop`, `getDrops`, `getDropInReach`, `drawDrop`, `sanitizeDrops` |
