@@ -21,6 +21,7 @@ import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './
 import { createHunt, createHuntingState, COLLECT, getCarcasses, getHuntObstacle, resolveHunt } from './hunting.js';
 import { LESSON_SHOT, createHuntLesson } from './huntLesson.js';
 import { createNightLesson, getShelterLine } from './nightLesson.js';
+import { getLitArea } from './roomLight.js';
 import { isScorching } from './heat.js';
 import { DIFFICULTIES, loadDifficulty, saveDifficulty } from './difficulty.js';
 import { createWeatherOmen } from './weatherOmen.js';
@@ -85,7 +86,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.105';
+  const GAME_VERSION = 'v0.5.106';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -414,7 +415,9 @@ import { createInteractionController } from './interactions.js';
       dark: FLOOR_DARKNESS[interior.currentFloor] || 0,
       dim: restScene.isActive() ? 0.68 : 1, // w scenie także zimnej nocy musi być widać, kto śpi
       angle: currentInteriorAngle,
-      rect: { w: floor.w * zoom, h: h * zoom }
+      rect: { w: floor.w * zoom, h: h * zoom },
+      origin: { x: floor.w / 2, y: (floor.h - floor.backWallH + floor.foundationH) / 2 },
+      area: getLitArea(floor, restScene.getFire() ?? family[0])
     };
   }
   /** Domy z pracującym agregatem świecą w nocy. */

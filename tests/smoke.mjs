@@ -63,6 +63,7 @@ import { DIFFICULTIES, getDifficulty } from '../js/difficulty.js';
 import { HEAT, isScorching, sanitizeHeat } from '../js/heat.js';
 import { isInShade } from '../js/sunShadow.js';
 import { getExtraWood, quickDrinkFamily, getGroupActiveStatuses } from '../js/familyNeeds.js';
+import { getLitArea } from '../js/roomLight.js';
 import { TOGETHER } from '../js/together.js';
 import { getTogetherObstacle, spendTimeTogether } from '../js/familyNeeds.js';
 import { TRACKS, createMusicClock, pickTrack } from '../js/music.js';
@@ -2146,6 +2147,25 @@ runTest('Upał: trzy ostrzeżenia przed udarem, cień i woda chłodzą, udar mij
   const near = (x, y, sun = { x: 1, y: 0.45 }) => isInShade(x, y, sun, [{ trees: [tree, { ...tree, x: 200, r: 4 }], buildings: [shed] }]);
   assert.ok(near(115, 107) && near(340, 110) && near(300, 124), 'Cień drzewa, cień domu i miejsce pod ścianą');
   assert.ok(!near(150, 100) && !near(215, 107) && !near(240, 100), 'Otwarte pole, krzak i słoneczna strona domu');
+});
+
+runTest('Światło w domu: nie przechodzi przez ściany, a przez otwarte drzwi tak', () => {
+  const wall = (x, y, h) => ({ x, y, w: 4, h, vertical: true });
+  const floor = { w: 200, h: 100, backWallH: 20, walls: [wall(98, 4, 92)], wallSegments: [wall(98, 4, 40), wall(98, 64, 32)] };
+  const isLit = (from, x, y) => {
+    const area = getLitArea(floor, from);
+    let isIn = false;
+    for (let i = 0, j = area.length - 1; i < area.length; j = i++) {
+      const [a, b] = [area[i], area[j]];
+      if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) isIn = !isIn;
+    }
+    return isIn;
+  };
+  const from = { x: 50, y: 54 };
+  assert.ok(isLit(from, 20, 20) && isLit(from, 20, -15), 'Cały pokój i lico tylnej ściany');
+  assert.ok(isLit(from, 150, 54), 'Przez drzwi');
+  assert.ok(!isLit(from, 150, 10) && !isLit(from, 150, 95) && !isLit(from, 110, -15), 'Za ścianą ciemno');
+  assert.ok(!isLit({ x: 20, y: 90 }, 120, 95) && !isLit(from, 101, 99), 'Także przy narożniku');
 });
 
 runTest('Opowieść w ciepłą porę nie bierze Opału; ptaki milkną przed frontem i w deszczu', () => {
