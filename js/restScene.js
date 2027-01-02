@@ -83,9 +83,9 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
     const isMotherAway = away === 'mother';
     if (isErrand) {
       return [
-        pick('Drzwi się zamykają. Zostaje dwoje.', 'Dziecko liczy kroki, dopóki je słychać.'),
-        isMotherAway ? pick('Ojciec wygarnia popiół i robi miejsce na ogień.', 'Ojciec co chwilę podchodzi do drzwi.')
-          : pick('Matka wygarnia popiół i robi miejsce na ogień.', 'Matka co chwilę podchodzi do drzwi.'),
+        pick('Zostaje dwoje. Robi się cicho.', 'Dziecko nasłuchuje kroków. Jeszcze ich nie ma.'),
+        isMotherAway ? pick('Ojciec robi pod ścianą miejsce na drewno.', 'Ojciec co chwilę podchodzi do drzwi.')
+          : pick('Matka robi pod ścianą miejsce na drewno.', 'Matka co chwilę podchodzi do drzwi.'),
         pick('Trzask gałęzi za progiem. Znajome kroki.', 'Ktoś strzepuje buty przed drzwiami.')
       ];
     }

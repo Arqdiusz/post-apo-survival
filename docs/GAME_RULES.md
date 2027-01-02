@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.121`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.122`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -331,6 +331,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.119` | Duży grad: cienie, z których trzeba zejść, bieg pod dach, „skulcie się”, skutki trafień i ślady na polach |
 | `v0.5.120` | Jasność wnętrz zgodna z pogodą: półmrok w burzy, gradzie i deszczu, mgła zostaje na dworze, ciemne szyby w oświetlonym domu |
 | `v0.5.121` | Ciężki Opał i samotne wyjście po niego; rozwijany opis urazów w panelu rodziny |
+| `v0.5.122` | Przegląd tekstów wyjścia po Opał, zasady bez zmian |
 
 ## 5. Znane braki
 

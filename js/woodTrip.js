@@ -70,16 +70,16 @@ export const WOOD_EVENTS = Object.freeze([
     text: 'Za zakrętem stoi kawałek płotu. Sztachety są suche jak pieprz, ale sterczą z nich gwoździe.',
     options: [
       { label: 'Wyrwać sztachety', gain: { wood: 2 }, risk: 0.3, hurt: 'cut', fatigue: 4, told: 'Sztachety ledwo mieszczą się pod pachą.' },
-      { label: 'Zbierać chrust, jak było w planie', told: 'Chrustu wystarczyło.' }
+      { label: 'Zostawić płot i szukać dalej', told: 'Płot został, a drewno znalazło się kawałek dalej.' }
     ]
   },
   {
     id: 'prints',
-    title: 'Ślady w błocie',
-    text: 'Duże, świeże, z pazurami. Prowadzą tam, gdzie leży najlepsze drewno.',
+    title: 'Świeże ślady',
+    text: 'Duże, z pazurami. Prowadzą tam, gdzie leży najlepsze drewno.',
     options: [
       { label: 'Wrócić z tym, co już jest', share: 0.5, told: 'Lepiej mniej drewna niż spotkanie z tym, kto zostawił ślady.' },
-      { label: 'Zebrać resztę, byle szybko', risk: 0.3, hurt: 'sprain', told: 'Nic się nie pokazało, ale powrót był biegiem.' }
+      { label: 'Zebrać resztę, byle szybko', risk: 0.3, hurt: 'sprain', told: 'Nic się nie pokazało, ale z powrotem trzeba było biec.' }
     ]
   },
   {
@@ -93,8 +93,8 @@ export const WOOD_EVENTS = Object.freeze([
   },
   {
     id: 'sky',
-    title: 'Pierwsze krople',
-    text: 'Zaczyna padać. Mokre drewno tylko dymi, a pod świerkiem zostało jeszcze suche.',
+    title: 'Zaczyna padać',
+    text: 'Mokre drewno tylko dymi, a pod świerkiem zostało jeszcze suche.',
     options: [
       { label: 'Wracać od razu', share: 0.5, told: 'To, co jest, jest suche.' },
       { label: 'Wyciągnąć jeszcze to spod świerka', soak: 0.6, told: 'Drewno jechało pod kurtką.' }
