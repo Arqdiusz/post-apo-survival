@@ -17,6 +17,10 @@ Wymagania sprawdzone 2027-01-02 na https://itch.io/docs/creators/html5: `index.h
 5. W opisie podaj autorów z `CREDITS.md`. Jeśli strona pyta o użycie AI, odpowiedz, że tak.
 6. Zostaw stronę jako Draft, przejdź demo na telefonie i dopiero potem ustaw Public.
 
+„Click to launch in fullscreen” na komputerze wypełnia grą okno przeglądarki. Prawdziwy pełny ekran włącza przycisk „pełny ekran” w grze, bo przeglądarka pozwala na to dopiero po kliknięciu.
+
+**Nowa wersja paczki:** Edit game, usuń stary ZIP w Uploads, wgraj nowy, znów zaznacz „This file will be played in the browser” i zapisz.
+
 ## Muzyka i YouTube
 
 „Emotional Guitar” wolno użyć w grze i w filmie (Pixabay Content License), ale utwór jest w Content ID. YouTube może więc zgłosić roszczenie do zajawki. Wtedy odwołaj się, podając stronę utworu z `CREDITS.md` i licencję.

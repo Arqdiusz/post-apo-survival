@@ -130,6 +130,7 @@ export function createHudController(ctx) {
     scenarioRepeatBtn: document.getElementById('scenario-repeat-btn'),
     resetSaveBtn: document.getElementById('reset-save-btn'),
     fullscreenBtn: document.getElementById('fullscreen-btn'),
+    screenBtn: document.getElementById('screen-btn'),
     devPanelToggleBtn: document.getElementById('dev-panel-toggle-btn'),
     devPanelBodyEl: document.getElementById('dev-panel-body')
   };
@@ -168,7 +169,12 @@ export function createHudController(ctx) {
     return !!(document.fullscreenElement || document.webkitFullscreenElement);
   }
 
+  /** iPhone nie ma pełnego ekranu dla stron, a gra z ekranu początkowego już go zajmuje: przycisk nic by tam nie dał. */
+  const canFillScreen = Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)
+    && !window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+
   function syncFullscreenBtn() {
+    els.screenBtn.hidden = !canFillScreen || isFullscreenActive();
     if (!els.fullscreenBtn) return;
     els.fullscreenBtn.textContent = isFullscreenActive() ? '[×] Okno' : '[⛶] Pełny ekran';
   }
@@ -201,6 +207,7 @@ export function createHudController(ctx) {
       }
     } catch (_err) {
       showSearchToast('Przeglądarka zablokowała pełny ekran.');
+      els.screenBtn.querySelector('span').textContent = 'przeglądarka nie pozwala'; // na ekranie startowym nie widać powiadomień
     } finally {
       syncFullscreenBtn();
       setTimeout(() => {
@@ -943,6 +950,10 @@ export function createHudController(ctx) {
   els.scenarioRepeatBtn.classList.toggle('hidden', !getActiveScenario());
   els.scenarioRepeatBtn.textContent = `Powtórz ${getActiveScenario()}`;
   els.scenarioRepeatBtn.addEventListener('click', () => startScenario(getActiveScenario()));
+  els.screenBtn.addEventListener('click', () => {
+    els.screenBtn.blur();
+    toggleFullscreen();
+  });
   if (els.fullscreenBtn) {
     els.fullscreenBtn.addEventListener('click', () => {
       els.fullscreenBtn.blur();
@@ -978,6 +989,7 @@ export function createHudController(ctx) {
   });
 
   // Inicjalna synchronizacja
+  syncFullscreenBtn();
   syncClockAndStatusHud();
 
   return {
