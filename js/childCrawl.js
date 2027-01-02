@@ -1,7 +1,8 @@
 // childCrawl.js — Dziecko wchodzi tam, gdzie dorosły się nie zmieści: zgniecione auto, szopa z zawalonym wejściem.
 // - Stan zapisany: `survivalState.crawls`; pierwsze dwa wejścia uczą gracza: najpierw bez ryzyka, potem z ostrzeżeniem Matki.
 // - Logika: isShedJammed(), createJammedGap(); karty i skutki ma js/interactions.js, zasady ryzyka js/verticalAccess.js.
-// - Scena: createChildCrawl(): Dziecko podchodzi, znika w środku, coś słychać, wraca.
+// - Scena: createChildCrawl(): Dziecko podchodzi, znika w środku, coś słychać, wraca. Ta sama scena pokazuje też
+//   Ojca i Matkę przy zwykłym zdarzeniu podczas szukania (js/searchScenes.js).
 
 import { createTalkPlayer } from './childTalk.js';
 import { updateFacing } from './family.js';
@@ -66,11 +67,11 @@ const DEPTH = 15; // tyle przed Ojcem jest wejście
  * @param {object} options
  * @param {ReturnType<import('./film.js').createFilm>} options.film
  * @param {() => object} options.getFather
- * @param {() => object} options.getChild postać Dziecka, którą scena prowadzi
+ * @param {(role: string) => object} options.getPerson postać, którą scena prowadzi
  * @param {() => boolean} options.isBusy otwarta karta: podpowiedź czeka
  * @param {() => void} options.onHold zatrzymuje rodzinę
  */
-export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) {
+export function createChildCrawl({ film, getFather, getPerson, isBusy, onHold }) {
   const talk = createTalkPlayer();
   /** 'idle' → 'go' → 'quiet' → 'inside' → 'crack' → 'back' → 'after' → 'hint' → 'idle' */
   let phase = 'idle';
@@ -81,6 +82,7 @@ export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) 
   let onDone = null;
   let fate = 'safe';
 
+  const getActor = () => getPerson(scene.role ?? 'child');
   const isActive = () => phase !== 'idle' && phase !== 'hint';
   /** @param {string} next */
   const enter = (next, lines = null) => {
@@ -91,7 +93,7 @@ export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) 
 
   /** Prowadzi Dziecko do punktu; `true`, gdy doszło. */
   function walkTo(target, dt) {
-    const child = getChild();
+    const child = getActor();
     const dx = target.x - child.x;
     const dy = target.y - child.y;
     const left = Math.hypot(dx, dy);
@@ -109,7 +111,7 @@ export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) 
   }
 
   function comeBack() {
-    getChild().isHidden = false;
+    getActor().isHidden = false;
     enter('back');
   }
 
@@ -117,17 +119,17 @@ export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) 
     isActive,
     talk,
     /**
-     * @param {keyof typeof CRAWL_SCENES} id
+     * @param {keyof typeof CRAWL_SCENES | object} id scena stąd albo z getSearchScene()
      * @param {{x: number, y: number}} place auto albo szopa
      * @param {() => void} done skutki, po rozmowie
      * @param {'safe' | 'scratch' | 'death'} [outcome] w bezpiecznym miejscu nic się nie osuwa, po śmierci nikt nie wraca
      */
     play(id, place, done, outcome = 'safe') {
       const father = getFather();
-      const child = getChild();
+      scene = CRAWL_SCENES[id] ?? id;
+      const child = getActor();
       const reach = Math.hypot(place.x - father.x, place.y - father.y) || 1;
       const part = Math.min(1, DEPTH / reach);
-      scene = CRAWL_SCENES[id];
       door = { x: father.x + (place.x - father.x) * part, y: father.y + (place.y - father.y) * part };
       home = { x: child.x, y: child.y, facing: child.facing };
       onDone = done;
@@ -135,8 +137,15 @@ export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) 
       onHold();
       enter('go');
     },
-    skip() {
-      if (talk.isActive()) talk.next();
+    /** @param {boolean} [isTap] dotknięcie poza kwestią: komentarz dalej czeka na × */
+    skip(isTap = false) {
+      if (talk.isActive()) {
+        if (!isTap || !talk.view.isHeld) talk.next();
+      } else if (scene?.isQuick && isActive()) {
+        // Krótką scenkę da się przewinąć prosto do komentarza
+        Object.assign(getActor(), home, { isHidden: false, isMoving: false });
+        enter('after', scene.after);
+      }
     },
     update(dt) {
       if (phase === 'idle') return;
@@ -144,8 +153,14 @@ export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) 
       talk.update(dt);
       sec += dt;
       if (phase === 'go' && walkTo(door, dt)) {
-        getChild().isHidden = true;
+        getActor().isHidden = scene.isInside ?? true;
         enter('quiet');
+      } else if (phase === 'quiet' && scene.isQuick) {
+        // Kto nie wchodzi do środka, szarpie się na miejscu
+        if (!getActor().isHidden) getActor().x = door.x + Math.round(Math.sin(sec * 14) * 0.7);
+        if (sec <= scene.workSec) return;
+        if (scene.breaks) enter('crack');
+        else comeBack();
       } else if (phase === 'quiet' && sec > QUIET_SEC) enter('inside', scene.inside);
       else if (phase === 'inside' && !talk.isActive()) {
         if (fate !== 'safe') enter('crack');
@@ -153,12 +168,12 @@ export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) 
       } else if (phase === 'crack' && sec > CRACK_SEC + QUIET_SEC) {
         comeBack();
         if (fate === 'death') {
-          Object.assign(getChild(), home);
+          Object.assign(getActor(), home);
           enter('idle');
           onDone();
         }
       } else if (phase === 'back' && walkTo(home, dt)) {
-        getChild().facing = home.facing;
+        getActor().facing = home.facing;
         enter('after', scene.after);
       } else if (phase === 'after' && !talk.isActive()) {
         enter('hint');
@@ -172,7 +187,7 @@ export function createChildCrawl({ film, getFather, getChild, isBusy, onHold }) 
       shakeX: phase === 'crack' && sec < CRACK_SEC ? Math.sin(sec * 70) * 2.4 * (1 - sec / CRACK_SEC) : 0
     }),
     moveCamera(dt) {
-      film.aim(isActive() ? { x: (door.x + home.x) / 2, y: (door.y + home.y) / 2 - 6, zoom: 4, speed: 2.8 } : null, dt);
+      film.aim(isActive() ? { x: (door.x + home.x) / 2, y: (door.y + home.y) / 2 - 6, zoom: scene.isQuick ? 5 : 4, speed: scene.isQuick ? 4 : 2.8 } : null, dt);
     },
     /** Kurz z wejścia: trochę, gdy Dziecko szpera, dużo, gdy coś się osuwa. */
     renderDust(c) {

@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { getSearchScene } from '../js/searchScenes.js';
 import { computeViewportLayout } from '../js/input.js';
 import { WOOD_EVENTS, WOOD_TRIP, countWoodTrip, finishWoodTrip, getWoodObstacle, pickWoodEvent, sanitizeWoodTrips } from '../js/woodTrip.js';
 import { FAMILY_SPEED } from '../js/family.js';
@@ -2454,6 +2455,11 @@ runTest('Przeszukiwanie na dworze: tekst pasuje do rzeczy, a dorośli mają pow�
   for (const place of ['car', 'truck', 'crates', 'container']) assert.ok(places.has(place), place);
   for (const place of [...places, 'shed', 'silo', 'tractor']) {
     const { title, text, options } = SEARCH_EVENTS[place];
+    for (const { role } of options) {
+      const scene = getSearchScene(place, role);
+      const [{ speakerRole, text: comment }] = scene.after.lines;
+      assert.ok(scene.after.isHeld && speakerRole === 'mother' && comment.length > 15 && !/[Dd]zieck/.test(comment), `${place} ${role}`);
+    }
     assert.ok(title && /Dzieck/.test(text), `${place}: czemu Dziecko`);
     assert.ok(options.every((o) => o.label && o.result), place);
     const kind = props.find((p) => getSearchPlace(p) === place)?.searchKind ?? place;

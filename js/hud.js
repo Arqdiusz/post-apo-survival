@@ -87,6 +87,8 @@ export function createHudController(ctx) {
     getGroundHunger,
     getHeatMode,
     setDifficulty,
+    getScenesOn,
+    setScenesOn,
     getGroundNote,
     isSnowy,
     passTime,
@@ -123,6 +125,7 @@ export function createHudController(ctx) {
     soundRow: document.getElementById('sound-row'),
     soundBtn: document.getElementById('sound-btn'),
     difficultyBtn: document.getElementById('difficulty-btn'),
+    scenesBtn: document.getElementById('scenes-btn'),
     soundVolume: document.getElementById('sound-volume'),
     menuResumeBtn: document.getElementById('menu-resume-btn'),
     menuSaveBtn: document.getElementById('menu-save-btn'),
@@ -749,6 +752,14 @@ export function createHudController(ctx) {
     els.difficultyBtn.replaceChildren(`Trudność: ${name}`, Object.assign(document.createElement('small'), { textContent: hint }));
   }
 
+  /** Scenki przy szukaniu i zmianie pogody: kto je zna, może grać bez przerywania. */
+  function syncScenesBtn() {
+    const isOn = getScenesOn();
+    els.scenesBtn.replaceChildren(`Scenki: ${isOn ? 'włączone' : 'wyłączone'}`, Object.assign(document.createElement('small'), {
+      textContent: isOn ? 'gra czeka na ×' : 'gra się nie zatrzymuje'
+    }));
+  }
+
   function syncSoundRow() {
     const { volume, isMuted } = audio.getSettings();
     const isSilent = isMuted || volume === 0;
@@ -773,6 +784,7 @@ export function createHudController(ctx) {
     syncFullscreenBtn();
     syncSoundRow();
     syncDifficultyBtn();
+    syncScenesBtn();
     syncMobileControlsUi();
     if (els.gameMenuBackdropEl) {
       els.gameMenuBackdropEl.classList.remove('hidden');
@@ -857,6 +869,11 @@ export function createHudController(ctx) {
     const at = DIFFICULTIES.findIndex(({ id }) => id === survivalState.difficulty);
     setDifficulty(DIFFICULTIES[(at + 1) % DIFFICULTIES.length].id);
     syncDifficultyBtn();
+  });
+  els.scenesBtn.addEventListener('click', () => {
+    els.scenesBtn.blur();
+    setScenesOn(!getScenesOn());
+    syncScenesBtn();
   });
   els.soundVolume.addEventListener('input', () => {
     audio.setVolume(Number(els.soundVolume.value));

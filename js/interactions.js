@@ -2,6 +2,7 @@
 // obiektów zewnętrznych/POI, zbierania opału, rąbania drzew oraz kart mikro-eventów.
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
+import { getSearchScene } from './searchScenes.js';
 import { WOOD_TRIPS, canGoFarForWood, countWoodTrip, finishWoodTrip, getGoerObstacle, pickWoodEvent } from './woodTrip.js';
 import { NIGHT_BREAKS, WAKE_WOOD } from './nightWeather.js';
 import { SNOW_WALK } from './worldCondition.js';
@@ -110,6 +111,7 @@ export function createInteractionController(ctx) {
     isSnowy,
     isWet,
     playCrawl,
+    areScenesOn,
     showControlHint,
     hud
   } = ctx;
@@ -141,6 +143,13 @@ export function createInteractionController(ctx) {
     hud.syncClockAndStatusHud();
     const sourceProp = active.prop;
     closeMicroEventCard();
+    const scene = sourceProp && areScenesOn() && getSearchScene(getSearchPlace(sourceProp), option.role);
+    // Znalezisko jest już w plecaku, więc zamknięcie gry w trakcie scenki niczego nie zabiera
+    if (scene) playCrawl(scene, sourceProp, () => announceSearch(option, applied, sourceProp, bentNote));
+    else announceSearch(option, applied, sourceProp, bentNote);
+  }
+
+  function announceSearch(option, applied, sourceProp, bentNote) {
     if (sourceProp) {
       spawnFloatingText(floatingTextState, {
         x: sourceProp.x,

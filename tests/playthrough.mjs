@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, meals, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, meals, searchscene, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -661,6 +661,13 @@ const scenarios = {
     await shot(page, 'burza-scena-1');
     await page.waitForTimeout(3000);
     await shot(page, 'burza-scena-2');
+    // Zdanie czeka na ×, a zegar stoi
+    const clock = (await saved(page)).weather.gameHours;
+    await page.waitForTimeout(4000);
+    await page.touchscreen.tap(200, 320);
+    await page.waitForTimeout(300);
+    assert.equal((await saved(page)).weather.gameHours, clock, 'Przy zapowiedzi gra stoi');
+    await page.locator('#family-line.is-held .note-x').tap();
     await isScene(false);
     for (const [i, wait] of [4000, 6000].entries()) {
       await page.waitForTimeout(wait);
@@ -1973,6 +1980,70 @@ const scenarios = {
     return page;
   },
 
+  /** Scenka przy zdarzeniu: każda osoba sięga, Matka komentuje, gra czeka na ×, a w menu da się to wyłączyć. */
+  async searchscene(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    let seed = '';
+    let found = null;
+    for (let r = 0; r < 1200 && !found; r++) {
+      seed = `karty-${Math.floor(r / 100)}`;
+      if (r % 100 === 0) setActiveWorldSeed(seed);
+      const { props, buildings } = buildChunkData((r % 10) - 5, Math.floor((r % 100) / 10) - 5, WORLD_CONFIG);
+      for (const p of props) {
+        if (getSearchPlace(p) !== 'car' || !p.searchKind || sampleFloodDepth(seedToUint32(seed), p.x, p.y, 3) > 0) continue;
+        if (rollExteriorSearch(p.searchKind, p.id, hashLocationSeed(`ext:${p.id}`, seed)).outcome !== 'event') continue;
+        const others = [...props.filter((o) => o !== p && (o.searchKind || o.searchableWood || o.kind === 'generator')), ...buildings];
+        const spot = [2, 1, 3, 0, 4].map((k) => [p.x + Math.cos(k * 0.785) * 20, p.y + Math.sin(k * 0.785) * 20]).find(([x, y]) => others.every((o) => Math.hypot(o.x - x, o.y - y) > 32));
+        if (spot) found = { id: p.id, spot };
+      }
+    }
+    const prepare = () => loadModified(page, (s) => {
+      Object.assign(s, { worldSeed: seed, worldMemory: null });
+      s.weather.gameHours = 11;
+      s.survivalState.hunting = { hasBow: true, tries: 1, lastAt: null, lesson: 'done' };
+      Object.assign(s.exteriorSearch, { lastWasEvent: false, dryStreak: 0, searchedIds: [] });
+      s.survivalState.crawls.car = true;
+      placeFamily(s, ...found.spot);
+    });
+    const line = page.locator('#family-line.is-held');
+    const total = (s) => Object.values(s.inventory).reduce((a, b) => a + b, 0);
+    for (const [i, role] of ['child', 'father', 'mother'].entries()) {
+      await prepare();
+      const before = total(await saved(page));
+      await page.keyboard.press('e');
+      const options = page.locator('#micro-event-options button');
+      await options.nth(i).tap();
+      await page.waitForTimeout(role === 'father' ? 2050 : 1500);
+      await shot(page, `szukanie-${role}-1`);
+      await line.waitFor();
+      const at = (await saved(page)).weather.gameHours;
+      await page.waitForTimeout(i ? 500 : 5000);
+      await shot(page, `szukanie-${role}-2`);
+      await page.touchscreen.tap(150, 330);
+      await page.waitForTimeout(200);
+      assert.ok(await line.isVisible(), 'Komentarz czeka na ×');
+      assert.equal((await saved(page)).weather.gameHours, at, 'Gra stoi');
+      await line.locator('.note-x').tap();
+      await page.locator('#search-toast', { hasText: /\(\+\d/ }).waitFor();
+      await page.waitForFunction(() => !document.body.classList.contains('is-cinematic'));
+      const end = await saved(page);
+      assert.ok(total(end) > before && end.weather.gameHours >= at, role);
+      assert.ok(Math.hypot(end.family[0].x - found.spot[0], end.family[0].y - found.spot[1]) < 6, 'Ojciec wraca na miejsce');
+    }
+    // Wyłączone w menu: od razu wynik
+    await prepare();
+    await page.locator('#menu-btn').tap();
+    await shot(page, 'szukanie-menu');
+    await page.locator('#scenes-btn').tap();
+    assert.match(await page.locator('#scenes-btn').innerText(), /wyłączone/);
+    await page.locator('#menu-resume-btn').tap();
+    await page.keyboard.press('e');
+    await page.locator('#micro-event-options button').first().tap();
+    await page.locator('#search-toast', { hasText: /\(\+\d/ }).waitFor();
+    assert.ok(!(await page.evaluate(() => document.body.classList.contains('is-cinematic'))));
+    return page;
+  },
+
   /** Premie z posiłków: danie pełne i skromne, obfite śniadanie i dwa wiersze premii w stanie rodziny. */
   async meals(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -2568,6 +2639,9 @@ const scenarios = {
       assert.ok((await card.innerText()).includes(SEARCH_EVENTS[place].title), place);
       await shot(page, `karta-${place}`);
       await page.keyboard.press('2');
+      await page.locator('#family-line.is-held').waitFor();
+      await shot(page, `karta-${place}-scena`);
+      await page.keyboard.press('e');
       await page.locator('#search-toast', { hasText: /część.*\(\+\d/ }).waitFor();
       await shot(page, `karta-${place}-wynik`);
     }

@@ -20,6 +20,7 @@ import { watchCanvasLoss } from './canvasLoss.js';
 import { drawBeamDust, drawCarriedDust, drawReveal } from './indoorLight.js';
 import { GUITAR_RANGE, getGuitarSpot } from './guitar.js';
 import { CLIPPINGS, PAPER_RANGE, getClippingTalk, getPaper, readPaper } from './clippings.js';
+import { loadSceneSetting, saveSceneSetting } from './searchScenes.js';
 import { createClippingView } from './clippingView.js';
 import { createWetGround } from './wetGround.js';
 import { createWindField } from './windField.js';
@@ -100,7 +101,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.128';
+  const GAME_VERSION = 'v0.5.129';
   const VERSION_LABEL = isDemo ? `${GAME_VERSION} · demo` : getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1496,6 +1497,7 @@ import { createInteractionController } from './interactions.js';
     saveDifficulty(id);
   }
   setDifficulty(loadDifficulty());
+  let areScenesOn = loadSceneSetting();
   // Przed HUD-em: jego skróty klawiszowe mają czekać, aż zniknie ekran startowy
   const startScreen = createStartScreen({
     saveLabel: initialSave ? getFormattedGameClock(initialSave.weather).label.toLowerCase() : '',
@@ -1522,7 +1524,7 @@ import { createInteractionController } from './interactions.js';
       audio.playSong();
     }
   });
-  const dialogueView = createDialogueView(() => (paperTalk.isActive() ? paperTalk.next() : dismissDialogue(dialogueState)));
+  const dialogueView = createDialogueView(() => (getLesson() ? getLesson().talk.next() : paperTalk.isActive() ? paperTalk.next() : dismissDialogue(dialogueState)));
   const restScene = createRestScene({
     family,
     getPlace() {
@@ -1590,6 +1592,11 @@ import { createInteractionController } from './interactions.js';
     getGroundNote,
     isSnowy: isSnowyHere,
     setDifficulty,
+    getScenesOn: () => areScenesOn,
+    setScenesOn(isOn) {
+      areScenesOn = isOn;
+      saveSceneSetting(isOn);
+    },
     passTime,
     onResizeRequested: () => resizeCanvas(),
     leaveOnGround,
@@ -1706,7 +1713,7 @@ import { createInteractionController } from './interactions.js';
     input.clearMoveTarget();
   };
   const film = createFilm(() => ({ x: familyByRole.father.x, y: familyByRole.father.y - 6 }), controlHints.clear);
-  const childCrawl = createChildCrawl({ film, getFather: () => familyByRole.father, getChild: () => familyByRole.child, isBusy: () => Boolean(exteriorSearchState.activeEvent), onHold: holdFamily });
+  const childCrawl = createChildCrawl({ film, getFather: () => familyByRole.father, getPerson: (role) => familyByRole[role], isBusy: () => Boolean(exteriorSearchState.activeEvent), onHold: holdFamily });
   /** Scena, która właśnie rządzi kadrem i rozmową. */
   const getLesson = () => (wolfScene.isActive() ? wolfScene : childCrawl.isActive() ? childCrawl : huntLesson.isActive() ? huntLesson : nightLesson.isActive() ? nightLesson : weatherOmen.isActive() ? weatherOmen : null);
   const isFilming = () => wolfScene.isHolding() || childCrawl.isActive() || huntLesson.isCinematic() || nightLesson.isCinematic() || weatherOmen.isCinematic();
@@ -1793,6 +1800,7 @@ import { createInteractionController } from './interactions.js';
   });
   const weatherOmen = createWeatherOmen({
     film,
+    isEnabled: () => areScenesOn,
     getMother: () => (locationState.mode === 'exterior' ? familyByRole.mother : null),
     isCalm: () => !getLesson() && !hailStrikes.isActive() && !wolfScene.isNear() && !talkPlayer.isActive() && !isLineFresh() && !hunt.isBusy() && !badDream.active && !restScene.isActive() && !hud.isMenuOpen() && !hud.isCampOpen() && !startScreen.isOpen()
       && entryState.transition === 'idle' && !exteriorSearchState.activeEvent && !hazardWatch.warning,
@@ -1912,6 +1920,7 @@ import { createInteractionController } from './interactions.js';
     isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
     hail: hailStrikes,
     playCrawl: childCrawl.play,
+    areScenesOn: () => areScenesOn,
     showControlHint: controlHints.show,
     hud
   });
@@ -1942,6 +1951,17 @@ import { createInteractionController } from './interactions.js';
       weatherState.visualTime += dt;
       if (snap.contextPressed || snap.cancelPressed) wolfScene.skip();
       wolfScene.update(dt, snap.choiceIndex);
+      return;
+    }
+    // Scenka z rodziną: zegar i pogoda stoją, aż ktoś ją zamknie. Trawa i deszcz dalej się ruszają
+    const pause = childCrawl.isActive() ? childCrawl : weatherOmen.isActive() ? weatherOmen : null;
+    if (pause) {
+      weatherState.visualTime += dt;
+      windField.advance(dt, weatherState.wind.speed);
+      frontShadow.advance(dt, weatherState, family[0], Math.hypot(W, H) / 2);
+      if (snap.contextPressed || snap.cancelPressed) pause.skip();
+      pause.update(dt);
+      if (pause === weatherOmen) updateFamily(family, 0, 0, dt, resolveActivePos);
       return;
     }
     if (snap.panelPressed && !isFilming()) {
@@ -2107,7 +2127,6 @@ import { createInteractionController } from './interactions.js';
     }
     if (isFilming()) {
       if (snap.contextPressed || snap.cancelPressed) getLesson().skip();
-      if (childCrawl.isActive()) return;
       return updateFamily(family, 0, 0, dt, resolveActivePos);
     }
     if (hunt.isBusy()) return updateFamily(family, 0, 0, dt, resolveActivePos);
@@ -2836,7 +2855,7 @@ import { createInteractionController } from './interactions.js';
       clickAction = null;
       if (hud.isMenuOpen() || hud.isCampOpen()) return;
       if (isFilming()) {
-        getLesson().skip();
+        getLesson().skip(true);
         return;
       }
       if (isFamilyTapped(bufX, bufY)) return;

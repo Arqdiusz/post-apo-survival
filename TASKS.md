@@ -1294,6 +1294,11 @@ Zakres:
 
 **Zostało:** ocena Arka (brzmienie, tempo zajawki), przejście całego demo na prawdziwym telefonie, publikacja na itch.io z konta Arka. Pierwszy pomysł, gitara w szafie, odpadł: większość szaf jest splądrowana i nie da się ich przeszukać.
 
+### Scenki przy szukaniu i zapowiedzi pogody (`v0.5.129`)
+- [x] Animacja dla siedmiu miejsc i każdej z trzech osób, komentarz Matki czeka na × (Arek).
+- [x] Przy komentarzu i przy przeczuciu Matki gra stoi; przełącznik „Scenki” w menu.
+- [ ] Ocena Arka na telefonie: tempo i częstość. Przejścia Dziecka w domach nie mają jeszcze scenki.
+
 ### Do rozważenia: szybszy start po odświeżeniu
 - [ ] Przy odświeżeniu czołówka już się nie gra, a widoczny teren liczy się cały przed pierwszą klatką (`getChunkRecord` → `fillTerrainPixels`, ok. 2,6 s na komputerze testowym, na telefonie niezmierzone). Pomysł: liczyć go w porcjach z widocznym paskiem albo w osobnym wątku.
 

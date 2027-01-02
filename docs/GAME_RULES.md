@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.128`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.129`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -17,6 +17,7 @@ Zmienia je tylko Arek.
 | Łuk i polowanie | Jeden przedmiot fabularny: leży w pierwszym aucie albo szopie, które rodzina przeszuka w drodze (decyzja Arka), nigdy na ranczu ani w meblach. Zaraz potem, za dnia i przy spokojnej pogodzie, w pobliżu pasie się sarna i rodzina przechodzi pierwszą lekcję: pierwszy strzał z bliska zawsze trafia. „Poluj” po dotknięciu sarny (przy joysticku bliska sarna zaznacza się sama), losowy wynik, chybiona ucieka, wprawa rośnie z każdą próbą. Nie ma limitu na dobę: każda próba męczy Ojca, a zmęczony nie strzela (Arek, `v0.5.91`). Upolowana sarna leży, trzeba po nią podejść i ją „zebrać”; po dobie znika. Bez strzał, skór, osobnego mięsa i minigry. Na wilka łuk ma jeden strzał (niżej, `v0.5.113`). |
 | Pytania Dziecka | Zabawne i takie, które powoli odkrywają, co się stało. Najwyżej 3 rozmowy na dobę, w marszu co najmniej 5 h od poprzedniej, w scenie 3 h. Odsłona tajemnicy raz na 20 h, wieczorem przy ogniu albo pod dachem. Cisza przy chorobie, urazie, morale poniżej 25 i w ulewie. Nie dają morale. |
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
+| Scenki przy szukaniu i pogodzie | Arek (`v0.5.129`): gdy szukaniu na dworze towarzyszy zdarzenie, widać, jak wybrana osoba sięga i wraca, a Matka to komentuje. Komentarz czeka na ×, zegar i pogoda wtedy stoją. Tak samo działa przeczucie Matki przed frontem. Znalezisko trafia do plecaka od razu po wyborze. „Scenki” w menu je wyłączają; pierwsze auto i pierwsza zawalona szopa pokazują się zawsze. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
 | Pierwsze wejścia Dziecka | Pierwsze przeszukane auto (nie ciężarówka ani skrzynie): dach wgnieciony na fotele, przez okno wciśnie się tylko Dziecko, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem ma zapadnięty dach: wejdzie Dziecko na zwykłych zasadach szczeliny albo rodzice odgruzują wejście (2 h, Ojciec +25, Matka +15 zmęczenia, bez ryzyka, to samo znalezisko). Schronienia tam nie ma. |
 | Małe misje | Jedna naraz, bez terminu, skutek od razu i do naprawy (Arek). Do naprawy dwa znaleziska z różnych mebli (nie są zasobem) i dach; część kosztuje też Części albo Opał, a bez nich naprawa jest prowizoryczna (godzina dłużej, rodzice bardziej zmęczeni). Dziecko: kurtka (szybciej marznie), spodnie (męczy się), buty (wolniejszy marsz), rękawice (marznie). Rodzice: buty Ojca (wolniej), plecak (Ojciec się męczy), latarka (bateria ucieka), mokry koc (słabszy sen). Dom, tylko w tym budynku i znika po wyjściu: okno (+1 Opał na noc), dach (nastrój spada), komin (dłuższe gotowanie), zasłona (Dziecko słabo śpi). Start: przeciskanie się Dziecka, przeszukiwanie na dworze albo pobudka pod dachem (35%, po 72 h ciszy na pewno). Pięć ostatnich nie wraca, po naprawie doba spokoju (liczby to wybór Claude). Przy znalezisku i w panelu rodziny widać na czerwono, której misji dotyczy i ile rzeczy jest (`v0.5.103`). |
@@ -344,6 +345,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.126` | Opowieść w domu z prądem nie mówi już o ogniu |
 | `v0.5.127` | Widoczny przycisk pełnego ekranu na ekranie startowym, a w demo także ikona obok menu |
 | `v0.5.128` | Na komputerze gra wypełnia całe okno przeglądarki, bez czarnych pasów |
+| `v0.5.129` | Scenki przy zdarzeniu podczas szukania z komentarzem Matki; przy nich i przy zapowiedzi pogody gra stoi i czeka na ×; przełącznik „Scenki” w menu |
 
 ## 5. Znane braki
 

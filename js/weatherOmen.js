@@ -11,13 +11,14 @@ const PATIENCE_SEC = 20;
  * @param {object} options
  * @param {ReturnType<import('./film.js').createFilm>} options.film
  * @param {() => {x: number, y: number} | null} options.getMother `null` pod dachem: tam kadr i tak jest blisko
+ * @param {() => boolean} options.isEnabled „Scenki” w menu; bez nich zdanie idzie zwykłą drogą
  * @param {() => boolean} options.isCalm nic ważniejszego akurat się nie dzieje
  * @param {() => void} options.onHold zatrzymuje rodzinę
  * @param {(text: string) => void} options.onShown zdanie poszło na ekran
  * @param {() => number} options.getFrontDir dokąd wieje front (radiany)
  * @param {(text: string) => void} options.onMissed nie było kiedy: zdanie do zwykłej kolejki
  */
-export function createWeatherOmen({ film, getMother, isCalm, onHold, onShown, getFrontDir, onMissed }) {
+export function createWeatherOmen({ film, getMother, isEnabled, isCalm, onHold, onShown, getFrontDir, onMissed }) {
   const talk = createTalkPlayer();
   let pending = '';
   let waited = 0;
@@ -26,7 +27,10 @@ export function createWeatherOmen({ film, getMother, isCalm, onHold, onShown, ge
     talk,
     isActive: () => talk.isActive(),
     isCinematic: () => talk.isActive(),
-    skip: () => talk.next(),
+    /** Dotknięcie obok niczego nie zamyka: zdanie czeka na × */
+    skip(isTap = false) {
+      if (!isTap) talk.next();
+    },
     say(text) {
       pending = text;
       waited = 0;
@@ -38,9 +42,14 @@ export function createWeatherOmen({ film, getMother, isCalm, onHold, onShown, ge
     update(dt) {
       talk.update(dt);
       if (!pending) return;
+      if (!isEnabled()) {
+        onMissed(pending);
+        pending = '';
+        return;
+      }
       if (isCalm()) {
         shownSec = 0;
-        talk.play({ lines: [{ speakerRole: 'mother', text: pending }] });
+        talk.play({ isHeld: true, lines: [{ speakerRole: 'mother', text: pending }] });
         onHold();
         onShown(pending);
         pending = '';

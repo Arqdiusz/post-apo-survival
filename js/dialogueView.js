@@ -41,11 +41,13 @@ export function createDialogueView(onDismiss) {
         const width = Math.max(...parts.map((r) => r.right)) - Math.min(...parts.map((r) => r.left));
         box.style.width = `${Math.ceil(width) + 20}px`;
       }
+      const hasClose = !isTalk || Boolean(state.isHeld);
       box.classList.toggle('is-talk', isTalk);
+      box.classList.toggle('is-held', isTalk && hasClose);
       box.style.opacity = active.alpha.toFixed(2);
       const halfW = box.offsetWidth / 2;
       const x = speaker ? speaker.x : window.innerWidth / 2;
-      const left = Math.max(EDGE + halfW, Math.min(window.innerWidth - (isTalk ? EDGE : CLOSE_W) - halfW, x));
+      const left = Math.max(EDGE + halfW, Math.min(window.innerWidth - (hasClose ? CLOSE_W : EDGE) - halfW, x));
       const headY = speaker ? speaker.headY ?? speaker.y : 0;
       const gap = isTalk ? TALK_GAP : LINE_GAP;
       // Przy górnej krawędzi nie ma miejsca nad głową, więc kwestia stoi pod stopami
