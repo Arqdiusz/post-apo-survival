@@ -68,6 +68,7 @@ Każdy raport przygotowuj tak, żeby dało się go bez przeróbek zapisać jako 
 - `docs/WORLD_CONDITION_SPEC.md` — podtopienia, śnieg i spalona ziemia po przeczekanej pogodzie.
 - `docs/AUDIO_SPEC.md` — oszczędny dźwięk w przeglądarce.
 - `docs/ANIMAL_ENCOUNTER_SPEC.md` — pierwsze spotkanie z wilkiem, ostrzeżenia, wątek lisa.
+- `docs/WOLF_FIGHT_SPEC.md` — walka z wilkiem, rany, częstotliwość.
 - `docs/VEHICLES_SPEC.md` — pojazd na jeden etap drogi.
 - `docs/FORESTS_SPEC.md` — rozkład, typy i wygląd lasów.
 - `docs/FOREST_HAZARDS_SPEC.md` — zagrożenia w lesie i urazy.
