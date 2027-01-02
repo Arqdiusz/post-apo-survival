@@ -9,6 +9,7 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 | Raport | O czym | W grze | Zostało |
 |---|---|---|---|
 | [ANIMAL_ENCOUNTER_SPEC.md](ANIMAL_ENCOUNTER_SPEC.md) | Pierwszy wilk: ślady, wrony, oczy w świetle, obejście, rany. Wątek lisa | Lis przy plecaku na postoju (`v0.5.26`) | Wilk, potem lis. Do poprawienia: Dziecko ma w grze zdrowie, a żółta smuga obejścia kłóci się z minimalistycznym ekranem |
+| [WOLF_FIGHT_SPEC.md](WOLF_FIGHT_SPEC.md) | Walka z wilkiem: pogoda, zły stan rodziny, rany, częstotliwość, nauka bez samouczka. Na końcu fakty o odstraszaniu i różnice wobec słów Arka | Nic | Wszystko, czeka na decyzję Arka o przebiegu tury |
 | [ENCOUNTERS_TURN_SPEC.md](ENCOUNTERS_TURN_SPEC.md) | Przebieg spotkania: dystans, napięcie, cztery reakcje rodziny | Tylko „Zły sen” | Całość (`v0.6.0`) |
 | [AUDIO_SPEC.md](AUDIO_SPEC.md) | 15 dźwięków po kolei, kierunek, telefon, muzyka | Wiatr z kodu, głośność i wyciszenie w menu (`v0.5.72`), kroki na dworze (`v0.5.75`), drzwi i deszcz (`v0.5.76`), muzyka (`v0.5.77`), kroki w domu (`v0.5.78`), szuflady (`v0.5.79`) | reszta listy, napisy dźwiękowe |
 | [VEHICLES_SPEC.md](VEHICLES_SPEC.md) | Stary diesel na jeden etap drogi | Nic, wraki tylko się przeszukuje | Całość. Do przeliczenia: rodzina idzie 28 px/s, a Paliwa jest mało |
