@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.119`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.120`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -213,6 +213,8 @@ Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabuł
 Wycinki gazet w domach są w grze od `v0.5.118`. Pomysł Arka na później: zwiastun gry 20–30 sekund.
 
 **Zręczne unikanie w burzy (pomysł Arka, 2027-01-02).** Gdy grad, burza albo wichura złapie rodzinę na dworze, gracz widzi miejsce, w które zaraz uderzy duży grad, piorun albo urwana blacha czy sztacheta, i z niego ucieka (wzór: ARC Raiders). Po gradzie zostają ślady na ziemi. Raport: [STORM_DODGE_SPEC.md](STORM_DODGE_SPEC.md), z poprawkami liczb na końcu. Kolejność: duży grad ze śladami, blacha w wichurze, piorun. Wdrożenie po zgodzie Arka. Duży grad jest w grze od `v0.5.119`. Pomysły Arka czekające na propozycję i zgodę: grad niszczący schronienie, zejście do piwnicy, zdewastowany dom po gradzie, piecyk koza w piwnicy.
+
+**Ciężki Opał i wyjście po niego (decyzja Arka, 2027-01-02).** Opał ma naprawdę ciążyć, bo zwykle da się go znaleźć w okolicy. Gdy pod dachem go zabraknie, po Opał idzie sam Ojciec albo Matka: krótka scena z czasem, wyborem i czasem zdarzeniem, na bazie samotnej wyprawy z `v0.5.111`, bez sterowania tą osobą (Arek wybrał mniejszą wersję).
 
 ### 4.4. Raport przed większym krokiem
 

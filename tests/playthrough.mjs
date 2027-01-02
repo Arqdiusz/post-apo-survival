@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, indoor, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, indoor, roomweather, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -560,6 +560,45 @@ const scenarios = {
       await page.waitForTimeout(900);
       assert.equal((await saved(page)).mode, 'interior');
     }
+    return page;
+  },
+
+  /** Jasność pokoju idzie za pogodą i porą dnia: w burzy i gradzie jest w nim wyraźnie ciemniej niż w pogodny dzień. */
+  async roomweather(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    const look = async (name, preset, hour, floor = 0, change = () => {}) => {
+      await loadModified(page, (s) => {
+        Object.assign(s, { worldSeed: 'q2', mode: 'interior' });
+        s.weather.gameHours = hour;
+        Object.assign(s.location, { activeBuildingId: HOUSE, floor, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+        s.survivalState.flashlight.active = false;
+        s.survivalState.torch.active = false;
+        s.prologFlags.firstDark = true;
+        change(s);
+      });
+      await page.addStyleTag({ content: '#family-line, #search-toast { opacity: 0 !important }' });
+      await page.evaluate((w) => document.querySelector(`[data-dev-action="weather:${w}"]`).click(), preset);
+      await page.waitForTimeout(700);
+      await shot(page, `pogoda-w-domu-${name}`);
+      // Średnia jasność środka kadru, czyli samego domu
+      return page.evaluate(() => {
+        const game = document.querySelector('canvas');
+        const c = Object.assign(document.createElement('canvas'), { width: 60, height: 30 }).getContext('2d');
+        c.drawImage(game, game.width * 0.3, game.height * 0.3, game.width * 0.4, game.height * 0.4, 0, 0, 60, 30);
+        const { data } = c.getImageData(0, 0, 60, 30);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+        return sum / (data.length / 4) / 3;
+      });
+    };
+    const light = {};
+    for (const [name, ...rest] of [
+      ['pogodnie', 'clear', 11], ['mzawka', 'drizzle', 11], ['grad', 'hail', 11], ['ulewa', 'downpour', 11], ['mgla', 'fog_milk', 11],
+      ['wieczor', 'clear', 20], ['noc', 'clear', 23], ['strych-grad', 'hail', 11, 2], ['piwnica', 'clear', 11, -1]
+    ]) light[name] = await look(name, ...rest);
+    if (process.env.SHOW) console.log(light);
+    assert.ok(light.mzawka < light.pogodnie * 0.9 && light.mgla < light.pogodnie * 0.95, JSON.stringify(light));
+    for (const name of ['grad', 'ulewa']) assert.ok(light[name] < light.pogodnie * 0.62 && light[name] > light.noc * 1.3, JSON.stringify(light));
     return page;
   },
 

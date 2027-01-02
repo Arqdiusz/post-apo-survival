@@ -1704,6 +1704,25 @@ function drawFloorProps(ctx, floor) {
   }
 }
 
+/** Ciemne szyby, gdy w domu się świeci, a na dworze jest noc albo burza. Ramy i zasłonki zostają, jak były. */
+function drawWindowSky(ctx, floor, { night, gloom }) {
+  const alpha = Math.max(night * 0.94, gloom * 0.95);
+  if (alpha < 0.03) return;
+  const mix = (a, b) => Math.round(a + (b - a) * night);
+  ctx.fillStyle = `rgba(${mix(58, 13)},${mix(70, 18)},${mix(78, 27)},${alpha.toFixed(3)})`;
+  for (const { x, y, w, h } of floor.windows) {
+    const midX = x + Math.floor(w / 2);
+    const midY = y + Math.floor(h / 2);
+    for (const [x0, x1] of [[x + 2, midX], [midX + 1, x + w - 2]]) {
+      if (w < 20) ctx.fillRect(x0, y + 2, x1 - x0, h - 4);
+      else {
+        ctx.fillRect(x0, y + 2, x1 - x0, midY - y - 2);
+        ctx.fillRect(x0, midY + 1, x1 - x0, y + h - 3 - midY);
+      }
+    }
+  }
+}
+
 /** Plamy światła z północnych okien: cztery szyby na podłodze i słaba smuga od okna. `light` pochodzi z js/skyLight.js. */
 export function drawWindowLight(ctx, floor, light) {
   const color = light.color.join(',');
@@ -1997,6 +2016,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   for (const link of floor.links) if (link.flat) drawFloorLink(ctx, link);
   if (opts.flooded && interior.currentFloor === 0) drawFloodedFloor(ctx, floor);
   drawNorthBackWallAndPartitions(ctx, floor);
+  if (opts.outside) drawWindowSky(ctx, floor, opts.outside);
   const target = highlightedFurnitureId && floor.wallCabinets?.find((c) => c.id === highlightedFurnitureId);
   if (target) {
     const { x, y, w, h } = target.decor;

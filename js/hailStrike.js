@@ -392,7 +392,7 @@ export function createHailScars({ isGrassAt, isOpen, isWater }) {
 const LINES = {
   warn: [
     ['mother', 'Słyszycie? Coś stuka w oddali. To grad. Szukajmy dachu.'],
-    ['father', 'Chmura jest zielona od spodu. Zaraz sypnie gradem, schowajmy się.'],
+    ['father', 'Czuć lód w powietrzu. Zaraz sypnie gradem, schowajmy się.'],
     ['child', 'Coś zimnego spadło mi na rękę. To lód!']
   ],
   start: [
