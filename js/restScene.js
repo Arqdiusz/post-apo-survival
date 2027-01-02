@@ -35,7 +35,7 @@ const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybk
  * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.
  * `place`: szopa nie ma okien ani kuchni; `isPowered`: grzeje prąd z agregatu, więc nikt nie pali ognia.
  */
-export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, isBalmy, away, from, to }) {
+export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, isBalmy, away, isErrand, from, to }) {
   const pick = (...list) => list[Math.floor(from * 4) % list.length];
   const isInside = place !== 'exterior';
   const isHouse = place === 'interior';
@@ -81,6 +81,14 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
   }
   if (kind === 'trip') {
     const isMotherAway = away === 'mother';
+    if (isErrand) {
+      return [
+        pick('Drzwi się zamykają. Zostaje dwoje.', 'Dziecko liczy kroki, dopóki je słychać.'),
+        isMotherAway ? pick('Ojciec wygarnia popiół i robi miejsce na ogień.', 'Ojciec co chwilę podchodzi do drzwi.')
+          : pick('Matka wygarnia popiół i robi miejsce na ogień.', 'Matka co chwilę podchodzi do drzwi.'),
+        pick('Trzask gałęzi za progiem. Znajome kroki.', 'Ktoś strzepuje buty przed drzwiami.')
+      ];
+    }
     return [
       pick('W domu zostaje dwoje. Robi się bardzo cicho.', 'Na podłodze leży wszystko, co było w plecaku.'),
       isMotherAway ? pick('Dziecko siada przy Ojcu i liczy jego oddechy.', 'Ojciec opowiada coś po cichu. Dziecko patrzy na drzwi.')
@@ -305,6 +313,20 @@ export function createRestScene({ family, getPlace }) {
             ? at(x + dx, y + i * 0.01, (g) => { g.translate(0, -(bed.h - 11) + (ch === child ? 9 : 13)); drawSleeping(g, ch, false, breath); }, ch.role, bed.h - 4)
             : at(x + dx * 1.4, y, (g) => drawSleeping(g, ch, true, breath), ch.role, ch === child ? 15 : 19);
         })
+      };
+    }
+
+    if (kind === 'trip' && options.isErrand) {
+      const stays = options.away === 'mother' ? father : mother;
+      const { x, y } = findCampSpot(place);
+      return {
+        focus: { x, y: y - 6 },
+        light: null,
+        cast: (t, frame) => [
+          // Kto został, wstaje i nasłuchuje
+          t > 0.4 && t < 0.72 ? stand(stays, x - 9 - ease(t, 0.4, 0.5) * 12, y, 'left', t < 0.5 ? frame : null) : sit(stays, x - 9, y, 1),
+          sit(child, x + 7, y + 1, -1)
+        ]
       };
     }
 

@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, indoor, roomweather, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -694,6 +694,50 @@ const scenarios = {
     await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
     await page.waitForTimeout(1500);
     await shot(page, 'grad-slady');
+    return page;
+  },
+
+  /** Po opał: panel, kto i dokąd, czasem zdarzenie, scena czekania i powrót z drewnem. */
+  async woodtrip(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    setActiveWorldSeed('q2');
+    const location = createLocationState('q2');
+    enterInterior(location, HOUSE, 0, 0, 0, ranchHouse());
+    const salon = getActiveFloor(location.activeInterior).rooms.find((r) => r.id === 'salon');
+    await loadModified(page, (s) => {
+      Object.assign(s, { worldSeed: 'q2', mode: 'interior' });
+      s.weather.gameHours = 11;
+      s.inventory.wood = 0;
+      s.survivalState.members.father.injury = { id: 'hail', t: 20, age: 2, infected: false };
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      placeFamily(s, salon.x + salon.w / 2, salon.y + salon.h * 0.6);
+    });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    await page.keyboard.press('Tab');
+    await page.getByText('stłuczony bark, świeży uraz').click();
+    await shot(page, 'uraz-opis');
+    await page.getByText('Bark boli przy każdym ruchu').waitFor();
+    await page.keyboard.press('Tab');
+    await openPanel(page, 'rest');
+    await shot(page, 'opal-panel');
+    await page.locator('[data-key="wood-trip"]').last().click();
+    const card = page.locator('#micro-event-card');
+    await shot(page, 'opal-kto');
+    await card.getByText('Idzie Matka').click();
+    await shot(page, 'opal-dokad');
+    await card.getByText('Dalej, po grubsze').click();
+    await page.waitForTimeout(400);
+    if (await card.isVisible()) {
+      await shot(page, 'opal-zdarzenie');
+      await page.locator('#micro-event-options button:not(:disabled)').last().click();
+    }
+    await page.waitForTimeout(4000);
+    await shot(page, 'opal-scena');
+    await card.getByText('Będzie czym palić').waitFor({ timeout: 30000 });
+    await shot(page, 'opal-powrot');
+    await card.getByText('Będzie czym palić').click();
+    const after = await saved(page);
+    assert.ok(after.inventory.wood >= 1 && after.weather.gameHours >= 13 && after.survivalState.woodTrips.count === 1);
     return page;
   },
 

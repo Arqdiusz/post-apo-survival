@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { WOOD_EVENTS, WOOD_TRIP, countWoodTrip, finishWoodTrip, getWoodObstacle, pickWoodEvent, sanitizeWoodTrips } from '../js/woodTrip.js';
 import { FAMILY_SPEED } from '../js/family.js';
 import { createCrawlState, createJammedGap, isShedJammed, sanitizeCrawls } from '../js/childCrawl.js';
 import { ALL_TALKS, createChildTalkState, pickChildTalk, sanitizeChildTalk } from '../js/childTalk.js';
@@ -66,7 +67,7 @@ import { isInShade } from '../js/sunShadow.js';
 import { getExtraWood, quickDrinkFamily, getGroupActiveStatuses } from '../js/familyNeeds.js';
 import { areTorchesLit, getTorchCost, getTorchSpots, lightTorches, sanitizeWallTorches } from '../js/wallTorches.js';
 import { LEGS, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, sanitizeSpirits } from '../js/spirits.js';
-import { getInjurySpeed, injuryNeedsMeds, sanitizeInjury, tickInjury, treatInjury } from '../js/injuries.js';
+import { INJURIES, createInjury, describeInjury, getInjurySpeed, injuryNeedsMeds, sanitizeInjury, tickInjury, treatInjury } from '../js/injuries.js';
 import { BAD_LEG, careForLeg, createLegState, fallOnStep, getLaidUp, isStepRotten, leaveWithBadLeg, sanitizeLegState } from '../js/badLeg.js';
 import { WOLF, applyBite, canWolfAppear, createWolfFight, createWolfState, getNextKind, getPlans, playTurn, sanitizeWolfState, settleWolf } from '../js/wolf.js';
 import { getEnding } from '../js/wolfScene.js';
@@ -406,7 +407,7 @@ runTest('FamilyNeeds: 6 pul zasobów, 3 progi udźwigu (57 kg), latarka [F] i po
   assert.equal(cComfort.speedMultiplier, 1.0);
   assert.ok(cComfort.capacity > 50 && cComfort.capacity <= 57.1, `Nieoczekiwana nośność startowa: ${cComfort.capacity}`);
 
-  const invHeavy = createInventory({ food: 10, water: 20, wood: 16, meds: 1, fuel: 5, parts: 2 });
+  const invHeavy = createInventory({ food: 10, water: 20, wood: 4, meds: 1, fuel: 5, parts: 2 });
   const cHeavy = getCarryStatus(s, invHeavy);
   assert.equal(cHeavy.tier, 'heavy');
   assert.equal(cHeavy.speedMultiplier, 0.82);
@@ -1227,6 +1228,54 @@ runTest('Burza nad polem: fala wiatru, cień frontu i krótki grad', () => {
   assert.ok(getRainMix({ rain: 1, hail: 1, place: 'attic' }).hailRoof > 0 && getRainMix({ rain: 1, place: 'open' }).hailGround === 0);
 });
 
+runTest('Opis urazu: każdy ma wyjaśnienie, bez liczb', () => {
+  const s = createSurvivalState();
+  assert.equal(describeInjury(s.members.father, 'father'), null);
+  for (const id of Object.keys(INJURIES)) {
+    s.members.father.injury = createInjury(id, mulberry32(5));
+    const { tag, text } = describeInjury(s.members.father, 'father');
+    assert.ok(tag && text.length > 40 && !/\d/.test(tag + text), id);
+  }
+  Object.assign(s.members.father.injury = createInjury('hail', mulberry32(5)), { t: 2 });
+  assert.equal(describeInjury(s.members.father, 'father').stage, 'prawie wygojone');
+});
+
+runTest('Po opał: ciężar, kto może iść i co przynosi', () => {
+  const s = createSurvivalState();
+  const noon = { gameHours: 36, isDownpour: false, isHail: false };
+  assert.equal(getCarryStatus(s, createInventory({ food: 6, water: 6, wood: 4 })).tier, 'comfort', 'Opał na jedną noc da się nieść');
+  assert.equal(getCarryStatus(s, createInventory({ food: 6, water: 6, wood: 8 })).tier, 'heavy');
+  assert.equal(getCarryStatus(s, createInventory({ food: 6, water: 6, wood: 12 })).tier, 'overloaded');
+  const bag = createInventory({ wood: 0 });
+  assert.equal(getWoodObstacle(s, bag, noon), '');
+  assert.equal(getWoodObstacle(s, createInventory({ wood: WOOD_TRIP.enough }), noon), null, 'Z zapasem nikt nie wychodzi');
+  for (const change of [{ gameHours: 47 }, { isDownpour: true }, { isHail: true }]) assert.ok(getWoodObstacle(s, bag, { ...noon, ...change }));
+  for (let i = 0; i < WOOD_TRIP.perDay; i++) countWoodTrip(s.woodTrips, 36);
+  assert.ok(getWoodObstacle(s, bag, noon) && getWoodObstacle(s, bag, { ...noon, gameHours: 60 }) === '');
+  assert.deepEqual(sanitizeWoodTrips(JSON.parse(JSON.stringify(s.woodTrips))), s.woodTrips);
+
+  const rng = mulberry32(11);
+  let hurts = 0;
+  for (const role of ['father', 'mother']) {
+    for (const event of [null, ...WOOD_EVENTS]) {
+      for (const option of event?.options ?? [undefined]) {
+        for (let i = 0; i < 20; i++) {
+          const home = createSurvivalState();
+          const store = createInventory({ wood: 0 });
+          const { message, loot, isHurt } = finishWoodTrip(home, store, { role, distance: i % 2 ? 'near' : 'far', option, returnHour: 14, isSnowy: i % 3 === 0 }, rng);
+          hurts += isHurt;
+          assert.ok(loot.wood >= 1 && store.wood === loot.wood && store.wood <= 8 && message.length > 20);
+          assert.ok(!home.members.child.injury && home.members[role].fatigue > createSurvivalState().members[role].fatigue && home.members[role].health > 50);
+        }
+      }
+    }
+  }
+  assert.ok(hurts > 5 && hurts < 90, `Urazy: ${hurts}`);
+  const seen = Array.from({ length: 40 }, () => pickWoodEvent(s.woodTrips, rng)?.id ?? null);
+  assert.ok(seen.includes(null) && seen.every((id, i) => !id || id !== seen[i - 1]));
+  assert.ok(/najwięcej waży Opał/.test(describeMarch(createSurvivalState(), createInventory({ wood: 10 }), null, false).text));
+});
+
 runTest('Jasność wnętrza idzie za pogodą, frontem i porą dnia', () => {
   const at = (change) => getRoomGloom({ type: 'clear', phase: 'WINDOW', gameHours: 12, rain: 0, snow: 0, intensity: 0.8, ...change });
   const storm = at({ type: 'storm', phase: 'FRONT_ACTIVE', rain: 1 });
@@ -1785,7 +1834,7 @@ runTest('Ogólny stan rodziny mówi słowami o średniej całej trójki', () => 
 
 runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dnia', () => {
   const s = createSurvivalState();
-  const inv = createInventory({ food: 12, water: 12, wood: 6, meds: 0, fuel: 0, parts: 0 });
+  const inv = createInventory({ food: 12, water: 12, wood: 4, meds: 0, fuel: 0, parts: 0 });
   const father = s.members.father;
   const eat = (at, env = { isInterior: true }) => eatSharedMeal(s, inv, at, env);
   for (const m of Object.values(s.members)) Object.assign(m, { food: 50, water: 50 });
@@ -1799,7 +1848,7 @@ runTest('Wspólne posiłki: pory, koszt, jedna premia, przedłużenie i rytm dni
   tickSurvivalNeeds(s, 4, { isInterior: true }, null);
   const chilled = (father.warmth = 50);
   assert.equal(eat(12, { isInterior: false, coldMultiplier: 1 }).ok, true);
-  assert.equal(inv.wood, 5, 'Obiad gotuje się na Opale');
+  assert.equal(inv.wood, 3, 'Obiad gotuje się na Opale');
   assert.ok(father.warmth > chilled, 'Obiad grzeje także w drodze');
   assert.equal(father.buff.id, 'lunch');
   assert.ok(father.buff.hours > 10 && father.buff.hours <= 16, 'Posiłek przedłuża śniadanie');

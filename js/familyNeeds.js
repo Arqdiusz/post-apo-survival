@@ -3,6 +3,7 @@
 // i docs/RESOURCE_ECONOMY_SPEC.md.
 // Separacja warstw: wyłącznie State + Logic (zero DOM, zero Canvas, zero Math.random()).
 
+import { createWoodTripState } from './woodTrip.js';
 import { HAIL_STRIKE, createHailState } from './hailStrike.js';
 import { getInjuryEffect, isLaidUp, tickInjury, treatInjury, injuryNeedsMeds, getInjuryTag, getInjurySpeed } from './injuries.js';
 import { GENERATOR, withoutWood } from './generator.js';
@@ -274,6 +275,7 @@ export function createSurvivalState() {
     wolf: createWolfState(),
     together: createTogetherState(),
     clippings: createClippingState(),
+    woodTrips: createWoodTripState(),
     /** Trafienia dużym gradem i ślady po nim (patrz js/hailStrike.js). */
     hail: createHailState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
@@ -863,7 +865,7 @@ export function getMemberQualitativeStatus(survivalState, role) {
 export const RESOURCE_WEIGHTS = Object.freeze({
   food: 0.40,
   water: 0.75,
-  wood: 1.20,
+  wood: 5,   // Opał ma ciążyć (Arek): bierze się tyle, ile na noc, a resztę zbiera na miejscu
   meds: 0.10,
   fuel: 1.50,
   parts: 0.50
@@ -938,7 +940,11 @@ export function getMarchFactors(survivalState, inventory, weatherSeverity = null
   const weather = weatherSeverity?.moveSpeedMultiplier;
   if (!isInterior && Number.isFinite(weather)) add(clamp(weather, 0.5, 1), describeWeatherSlowdown(weatherSeverity));
   const carry = getCarryStatus(survivalState, inventory);
-  add(carry.speedMultiplier, carry.tier === 'overloaded' ? 'Niesiecie za dużo. Zostawcie coś, a pójdzie lżej.' : 'Bagaż jest ciężki.');
+  const isWoodHeavy = (inventory?.wood ?? 0) * RESOURCE_WEIGHTS.wood > carry.weight / 2;
+  const isOver = carry.tier === 'overloaded';
+  add(carry.speedMultiplier, isWoodHeavy
+    ? `${isOver ? 'Niesiecie za dużo, a' : 'Bagaż jest ciężki,'} najwięcej waży Opał. Część można zostawić, a pod dachem pójść po świeży.`
+    : isOver ? 'Niesiecie za dużo. Zostawcie coś, a pójdzie lżej.' : 'Bagaż jest ciężki.');
   const members = survivalState?.members;
   if (!members) return factors;
 
