@@ -1200,7 +1200,12 @@ Zakres:
 ### Nowe zdarzenia na postoju (`v0.5.109`)
 
 - [x] Siedem zdarzeń z `docs/GAME_RULES_SPEC.md` §5 i pomysł z kamykiem w bucie (`js/roadEvents.js`). „Dym na horyzoncie” pominięty: sugeruje żywych ludzi.
-- [ ] Teksty do przejrzenia przez wątek fabuły.
+- [x] Teksty przejrzane przez wątek fabuły (niżej).
+
+### Przegląd tekstów postoju (`v0.5.110`)
+
+- [x] Karty zgodne z pogodą: w deszczu nie ma rosy, mrówek ani ciepłego kamienia, zając nie siedzi „w trawie” na śniegu.
+- [x] Rodzice zwracają się do siebie wprost i nie mówią o własnym dziecku „Dziecko” (`js/spirits.js`, `js/heat.js`).
 
 ## Kolejność pracy
 

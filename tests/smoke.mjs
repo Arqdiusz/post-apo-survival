@@ -1270,6 +1270,7 @@ runTest('Zdarzenia na postoju: nie powtarzają się, a żaden wybór nie zabija 
   assert.equal(rollRoadEvent(make(), rngOf(0.99)), null);
   const can = (id, ctx) => ROAD_EVENTS.find((e) => e.id === id).when({ ...make(), ...ctx });
   assert.ok(can('warm_stone', { hour: 18 }) && !can('warm_stone', { hour: 18, isSnowy: true }) && !can('dew', { hour: 14 }) && !can('hare', { hour: 23 }));
+  assert.ok(['warm_stone', 'ants', 'dew'].every((id) => !can(id, { hour: id === 'dew' ? 6 : 18, isWet: true })), 'W deszczu nie ma rosy, mrówek ani ciepłego kamienia');
   for (const event of ROAD_EVENTS) {
     const count = event.options(make()).length;
     for (let i = 0; i < count; i++) {
