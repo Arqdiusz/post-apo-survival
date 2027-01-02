@@ -44,7 +44,7 @@ import { consumeLessonSkip, knowsLessons, rememberLessons, requestLessonSkip, sk
 import { createControlHints } from './controlHints.js';
 import { createDialogueView } from './dialogueView.js';
 import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spawnFloatingText, getResourceFloatColor } from './floatingText.js';
-import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, computeVisibilityLightParams, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
+import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getRoomGloom, getSkyClarity, computeVisibilityLightParams, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer, stageDeer } from './wildlife.js';
 import { addStrain, setBodyClock } from './bodyLuck.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getExtraWood, getNightKind, getNightWood, FAMILY_ROLES, LIGHT_CONFIG, toggleFlashlight } from './familyNeeds.js';
@@ -97,10 +97,12 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.119';
+  const GAME_VERSION = 'v0.5.120';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
+  const DIM_ROOM_MAX = 0.48;
+  const WANTS_LIGHT = 0.4; // od takiego półmroku w domu widać przycisk latarki
   const FLOOR_DARKNESS = Object.freeze({ '-1': 0.94, 2: 0.6 });
   const VERSION_COLOR = '#b3a98f';
   const FORGOTTEN_LIGHT_SEC = 3; // tyle w jasnym miejscu i światło wygląda na zapomniane
@@ -428,12 +430,18 @@ import { createInteractionController } from './interactions.js';
     // Sama ulewa za dnia przygasza świat, ale nie jest ciemnością
     if (locationState.mode !== 'interior' || !interior) return Math.max(severity.nightFactor, 0.45 * (severity.downpourFactor || 0));
     if (interior.shelterOnly || getHousePower() > 0 || getWallTorches().isLit) return 0;
-    return Math.max(severity.nightFactor, FLOOR_DARKNESS[interior.currentFloor] || 0);
+    // Burza przygasza pokój, ale nadal widać w nim meble, więc przeszukiwać można bez światła
+    return Math.max(severity.nightFactor, FLOOR_DARKNESS[interior.currentFloor] || 0, Math.min(DIM_ROOM_MAX, getRoomGloom(weatherState) * 0.75));
   }
   /** Ciemno i nikt nie świeci. */
   function isWithoutLight(severity) {
     const { flashlightOn, torchOn } = getCurrentLightInfo();
     return getDarknessHere(severity) > 0.5 && !flashlightOn && !torchOn;
+  }
+  /** W deszczu smugę z okna ledwo widać, a w ulewie, burzy i gęstej mgle nie ma jej wcale. */
+  function getBeamStrength() {
+    const { downpourFactor, fogDensity } = getWeatherSeverityInfo(weatherState);
+    return Math.max(0, 1 - Math.max(downpourFactor * 2.2, fogDensity * 1.4));
   }
   /** Prostokąt domu na ekranie i jego ciemność dla `renderWeatherAtmosphere`. */
   function getRoomLight(interior, zoom) {
@@ -445,7 +453,7 @@ import { createInteractionController } from './interactions.js';
       dark: FLOOR_DARKNESS[interior.currentFloor] || 0,
       dim: restScene.isActive() ? 0.68 : 1, // w scenie także zimnej nocy musi być widać, kto śpi
       angle: currentInteriorAngle,
-      rect: { w: floor.w * zoom, h: h * zoom },
+      rect: { w: floor.w * zoom, h: h * zoom, cap: floor.wallThickness * zoom, south: floor.southWallFaceH * zoom },
       origin: { x: floor.w / 2, y: (floor.h - floor.backWallH + floor.foundationH) / 2 },
       torches: getWallTorches().isLit ? getTorchSpots(floor).map((spot) => ({ ...getFlame(spot), area: spot.area })) : [],
       area: getLitArea(floor, restScene.getFire() ?? family[0])
@@ -2011,7 +2019,7 @@ import { createInteractionController } from './interactions.js';
     // We mgle latarka się przydaje także w dzień
     const isBright = getDarknessHere(severity) < 0.3 && !(severity.isHeavyFog && locationState.mode !== 'interior');
     litInBrightSec = isBright ? litInBrightSec + dt : 0;
-    hud.syncLightButton(dark, litInBrightSec > FORGOTTEN_LIGHT_SEC);
+    hud.syncLightButton(dark || (locationState.mode === 'interior' && getDarknessHere(severity) > WANTS_LIGHT), litInBrightSec > FORGOTTEN_LIGHT_SEC);
     gameLog.tick(weatherState.gameHours);
     if (dark && !prologFlags.firstDark && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
       prologFlags.firstDark = true;
@@ -2346,7 +2354,13 @@ import { createInteractionController } from './interactions.js';
     renderExteriorZoomedBackground(bctx, shed, ease);
     // Bez kręgu widoczności: spod dachu widać okolicę i to, co się na niej dzieje
     if (ease < 1) renderWeatherAtmosphere(bctx, weatherState, W, H, false, { x: W / 2, y: H / 2 }, null);
-    else renderWeatherOutside(bctx, weatherState, W, H);
+    else {
+      renderWeatherOutside(bctx, weatherState, W, H);
+      // Spod dachu szopy widać podwórze, ale noc i burza nie mogą przy tym nagle pojaśnieć
+      const { nightFactor, downpourFactor } = getWeatherSeverityInfo(weatherState);
+      bctx.fillStyle = `rgba(9,14,24,${Math.max(0.42 * nightFactor, 0.26 * downpourFactor).toFixed(3)})`;
+      bctx.fillRect(0, 0, W, H);
+    }
     drawVersion(bctx);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(buffer, 0, 0, canvas.width, canvas.height);
@@ -2481,7 +2495,7 @@ import { createInteractionController } from './interactions.js';
         entryState.activeTrigger.furniture
           ? entryState.activeTrigger.furniture.id
           : null;
-      const windowLight = getWindowLight(weatherState.gameHours, getSkyClarity(weatherState));
+      const windowLight = getWindowLight(weatherState.gameHours, getSkyClarity(weatherState) * getBeamStrength());
       setFigureSun(null);
       const carried = getCarriedLight(interior);
       const darkHere = getDarknessHere(getWeatherSeverityInfo(weatherState));
@@ -2493,6 +2507,8 @@ import { createInteractionController } from './interactions.js';
         zoom: interiorZoom,
         alpha: interiorAlpha,
         powered: getHousePower() > 0,
+        // Przy świetle w domu szyby pokazują, co jest na dworze; bez niego ściemnia je mrok pokoju
+        outside: getHousePower() > 0 || getWallTorches().isLit ? { night: getWeatherSeverityInfo(weatherState).nightFactor, gloom: getRoomGloom(weatherState) } : null,
         wallTorches: { ...getWallTorches(), timeSec: gameElapsedSec },
         drops: getDrops(survivalState.drops, weatherState.gameHours, getDropSpace()),
         paper: paperHere && { ...paperHere, isNear: entryState.activeTrigger?.action === 'paper', timeSec: gameElapsedSec },

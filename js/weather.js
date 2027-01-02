@@ -727,6 +727,29 @@ export function getSkyClarity(state) {
   return ['clear', 'heat', 'silence'].includes(state.type) ? 1 : CLOUDY;
 }
 
+/** Ile światła dziennego chmury, opad i mgła zabierają z pokoju (krycie mroku 0..1). */
+const ROOM_GLOOM = Object.freeze({ rain: 0.34, storm: 0.6, snow: 0.3, fog: 0.3, windstorm: 0.26, flood: 0.22, silence: 0.1 });
+const ROOM_DOWNPOUR_GLOOM = 0.64;
+const ROOM_DUSK_GLOOM = 0.45;
+
+/**
+ * Jak ciemno jest za dnia w domu bez światła: 0 to pogodne południe. Noc liczy osobno `nightFactor`.
+ * Zmienia się razem z pogodą na dworze, także gdy front dopiero idzie albo odchodzi.
+ */
+export function getRoomGloom(state) {
+  const p = clamp(state.approachProgress || 0, 0, 1);
+  const { downpourFactor, fogDensity } = getWeatherSeverityInfo(state);
+  let sky = ROOM_GLOOM[state.type] || 0;
+  if (state.phase === 'FRONT_APPROACH') sky = Math.max(sky, (ROOM_GLOOM[state.nextFront?.type] || 0) * 0.75 * p);
+  else if (state.phase === 'FRONT_DECAY') sky = Math.max(sky, ROOM_GLOOM.rain) * p;
+  if (downpourFactor > 0) sky = Math.max(sky, lerp(ROOM_GLOOM.rain, ROOM_DOWNPOUR_GLOOM, clamp(downpourFactor * 1.4, 0, 1)));
+  sky = Math.max(sky, ROOM_GLOOM.fog * fogDensity);
+  // Rano i wieczorem słońce stoi nisko, więc w domu szarzeje wcześniej niż na polu
+  const hour = (((state.gameHours || 0) % 24) + 24) % 24;
+  const dusk = ROOM_DUSK_GLOOM * Math.max(clamp((hour - 17) / 3.5, 0, 1), clamp((8 - hour) / 3, 0, 1));
+  return 1 - (1 - sky) * (1 - dusk);
+}
+
 /**
  * Zwraca ustrukturyzowaną ocenę dotkliwości bieżącej pogody (lekki deszczyk,
  * ulewa/burza, gęsta mgła, noc, przemoczenie, ograniczona widoczność, mnożnik prędkości ruchu,
@@ -1432,9 +1455,11 @@ function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light) {
   mctx.fillRect(0, 0, w, h);
   mctx.translate(w / 2, h / 2);
   mctx.rotate(angle);
-  mctx.clearRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
+  // Razem z koroną północnej ściany i licem południowej, żeby w ciemnym domu nie świecił jasny pasek
+  const body = [-rect.w / 2, -rect.h / 2 - rect.cap, rect.w, rect.h + rect.cap + rect.south];
+  mctx.clearRect(...body);
   mctx.fillStyle = `rgba(8, 9, 12, ${darkness.toFixed(3)})`;
-  mctx.fillRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
+  mctx.fillRect(...body);
   mctx.globalCompositeOperation = 'destination-out';
   // Pochodnie na ścianach: każda oświetla swój pokój, kąty zostają ciemniejsze
   mctx.scale(zoom, zoom);
@@ -2060,8 +2085,8 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     }
 
   } else if (isInterior) {
-    // We wnętrzu: delikatna mgła na krawędziach i subtelny, czytelny półmrok nocy
-    if (hasFog && typeof ctx.createRadialGradient === 'function') {
+    // Mgła zostaje na dworze; w pokoju tylko zabiera światło (`getRoomGloom`)
+    if (!room && hasFog && typeof ctx.createRadialGradient === 'function') {
       const interiorOuterAlpha = fogOuterAlpha * FOG_INTERIOR_ALPHA_SCALE;
       ctx.save();
       const interiorFog = ctx.createRadialGradient(
@@ -2078,7 +2103,7 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     if (room) {
       // Nocą ciemno jest i w domu, i za ścianami; błyskawica wpada przez okna tylko trochę
       const flash = clamp(state.lightningFlash || 0, 0, 1);
-      const darkness = (room.lit ? 0 : Math.max(room.dark, ROOM_NIGHT_ALPHA * severity.nightFactor) * room.dim * (room.torches.length ? TORCHLIT_SHADE : 1)) * (1 - 0.3 * flash);
+      const darkness = (room.lit ? 0 : Math.max(1 - (1 - room.dark) * (1 - getRoomGloom(state)), ROOM_NIGHT_ALPHA * severity.nightFactor) * room.dim * (room.torches.length ? TORCHLIT_SHADE : 1)) * (1 - 0.3 * flash);
       const outside = NIGHT_MAX_ALPHA * severity.nightFactor * room.dim * (1 - LIGHTNING_REVEAL * flash);
       if (darkness > 0.02 || outside > 0.02) renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light);
     } else if (hasNight) {

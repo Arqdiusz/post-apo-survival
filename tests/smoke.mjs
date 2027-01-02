@@ -145,7 +145,7 @@ import {
   applyBadDreamWake
 } from '../js/familyNeeds.js';
 
-import {
+import { getRoomGloom,
   createWeatherState,
   advanceWeather,
   getWeatherSeverityInfo,
@@ -1225,6 +1225,18 @@ runTest('Burza nad polem: fala wiatru, cień frontu i krótki grad', () => {
   assert.ok(count.storm > 280 && count.rain > 100 && count.windstorm > 80 && count.snow === 0, JSON.stringify(count));
   assert.deepEqual(getHailWindows({ frontIndex: 0, _cycle: { frontType: 'storm', frontStartHours: 10, frontHours: 13 } }), [], 'Pierwszego dnia bez gradu');
   assert.ok(getRainMix({ rain: 1, hail: 1, place: 'attic' }).hailRoof > 0 && getRainMix({ rain: 1, place: 'open' }).hailGround === 0);
+});
+
+runTest('Jasność wnętrza idzie za pogodą, frontem i porą dnia', () => {
+  const at = (change) => getRoomGloom({ type: 'clear', phase: 'WINDOW', gameHours: 12, rain: 0, snow: 0, intensity: 0.8, ...change });
+  const storm = at({ type: 'storm', phase: 'FRONT_ACTIVE', rain: 1 });
+  const rain = at({ type: 'rain', phase: 'FRONT_ACTIVE', intensity: 0.3, rain: 0.3 });
+  assert.equal(at({}), 0);
+  assert.ok(storm > 0.55 && storm < 0.7 && rain > 0.25 && rain < 0.4);
+  const coming = [0, 0.5, 1].map((approachProgress) => at({ phase: 'FRONT_APPROACH', approachProgress, nextFront: { type: 'storm' } }));
+  assert.ok(coming[0] === 0 && coming[1] < coming[2] && coming[2] < storm, 'Ciemnieje stopniowo');
+  assert.ok(at({ type: 'fog', phase: 'FRONT_ACTIVE', fogDensity: 1 }) >= 0.3);
+  assert.ok(at({ gameHours: 20 }) > 0.3 && at({ gameHours: 6 }) > 0.2);
 });
 
 runTest('Duży grad: z cienia da się zejść, a stanie w miejscu kończy się źle', () => {

@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.119`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.120`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -170,6 +170,8 @@ Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko 
 
 **Burza nad polem (wybór Arka 2027-01-02).** To też tylko wygląd. Wiatr kładzie trawę i zboże falą (`js/windField.js`): w ciszy ledwo, w burzy na całym polu; na zoranej ziemi, drogach, wodzie i śniegu fali nie ma. Przed deszczem, burzą, śniegiem i wichurą na pole nasuwa się cień chmury od strony, z której idzie front (`js/frontShadow.js`), a po froncie zjeżdża. Gdy Matka wyczuwa zmianę pogody, kamera powoli odjeżdża od niej w tę stronę i staje. Ziarna gradu: `js/hail.js`. Skutki gradu opisuje następny akapit.
 
+**Jasność wnętrz (zgłoszenie Arka 2027-01-02, od `v0.5.120`).** Pokój bez światła ciemnieje razem z pogodą na dworze (`getRoomGloom` w js/weather.js): lekko w deszczu, śniegu, mgle i wichurze, mocno w burzy, ulewie i gradzie, stopniowo, gdy front nadchodzi i odchodzi, a rano i wieczorem szarzeje. Mgła nie wchodzi do domu, w ulewie i gęstej mgle nie ma smug z okien, a przy świetle w domu szyby pokazują noc albo burzę. W takim półmroku w dzień nadal da się szukać bez światła i nastrój się nie psuje, ale widać przycisk latarki.
+
 **Duży grad (wybór Arka 2027-01-02, od `v0.5.119`, `js/hailStrike.js`).** Ma być częstym i wymagającym zagrożeniem. Liczby to wybór Claude, czekają na ocenę.
 
 - Kiedy: w burzy zwykle 4 razy, w długim deszczu i wichurze 2–3 razy na front, średnio raz na kilkanaście godzin gry; nigdy w śnieżycy ani pierwszego dnia gry. Jeden opad trwa 24–40 sekund. Około 18 sekund wcześniej ktoś z rodziny go słyszy.
@@ -319,6 +321,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.117` | Burza nad polem: fale wiatru w trawie i zbożu, cień frontu, grad, wolny ruch kamery przed burzą. Tylko wygląd i dźwięk |
 | `v0.5.118` | Wycinki gazet w domach: osiem krótkich historii z bliska i rozmowa rodziny po każdej |
 | `v0.5.119` | Duży grad: cienie, z których trzeba zejść, bieg pod dach, „skulcie się”, skutki trafień i ślady na polach |
+| `v0.5.120` | Jasność wnętrz zgodna z pogodą: półmrok w burzy, gradzie i deszczu, mgła zostaje na dworze, ciemne szyby w oświetlonym domu |
 
 ## 5. Znane braki
 

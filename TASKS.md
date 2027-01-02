@@ -1262,6 +1262,12 @@ Zakres:
 - [ ] Ocena Arka: trudność, częstość, czytelność cieni i dźwięk na telefonie.
 - [ ] Decyzja Arka: niszczenie schronień, piwnica i koza.
 
+### Jasność wnętrz zgodna z pogodą (`v0.5.120`)
+- [x] Przegląd domu, strychu, piwnicy i szopy we wszystkich pogodach i porach dnia, scenariusz `roomweather`.
+- [x] Półmrok za dnia, mgła tylko na dworze, smugi z okien, szyby w oświetlonym domu, szopa nocą i w burzy.
+- [ ] Ocena Arka: czy w burzy nie jest za ciemno na telefonie.
+- [ ] Następne: ciężki Opał i samotne wyjście po niego (zgoda Arka na mniejszą wersję).
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
