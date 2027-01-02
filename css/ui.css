@@ -171,10 +171,6 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 .cp-side[data-module="cook"] .cp-row-main { flex-wrap: wrap; gap: 0; }
 .cp-side[data-module="cook"] .cp-name { flex-basis: 100%; }
 .cp-carry { min-height: 30px; display: flex; align-items: center; font-size: var(--fs-s); color: var(--dim); }
-.cp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); }
-#camp-panel-backdrop .cp-tile { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 7px; min-height: 48px; padding: 4px; font-size: calc(var(--fs) + 2px); }
-.cp-tile small { flex-basis: 100%; font-size: var(--fs-s); color: var(--dim); }
-.cp-tile[aria-pressed="true"] small { color: var(--act); text-decoration: underline; text-underline-offset: 3px; }
 .cp-entry { padding: 5px 0; font-size: var(--fs-s); line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { :is(#camp-panel-backdrop, #gameCanvas) { transition: none; } }
 

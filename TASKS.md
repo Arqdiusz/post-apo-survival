@@ -1141,6 +1141,13 @@ Zakres:
 - [x] Uwaga Arka: więcej oddechu z prawej w panelu, numer wersji nie chowa się w rogu.
 - [ ] Lista zasobów z ciężarem i „wyrzuć” oraz podnoszenie zostawionych rzeczy: propozycja wysłana, czeka na wybór Arka.
 
+### Lista zasobów i wyrzucanie na ziemię (`v0.5.100`)
+
+- [x] Zasoby jako lista: ikona, nazwa, sztuki i ciężar; po rozwinięciu ciężar sztuki, opis i „wyrzuć 1”.
+- [x] Wyrzucone rzeczy leżą przy rodzinie (dwór albo piętro domu), „podnieś” zbiera całą paczkę; po 48 h gry znikają (`js/drops.js`).
+- [ ] Arek ocenia na telefonie.
+- [ ] Następne (Arek się zgodził, 2027-01-02): „Wspólny czas” w Postoju, roadmapa wiersz 10c.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

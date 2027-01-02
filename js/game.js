@@ -8,7 +8,7 @@ import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamil
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, setShedRuins, setSnowOnRoofs } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchYard } from './ranchYard.js';
-import { RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
+import { RESOURCE_LABELS, RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
 import { createLocationState, hashLocationSeed, enterInterior, exitInterior, switchInteriorFloor, getAdaptiveInteriorZoom, getInteriorInteractionTrigger, getInteriorTapTarget, cleanVisitedRecord, renderInterior, drawWindowLight, getFloorDimAlpha, INTERIOR_TARGET_ANGLE } from './interiors.js';
 import { createDialogueState, queueDialogue, dismissDialogue, updateDialogue, recordChronicle } from './dialogue.js';
 import { createAudio } from './audio.js';
@@ -45,6 +45,7 @@ import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber
 import { createHudController } from './hud.js';
 import { getClothesMarks, leaveHouse } from './missions.js';
 import { createGameLog } from './gameLog.js';
+import { addDrop, getDrops } from './drops.js';
 import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
 import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { createInteractionController } from './interactions.js';
@@ -81,7 +82,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.99';
+  const GAME_VERSION = 'v0.5.100';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1398,6 +1399,7 @@ import { createInteractionController } from './interactions.js';
     isSnowy: isSnowyHere,
     passTime,
     onResizeRequested: () => resizeCanvas(),
+    leaveOnGround,
     getFamilyPoints,
     onDevAction: handleDevAction
   });
@@ -1454,6 +1456,23 @@ import { createInteractionController } from './interactions.js';
       passTime(minutes);
     }
   });
+  /** Miejsce, w którym rodzina teraz stoi: dwór albo piętro domu. Z szopy bez wnętrza rzeczy lądują przed nią. */
+  function getDropSpace() {
+    const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
+    return interior && !interior.shelterOnly ? `${locationState.locationId}:${interior.currentFloor}` : 'ext';
+  }
+  function leaveOnGround(key) {
+    const space = getDropSpace();
+    const at = space === 'ext' && locationState.mode === 'interior' && locationState.returnPos ? locationState.returnPos : family[0];
+    survivalState.drops = addDrop(survivalState.drops, { space, x: at.x - 8, y: at.y + 3, key, gameHours: weatherState.gameHours });
+  }
+  function collectDrop(pile) {
+    survivalState.drops = survivalState.drops.filter((d) => d !== pile);
+    const got = Object.entries(pile.items);
+    for (const [key, n] of got) addResource(inventory, key, n);
+    got.forEach(([key, n], i) => spawnFloatingText(floatingTextState, { x: pile.x, y: pile.y - 10 - i * 9, text: `+${n} ${RESOURCE_LABELS[key]}`, color: getResourceFloatColor(key), space: locationState.mode }));
+    hud.syncClockAndStatusHud();
+  }
   /** „Zbierz” przy upolowanej sarnie: Ojciec oprawia ją nożem. */
   function collectDeer(carcass) {
     holdFamily();
@@ -1564,6 +1583,8 @@ import { createInteractionController } from './interactions.js';
     playSound: audio.play,
     shootDeer: hunt.shoot,
     collectDeer,
+    collectDrop,
+    getDropSpace,
     family,
     familyByRole,
     TREES,
@@ -1951,6 +1972,7 @@ import { createInteractionController } from './interactions.js';
     setFigureSun(sun);
     survivalState.hunting.carcasses = getCarcasses(survivalState.hunting, weatherState.gameHours);
     wildlifeState.carcasses = survivalState.hunting.carcasses;
+    wildlifeState.drops = getDrops(survivalState.drops, weatherState.gameHours, 'ext');
     wildlifeState.sun = sun && clarity > 0.4 ? sun : null;
   }
   function renderExteriorZoomedBackground(c, house, ease, visibleFamily = []) {
@@ -2030,6 +2052,7 @@ import { createInteractionController } from './interactions.js';
       if (lootable && !exteriorSearchState.searchedIds.has(p.id)) glint(p, !isLowVisibility);
     }
     for (const c of getCarcasses(survivalState.hunting, weatherState.gameHours)) glint(c, !isLowVisibility);
+    for (const d of getDrops(survivalState.drops, weatherState.gameHours, 'ext')) glint(d, !isLowVisibility);
     if (!isLowVisibility) return cues;
     for (const b of getActiveWorldBuildings(camX, camY)) glint(b, false);
     for (const d of wildlifeState.deers) {
@@ -2144,6 +2167,7 @@ import { createInteractionController } from './interactions.js';
         zoom: interiorZoom,
         alpha: interiorAlpha,
         powered: getHousePower() > 0,
+        drops: getDrops(survivalState.drops, weatherState.gameHours, getDropSpace()),
         flooded: getFloodAtShelter(),
         sunlight: windowLight && !windowLight.isMoon ? windowLight : null,
         highlightedFurnitureId

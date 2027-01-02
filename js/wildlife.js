@@ -1,3 +1,4 @@
+import { drawDrop } from './drops.js';
 // wildlife.js — żywa natura na zewnątrz (W2): stada pikselowych ptaków reagujące na pogodę
 // oraz płochliwe jelenie na skraju lasu. Czysta atmosfera ekosystemu, zero walki i mobów.
 // Deterministyczne PRNG (mulberry32), pixel art 1:1 dla rozdzielczości logicznej 960×540.
@@ -843,6 +844,7 @@ export function renderWildlifeGround(ctx, state, camX, camY, viewW = WILDLIFE_CO
   }
 
   for (const c of state.carcasses ?? []) drawCarcass(ctx, c);
+  for (const d of state.drops ?? []) drawDrop(ctx, d.x, d.y);
 
   // 2) Jelenie (widoczne w kamerze, posortowane po Y)
   const minDeerX = camX - WILDLIFE_CONFIG.deerCullMargin;

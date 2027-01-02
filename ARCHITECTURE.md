@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.99`.
+- **Aktualna wersja gry:** `v0.5.100`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -54,6 +54,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/ranchYard.js` | ~150 | **World** | Układ podwórza startowej farmy, inny w każdym świecie | `createRanchYard` |
 | `js/hunting.js` | ~200 | **Gameplay** | Łuk: szansa, wprawa, wybór sarny, „poluj”, lot strzały, leżąca sarna i „zbierz” | `createHunt`, `resolveHunt`, `getCarcassInReach` |
 | `js/missions.js` | ~300 | **Gameplay** | Małe misje: lista `MISSION_LIST` (co, komu, skutek, skąd rzeczy, koszt, teksty), start, naprawa. Nowa misja to jeden wpis | `tearClothes`, `startOnRest`, `searchForMaterial`, `mendMission` |
+| `js/drops.js` | ~70 | **Gameplay** | Wyrzucone rzeczy na ziemi: paczki, czas leżenia, rysunek | `addDrop`, `getDrops`, `getDropInReach`, `drawDrop`, `sanitizeDrops` |
 | `js/panelGuide.js` | ~30 | **Gameplay** | Teksty poradnika pod „i” w panelu rodziny | `PANEL_GUIDE` |
 | `js/canvasLoss.js` | ~65 | **Engine** | Po powrocie z innej aplikacji zamawia ponowne narysowanie terenu, cieni i koron, które telefon skasował w tle | `watchCanvasLoss` |
 | `js/natureSigns.js` | ~130 | **Engine** | Rosa, poranna mgiełka i świetliki liczone z pory dnia i pogody, bez zapisywanego stanu | `getNatureSigns`, `renderDew`, `renderGroundMist`, `renderFireflies` |

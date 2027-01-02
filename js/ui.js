@@ -201,7 +201,6 @@ export function createCampPanelUI(callbacks = {}) {
   let expanded = '';
   /** Czy lista dań pod „Ciepły posiłek” jest rozwinięta. */
   let isPotOpen = false;
-  let selectedResource = '';
   /** Czy pod tytułem widać poradnik „i”. */
   let isGuideOpen = false;
   /** Element, do którego dopisują się kolejne wiersze. */
@@ -624,25 +623,20 @@ export function createCampPanelUI(callbacks = {}) {
     host.appendChild(el('div', carry.tier === 'overloaded' ? 'cp-carry is-over' : 'cp-carry',
       `${formatKg(carry.weight, 1)} / ${formatKg(carry.capacity, 0)} kg, ${CARRY_LABELS[carry.tier]}${carry.tier === 'overloaded' ? '. Trzeba coś zostawić.' : ''}`));
 
-    const grid = el('div', 'cp-tiles');
     for (const key of RESOURCE_TYPES) {
-      const tile = button('cp-tile', '', `res-${key}`, () => {
-        selectedResource = selectedResource === key ? '' : key;
-        renderBody();
+      const count = Math.floor(inv[key] ?? 0);
+      const id = `res-${key}`;
+      addRow({
+        key: id,
+        name: '',
+        details: [`${count} szt. · ${formatKg(count * RESOURCE_WEIGHTS[key], 1)} kg`],
+        more: () => moreBox(
+          `Sztuka waży ${formatKg(RESOURCE_WEIGHTS[key], 2)} kg. ${RESOURCE_META[key].desc}`,
+          actionButton('Wyrzuć 1', `drop-${key}`, count < 1, cb.onDropResource, key)
+        )
       });
-      tile.innerHTML = `${RESOURCE_SVG_ICONS[key]}<span>${Math.floor(inv[key] ?? 0)}</span><small>${RESOURCE_META[key].label}</small>`;
-      tile.setAttribute('aria-pressed', String(selectedResource === key));
-      grid.appendChild(tile);
+      host.querySelector(`[data-key="${id}"]`).insertAdjacentHTML('afterbegin', `${RESOURCE_SVG_ICONS[key]}<span class="cp-name">${RESOURCE_META[key].label}</span>`);
     }
-    host.appendChild(grid);
-    if (selectedResource) {
-      const key = selectedResource;
-      host.appendChild(moreBox(
-        `${RESOURCE_META[key].desc} Sztuka waży ${formatKg(RESOURCE_WEIGHTS[key], 2)} kg.`,
-        actionButton('Zostaw 1', 'drop', (inv[key] ?? 0) < 1, cb.onDropResource, key)
-      ));
-    }
-
   }
 
   function renderChronicle() {
@@ -726,7 +720,6 @@ export function createCampPanelUI(callbacks = {}) {
     openState = false;
     expanded = '';
     isGuideOpen = false;
-    selectedResource = '';
     document.body.style.removeProperty('--panel-shift');
     backdrop.classList.remove('is-open');
     backdrop.setAttribute('aria-hidden', 'true');
