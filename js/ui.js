@@ -582,7 +582,7 @@ export function createCampPanelUI(callbacks = {}) {
       const obstacle = getTogetherObstacle(state.together, inv, a, snapshot.powerHours, snapshot.isWarm);
       addRow({
         key: `together-${a.id}`,
-        name: (snapshot.isWarm && a.warm?.name) || a.name,
+        name: (!needsFire(a, snapshot.powerHours, snapshot.isWarm) && a.warm?.name) || a.name,
         details: obstacle ? [obstacle] : [a.time, needsFire(a, snapshot.powerHours, snapshot.isWarm) ? costNode({ wood: a.wood }) : ''],
         action: actionButton(a.act, `do-${a.id}`, obstacle, cb.onTogether, a.id)
       });

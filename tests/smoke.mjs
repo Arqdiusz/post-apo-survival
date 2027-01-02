@@ -2688,6 +2688,10 @@ runTest('Opowieść w ciepłą porę nie bierze Opału; ptaki milkną przed fron
   const inv = createInventory({ food: 0, water: 0, wood: 0, meds: 0, fuel: 0, parts: 0 });
   assert.equal(getTogetherObstacle(s.together, inv, story, 0, false), 'brak Opału');
   assert.equal(spendTimeTogether(s, inv, 'story', 0, true).ok, true);
+  s.together.done = [];
+  const powered = spendTimeTogether(s, inv, 'story', 12);
+  assert.ok(powered.ok && !powered.isLit && !/ogni/.test(powered.message), 'Przy prądzie nikt nie pali ognia');
+  assert.doesNotMatch(getSentences({ kind: 'together', activity: 'story', isFireless: true, place: 'interior', from: 20, to: 22 }).join(' '), /ogni/);
   assert.equal(inv.wood, 0);
   const calm = { hour: 11, place: 'open', phase: 'WINDOW', approachProgress: 0, rain: 0, speed: 8, type: 'clear' };
   assert.equal(isBirdWeather(calm), true);

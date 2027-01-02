@@ -1728,7 +1728,7 @@ export function spendTimeTogether(survivalState, inventory, id, powerHours = 0, 
   together.done.push(id);
   if (activity.needsGuitar) together.songs++;
   together.calm = Math.max(together.calm, activity.calm);
-  return { ok: true, hours: activity.hours, message: (isWarm && activity.warm?.message) || activity.message };
+  return { ok: true, hours: activity.hours, isLit, message: (!isLit && activity.warm?.message) || activity.message };
 }
 
 /** Nocleg pod dachem, zawsze z zapisem: 'night', 'cold' albo 'mild', patrz `sleepNight`. */
