@@ -12,6 +12,7 @@ import { sanitizeWolfState } from './wolf.js';
 import { sanitizeSpirits } from './spirits.js';
 import { sanitizeHeat } from './heat.js';
 import { sanitizeWallTorches } from './wallTorches.js';
+import { sanitizeClippings } from './clippings.js';
 import { sanitizeTogether } from './together.js';
 import { sanitizeMissions } from './missions.js';
 import { sanitizeCrawls } from './childCrawl.js';
@@ -121,6 +122,7 @@ function sanitizeSurvivalState(raw) {
     leg: sanitizeLegState(raw.leg),
     wolf: sanitizeWolfState(raw.wolf),
     together: sanitizeTogether(raw.together),
+    clippings: sanitizeClippings(raw.clippings),
     crawls: sanitizeCrawls(raw.crawls),
     crowbar: sanitizeCrowbar(raw.crowbar),
     dayNumber: Number.isFinite(raw.dayNumber) ? Math.max(1, Math.floor(raw.dayNumber)) : defaults.dayNumber,

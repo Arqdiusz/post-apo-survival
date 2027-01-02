@@ -1248,6 +1248,13 @@ Zakres:
 - [ ] Ocena Arka: siła fal, ciemność cienia, dźwięk gradu, płynność na telefonie.
 - [ ] Decyzja Arka: czy grad ma szkodzić rodzinie.
 
+### Wycinki gazet w domach (`v0.5.118`)
+- [x] Osiem wycinków w stałej kolejności, rysunki i rozmowa rodziny po każdym.
+- [x] Gazeta na podłodze, „przeczytaj”, zbliżenie, odłożenie dotknięciem.
+- [x] Zapis: który wycinek leży w którym domu. W menu testowym „Gazeta”.
+- [ ] Ocena Arka: teksty, częstość, czytelność na telefonie.
+- [ ] Raport `STORM_DODGE_SPEC.md` (zręczne unikanie w burzy), potem decyzja Arka.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

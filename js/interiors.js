@@ -14,6 +14,7 @@
 
 import { drawWallTorches } from './wallTorches.js';
 import { drawDrop } from './drops.js';
+import { drawPaper } from './clippings.js';
 import { drawCastShadows } from './indoorLight.js';
 import { LINK_RISE, drawChildGap, drawFloorLink, drawFurnitureItem, drawHallRunner } from './furniture.js';
 import { drawSpill } from './homeFurniture.js';
@@ -2006,6 +2007,7 @@ export function renderInterior(ctx, interior, family, variant, drawCharacter, op
   if (floor.gap) drawChildGap(ctx, floor.gap);
   if (opts.sunlight) drawWindowLight(ctx, floor, opts.sunlight);
   for (const d of opts.drops ?? []) drawDrop(ctx, d.x, d.y);
+  if (opts.paper) drawPaper(ctx, opts.paper, opts.paper);
   if (opts.castLight) drawCastShadows(ctx, floor, opts.castLight, family.slice(1));
 
   // Y-sorting brył mebli razem z 3 członkami rodziny w ludzkiej skali CHAR_INTERIOR_SCALE (1.32×)

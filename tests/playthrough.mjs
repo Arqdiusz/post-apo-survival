@@ -3,12 +3,13 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, indoor, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, indoor, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
 
 import assert from 'node:assert/strict';
+import { createClippingState, getPaper } from '../js/clippings.js';
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -627,6 +628,63 @@ const scenarios = {
     await page.waitForTimeout(9000);
     await shot(page, 'burza-grad');
     await expectMove(page, 'S w gradzie', () => holdKey(page, 's'), 0, 1);
+    return page;
+  },
+
+  async paper(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    // Świat, w którym w domu na ranczu leży gazeta
+    let worldSeed = '';
+    let spot = null;
+    for (let i = 0; !spot; i++) {
+      worldSeed = `gazeta${i}`;
+      setActiveWorldSeed(worldSeed);
+      const location = createLocationState(worldSeed);
+      spot = getPaper(createClippingState(), enterInterior(location, HOUSE, 0, 0, 0, ranchHouse()), worldSeed);
+    }
+    const stand = (hour, change = () => {}) => loadModified(page, (s) => {
+      Object.assign(s, { worldSeed, mode: 'interior' });
+      s.weather.gameHours = hour;
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      placeFamily(s, spot.x, spot.y + 4);
+      change(s.survivalState);
+    });
+    const isOpen = () => page.locator('#clipping').isVisible();
+    await stand(11);
+    await page.waitForTimeout(800);
+    await shot(page, 'gazeta-w-pokoju');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(1500);
+    assert.ok(await isOpen(), 'Gazeta otwiera się z bliska');
+    assert.match(await page.locator('#clipping h2').textContent(), /Bociany/);
+    await shot(page, 'gazeta-1');
+    await page.locator('#clipping').tap();
+    assert.ok(!(await isOpen()));
+    await page.waitForTimeout(700);
+    assert.match(await page.locator('#family-line').textContent(), /bociany/);
+    await shot(page, 'gazeta-rozmowa');
+    for (let i = 1; i <= 8; i++) {
+      await page.evaluate(() => document.querySelector('[data-dev-action="paper:next"]').click());
+      await page.waitForTimeout(500);
+      const fits = await page.evaluate(() => {
+        const sheet = document.querySelector('#clipping article');
+        return sheet.scrollHeight <= sheet.clientHeight + 1;
+      });
+      assert.ok(fits, `Wycinek ${i} mieści się na kartce`);
+      if (i > 1) await shot(page, `gazeta-${i}`);
+      await page.locator('#clipping .note-x').tap();
+    }
+    await stand(23);
+    await page.waitForTimeout(500);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(300);
+    assert.ok(!(await isOpen()), 'Po ciemku nikt nie czyta');
+    await stand(23, (s) => Object.assign(s.flashlight, { owned: true, active: true, charge: 90 }));
+    await page.waitForTimeout(500);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(900);
+    assert.ok(await isOpen());
+    await shot(page, 'gazeta-noc');
     return page;
   },
 

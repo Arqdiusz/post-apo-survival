@@ -258,3 +258,26 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #wolf-plans b { display: block; font-size: var(--fs); font-weight: 400; }
 #wolf-plans small { display: block; font-size: var(--fs-s); line-height: 1.3; color: var(--dim); }
 #wolf-panel.is-acting #wolf-plans { display: none; }
+
+/* ── Gazeta z bliska (js/clippingView.js) ── */
+#clipping { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(9, 8, 6, .5), rgba(5, 4, 3, .82) 80%); cursor: pointer; animation: clip-fade .45s ease-out; }
+#clipping[hidden] { display: none; }
+#clipping article { position: relative; box-sizing: border-box; width: min(84vw, 640px); max-height: 94vh; overflow: hidden; padding: 12px 22px 16px; color: #2c2923; font-family: Georgia, 'Noto Serif', 'Times New Roman', serif;
+  background: radial-gradient(ellipse at 12% 88%, rgba(112, 84, 40, .34), transparent 34%), radial-gradient(ellipse at 96% 8%, rgba(112, 84, 40, .28), transparent 30%), linear-gradient(90deg, transparent 49.7%, rgba(70, 58, 36, .2) 50%, rgba(255, 250, 225, .16) 50.4%, transparent 51%), #cfc4a2;
+  clip-path: polygon(0 2%, 7% 0, 22% 1%, 41% 0, 63% 1.2%, 80% 0, 99% 1%, 100% 24%, 99.2% 47%, 100% 71%, 98.6% 97%, 84% 99%, 71% 97.8%, 52% 100%, 37% 98.4%, 18% 100%, 4% 98%, .8% 81%, 0 58%, 1% 33%);
+  transform: rotate(-1.1deg); animation: clip-near 7s cubic-bezier(.15, .6, .3, 1); }
+#clipping.is-dark article { filter: brightness(.74) sepia(.28); }
+#clipping.is-dark article::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 42% 46%, rgba(255, 214, 140, .2), rgba(20, 12, 4, .5) 92%); }
+#clipping header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 3px; border-bottom: 3px double #4b4537; }
+#clipping header b { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; }
+#clipping header small { font-size: 12px; font-style: italic; }
+#clipping h2 { margin: 8px 0 10px; font-size: clamp(21px, 3.3vw, 29px); line-height: 1.1; font-weight: 700; text-wrap: balance; }
+#clipping .clip-body { display: grid; grid-template-columns: 224px 1fr 52px; gap: 16px; }
+#clipping canvas { width: 224px; height: 152px; image-rendering: pixelated; border: 1px solid #4b4537; }
+#clipping .clip-text p { margin: 0 0 8px; font-size: 15px; line-height: 1.42; }
+#clipping .clip-rest { border-left: 1px solid rgba(44, 41, 35, .4); background: repeating-linear-gradient(rgba(44, 41, 35, .3) 0 1px, transparent 1px 6px) 8px 2px / 100% 100% no-repeat; }
+#clipping .note-x { left: auto; right: max(8px, env(safe-area-inset-right, 8px)); top: 30px; width: 44px; height: 44px; font-size: 22px; }
+.is-reading :is(#clock-hud, #menu-btn, #family-btn, #mobile-controls-deck, #pad-action-btn, #entry-prompt, #mobile-light-btn, #torch-btn, #house-light-btn, #axe-btn, #mobile-action-btn, #family-line, #search-toast, #lesson-hint) { visibility: hidden; }
+@keyframes clip-fade { from { opacity: 0; } }
+@keyframes clip-near { from { transform: rotate(-3deg) scale(.86); } }
+@media (prefers-reduced-motion: reduce) { #clipping, #clipping article { animation: none; } }

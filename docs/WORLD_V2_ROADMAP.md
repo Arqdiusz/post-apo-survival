@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.117`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.118`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -210,7 +210,9 @@ Zastrzeżenia do raportu: odejmowanie zdrowia liczbą wprost i zapas Wody na chu
 
 Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabułę i nietypową zabawę światłem, teksturami i efektami. Główny wzór to Replaced. Raport: [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md), z porównaniem i kolejnością na końcu: mokry świat (w grze od `v0.5.115`), światło w domu (w grze od `v0.5.116`), burza nad polem (w grze od `v0.5.117`). Skutki gradu dla rodziny to osobna decyzja. Każdy krok po zgodzie Arka.
 
-Pomysły Arka na później: wycinki gazet w domach, oglądane w zbliżeniu jak scenka; zwiastun gry 20–30 sekund.
+Wycinki gazet w domach są w grze od `v0.5.118`. Pomysł Arka na później: zwiastun gry 20–30 sekund.
+
+**Zręczne unikanie w burzy (pomysł Arka, 2027-01-02).** Gdy grad, burza albo wichura złapie rodzinę na dworze, gracz widzi miejsce, w które zaraz uderzy duży grad, piorun albo urwana blacha czy sztacheta, i z niego ucieka (wzór: ARC Raiders). Po gradzie zostają ślady na ziemi. Zapytanie do Perplexity o `STORM_DODGE_SPEC.md` czeka na odpowiedź; wdrożenie dopiero po raporcie i zgodzie Arka.
 
 ### 4.4. Raport przed większym krokiem
 
