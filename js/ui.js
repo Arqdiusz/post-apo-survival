@@ -483,6 +483,14 @@ export function createCampPanelUI(callbacks = {}) {
         more: () => moreBox('Kuchenka i farelka zastępują Opał, a latarka się ładuje. Paliwo dolewa się przy agregacie na zewnątrz.')
       });
     }
+    if (snapshot.canPower) {
+      addRow({
+        key: 'generator',
+        name: 'Agregat przy ścianie',
+        details: ['jedno Paliwo da prąd na całą noc'],
+        more: () => moreBox('Wyjdźcie na zewnątrz i podejdźcie do agregatu. Z prądem nocleg i gotowanie nie zużywają Opału, w domu jest jasno, a latarka się ładuje. Na krótki postój szkoda Paliwa.')
+      });
+    }
     if (snapshot.legOffer) renderLeg(snapshot.legOffer);
     if (snapshot.torchOffer) {
       const { cost } = snapshot.torchOffer;
@@ -495,6 +503,7 @@ export function createCampPanelUI(callbacks = {}) {
       });
     }
     const needed = getNightWood(snapshot.nightKind, snapshot.powerHours);
+    const nightSpan = snapshot.isFirstNight ? 'do świtu' : `${NIGHT_REST.hours} h`;
     const wood = needed && needed + getExtraWood(state);
     if (typeof snapshot.woodObstacle === 'string') {
       addRow({
@@ -509,7 +518,7 @@ export function createCampPanelUI(callbacks = {}) {
     addRow({
       key: 'night',
       name: 'Ciepła noc',
-      details: [`${NIGHT_REST.hours} h, zapis gry`, wood ? costNode({ wood }) : 'prąd wystarczy', (state.together.calm > 0 || state.together.isLit) && 'zaśniecie spokojniej'],
+      details: [`${nightSpan}, zapis gry`, wood ? costNode({ wood }) : 'prąd wystarczy', (state.together.calm > 0 || state.together.isLit) && 'zaśniecie spokojniej'],
       action: actionButton('Śpijcie', 'rest-night', !canPay(inv, { wood }), cb.onRest, 'night'),
       more: () => moreBox(NIGHT_NOTES)
     });
@@ -517,14 +526,14 @@ export function createCampPanelUI(callbacks = {}) {
       addRow({
         key: 'cold',
         name: 'Noc bez ognia',
-        details: [`${NIGHT_REST.hours} h, zapis gry, zanosi się na ciepłą`],
+        details: [`${nightSpan}, zapis gry, zanosi się na ciepłą`],
         action: actionButton('Śpijcie', 'rest-cold', false, cb.onRest, 'cold')
       });
     } else if (wood) {
       addRow({
         key: 'cold',
         name: 'Zimna noc',
-        details: [`${NIGHT_REST.hours} h, zapis gry, zmarzniecie`],
+        details: [`${nightSpan}, zapis gry, zmarzniecie`],
         warn: true,
         action: actionButton('Śpijcie', 'rest-cold', false, cb.onRest, 'cold'),
         more: () => moreBox('Bez ognia. Odzyskacie połowę sił, rany i zdrowie się nie poprawią.')

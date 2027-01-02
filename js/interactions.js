@@ -74,6 +74,7 @@ export function createInteractionController(ctx) {
     collectDrop,
     getPaperHere,
     getGuitarHere,
+    playGuitarScene,
   openPaper,
   getDropSpace,
     family,
@@ -415,13 +416,15 @@ export function createInteractionController(ctx) {
       .find((p) => p.kind === 'generator' && Math.hypot(px - p.x, py - p.y) <= GENERATOR.reach) || null;
   }
 
-  function openGeneratorCard(generator) {
+  /** @param {boolean} [isFresh] tuż po naprawie: od razu przychodzi pora na bak */
+  function openGeneratorCard(generator, isFresh = false) {
+    const noFuel = inventory.fuel >= 1 ? '' : ' W plecaku nie ma Paliwa.';
     const leave = { label: 'Zostawiamy to', onChoose: () => {} };
     if (isGeneratorBroken(survivalState, generator)) {
       const { fault } = generator;
       const { title, text, minutes } = GENERATOR_FAULTS[fault];
       const missing = inventory.parts < fault ? ` Części w plecaku: ${inventory.parts}.` : '';
-      openChoiceCard(title, `${text} Naprawiony i zatankowany da prąd w domu obok.${missing}`, [
+      openChoiceCard(title, `${text} Zaraz po naprawie można go zatankować, a jedno Paliwo da prąd w domu obok na całą noc.${missing}${noFuel}`, [
         {
           label: `Ojciec naprawia (${minutes} min, -${formatParts(fault)})`,
           disabled: inventory.parts < fault,
@@ -429,7 +432,7 @@ export function createInteractionController(ctx) {
             const res = fixGenerator(survivalState, inventory, generator);
             if (res.ok) passTime(minutes);
             reportGenerator(res);
-            openGeneratorCard(generator);
+            openGeneratorCard(generator, res.ok);
           }
         },
         leave
@@ -438,8 +441,8 @@ export function createInteractionController(ctx) {
     }
     const left = getPowerHours(survivalState, generator.id, getGameHours());
     openChoiceCard(
-      left > 0 ? 'Agregat pracuje' : 'Agregat',
-      `${left > 0 ? `Prądu starczy jeszcze na około ${Math.max(1, Math.round(left))} h.` : 'Bak jest suchy, ale silnik wygląda na cały.'} W domu z prądem świeci się wszędzie, także w piwnicy, latarka się ładuje, a gotowanie i nocleg nie zużywają Opału.`,
+      left > 0 ? 'Agregat pracuje' : isFresh ? 'Agregat naprawiony' : 'Agregat',
+      `${left > 0 ? `Prądu starczy jeszcze na około ${Math.max(1, Math.round(left))} h.` : isFresh ? 'Silnik już działa, teraz trzeba zatankować.' : 'Silnik jest sprawny, ale bak jest pusty.'} Jedno Paliwo to ${GENERATOR.hoursPerFuel} h prądu: światło w całym domu, ładowanie latarki, gotowanie i nocleg bez Opału. Na krótki postój szkoda paliwa, na całą noc warto.${noFuel}`,
       [
         {
           label: `${left > 0 ? 'Dolej' : 'Zatankuj i odpal'}: +${GENERATOR.hoursPerFuel} h prądu (-1 Paliwo)`,
@@ -882,9 +885,7 @@ export function createInteractionController(ctx) {
       entryState.activeTrigger = null;
       hud.syncEntryPrompt();
       takeGuitar(survivalState.together);
-      say('Gitara ma wszystkie struny. Można na niej zagrać na postoju pod dachem.');
-      queueDialogue(dialogueState, { speakerRole: 'father', text: 'Gitara. Kiedyś z tego żyłem.' });
-      queueDialogue(dialogueState, { speakerRole: 'child', text: 'Umiesz jeszcze?' });
+      playGuitarScene(trigger.guitar, () => say('Macie gitarę. Można na niej zagrać na postoju pod dachem.'));
       return;
     }
 

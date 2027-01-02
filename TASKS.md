@@ -1321,6 +1321,13 @@ Zakres:
 - [x] Uwaga Arka: opis Opału nie oddawał ciężaru. Lista zasobów liczy „ciężkie szczapy” (wybór Arka), a znaleziska i powroty mówią o ciężarze.
 - [ ] Ocena Arka.
 
+### Start po zmroku, agregat i gitara (`v0.5.131`)
+- [x] Nowa gra o 20:15, lekcja agregatu (`js/powerLesson.js`), jaśniejsze karty, przypomnienie w Postoju (Arek).
+- [x] Pierwsza noc spokojna i do świtu; `startHour` w zapisie, starsze zapisy bez zmian.
+- [x] Scena znalezienia gitary z rozmową Ojca z Matką, Dziecko pyta później (Arek).
+- [ ] Ocena Arka na telefonie: ciemność na starcie, tempo lekcji, rozmowa przy gitarze.
+- [ ] Samouczek według `docs/TUTORIAL_SPEC.md`, po wyborze Arka.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

@@ -199,6 +199,9 @@ function sanitizeChoppedTreeKeys(rawKeys) {
   return [];
 }
 
+/** Godzina, od której ruszyła gra; starsze zapisy zaczynały o 9 rano. */
+export const getStartHour = (weather) => (Number.isFinite(weather?.startHour) ? weather.startHour : 9);
+
 function sanitizePrologFlags(rawPrologFlags, legacyFlags) {
   const src = rawPrologFlags && typeof rawPrologFlags === 'object' ? rawPrologFlags : null;
   const legacy = legacyFlags && typeof legacyFlags === 'object' ? legacyFlags : null;
@@ -209,7 +212,8 @@ function sanitizePrologFlags(rawPrologFlags, legacyFlags) {
     firstRainHint: Boolean(src?.firstRainHint),
     firstDark: Boolean(src?.firstDark),
     firstNight: Boolean(src?.firstNight),
-    firstLight: Boolean(src?.firstLight)
+    firstLight: Boolean(src?.firstLight),
+    firstPower: src?.firstPower !== false // starszy zapis nie zaczynał się wieczorem
   };
 }
 
@@ -291,6 +295,7 @@ export function serializeGameState({
   };
 
   const weather = {
+    startHour: getStartHour(weatherState),
     gameHours: Number.isFinite(weatherState?.gameHours) ? weatherState.gameHours : 9,
     frontIndex: Number.isFinite(weatherState?.frontIndex) ? Math.max(0, Math.floor(weatherState.frontIndex)) : 0,
     phase: typeof weatherState?.phase === 'string' ? weatherState.phase : 'WINDOW',

@@ -100,12 +100,16 @@ export function isGeneratorBroken(survivalState, generator) {
   return generator.fault > 0 && !(rec && rec.fixed);
 }
 
+/** Naprawiony albo taki, na który starczy Części, a w plecaku jest Paliwo. */
+export const canStartGenerator = (survivalState, inventory, generator) =>
+  (inventory.fuel ?? 0) >= 1 && (!isGeneratorBroken(survivalState, generator) || inventory.parts >= generator.fault);
+
 export const formatParts = (n) => `${n} ${n === 1 ? 'Część' : 'Części'}`;
 
 export function fixGenerator(survivalState, inventory, generator) {
   if (!spendResource(inventory, 'parts', generator.fault)) return { ok: false, message: `Potrzeba ${generator.fault} Części.` };
   survivalState.generators[generator.id] = { fixed: true, until: 0 };
-  return { ok: true, message: `Ojciec naprawił agregat (-${formatParts(generator.fault)}). Teraz potrzeba paliwa.` };
+  return { ok: true, message: `Ojciec naprawił agregat (-${formatParts(generator.fault)}).` };
 }
 
 export function canFuelGenerator(survivalState, inventory, generator, gameHours) {

@@ -28,6 +28,7 @@ import {
   straightenCrowbar,
   restInShelter, spendTimeTogether, waitUnderRoof,
   eatSharedMeal,
+  getNightHours,
   getNightKind,
   restOnRoad,
   meltSnow,
@@ -71,6 +72,7 @@ export function createHudController(ctx) {
     clearNavPath,
     saveRest,
     getHousePower,
+    canPowerHouse,
     isHailClose,
     isDarkHere,
     audio,
@@ -474,6 +476,7 @@ export function createHudController(ctx) {
       inventory,
       isInterior: locationState.mode === 'interior',
       powerHours: getHousePower(),
+      canPower: canPowerHouse(),
       torchOffer: getTorchOffer(),
       legOffer: getLegOffer(),
       woodObstacle: getWoodTripObstacle(),
@@ -481,6 +484,7 @@ export function createHudController(ctx) {
       isFlooded: locationState.mode === 'interior' && Boolean(getFloodAtShelter()),
       isSnowy: isSnowy(),
       nightKind: getCurrentNightKind(),
+      isFirstNight: isFirstNight(),
       nightMood: getNightSign(weatherState, isSnowy()).mood,
       isWarm: isWarmSpell(),
       gameHours: weatherState.gameHours,
@@ -532,6 +536,8 @@ export function createHudController(ctx) {
     return { ...severity, coldMultiplier: getOutdoorCold(severity), hungerMultiplier: getGroundHunger(), heat: getHeatMode() };
   }
 
+  /** Nowa gra zaczyna się wieczorem, więc pierwszy sen trwa do świtu. */
+  const isFirstNight = () => weatherState.startHour > 12 && survivalState.meals.wokeAt === null && weatherState.gameHours < 28;
   const getCurrentNightKind = () => getNightKind(isSnowy(), getWeatherSeverityInfo(weatherState).coldMultiplier);
 
   /** W gradzie nikt nie siada na drodze: najpierw dach. */
@@ -595,7 +601,7 @@ export function createHudController(ctx) {
       mode = 'mild';
     }
     const res = sheltered
-      ? restInShelter(survivalState, inventory, mode, getHousePower(), getCurrentNightKind(), weatherState.gameHours)
+      ? restInShelter(survivalState, inventory, mode, getHousePower(), getCurrentNightKind(), weatherState.gameHours, null, getNightHours(isFirstNight(), weatherState.gameHours))
       : restOnRoad(survivalState, inventory, getRoadWeather(), hoursWanted, { hoursToRain: getHoursToRain(), rng: survivalRng });
     if (res && res.ok) {
       const hours = Number.isFinite(res.hours) ? res.hours : 2;

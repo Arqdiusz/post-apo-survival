@@ -4,7 +4,7 @@ import { WORLD_CONFIG, setViewSize, setActiveWorldSeed, activateNewWorld, ROAD_C
 import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './worldCondition.js';
 import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt, FOREST_LAYOUT, getForestDepth, getForestTrailDistance, getForestType, isForestGlade } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeContact, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, forgetCrownSprites, setSnowOnTrees } from './trees.js';
-import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter, setFigureSun } from './family.js';
+import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, updateFacing, drawCharacter, setFigureSun } from './family.js';
 import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, isOverBuilding, setShedRuins, setSnowOnRoofs } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchYard } from './ranchYard.js';
@@ -19,6 +19,7 @@ import { getGuitarTalk } from './together.js';
 import { watchCanvasLoss } from './canvasLoss.js';
 import { drawBeamDust, drawCarriedDust, drawReveal } from './indoorLight.js';
 import { GUITAR_RANGE, getGuitarSpot } from './guitar.js';
+import { GUITAR_QUESTION, createGuitarScene } from './guitarScene.js';
 import { CLIPPINGS, PAPER_RANGE, getClippingTalk, getPaper, readPaper } from './clippings.js';
 import { loadSceneSetting, saveSceneSetting } from './searchScenes.js';
 import { createClippingView } from './clippingView.js';
@@ -32,6 +33,7 @@ import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './
 import { createHunt, createHuntingState, COLLECT, getCarcasses, getHuntObstacle, resolveHunt } from './hunting.js';
 import { LESSON_SHOT, createHuntLesson } from './huntLesson.js';
 import { createNightLesson, getShelterLine } from './nightLesson.js';
+import { EVENING_START_HOUR, createPowerLesson } from './powerLesson.js';
 import { getLitArea } from './roomLight.js';
 import { isScorching } from './heat.js';
 import { DIFFICULTIES, loadDifficulty, saveDifficulty } from './difficulty.js';
@@ -53,7 +55,7 @@ import { addStrain, setBodyClock } from './bodyLuck.js';
 import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getExtraWood, getNightKind, getNightWood, FAMILY_ROLES, LIGHT_CONFIG, toggleFlashlight } from './familyNeeds.js';
 import { getNightSign } from './nightWeather.js';
 import { getNightCold, getNightFatigue, getSleepyLine, isChildSleepy } from './nightMarch.js';
-import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
+import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed, getStartHour } from './save.js';
 import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, renderBadDream } from './badDream.js';
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { getPropCollider, drawSearchedProp } from './searchedLook.js';
@@ -66,7 +68,7 @@ import { createGameLog } from './gameLog.js';
 import { addDrop, getDrops } from './drops.js';
 import { LURE, getLureGlow, getLurePoint, isLure, renderLureLight } from './lure.js';
 import { areTorchesLit, getFlame, getTorchSpots, isHouseTorchlit } from './wallTorches.js';
-import { createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
+import { canStartGenerator, createGeneratorProp, drawGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { createInteractionController } from './interactions.js';
 
 (function () {
@@ -101,7 +103,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.130';
+  const GAME_VERSION = 'v0.5.131';
   const VERSION_LABEL = isDemo ? `${GAME_VERSION} · demo` : getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -220,7 +222,9 @@ import { createInteractionController } from './interactions.js';
       for (const b of RANCH_BUILDINGS) drawBuildingContact(tctx, b);
     }
   };
-  const family = createFamily(OX + 312, OY + 298);
+  /** Nowa gra rusza o zmierzchu, bliżej domu; demo i testy rano. */
+  const isEveningStart = !initialSave && !isDemo && !scenarioNumber;
+  const family = createFamily(OX + 312, OY + (isEveningStart ? 214 : 298));
   for (const m of family) {
     if (m && !Number.isFinite(m.fatigue)) m.fatigue = 20;
     if (m && !Number.isFinite(m.warmth)) m.warmth = 75;
@@ -256,13 +260,13 @@ import { createInteractionController } from './interactions.js';
   const survivalRng = makeRng((WORLD_SEED_U32 ^ 0x51A7BEEF) >>> 0);
   const dialogueState = createDialogueState();
   const floatingTextState = createFloatingTextState();
-  const weatherState = createWeatherState(WORLD_SEED_U32);
+  const weatherState = createWeatherState(WORLD_SEED_U32, { startHour: isEveningStart ? EVENING_START_HOUR : getStartHour(initialSave?.weather) });
   setBodyClock(WORLD_SEED_U32, () => weatherState.gameHours);
   const wildlifeState = createWildlifeState(WORLD_CONFIG.seed);
   const choppedTreeKeys = new Set();
   /** Numer nocy, w której ktoś już powiedział, że Dziecko zasypia. */
   let sleepyNight = -1;
-  const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false, firstDark: false, firstNight: false, firstLight: false };
+  const prologFlags = { intro: false, firstHouse: false, firstResource: false, firstRainHint: false, firstDark: false, firstNight: false, firstLight: false, firstPower: !isEveningStart };
   let lastDrizzleFrontIndex = -1;
   let lastFogRiseFrontIndex = -1;
   let lastDownpourFrontIndex = -1;
@@ -645,6 +649,7 @@ import { createInteractionController } from './interactions.js';
       prologFlags.firstDark = Boolean(saved.prologFlags.firstDark);
       prologFlags.firstNight = Boolean(saved.prologFlags.firstNight);
       prologFlags.firstLight = Boolean(saved.prologFlags.firstLight);
+      prologFlags.firstPower = saved.prologFlags.firstPower !== false;
     } else if (saved.flags && typeof saved.flags === 'object') {
       if (typeof saved.flags.introPlayed === 'boolean') prologFlags.intro = saved.flags.introPlayed;
       if (typeof saved.flags.enteredHouseOnce === 'boolean') prologFlags.firstHouse = saved.flags.enteredHouseOnce;
@@ -692,6 +697,7 @@ import { createInteractionController } from './interactions.js';
   /** Cofa świat do ostatniego bezpiecznego odpoczynku. Wywoływane na szczycie błysku „Złego snu”. */
   function wakeFromBadDream() {
     wolfScene.stop();
+    guitarScene.stop();
     const checkpoint = loadCheckpoint(WORLD_CONFIG.seed);
     const seenProlog = { ...prologFlags };
     interactions.closeMicroEventCard();
@@ -708,7 +714,7 @@ import { createInteractionController } from './interactions.js';
       choppedTreeKeys.clear();
       exitInterior(locationState);
       // Zegar pogody umie iść tylko do przodu, więc startujemy od zera i przewijamy do chwili odpoczynku
-      Object.assign(weatherState, createWeatherState(WORLD_SEED_U32));
+      Object.assign(weatherState, createWeatherState(WORLD_SEED_U32, { startHour: getStartHour(checkpoint.weather) }));
       weatherOmen.reset();
       frontShadow.forget();
       lastDrizzleFrontIndex = -1;
@@ -928,7 +934,7 @@ import { createInteractionController } from './interactions.js';
     const isSleepy = locationState.mode === 'exterior' && isChildSleepy(severity.nightFactor, weatherState.gameHours, survivalState.meals.wokeAt);
     survivalState.isChildSleepy = isSleepy;
     const night = Math.floor((weatherState.gameHours + 12) / 24);
-    if (!isSleepy || sleepyNight === night || entryState.transition !== 'idle' || nightLesson.isActive()) return;
+    if (!isSleepy || sleepyNight === night || entryState.transition !== 'idle' || nightLesson.isActive() || powerLesson.isEvening()) return;
     sleepyNight = night;
     queueDialogue(dialogueState, { ...getSleepyLine(night) });
   }
@@ -1367,6 +1373,7 @@ import { createInteractionController } from './interactions.js';
     if (val === 'night') {
       prologFlags.firstNight = false;
       nightLesson.reset();
+      powerLesson.reset();
       setTimeOfDayForDev(weatherState, 19);
       hud.showSearchToast('[Dev] Pierwszy wieczór.');
       hud.closeGameMenu();
@@ -1574,6 +1581,7 @@ import { createInteractionController } from './interactions.js';
     clearNavPath,
     saveRest,
     getHousePower,
+    canPowerHouse: () => locationState.mode === 'interior' && canPowerHouse(entryState.targetBuilding),
     isHailClose: () => locationState.mode === 'exterior' && isHailNear(),
     isDarkHere: () => getDarknessHere(getWeatherSeverityInfo(weatherState)) > 0.5,
     audio,
@@ -1712,11 +1720,21 @@ import { createInteractionController } from './interactions.js';
     clearNavPath();
     input.clearMoveTarget();
   };
-  const film = createFilm(() => ({ x: familyByRole.father.x, y: familyByRole.father.y - 6 }), controlHints.clear);
+  const film = createFilm(() => {
+    const { father } = familyByRole;
+    const { x, y } = locationState.mode === 'interior' ? toScreenPoint(father) : father;
+    return { x, y: y - 6 };
+  }, controlHints.clear);
+  const guitarScene = createGuitarScene({ film, getPoint: (role) => toScreenPoint(familyByRole[role]), toPoint: toScreenPoint, getFather: () => familyByRole.father, onHold: holdFamily });
+  function playGuitarScene(spot, onDone) {
+    if (areScenesOn) return guitarScene.play(spot, onDone);
+    queueDialogue(dialogueState, { speakerRole: 'father', text: 'Gitara. Kiedyś z tego żyłem.' });
+    onDone();
+  }
   const childCrawl = createChildCrawl({ film, getFather: () => familyByRole.father, getPerson: (role) => familyByRole[role], isBusy: () => Boolean(exteriorSearchState.activeEvent), onHold: holdFamily });
   /** Scena, która właśnie rządzi kadrem i rozmową. */
-  const getLesson = () => (wolfScene.isActive() ? wolfScene : childCrawl.isActive() ? childCrawl : huntLesson.isActive() ? huntLesson : nightLesson.isActive() ? nightLesson : weatherOmen.isActive() ? weatherOmen : null);
-  const isFilming = () => wolfScene.isHolding() || childCrawl.isActive() || huntLesson.isCinematic() || nightLesson.isCinematic() || weatherOmen.isCinematic();
+  const getLesson = () => (wolfScene.isActive() ? wolfScene : guitarScene.isActive() ? guitarScene : childCrawl.isActive() ? childCrawl : huntLesson.isActive() ? huntLesson : powerLesson.isActive() ? powerLesson : nightLesson.isActive() ? nightLesson : weatherOmen.isActive() ? weatherOmen : null);
+  const isFilming = () => wolfScene.isHolding() || guitarScene.isActive() || childCrawl.isActive() || huntLesson.isCinematic() || powerLesson.isCinematic() || nightLesson.isCinematic() || weatherOmen.isCinematic();
   const wolfScene = createWolfScene({
     film,
     people: familyByRole,
@@ -1812,6 +1830,39 @@ import { createInteractionController } from './interactions.js';
     getFrontDir: () => weatherState.nextFront.windDir,
     onMissed: (text) => queueDialogue(dialogueState, { speakerRole: 'mother', text })
   });
+  const ranchHouse = RANCH_BUILDINGS[0];
+  const getHouseGenerator = (house) => (house?.generatorId ? getActiveWorldProps(house.x - W / 2, house.y - H / 2).find((p) => p.id === house.generatorId) ?? null : null);
+  /** Dom ma agregat, który da się teraz uruchomić, a prądu jeszcze nie ma. */
+  function canPowerHouse(house) {
+    const generator = getHouseGenerator(house);
+    return Boolean(generator) && getPowerHours(survivalState, generator.id, weatherState.gameHours) <= 0 && canStartGenerator(survivalState, inventory, generator);
+  }
+  const powerLesson = createPowerLesson({
+    film,
+    flags: prologFlags,
+    house: ranchHouse,
+    getGenerator: () => getHouseGenerator(ranchHouse),
+    getFather: () => familyByRole.father,
+    getGameHours: () => weatherState.gameHours,
+    isDark: () => getWeatherSeverityInfo(weatherState).nightFactor > 0.3,
+    isIndoors: () => locationState.mode === 'interior',
+    hasPower: () => getPowerHours(survivalState, ranchHouse.generatorId, weatherState.gameHours) > 0,
+    canPower: () => canPowerHouse(ranchHouse),
+    isCalm: () => prologFlags.intro && entryState.transition === 'idle' && !exteriorSearchState.activeEvent && !isLineFresh() && !wolfScene.isNear() && !childCrawl.isActive() && !huntLesson.isActive() && !weatherOmen.isActive() && !hunt.isBusy(),
+    onShow({ x, y }) {
+      const { father } = familyByRole;
+      const { flashlightOn, flashlightCharge } = getCurrentLightInfo();
+      lastAimAngle = Math.atan2(y - father.y, x - father.x);
+      updateFacing(father, x - father.x, y - father.y);
+      if (!flashlightOn && flashlightCharge > 0) toggleFlashlight(survivalState);
+      prologFlags.firstDark = true;
+    },
+    onHold() {
+      holdFamily();
+      dialogueState.active = null; // zwykła kwestia nie wraca po scenie
+      dialogueState.queue = [];
+    }
+  });
   const nightLesson = createNightLesson({
     film,
     flags: prologFlags,
@@ -1822,6 +1873,7 @@ import { createInteractionController } from './interactions.js';
       const card = exteriorSearchState.activeEvent;
       if (!prologFlags.intro || entryState.transition !== 'idle' || (card && !card.shelter) || isLineFresh() || wolfScene.isNear() || childCrawl.isActive() || huntLesson.isActive() || weatherOmen.isActive()) return null;
       if (locationState.mode === 'interior') return getFloodAtShelter() ? null : 'shelter';
+      if (powerLesson.isEvening()) return null;
       return hazardWatch.warning || hailStrikes.isActive() || hunt.isBusy() ? null : 'outdoors';
     },
     /** Dach widoczny w kadrze, do którego da się wejść bez łomu i odgruzowania. */
@@ -1838,7 +1890,7 @@ import { createInteractionController } from './interactions.js';
       const powerHours = getHousePower();
       const needed = getNightWood(getNightKind(isSnowyHere(), getWeatherSeverityInfo(weatherState).coldMultiplier), powerHours);
       const wood = needed && needed + getExtraWood(survivalState);
-      const text = getShelterLine({ mood: getNightSign(weatherState, isSnowyHere()).mood, hasPower: wood === 0, hasWood: inventory.wood >= wood });
+      const text = getShelterLine({ mood: getNightSign(weatherState, isSnowyHere()).mood, hasPower: wood === 0, hasWood: inventory.wood >= wood, canPower: canPowerHouse(entryState.targetBuilding) });
       queueDialogue(dialogueState, { speakerRole: 'mother', text });
       controlHints.show('house');
     },
@@ -1884,6 +1936,7 @@ import { createInteractionController } from './interactions.js';
     getDropSpace,
     getPaperHere,
     getGuitarHere,
+    playGuitarScene,
     openPaper,
     family,
     familyByRole,
@@ -1954,14 +2007,14 @@ import { createInteractionController } from './interactions.js';
       return;
     }
     // Scenka z rodziną: zegar i pogoda stoją, aż ktoś ją zamknie. Trawa i deszcz dalej się ruszają
-    const pause = childCrawl.isActive() ? childCrawl : weatherOmen.isActive() ? weatherOmen : null;
+    const pause = guitarScene.isActive() ? guitarScene : childCrawl.isActive() ? childCrawl : powerLesson.isActive() ? powerLesson : weatherOmen.isActive() ? weatherOmen : null;
     if (pause) {
       weatherState.visualTime += dt;
       windField.advance(dt, weatherState.wind.speed);
       frontShadow.advance(dt, weatherState, family[0], Math.hypot(W, H) / 2);
       if (snap.contextPressed || snap.cancelPressed) pause.skip();
       pause.update(dt);
-      if (pause === weatherOmen) updateFamily(family, 0, 0, dt, resolveActivePos);
+      if (pause !== childCrawl) updateFamily(family, 0, 0, dt, resolveActivePos);
       return;
     }
     if (snap.panelPressed && !isFilming()) {
@@ -1994,7 +2047,7 @@ import { createInteractionController } from './interactions.js';
       prologFlags.intro = true;
       queueDialogue(dialogueState, {
         speakerRole: 'mother',
-        text: 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci.',
+        text: weatherState.gameHours > 18 ? 'Robi się ciemno. Ten dom wygląda na pusty, przenocujmy tu.' : 'Cicho tu. Sprawdźmy to ranczo, zanim pogoda się odwróci.',
       });
       if (!prologFlags.firstNight) controlHints.show('walk');
     }
@@ -2068,7 +2121,7 @@ import { createInteractionController } from './interactions.js';
     litInBrightSec = isBright ? litInBrightSec + dt : 0;
     hud.syncLightButton(dark || (locationState.mode === 'interior' && getDarknessHere(severity) > WANTS_LIGHT), litInBrightSec > FORGOTTEN_LIGHT_SEC);
     gameLog.tick(weatherState.gameHours);
-    if (dark && !prologFlags.firstDark && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
+    if (dark && !prologFlags.firstDark && (locationState.mode === 'interior' || !powerLesson.isEvening()) && entryState.transition === 'idle' && prologFlags.intro && gameElapsedSec > 8) {
       prologFlags.firstDark = true;
       const { flashlightOn, torchOn } = getCurrentLightInfo();
       if (!flashlightOn && !torchOn) {
@@ -2083,6 +2136,8 @@ import { createInteractionController } from './interactions.js';
     hunt.update(dt);
     huntLesson.update(dt);
     childCrawl.update(dt);
+    powerLesson.update(dt);
+    if (guitarScene.isTimeToAsk(survivalState.together, locationState.mode === 'interior' && entryState.transition === 'idle' && !isLineFresh(), dt)) queueDialogue(dialogueState, { ...GUITAR_QUESTION });
     nightLesson.update(dt);
     weatherOmen.update(dt);
     windField.advance(dt, weatherState.wind.speed);
@@ -2546,7 +2601,7 @@ import { createInteractionController } from './interactions.js';
       const carried = getCarriedLight(interior);
       const darkHere = getDarknessHere(getWeatherSeverityInfo(weatherState));
       const paperHere = getPaperHere();
-      const guitarHere = getGuitarHere();
+      const guitarHere = guitarScene.getGuitar() ?? getGuitarHere();
       renderInterior(bctx, interior, restScene.getCast() ?? family, DEFAULT_FAMILY_VARIANT, restScene.drawPerson, {
         centerX: W / 2,
         centerY: H / 2,
@@ -2715,13 +2770,14 @@ import { createInteractionController } from './interactions.js';
   }
   function presentLesson(dt) {
     const isCovered = startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen();
-    const isHidden = isCovered || locationState.mode !== 'exterior';
-    const lesson = wolfScene.isHolding() ? wolfScene : getLesson() === weatherOmen ? weatherOmen : childCrawl.isActive() || childCrawl.getView(false).text ? childCrawl : nightLesson.isCinematic() || (!huntLesson.isActive() && nightLesson.getView(false).text) ? nightLesson : huntLesson;
+    const isIndoorScene = guitarScene.isActive() && locationState.mode === 'interior';
+    const isHidden = isCovered || (locationState.mode !== 'exterior' && !isIndoorScene);
+    const lesson = wolfScene.isHolding() ? wolfScene : guitarScene.isActive() ? guitarScene : getLesson() === weatherOmen ? weatherOmen : childCrawl.isActive() || childCrawl.getView(false).text ? childCrawl : powerLesson.isCinematic() || powerLesson.getView(isHidden).text ? powerLesson : nightLesson.isCinematic() || (!huntLesson.isActive() && nightLesson.getView(false).text) ? nightLesson : huntLesson;
     lesson.moveCamera(dt);
     const view = lesson.getView(isHidden);
     if (film.isClosed(view.text)) view.text = '';
     const quiet = controlHints.update(dt, isCovered || Boolean(view.text) || view.isCinematic || Boolean(exteriorSearchState.activeEvent));
-    filmView = film.present(quiet ? { ...view, text: quiet, isQuiet: true } : view, { camX: lastCamX, camY: lastCamY, w: W, h: H });
+    filmView = film.present(quiet ? { ...view, text: quiet, isQuiet: true } : view, isIndoorScene ? { camX: 0, camY: 0, w: W, h: H } : { camX: lastCamX, camY: lastCamY, w: W, h: H });
     if (filmView && !isHidden) ctx.drawImage(buffer, filmView.x, filmView.y, W / filmView.zoom, H / filmView.zoom, 0, 0, W, H);
   }
   let lastTs=0; function loop(ts){

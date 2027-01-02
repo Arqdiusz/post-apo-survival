@@ -1,6 +1,6 @@
 # Spis raportów
 
-Stan na `v0.5.130`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
+Stan na `v0.5.131`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
 
 Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_V2_ROADMAP.md](WORLD_V2_ROADMAP.md) §4.3. Raport jest propozycją, nie zleceniem.
 
@@ -12,6 +12,7 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 | [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md) | Oprawa na wzór Replaced: światło, mokre powierzchnie, kurz, kadr, momenty na zwiastun. Na końcu porównanie z grą i kolejność | Mokry świat (`v0.5.115`), światło w domu (`v0.5.116`), burza nad polem (`v0.5.117`); cienie kontaktowe, światło z okien, latarka i pochodnie były wcześniej | Momenty na zwiastun |
 | [WOLF_FIGHT_SPEC.md](WOLF_FIGHT_SPEC.md) | Walka z wilkiem: pogoda, zły stan rodziny, rany, częstotliwość, nauka bez samouczka. Na końcu fakty o odstraszaniu i różnice wobec słów Arka | Spotkanie ze wspólnym planem rodziny, rany, trzy wilki na świat (`v0.5.113`) | Wilk przy domu i na samotnej wyprawie, broń palna |
 | [STORM_DODGE_SPEC.md](STORM_DODGE_SPEC.md) | Zręczne unikanie dużego gradu, pioruna i lecącej blachy: ostrzeżenia, rozmiary pól, spokojna droga, ślady. Na końcu poprawki liczb względem gry | Duży grad (`v0.5.119`) | Lecąca blacha i piorun, po zgodzie Arka |
+| [TUTORIAL_SPEC.md](TUTORIAL_SPEC.md) | Podpowiedzi dla nowych graczy: kolejność lekcji, panel rodziny, jak zwrócić uwagę bez migania, powrót do podpowiedzi | | Samouczek, w przygotowaniu |
 | [ENCOUNTERS_TURN_SPEC.md](ENCOUNTERS_TURN_SPEC.md) | Przebieg spotkania: dystans, napięcie, cztery reakcje rodziny | „Zły sen”, wilk w turach (`v0.5.113`) | Dzik, pies; spotkania z ludźmi kłócą się z decyzją Arka o braku ludzi |
 | [AUDIO_SPEC.md](AUDIO_SPEC.md) | 15 dźwięków po kolei, kierunek, telefon, muzyka | Wiatr z kodu, głośność i wyciszenie w menu (`v0.5.72`), kroki na dworze (`v0.5.75`), drzwi i deszcz (`v0.5.76`), muzyka (`v0.5.77`), kroki w domu (`v0.5.78`), szuflady (`v0.5.79`) | reszta listy, napisy dźwiękowe |
 | [VEHICLES_SPEC.md](VEHICLES_SPEC.md) | Stary diesel na jeden etap drogi | Nic, wraki tylko się przeszukuje | Całość. Do przeliczenia: rodzina idzie 28 px/s, a Paliwa jest mało |

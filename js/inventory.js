@@ -22,7 +22,7 @@ export const RESOURCE_META = Object.freeze({
   water: Object.freeze({ label: 'Woda',     short: 'WODA', max: 99, need: 'water', points: 60, desc: 'Czysta woda do picia w drodze i przygotowania ciepłych posiłków.' }),
   wood:  Object.freeze({ label: 'Opał',     short: 'OPAŁ', max: 24, need: null,    points: 0,  unit: Object.freeze(['ciężka szczapa', 'ciężkie szczapy', 'ciężkich szczap']), desc: 'Sękate, grube drewno. Ciągnie plecy w dół, ale bez niego nie ma ciepłej nocy ani gorącego garnka.' }),
   meds:  Object.freeze({ label: 'Leki',     short: 'LEKI', max: 12, need: null,    points: 0,  desc: 'Bandaże, tabletki i wsparcie przy wychłodzeniu lub chorobie.' }),
-  fuel:  Object.freeze({ label: 'Paliwo',   short: 'PAL',  max: 24, need: null,    points: 0,  desc: 'Rzadka resztka benzyny. 1 Paliwo to 8 h prądu z żółtego agregatu przy domu.' }),
+  fuel:  Object.freeze({ label: 'Paliwo',   short: 'PAL',  max: 24, need: null,    points: 0,  desc: 'Rzadka resztka benzyny. 1 Paliwo to 8 h prądu z żółtego agregatu przy domu, czyli cała noc.' }),
   parts: Object.freeze({ label: 'Części',   short: 'CZĘŚ', max: 12, need: null,    points: 0,  desc: 'Śruby, narzędzia i materiały do naprawy siekiery i sprzętu.' })
 });
 
