@@ -63,6 +63,7 @@ import { DIFFICULTIES, getDifficulty } from '../js/difficulty.js';
 import { HEAT, isScorching, sanitizeHeat } from '../js/heat.js';
 import { isInShade } from '../js/sunShadow.js';
 import { getExtraWood, quickDrinkFamily, getGroupActiveStatuses } from '../js/familyNeeds.js';
+import { areTorchesLit, getTorchCost, getTorchSpots, lightTorches, sanitizeWallTorches } from '../js/wallTorches.js';
 import { getLitArea } from '../js/roomLight.js';
 import { TOGETHER } from '../js/together.js';
 import { getTogetherObstacle, spendTimeTogether } from '../js/familyNeeds.js';
@@ -2166,6 +2167,25 @@ runTest('Światło w domu: nie przechodzi przez ściany, a przez otwarte drzwi t
   assert.ok(isLit(from, 150, 54), 'Przez drzwi');
   assert.ok(!isLit(from, 150, 10) && !isLit(from, 150, 95) && !isLit(from, 110, -15), 'Za ścianą ciemno');
   assert.ok(!isLit({ x: 20, y: 90 }, 120, 95) && !isLit(from, 101, 99), 'Także przy narożniku');
+});
+
+runTest('Pochodnie na ścianach: uchwyty raz, Opał co noc, światło piętra do rana i lepszy nastrój', () => {
+  const state = createSurvivalState();
+  const inv = createInventory();
+  Object.assign(inv, { parts: 2, wood: 5 });
+  assert.deepEqual(getTorchCost(state, 'dom'), { parts: 2, wood: 2 });
+  assert.deepEqual(['mild', 'fair', 'harsh'].map((id) => getTorchCost({ ...state, difficulty: id }, 'dom').wood), [1, 2, 3]);
+  const before = state.members.mother.morale;
+  assert.ok(lightTorches(state, inv, 'dom', 0, 23).ok);
+  assert.deepEqual([inv.parts, inv.wood], [0, 3]);
+  assert.ok(areTorchesLit(state, 'dom', 0, 29.9) && !areTorchesLit(state, 'dom', 0, 30), 'Gasną o 6 rano');
+  assert.ok(!areTorchesLit(state, 'dom', 1, 24) && !areTorchesLit(state, 'inny', 0, 24));
+  assert.equal(state.members.mother.morale, before + 6);
+  assert.ok(lightTorches(state, inv, 'dom', 1, 24).ok, 'Drugie piętro bez Części');
+  assert.equal(state.members.mother.morale, before + 6, 'Nastrój raz na wieczór');
+  assert.ok(!lightTorches(state, inv, 'dom', -1, 24).ok && inv.wood === 1, 'Bez Opału nic nie schodzi');
+  assert.deepEqual(sanitizeWallTorches(JSON.parse(JSON.stringify(state.wallTorches))), state.wallTorches);
+  assert.deepEqual(sanitizeWallTorches({ a: null, b: { floors: { 0: 'x' } } }), { b: { floors: {} } });
 });
 
 runTest('Opowieść w ciepłą porę nie bierze Opału; ptaki milkną przed frontem i w deszczu', () => {

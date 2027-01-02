@@ -130,6 +130,7 @@ const NIGHT_MAX_ALPHA = 0.96;
 const SCENE_CLEAR_RADIUS = 14;
 const SCENE_OUTER_RADIUS = 40;
 const ROOM_NIGHT_ALPHA = 0.93;
+const TORCHLIT_SHADE = 0.6; // półmrok domu z pochodniami na ścianach
 
 const SENSORY_MIN_DIST = 58;
 const SENSORY_MAX_DIST = 360;
@@ -1383,7 +1384,7 @@ function clipToLitArea(c, w, h, { area, origin, angle, zoom }) {
 
 /**
  * Mrok we wnętrzu: zasłania sam dom (pogodę wokół dalej widać), a odsłania go krąg rodziny, latarka i pochodnia.
- * `room`: { rect: {w, h} wyśrodkowany na ekranie, angle, zoom, dark, area: obszar światła (js/roomLight.js), origin: środek piętra }.
+ * `room`: { rect: {w, h} wyśrodkowany na ekranie, angle, zoom, dark, area: obszar światła (js/roomLight.js), origin: środek piętra, torches: płomienie na ścianach }.
  */
 function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light) {
   const mask = getLightMaskBuffer(w, h);
@@ -1400,8 +1401,20 @@ function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light) {
   mctx.clearRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
   mctx.fillStyle = `rgba(8, 9, 12, ${darkness.toFixed(3)})`;
   mctx.fillRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
-  mctx.setTransform(1, 0, 0, 1, 0, 0);
   mctx.globalCompositeOperation = 'destination-out';
+  // Pochodnie na ścianach: każda oświetla swój pokój, kąty zostają ciemniejsze
+  mctx.scale(zoom, zoom);
+  mctx.translate(-room.origin.x, -room.origin.y);
+  for (const { x, y, area } of room.torches) {
+    mctx.save();
+    mctx.beginPath();
+    mctx.rect(area.x, area.y, area.w, area.h);
+    mctx.clip();
+    const reach = Math.hypot(area.w, area.h);
+    cutRadialHole(mctx, x, y, reach * 0.4, reach * 1.1, 0.9);
+    mctx.restore();
+  }
+  mctx.setTransform(1, 0, 0, 1, 0, 0);
   clipToLitArea(mctx, w, h, room);
   // Bez źródła światła nic nie widać; tylko scena postoju (przygaszona przez `dim`) pokazuje, kto co robi
   if (room.dim < 1) cutRadialHole(mctx, fx, fy, SCENE_CLEAR_RADIUS * zoom, SCENE_OUTER_RADIUS * zoom, SCENE_SELF_STRENGTH);
@@ -2000,7 +2013,7 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
     if (room) {
       // Nocą ciemno jest i w domu, i za ścianami; błyskawica wpada przez okna tylko trochę
       const flash = clamp(state.lightningFlash || 0, 0, 1);
-      const darkness = (room.lit ? 0 : Math.max(room.dark, ROOM_NIGHT_ALPHA * severity.nightFactor) * room.dim) * (1 - 0.3 * flash);
+      const darkness = (room.lit ? 0 : Math.max(room.dark, ROOM_NIGHT_ALPHA * severity.nightFactor) * room.dim * (room.torches.length ? TORCHLIT_SHADE : 1)) * (1 - 0.3 * flash);
       const outside = NIGHT_MAX_ALPHA * severity.nightFactor * room.dim * (1 - LIGHTNING_REVEAL * flash);
       if (darkness > 0.02 || outside > 0.02) renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light);
     } else if (hasNight) {

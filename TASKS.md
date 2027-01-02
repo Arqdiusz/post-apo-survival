@@ -1186,10 +1186,10 @@ Zakres:
 - [ ] Ocena Arka na telefonie: czy „właściwa” jest dość trudna, czy udar przychodzi w dobrym tempie.
 - [ ] Następny krok z roadmapy: drganie powietrza, falowanie traw i grad (za zgodą Arka).
 
-### Światło w domu (`v0.5.106`)
+### Światło w domu (`v0.5.106`, `v0.5.107`)
 
 - [x] Latarka i pochodnia świecą tylko do ścian i przez drzwi (`js/roomLight.js`).
-- [ ] Małe pochodnie na ścianach w domu bez agregatu, za Opał i Części (pomysł Arka, wariant do wyboru).
+- [x] Małe pochodnie na ścianach w domu bez agregatu, za Opał i Części (`v0.5.107`, `js/wallTorches.js`).
 
 ## Kolejność pracy
 

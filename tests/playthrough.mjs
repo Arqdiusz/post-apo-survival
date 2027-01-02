@@ -206,6 +206,24 @@ const scenarios = {
     await loadModified(page, (s) => { s.survivalState.flashlight.active = false; s.survivalState.torch = { active: true, burnHoursLeft: 1.5, wetTimer: 0 }; });
     await page.waitForTimeout(600);
     await shot(page, 'swiatlo-pochodnia');
+    await loadModified(page, (s) => { s.survivalState.torch.active = false; Object.assign(s.inventory, { wood: 5, parts: 3 }); });
+    const house = page.locator('#house-light-btn');
+    await house.waitFor();
+    const tops = [];
+    for (const id of ['#mobile-light-btn', '#torch-btn', '#house-light-btn']) tops.push((await page.locator(id).boundingBox()).y);
+    assert.ok(tops[1] - tops[0] >= 44 && tops[2] - tops[1] >= 44, `Przyciski nie nachodzą: ${tops}`);
+    await shot(page, 'pochodnie-przed');
+    await openPanel(page, 'rest');
+    await page.locator('[data-key="light-house"]').waitFor();
+    await shot(page, 'pochodnie-panel');
+    await page.locator('[data-key="light-house"]').tap();
+    await shot(page, 'pochodnie-panel-po');
+    await page.keyboard.press('Escape');
+    await house.waitFor({ state: 'hidden' });
+    const { inventory } = await saved(page);
+    assert.deepEqual([inventory.wood, inventory.parts], [3, 1]);
+    await page.waitForTimeout(500);
+    await shot(page, 'pochodnie-po');
     assert.equal((await saved(page)).mode, 'interior');
     return page;
   },
@@ -1358,7 +1376,10 @@ const scenarios = {
     const goToTree = async (page, change = () => {}) => {
       await exposeTrees(page);
       await reload(page);
-      const tree = await page.evaluate(() => globalThis.__trees.map(({ x, y }) => ({ x, y })).find((t) => t.x < 300 && t.y > 150 && t.y < 400));
+      // Las jest losowy, więc pień po porąbanym drzewie trzeba pominąć razem z sąsiadami
+      const chopped = (await saved(page)).choppedTreeKeys.map((key) => key.split(',').map(Number));
+      const tree = await page.evaluate((cut) => globalThis.__trees.map(({ x, y }) => ({ x, y }))
+        .find((t) => t.x < 300 && t.y > 150 && t.y < 400 && cut.every(([x, y]) => Math.hypot(t.x - x, t.y - y) > 40)), chopped);
       await loadModified(page, (s) => {
         placeFamily(s, tree.x, tree.y + 13);
         change(s);
@@ -1395,6 +1416,8 @@ const scenarios = {
       s.inventory.wood = 3;
     });
     await button.waitFor();
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click()); // w ulewie pochodni nie ma
+    await page.locator('#torch-btn').waitFor();
     const tops = [];
     for (const id of ['#mobile-light-btn', '#torch-btn', '#axe-btn']) tops.push((await page.locator(id).boundingBox()).y);
     assert.ok(tops[1] - tops[0] >= 44 && tops[2] - tops[1] >= 44, `Przyciski nie nachodzą: ${tops}`);
@@ -1413,8 +1436,13 @@ const scenarios = {
     assert.match(await promptText(desktop), /Porąb/);
     await shot(desktop, 'siekiera-komputer');
     // Z dala od drzew chowa ją sam
-    await holdKey(desktop, 's', 2000);
-    await desktop.locator('#axe-btn').waitFor({ state: 'hidden', timeout: 9000 });
+    for (const key of ['d', 's', 'd']) {
+      await holdKey(desktop, key, 3000); // po drodze może rosnąć następne drzewo
+      await desktop.waitForTimeout(7000);
+      if (await desktop.locator('#axe-btn').isHidden()) break;
+    }
+    await shot(desktop, 'siekiera-dalej');
+    assert.ok(await desktop.locator('#axe-btn').isHidden(), 'Z dala od drzew siekiera znika');
     return desktop;
   },
 

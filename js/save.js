@@ -8,6 +8,7 @@ import { sanitizeMealState } from './meals.js';
 import { sanitizeHunting } from './hunting.js';
 import { sanitizeDrops } from './drops.js';
 import { sanitizeHeat } from './heat.js';
+import { sanitizeWallTorches } from './wallTorches.js';
 import { sanitizeTogether } from './together.js';
 import { sanitizeMissions } from './missions.js';
 import { sanitizeCrawls } from './childCrawl.js';
@@ -107,6 +108,7 @@ function sanitizeSurvivalState(raw) {
         : 0
     },
     generators: sanitizeGenerators(raw.generators),
+    wallTorches: sanitizeWallTorches(raw.wallTorches),
     meals: sanitizeMealState(raw.meals),
     hunting: sanitizeHunting(raw.hunting),
     missions: sanitizeMissions(raw.missions),

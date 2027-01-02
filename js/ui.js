@@ -463,13 +463,23 @@ export function createCampPanelUI(callbacks = {}) {
         more: () => moreBox('Kuchenka i farelka zastępują Opał, a latarka się ładuje. Paliwo dolewa się przy agregacie na zewnątrz.')
       });
     }
+    if (snapshot.torchOffer) {
+      const { cost } = snapshot.torchOffer;
+      addRow({
+        key: 'wall-torches',
+        name: 'Pochodnie',
+        details: ['na ścianach, do rana', costNode(cost)],
+        action: actionButton('Zapalcie', 'light-house', !canPay(inv, cost), cb.onLightHouse),
+        more: () => moreBox('Oświetlą całe piętro. Przy świetle rodzinie jest raźniej i spokojniej zasypia. Uchwyty zostają w tym domu na stałe, potem płaci się tylko Opałem.')
+      });
+    }
     const needed = getNightWood(snapshot.nightKind, snapshot.powerHours);
     const wood = needed && needed + getExtraWood(state);
     addWaitRow();
     addRow({
       key: 'night',
       name: 'Ciepła noc',
-      details: [`${NIGHT_REST.hours} h, zapis gry`, wood ? costNode({ wood }) : 'prąd wystarczy', state.together.calm > 0 && 'zaśniecie spokojniej'],
+      details: [`${NIGHT_REST.hours} h, zapis gry`, wood ? costNode({ wood }) : 'prąd wystarczy', (state.together.calm > 0 || state.together.isLit) && 'zaśniecie spokojniej'],
       action: actionButton('Śpijcie', 'rest-night', !canPay(inv, { wood }), cb.onRest, 'night'),
       more: () => moreBox(NIGHT_NOTES)
     });

@@ -36,6 +36,7 @@ import {
 } from './familyNeeds.js';
 import { mendMission, startOnRest } from './missions.js';
 import { copyText } from './gameLog.js';
+import { getTorchCost, lightTorches } from './wallTorches.js';
 import { createCampPanelUI } from './ui.js';
 import { clearSave, createNewWorldSeed } from './save.js';
 import { seedToUint32 } from './world.js';
@@ -66,6 +67,7 @@ export function createHudController(ctx) {
     clearNavPath,
     saveRest,
     getHousePower,
+    isDarkHere,
     audio,
     onAxeSwitch,
     onRoadStop,
@@ -98,6 +100,7 @@ export function createHudController(ctx) {
     padActionBtn: document.getElementById('pad-action-btn'),
     mobileLightBtn: document.getElementById('mobile-light-btn'),
     torchBtn: document.getElementById('torch-btn'),
+    houseLightBtn: document.getElementById('house-light-btn'),
     axeBtn: document.getElementById('axe-btn'),
     mobileModeBtn: document.getElementById('mobile-mode-btn'),
     entryPromptBtn: document.getElementById('entry-prompt'),
@@ -348,6 +351,29 @@ export function createHudController(ctx) {
     show(els.mobileLightBtn, flashlight.active, true, flashlight.active ? 'zgaś latarkę' : 'zapal latarkę');
     const torchLabel = torch.burnHoursLeft > 0 ? 'zapal pochodnię' : 'pochodnia, 1 opał';
     show(els.torchBtn, torch.active, hasTorch && !isTooWet, torch.active ? 'zgaś pochodnię' : torchLabel);
+    syncHouseLightButton();
+  }
+
+  /** Ciemny dom bez prądu i co kosztuje w nim światło; `null`, gdy nie ma czego oświetlać. */
+  function getTorchOffer() {
+    const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
+    if (!interior || interior.shelterOnly || !isDarkHere()) return null;
+    return { cost: getTorchCost(survivalState, entryState.targetBuilding.id) };
+  }
+
+  function syncHouseLightButton() {
+    const offer = getTorchOffer();
+    const isPayable = offer && Object.entries(offer.cost).every(([key, n]) => (inventory[key] ?? 0) >= n);
+    els.houseLightBtn.classList.toggle('hidden', !isPayable);
+    if (!isPayable) return;
+    const { parts, wood } = offer.cost;
+    const label = `pochodnie na ścianach, ${parts ? `${parts} ${parts === 1 ? 'część' : 'części'} i ` : ''}${wood} opał`;
+    if (els.houseLightBtn.textContent !== label) els.houseLightBtn.textContent = label;
+  }
+
+  function lightHouse() {
+    if (!getTorchOffer()) return { ok: false, message: 'Tu już jest jasno.' };
+    return lightTorches(survivalState, inventory, entryState.targetBuilding.id, locationState.activeInterior.currentFloor, weatherState.gameHours);
   }
 
   /** Siekiera stoi po prawej tylko przy drzewach albo gdy Ojciec trzyma ją w ręku. */
@@ -391,6 +417,7 @@ export function createHudController(ctx) {
       inventory,
       isInterior: locationState.mode === 'interior',
       powerHours: getHousePower(),
+      torchOffer: getTorchOffer(),
       isFlooded: locationState.mode === 'interior' && Boolean(getFloodAtShelter()),
       isSnowy: isSnowy(),
       nightKind: getCurrentNightKind(),
@@ -575,6 +602,9 @@ export function createHudController(ctx) {
     onIgniteTorch() {
       const res = switchTorch();
       return applyCampActionFeedback(res, res.ok ? 'mother' : null, 'light');
+    },
+    onLightHouse() {
+      return applyCampActionFeedback(lightHouse(), 'father', 'light');
     },
     onPutOutTorch() {
       return applyCampActionFeedback(switchTorch(), null, 'light');
@@ -771,6 +801,11 @@ export function createHudController(ctx) {
   els.axeBtn.addEventListener('click', () => {
     els.axeBtn.blur();
     switchAxe();
+  });
+  els.houseLightBtn.addEventListener('click', () => {
+    els.houseLightBtn.blur();
+    if (menuOpen || isCardBlocking() || entryState.transition !== 'idle') return;
+    applyCampActionFeedback(lightHouse(), 'father', 'light');
   });
   els.torchBtn.addEventListener('click', () => {
     els.torchBtn.blur();
