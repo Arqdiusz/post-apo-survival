@@ -42,7 +42,7 @@ export const TRIP_EVENTS = Object.freeze([
   {
     id: 'shed',
     title: 'Szopa na uboczu',
-    text: 'Drzwi trzymają się na jednym zawiasie. W środku coś leży, ale podłoga jest pełna szkła.',
+    text: 'Drzwi trzymają się na jednym zawiasie. W środku coś leży, ale na podłodze pełno potłuczonych słoików.',
     options: [
       { label: 'Wejść i sprawdzić', gain: { parts: 1, food: 1 }, risk: 0.3, told: 'W szopie były puszki i garść śrub.' },
       { label: 'Zabrać deski sprzed wejścia', gain: { wood: 1 }, told: 'Deski sprzed szopy są suche.' }
@@ -53,16 +53,16 @@ export const TRIP_EVENTS = Object.freeze([
     title: 'Ciemne niebo',
     text: 'Za lasem rośnie chmura. Do domu jest jeszcze kawałek, a plecak dopiero do połowy pełny.',
     options: [
-      { label: 'Zawrócić od razu', share: 0.5, told: 'Lepiej było zawrócić, zanim lunęło.' },
+      { label: 'Zawrócić od razu', share: 0.5, told: 'Plecak jest lżejszy, niż miał być, ale ubranie jest suche.' },
       { label: 'Zdążyć ze wszystkim', soak: 0.5, told: 'Plecak jest pełny.' }
     ]
   },
   {
     id: 'bridge',
     title: 'Kładka nad strumieniem',
-    text: 'Po drugiej stronie widać sad. Kładka to dwie śliskie deski.',
+    text: 'Po drugiej stronie widać zarośnięty ogródek. Kładka to dwie śliskie deski.',
     options: [
-      { label: 'Przejść po deskach', gain: { food: 2 }, risk: 0.25, told: 'W sadzie zostało trochę jabłek.' },
+      { label: 'Przejść po deskach', gain: { food: 2 }, risk: 0.25, told: 'W ogródku, głęboko w ziemi, została marchew.' },
       { label: 'Nabrać wody i wracać', gain: { water: 1 }, told: 'Woda w strumieniu była czysta.' }
     ]
   },

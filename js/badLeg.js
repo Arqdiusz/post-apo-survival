@@ -106,8 +106,8 @@ export function leaveWithBadLeg(survivalState) {
 
 export const STEP_CARD = Object.freeze({
   title: 'Zgniły stopień',
-  text: 'Matka kładzie rękę na poręczy i zatrzymuje wszystkich. Drewno jest ciemne od wilgoci i ugina się pod palcem.',
-  held: 'Deska trzeszczy, ale trzyma. Reszta przechodzi tuż przy ścianie.',
+  text: 'Matka naciska stopień ręką i zatrzymuje wszystkich. Drewno jest ciemne od wilgoci i ugina się pod palcem.',
+  held: 'Deska trzeszczy, ale trzyma. Reszta stawia stopy przy samym brzegu.',
   braced: 'Ojciec podpiera stopień kątownikiem i deską. Teraz utrzyma każdego (-1 Część).'
 });
 
