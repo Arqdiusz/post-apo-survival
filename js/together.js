@@ -21,9 +21,13 @@ export const TOGETHER = Object.freeze([
   {
     id: 'story', name: 'Opowieść przy ogniu', act: 'Posłuchajcie', hours: 2, time: '2 h', morale: 12, calm: 12, wood: 1,
     message: 'Siedzieliście przy ogniu i słuchaliście, jak było kiedyś.',
+    warm: { name: 'Opowieść', message: 'Siedzieliście razem i słuchaliście, jak było kiedyś.', scene: ['Ojciec siada i długo milczy.', 'Opowiada o domu z niebieską furtką.', 'Dziecko prosi, żeby powtórzyć koniec.'] },
     scene: ['Ojciec dokłada do ognia i długo milczy.', 'Opowiada o domu z niebieską furtką.', 'Dziecko prosi, żeby powtórzyć koniec.']
   }
 ]);
+
+/** W ciepłą porę opowieść nie wymaga ognia; przy prądzie z agregatu też nikt nie dokłada. */
+export const needsFire = (activity, powerHours, isWarm) => Boolean(activity.wood) && !powerHours && !isWarm;
 
 export const createTogetherState = () => ({ hasBook: false, done: [], calm: 0 });
 

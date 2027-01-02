@@ -190,6 +190,31 @@ function furnitureSpot(worldSeed, kinds = null) {
 }
 
 const scenarios = {
+  /** Przeczucie Matki przed frontem: zbliżenie, jej zdanie i powrót kadru. */
+  async omen(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    const { worldSeed } = await saved(page);
+    const hour = await page.evaluate(async (seed) => {
+      const m = await import('./js/weather.js');
+      const world = await import('./js/world.js');
+      const st = m.createWeatherState(world.seedToUint32(seed));
+      let prev = st.phase;
+      for (let i = 0; i < 9000; i++) {
+        m.advanceWeather(st, 6);
+        if (st.phase === 'FRONT_APPROACH' && prev === 'WINDOW' && st.gameHours % 24 > 9 && st.gameHours % 24 < 17) return st.gameHours - 0.15;
+        prev = st.phase;
+      }
+      return null;
+    }, worldSeed);
+    await loadModified(page, (s) => { s.weather.gameHours = hour; placeFamily(s, 380, 290); });
+    await page.waitForFunction(() => document.body.classList.contains('is-cinematic'), null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    await shot(page, 'przeczucie');
+    assert.ok(await page.locator('#family-line:not([hidden])').isVisible(), 'Matka mówi o zmianie pogody');
+    await page.waitForFunction(() => !document.body.classList.contains('is-cinematic'), null, { timeout: 15000 });
+    return page;
+  },
+
   async desktop(browser) {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
     // Otwarta szosa na południe od rancza: brak przeszkód w każdą stronę

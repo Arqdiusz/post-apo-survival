@@ -1,5 +1,6 @@
 // audio.js — dźwięk gry (docs/AUDIO_SPEC.md): wiatr robiony w kodzie, głośność i wyciszenie.
 // Deszcz: js/rainSound.js, kroki: js/footsteps.js, czynności: js/soundEffects.js, muzyka: js/music.js.
+import { createBirdVoices, isBirdWeather } from './birdSound.js';
 import { createFootsteps } from './footsteps.js';
 import { createMusic } from './music.js';
 import { createRain, getRainMix } from './rainSound.js';
@@ -36,6 +37,16 @@ function getGust(sec) {
 }
 
 /**
+ * Czy akurat wieje (0..1). Przy słabym wietrze są długie ciche odcinki, przy silnym wiatr nie ustaje,
+ * więc coraz częstsze podmuchy przed frontem same coś zapowiadają.
+ */
+function getSpell(sec, power) {
+  const wave = (Math.sin(sec * 0.131) + Math.sin(sec * 0.217 + 2)) / 2;
+  const from = lerp(0.45, -1.4, clamp01(power / 0.6));
+  return clamp01((wave - from) / 0.25);
+}
+
+/**
  * Brzmienie wiatru w danej chwili. Słaby wiatr to pojedyncze podmuchy i cisza między nimi, silny nie ustaje.
  * @param {{ speed: number, place: keyof WIND_PLACES, sec: number }} scene prędkość z pogody (2..75) i czas do podmuchów
  * @returns {{ gain: number, cutoff: number, whistle: number }}
@@ -46,7 +57,7 @@ export function getWindMix({ speed, place, sec }) {
   const { gain, cutoff } = WIND_PLACES[place];
   const swell = lerp(gust * gust, 0.55 + 0.45 * gust, power);
   return {
-    gain: gain * swell * lerp(0.2, 0.85, Math.pow(power, 0.8)),
+    gain: gain * swell * getSpell(sec, power) * lerp(0.2, 0.85, Math.pow(power, 0.8)),
     cutoff: cutoff * lerp(420, 1150, power) * lerp(0.75, 1.2, gust),
     whistle: gain * cutoff * clamp01((power - 0.55) / 0.45) * gust * gust * 0.5
   };
@@ -124,6 +135,7 @@ export function createAudio(getMusicSeed) {
   let footsteps = null;
   let effects = null;
   let music = null;
+  let birds = null;
   let weather = null;
   let sinceUpdate = UPDATE_SEC;
 
@@ -155,6 +167,7 @@ export function createAudio(getMusicSeed) {
       music = createMusic(ctx, master, getMusicSeed());
       effects = createSoundEffects(ctx, master);
       footsteps = createFootsteps(ctx, master);
+      birds = createBirdVoices(ctx, master);
     }
     syncContext();
   }
@@ -180,7 +193,9 @@ export function createAudio(getMusicSeed) {
     getState: () => (ctx ? ctx.state : 'none'),
     /** Krótki dźwięk czynności, np. `door`. */
     play(name) {
-      if (ctx && ctx.state === 'running') effects.play(name);
+      if (!ctx || ctx.state !== 'running') return;
+      if (name === 'caw') birds.caw();
+      else effects.play(name);
     },
     /** Panel testowy: następny utwór zaraz, bez czekania. */
     skipToMusic() {
@@ -196,6 +211,7 @@ export function createAudio(getMusicSeed) {
       if (sinceUpdate < UPDATE_SEC) return;
       const scene = getScene();
       music.update(sinceUpdate, scene);
+      birds.update(sinceUpdate, isBirdWeather(scene));
       sinceUpdate = 0;
       weather.gain.setTargetAtTime(music.isPlaying() ? WEATHER_UNDER_MUSIC : 1, ctx.currentTime, 2);
       wind.set(getWindMix({ ...scene, sec: ctx.currentTime }), ctx.currentTime);

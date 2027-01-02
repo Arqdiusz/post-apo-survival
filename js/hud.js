@@ -376,6 +376,8 @@ export function createHudController(ctx) {
     syncClockAndStatusHud();
   }
 
+  /** Upał albo łagodna, spokojna pogoda: opowieść obejdzie się bez ognia. */
+  const isWarmSpell = () => weatherState.type === 'heat' || getNightSign(weatherState, isSnowy()).mood === 'mild';
   function buildCampPanelSnapshot() {
     const severity = getWeatherSeverityInfo(weatherState);
     return {
@@ -389,6 +391,7 @@ export function createHudController(ctx) {
       isSnowy: isSnowy(),
       nightKind: getCurrentNightKind(),
       nightMood: getNightSign(weatherState, isSnowy()).mood,
+      isWarm: isWarmSpell(),
       gameHours: weatherState.gameHours,
       weather: describeWeather(severity, getOutdoorCold(severity, false)),
       weatherEffects: describeWeatherEffects(severity, getOutdoorCold(severity, false), locationState.mode === 'interior'),
@@ -585,9 +588,10 @@ export function createHudController(ctx) {
       const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
       if (getFloodAtShelter() && !isDryFloor) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
       const powerHours = getHousePower();
-      const res = spendTimeTogether(survivalState, inventory, id, powerHours);
+      const isWarm = isWarmSpell();
+      const res = spendTimeTogether(survivalState, inventory, id, powerHours, isWarm);
       if (res.ok) {
-        passRest(res.hours, res.message, 'rest', { kind: 'together', activity: id, isWarm: id === 'story' && !powerHours });
+        passRest(res.hours, res.message, 'rest', { kind: 'together', activity: id, isWarm: id === 'story' && !powerHours && !isWarm, isBalmy: isWarm });
       }
       return applyCampActionFeedback(res, null, 'rest');
     },

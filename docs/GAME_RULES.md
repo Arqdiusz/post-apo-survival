@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.103`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.104`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -27,6 +27,7 @@ Zmienia je tylko Arek.
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
+| Zapowiedź pogody | Gdy Matka wyczuwa nadchodzący front, kamera zbliża się na nią (pod dachem same pasy). Wiatr przy słabej sile wieje odcinkami, coraz częściej przed frontem. Ptaki odzywają się w spokojny dzień i milkną przed zmianą (Arek, `v0.5.104`; odstępy i siła to wybór Claude). |
 | Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W nocy i w ulewie wokół rodziny nie ma żadnego kręgu (dzienna ulewa tylko przygasza świat, `v0.5.103`), także w domu; błyskawica na moment odsłania teren (`v0.5.102`, Arek). W dziennej mgle widać na kilka kroków, w scenie postoju widać, kto co robi. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
 | Siekiera | „Porąb” nie pojawia się samo. Przy drzewie po prawej, pod „rodzina”, stoi żółta „siekiera” (klawisz `Q`); dopiero gdy Ojciec weźmie ją do ręki, można rąbać. Chowa ją ten sam przycisk albo sam Ojciec, 6 s po odejściu od drzew. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
@@ -123,7 +124,7 @@ Udźwig rodziny to 57 kg w pełni sił. Powyżej 70% idzie się na 82% tempa, po
 
 Zasoby w panelu to lista: w wierszu liczba sztuk i ich ciężar, po rozwinięciu ciężar jednej sztuki, opis i „wyrzuć 1” (`v0.5.100`). Wyrzucona rzecz leży jako tobołek tam, gdzie stoi rodzina (z szopy bez wnętrza: przed nią), i można ją „podnieść” przez 48 godzin gry; potem przepada. Decyzja Arka z 2027-01-02; czas leżenia to mój wybór.
 
-**Wspólny czas** (`v0.5.101`, Postój pod dachem): piosenka 30 min, karty 1 h, książka 1,5 h (trzeba ją znaleźć na regale, czasem w biurku albo stoliku nocnym), opowieść przy ogniu 2 h i 1 Opał (przy prądzie bez Opału). Każde raz do następnego snu. Poprawia nastrój od razu (3, 6, 9, 12) i zdejmuje dodatkowe zmęczenie po najbliższej nocy (3, 5, 8, 12; liczy się najlepsze zajęcie). Nie zapisuje gry. Pomysł i zgoda Arka z 2027-01-02; liczby to mój wybór.
+**Wspólny czas** (`v0.5.101`, Postój pod dachem): piosenka 30 min, karty 1 h, książka 1,5 h (trzeba ją znaleźć na regale, czasem w biurku albo stoliku nocnym), opowieść przy ogniu 2 h i 1 Opał (przy prądzie bez Opału; w upał i w łagodny spokojny czas to po prostu „Opowieść” bez ognia i bez Opału, Arek, `v0.5.104`). Każde raz do następnego snu. Poprawia nastrój od razu (3, 6, 9, 12) i zdejmuje dodatkowe zmęczenie po najbliższej nocy (3, 5, 8, 12; liczy się najlepsze zajęcie). Nie zapisuje gry. Pomysł i zgoda Arka z 2027-01-02; liczby to mój wybór.
 
 ### Światło i prąd
 
@@ -257,6 +258,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.101` | „Wspólny czas” w Postoju pod dachem: piosenka, karty, książka, opowieść przy ogniu; nastrój i spokojniejsza noc |
 | `v0.5.102` | Ciemno to ciemno: bez źródła światła nie ma kręgu wokół rodziny, nocą ciemno też w domu; błyskawica odsłania teren |
 | `v0.5.103` | Jaśniejsza dzienna ulewa, postęp misji, „Przeczekaj” zamiast płatnego odpoczynku, postój w drodze bez wody, znikające komunikaty przeszukiwania |
+| `v0.5.104` | Zbliżenie na Matkę przy przeczuciu frontu, dłuższe scenki i kwestie, wiatr z przerwami, głosy ptaków i samotny przelot, opowieść bez ognia, gdy ciepło |
 
 ## 5. Znane braki
 

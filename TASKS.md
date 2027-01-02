@@ -1170,6 +1170,15 @@ Zakres:
 - [x] Komunikaty przeszukiwania znikają same; napisy o znalezisku większe, na ciemnej tabliczce.
 - [ ] Arek ocenia na telefonie.
 
+### Pogoda jako kierunek: drobne poprawki (`v0.5.104`)
+
+- [x] Dłuższe scenki i kwestie w rozmowach.
+- [x] Zbliżenie kamery, gdy Matka wyczuwa front (`js/weatherOmen.js`).
+- [x] Wiatr z przerwami, ptasie głosy i samotny przelot (`js/birdSound.js`).
+- [x] Opowieść bez ognia i Opału, gdy ciepło.
+- [x] Raporty Perplexity w repo: `docs/WEATHER_DIFFICULTY_SPEC.md`, `docs/VISUAL_EFFECTS_SPEC.md`.
+- [ ] Decyzje Arka: od czego zacząć zmiany zasad.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

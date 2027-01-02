@@ -31,6 +31,13 @@ export const WILDLIFE_CONFIG = Object.freeze({
   birdDespawnDist: 780,
   birdCalmSpawnDelayMin: 3.5,
   birdCalmSpawnDelayMax: 8.5,
+  // Od czasu do czasu jeden ptak przelatuje nisko, tuż nad rodziną, i odzywa się
+  loneSpawnDist: 650, // poza kadrem także na szerokim telefonie
+  loneDelayMin: 35,
+  loneDelayMax: 80,
+  loneAltitude: 22,
+  loneSpeed: 62,
+  loneCallDist: 170,
   birdMigrateSpawnDelayMin: 1.6,
   birdMigrateSpawnDelayMax: 3.8,
   birdCircleLifeMin: 10,
@@ -220,6 +227,10 @@ export function createWildlifeState(worldSeed = WILDLIFE_CONFIG.defaultSeed) {
     flocks: [],
     deers: [],
     flockSpawnTimer: 0,
+    loneRng: mulberry32((baseSeed ^ 0x6c0a3e55) >>> 0),
+    loneTimer: 20,
+    /** Prawda przez jedną klatkę, gdy samotny ptak jest tuż nad rodziną (wtedy słychać krakanie). */
+    isCalling: false,
     deerSpawnTimer: 0,
     calmFlockTarget: randInt(
       birdRng,
@@ -472,7 +483,7 @@ function updateFlocks(state, dt, leaderX, leaderY, weather) {
         WILDLIFE_CONFIG.birdMigrateSpawnDelayMax
       );
     }
-  } else if (state.flocks.length < state.calmFlockTarget && state.flockSpawnTimer <= 0) {
+  } else if (state.flocks.filter((flock) => !flock.isLone).length < state.calmFlockTarget && state.flockSpawnTimer <= 0) {
     // Przed zmrokiem wszystkie klucze ciągną w jedną stronę, na nocleg; po ciemku nikt nie lata
     const { hour } = weather;
     const isEvening = hour >= EVENING_FROM && hour < NIGHT_FROM;
@@ -490,6 +501,33 @@ function updateFlocks(state, dt, leaderX, leaderY, weather) {
       WILDLIFE_CONFIG.birdCalmSpawnDelayMax
     );
   }
+}
+
+/** Od czasu do czasu jeden nisko lecący ptak przecina kadr tuż obok rodziny. */
+function updateLoneBird(state, dt, leaderX, leaderY, weather) {
+  state.isCalling = false;
+  const lone = state.flocks.find((flock) => flock.isLone);
+  if (lone) {
+    if (!lone.hasCalled && Math.hypot(lone.cx - leaderX, lone.cy - leaderY) < WILDLIFE_CONFIG.loneCallDist) {
+      lone.hasCalled = true;
+      state.isCalling = true;
+    }
+    return;
+  }
+  const isDay = weather.hour >= MORNING_FROM && weather.hour < NIGHT_FROM;
+  if (weather.isSevere || weather.isFrontWarning || !isDay) return;
+  state.loneTimer -= dt;
+  if (state.loneTimer > 0) return;
+  const rng = state.loneRng;
+  state.loneTimer = randRange(rng, WILDLIFE_CONFIG.loneDelayMin, WILDLIFE_CONFIG.loneDelayMax);
+  const side = rng() < 0.5 ? 1 : -1;
+  const angle = (side > 0 ? 0 : Math.PI) + randRange(rng, -0.3, 0.3);
+  const flock = spawnFlock(state, leaderX, leaderY, 'glide', angle);
+  const bird = flock.birds[0];
+  Object.assign(flock, { isLone: true, birds: [bird], altitude: WILDLIFE_CONFIG.loneAltitude, speed: WILDLIFE_CONFIG.loneSpeed });
+  flock.cx = leaderX - side * WILDLIFE_CONFIG.loneSpawnDist;
+  flock.cy = leaderY + randRange(rng, -110, 40);
+  Object.assign(bird, { x: flock.cx, y: flock.cy, formU: 0, formV: 0, wide: true });
 }
 
 function trySpawnDeer(state, leaderX, leaderY, isBlockedFn) {
@@ -727,6 +765,7 @@ export function updateWildlife(state, dt, leaderX = 480, leaderY = 270, weatherI
   state.lastWeatherPhase = weather.phase;
 
   updateFlocks(state, safeDt, leaderX, leaderY, weather);
+  updateLoneBird(state, safeDt, leaderX, leaderY, weather);
   updateDeers(state, safeDt, leaderX, leaderY, weather, isBlockedFn);
 }
 
