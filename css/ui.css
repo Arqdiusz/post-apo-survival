@@ -245,3 +245,16 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 .cp-stepper { display: inline-flex; align-items: center; color: var(--ink, inherit); }
 .cp-stepper > span { min-width: 3.4em; text-align: center; }
 #camp-panel-backdrop .cp-stepper .cp-btn { min-width: 30px; min-height: 38px; padding: 0; text-align: center; text-decoration: none; border: 0; font-size: calc(var(--fs) + 4px); }
+
+/* ── Wilk: zamiar i wspólne plany rodziny (js/wolfScene.js) ── */
+#wolf-panel { position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom, 0px)); z-index: 27; width: min(94vw, 720px); transform: translateX(-50%); font-family: monospace; text-shadow: var(--shadow); }
+#wolf-panel[hidden] { display: none; }
+#wolf-panel p { margin: 0 0 6px; min-height: 1.4em; font-size: calc(var(--fs) + 2px); line-height: 1.4; color: var(--ink); text-align: center; text-wrap: balance; }
+#wolf-panel.is-acting p { padding-bottom: 20px; }
+#wolf-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#wolf-plans[data-count='3'] { grid-template-columns: 1fr 1fr 1fr; }
+#wolf-plans button { min-height: 52px; padding: 5px 10px; text-align: left; color: var(--act); background: rgba(12, 11, 8, .84); border: 1px solid rgba(196, 178, 132, .22); border-radius: 2px; cursor: pointer; }
+#wolf-plans button:is(:hover, :focus-visible) { border-color: var(--act); }
+#wolf-plans b { display: block; font-size: var(--fs); font-weight: 400; }
+#wolf-plans small { display: block; font-size: var(--fs-s); line-height: 1.3; color: var(--dim); }
+#wolf-panel.is-acting #wolf-plans { display: none; }

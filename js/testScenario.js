@@ -82,7 +82,7 @@ export function createScenario(number) {
   let hurt = '';
   if (rnd() < 0.35) {
     const role = pick(FAMILY_ROLES);
-    members[role].injury = createInjury(pick(Object.keys(INJURIES).filter((id) => id !== 'badLeg')), rnd);
+    members[role].injury = createInjury(pick(Object.keys(INJURIES).filter((id) => !INJURIES[id].stayHours)), rnd);
     hurt = `${ROLE_LABELS[role]}: ${getInjuryTag(members[role], role)}`;
   }
   const text = [place, `${String(hour).padStart(2, '0')}:00`, weatherLabel, condition && condition[1], hurt].filter(Boolean).join(', ');

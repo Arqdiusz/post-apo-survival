@@ -8,6 +8,7 @@ import { sanitizeMealState } from './meals.js';
 import { sanitizeHunting } from './hunting.js';
 import { sanitizeDrops } from './drops.js';
 import { sanitizeLegState } from './badLeg.js';
+import { sanitizeWolfState } from './wolf.js';
 import { sanitizeSpirits } from './spirits.js';
 import { sanitizeHeat } from './heat.js';
 import { sanitizeWallTorches } from './wallTorches.js';
@@ -118,6 +119,7 @@ function sanitizeSurvivalState(raw) {
     heat: sanitizeHeat(raw.heat),
     spirits: sanitizeSpirits(raw.spirits),
     leg: sanitizeLegState(raw.leg),
+    wolf: sanitizeWolfState(raw.wolf),
     together: sanitizeTogether(raw.together),
     crawls: sanitizeCrawls(raw.crawls),
     crowbar: sanitizeCrowbar(raw.crowbar),

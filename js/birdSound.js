@@ -55,8 +55,18 @@ export function createBirdVoices(ctx, output) {
     }
   }
 
+  /** Niski pomruk wilka: kilka krótkich, opadających drgnień. */
+  function growl() {
+    let at = ctx.currentTime + 0.03;
+    for (let i = 0; i < 9; i++) {
+      tone({ at, sec: 0.11, from: 92 - i * 2, to: 70 - i, gain: 0.2 * (1 - i / 12), type: 'sawtooth', band: 260, pan: 0 });
+      at += 0.085;
+    }
+  }
+
   return {
     caw,
+    growl,
     update(dt, isBirdy) {
       if (!isBirdy) return;
       wait -= dt;

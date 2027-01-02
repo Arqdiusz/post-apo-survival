@@ -189,6 +189,76 @@ function furnitureSpot(worldSeed, kinds = null) {
   throw new Error('Brak mebla do przeszukania');
 }
 
+/** Gra postawiona na skraju lasu; `meet` zapowiada wilka z panelu testowego, `fight` gra tury według `pick`. */
+async function openWolf(browser, isQuick = true) {
+  const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.route('**/js/wolfScene.js', async (route) => {
+    // Test musi wiedzieć, gdzie stoi wilk, żeby od niego odejść
+    let body = (await (await route.fetch()).text()).replace("enter('tracks');", "globalThis.testWolf = { x: wolf.x, y: wolf.y };\n    enter('tracks');");
+    // Zapowiedź ogląda scenariusz `wolf`; w pozostałych liczy się sama walka
+    if (isQuick) body = body.replace('STAGE_SEC = 4.5', 'STAGE_SEC = 0.5').replace('PATIENCE_SEC = 15', 'PATIENCE_SEC = 2.6');
+    await route.fulfill({ body, contentType: 'text/javascript' });
+  });
+  const click = (action) => page.evaluate((a) => document.querySelector(`[data-dev-action="${a}"]`).click(), action);
+  await click('weather:clear');
+  const seed = seedToUint32((await saved(page)).worldSeed);
+  let edge = null;
+  for (let r = 500; r < 4000 && !edge; r += 40) {
+    for (let a = 0; a < 6.28 && !edge; a += 0.2) {
+      const [x, y] = [Math.round(480 + Math.cos(a) * r), Math.round(270 + Math.sin(a) * r)];
+      const d = getForestDepth(seed, x, y);
+      if (d < -40 && d > -75 && sampleWaterSignedDepth(seed, x, y, 0) < -0.5) edge = [x, y];
+    }
+  }
+  const panel = page.locator('#wolf-panel');
+  const meet = async (change, hour = 11) => {
+    await loadModified(page, (s) => {
+      s.weather.gameHours = hour;
+      s.location.activeBuildingId = null;
+      s.mode = 'exterior';
+      placeFamily(s, ...edge);
+      s.survivalState.difficulty = 'fair';
+      change(s.survivalState, s);
+    });
+    await click('hazard:wolf');
+  };
+  /** Gra tury według `pick`, aż wilk odejdzie. */
+  const fight = async (name, pick) => {
+    let turns = 0;
+    while (turns < 7) {
+      await panel.locator('button').first().waitFor({ timeout: 30000 }).catch(() => {});
+      if (!(await panel.locator('button').first().isVisible())) break;
+      await page.waitForTimeout(450);
+      await shot(page, `wilk-${name}-${++turns}`);
+      const text = await panel.innerText();
+      const ids = await panel.locator('button').evaluateAll((list) => list.map((b) => b.dataset.plan));
+      await panel.locator(`[data-plan="${pick(text, ids)}"]`).tap();
+      await page.waitForTimeout(1150);
+      await shot(page, `wilk-${name}-${turns}-ruch`);
+      // Koniec tury: nowe plany albo pożegnanie z wilkiem
+      await page.waitForFunction(() => !document.querySelector('#wolf-panel.is-acting:not([hidden])'), null, { timeout: 15000 });
+      if (await panel.isHidden()) break;
+    }
+    await shot(page, `wilk-${name}-koniec`);
+    await page.waitForFunction(() => !document.body.classList.contains('is-cinematic'), null, { timeout: 30000 });
+    return turns;
+  };
+  /** Klawisz, który najszybciej oddala od wilka i nie prowadzi do wody. */
+  const getWayOut = async () => {
+    const wolf = await page.evaluate(() => globalThis.testWolf);
+    const gap = Math.hypot(wolf.x - edge[0], wolf.y - edge[1]);
+    const ways = { d: [1, 0], a: [-1, 0], s: [0, 1], w: [0, -1] };
+    const score = ([dx, dy]) => {
+      for (let d = 10; d <= 200; d += 10) if (sampleWaterSignedDepth(seed, edge[0] + dx * d, edge[1] + dy * d, 0) > -0.1) return 9;
+      return (dx * (wolf.x - edge[0]) + dy * (wolf.y - edge[1])) / gap;
+    };
+    const best = Object.keys(ways).sort((a, b) => score(ways[a]) - score(ways[b]))[0];
+    console.log(`  wilk ${Math.round(wolf.x - edge[0])},${Math.round(wolf.y - edge[1])}; odejście: ${best}`);
+    return best;
+  };
+  return { page, meet, fight, getWayOut };
+}
+
 const scenarios = {
   /** Dziecko nie nadąża i ciężki nastrój: statusy, licznik postoju z przeczuciem i ulga po odpoczynku. */
   async spirits(browser) {
@@ -233,6 +303,55 @@ const scenarios = {
     await card.getByText('na barana').tap();
     await shot(page, 'zdarzenie-kamyk-skutek');
     await card.getByText('Idziemy dalej').tap();
+    return page;
+  },
+
+  /** Wilk: ślady, wrony, sylwetka i pierwszy, który tylko uczy. */
+  async wolf(browser) {
+    const { page, meet, fight, getWayOut } = await openWolf(browser, false);
+    await meet(() => {});
+    await page.waitForTimeout(1300);
+    await shot(page, 'wilk-slady');
+    await page.waitForTimeout(4200);
+    await shot(page, 'wilk-wrony');
+    await page.waitForTimeout(4600);
+    await shot(page, 'wilk-skraj');
+    await fight('mlody', () => 'retreat');
+    const state = (await saved(page)).survivalState;
+    assert.equal(state.wolf.met, 1);
+    assert.ok(Object.values(state.members).every((m) => !m.injury), 'Pierwszy wilk nie rani');
+
+    // Kto zawróci, ten nie walczy
+    await meet(() => {});
+    await page.waitForTimeout(600);
+    const { x, y } = father(await saved(page));
+    const way = await getWayOut();
+    await page.keyboard.down(way);
+    await page.waitForFunction(() => /Został przy drzewach/.test(document.querySelector('#family-line').textContent), null, { timeout: 25000 });
+    await page.keyboard.up(way);
+    const after = await saved(page);
+    assert.ok(after.survivalState.wolf.met === 1 && after.survivalState.wolf.nextAt > 30 && Math.hypot(father(after).x - x, father(after).y - y) > 30);
+    return page;
+  },
+
+  /** Głodny wilk: łuk, nóż w zwarciu i rany. */
+  async wolffight(browser) {
+    const { page, meet, fight } = await openWolf(browser);
+    await meet((s) => { s.wolf = { met: 1, nextAt: null, isHurt: false }; s.hunting.hasBow = true; });
+    await fight('glodny', (text, ids) => (ids.includes('shot') ? 'shot' : ids.includes('strike') ? 'strike' : 'noise'));
+    const state = (await saved(page)).survivalState;
+    assert.equal(state.wolf.met, 2);
+    assert.ok(state.members.child.health > 20);
+
+    return page;
+  },
+
+  /** Wilk w nocy: latarka zapala się sama, oczy świecą. */
+  async wolfnight(browser) {
+    const { page, meet, fight } = await openWolf(browser);
+    await meet((s) => { s.wolf = { met: 2, nextAt: null, isHurt: false }; s.torch = { active: false, burnHoursLeft: 0, wetTimer: 0 }; }, 23);
+    await fight('noc', () => 'shield');
+    assert.equal((await saved(page)).survivalState.wolf.met, 3);
     return page;
   },
 

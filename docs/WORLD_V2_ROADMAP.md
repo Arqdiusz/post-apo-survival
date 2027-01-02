@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.112`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.113`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -154,7 +154,7 @@ Stan na `v0.5.112`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każ
 | **7. Dźwięk** | Wiatr z kodu, głośność i wyciszenie są w grze (`v0.5.72`). Kroki na dworze (`v0.5.75`) i w domu (`v0.5.78`), drzwi i deszcz (`v0.5.76`), szuflady (`v0.5.79`) też. Muzyka co jakiś czas od `v0.5.77`; w repo leżą tylko przerobione wersje utworów (decyzja Arka). Dalej blacha na wietrze (z kodu). Licencje sprawdzone 2027-01-01. **ElevenLabs:** Arek ma darmowe konto, a ono nie daje licencji komercyjnej i wymaga podpisu; tego, co powstało przed wykupieniem planu, nie wolno użyć komercyjnie także później. Efektów nie wolno też udostępniać jako osobnych plików, a repo jest publiczne. **Pixabay:** za darmo, także w grze zarobkowej, bez podpisu, ale nie jako osobne pliki; przy każdym utworze sprawdzić znacznik „Content ID” (zgłoszenia na YouTube) i „AI generated”. **Stable Audio 3.0 Small SFX:** efekty z opisu, które Arek robi na oficjalnej stronie pokazowej; należą do nas, a przy sprzedaży gry trzeba się za darmo zarejestrować na stability.ai/community-license (do 1 mln USD przychodu). Pliki i autorzy: `CREDITS.md` | Muzyka tylko co jakiś czas (Arek), cisza i wiatr są podstawą | w toku |
 | **8. Wąwozy i przepaście (`T4`)** | Rzadkie, z mostkiem albo obejściem; widok z góry dopisuje mapę | Domyka rzeźbę terenu | — |
 | **9. Spalona ziemia** | Trzecia odmiana świata po suchej burzy | Domyka `W2.6` | — |
-| **10. `v0.6.0` Wilk** | Pierwsze spotkanie turowe z jednym zwierzęciem (`ANIMAL_ENCOUNTER_SPEC.md`, `WOLF_FIGHT_SPEC.md`). **Arek 2027-01-02:** odstraszanie najpierw, walka to ostateczność, w turze bierze udział cała rodzina, wilk może być samotny. Broń palna później | Nowy rodzaj napięcia | D4, przebieg tury |
+| **10. Wilk** | **W grze od `v0.5.113`, wspólny plan rodziny na turę.** Pierwsze spotkanie turowe z jednym zwierzęciem (`ANIMAL_ENCOUNTER_SPEC.md`, `WOLF_FIGHT_SPEC.md`). **Arek 2027-01-02:** odstraszanie najpierw, walka to ostateczność, w turze bierze udział cała rodzina, wilk może być samotny. Broń palna później | Nowy rodzaj napięcia | zrobione, czeka na ocenę Arka |
 | **10a. Ciężka kontuzja** | **W grze od `v0.5.111`: skręcona noga rodzica, wyprawa jako scena z wyborem, nikt na niej nie ginie.** Pomysł Arka z 2027-01-01: po groźnym zdarzeniu rodzina zostaje 2–3 dni w domu, na poszukiwania wychodzi sam Ojciec, a gdy to on jest ranny, Matka. Postój, opieka i rany są już w raportach (`docs/README.md`), a raport o całości to `SERIOUS_INJURY_SPEC.md`. **Arek 2027-01-01: złamane żebro to za dużo, na początek skręcona noga, słabszy uraz.** W grze jest już lekka „skręcona kostka” z lasu (12–24 h, da się iść), więc propozycja musi powiedzieć, czym ta się różni: trzeba zostać w domu. Do decyzji: scena wyprawy czy chodzenie po mapie, czy ktoś może zginąć, czy dotyczy Dziecka | Pierwsza duża stawka w grze | zrobione, czeka na ocenę Arka |
 | **10b. Małe misje** | Pomysł Arka z 2027-01-01: co jakiś czas zdarzenie z celem, np. zimowe ubrania się przecierają, rodzina szuka materiału przy zwykłym przeszukiwaniu i naprawia je w domu. Bez nowego zasobu. Raport `docs/QUESTS_SPEC.md`. Od `v0.5.96` w grze jest 12 misji (`js/missions.js`, `MISSION_LIST`): ubrania, sprzęt i dom, wszystkie z raportu. Zostały warianty tekstów od pogody i miejsca | Ocena częstości i kar przez Arka | częściowo |
 | **10c. Wspólny czas** | W grze od `v0.5.101`, czeka na ocenę. Pomysł Arka z 2027-01-02: Piosenka 30 min, Gra w karty 1 h, Czytanie książki 1,5 h (po znalezieniu książki, bez nowej pozycji w zasobach), Opowieść przy ogniu 2 h i 1 Opał | Wypełnia czas przed snem na postoju i daje nastrojowi odczuwalny skutek | — |
@@ -205,6 +205,12 @@ Arek: core gry jest świetny, czas dopieszczać konkrety. Dziś pogoda prawie ty
 Proponowana kolejność małych wersji: 1) poziomy trudności i upał z cieniem, 2) drganie powietrza, falowanie traw, grad, 3) przemoczenie i suszenie, 4) zimne domy, kominki i piece, 5) zagrożenia w domach, 6) misje z raportu po około dziesięć.
 
 Zastrzeżenia do raportu: odejmowanie zdrowia liczbą wprost i zapas Wody na chustę trzeba sprawdzić z naszym bilansem; grad jest nowym rodzajem pogody, choć raport pisze, że nowych nie ma; posypywanie popiołem, wiadro i sznur byłyby nowymi zasobami, więc w misjach zostają tylko jako opis.
+
+### 4.3b. Oprawa wizualna (Arek, 2027-01-02)
+
+Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabułę i nietypową zabawę światłem, teksturami i efektami. Główny wzór to Replaced. Zamówiony raport: `ART_DIRECTION_SPEC.md`. Wyglądu nie zmieniamy przed raportem.
+
+Pomysły Arka na później: wycinki gazet w domach, oglądane w zbliżeniu jak scenka; zwiastun gry 20–30 sekund.
 
 ### 4.4. Raport przed większym krokiem
 

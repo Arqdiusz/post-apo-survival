@@ -91,7 +91,7 @@ export function careForLeg(survivalState, inventory, gameHours) {
     ok: true,
     minutes: BAD_LEG.care.minutes,
     role: role === 'father' ? 'mother' : 'father',
-    message: role === 'father' ? 'Matka zmienia zimny okład. Opuchlizna trochę schodzi (-1 Woda).' : 'Ojciec zmienia zimny okład. Opuchlizna trochę schodzi (-1 Woda).'
+    message: injury.id === 'wolfLeg' ? `${role === 'father' ? 'Matka' : 'Ojciec'} przemywa ranę i zmienia opatrunek (-1 Woda).` : role === 'father' ? 'Matka zmienia zimny okład. Opuchlizna trochę schodzi (-1 Woda).' : 'Ojciec zmienia zimny okład. Opuchlizna trochę schodzi (-1 Woda).'
   };
 }
 
