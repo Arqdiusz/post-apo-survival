@@ -1168,6 +1168,27 @@ const scenarios = {
 
   /** Joystick: przycisk czynności pod prawym kciukiem, także do polowania. */
   /** Pierwszy wieczór: scena na dworze, a pod dachem zdanie Matki; pogoda i noc wprost w panelu. */
+  async together(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    await loadModified(page, (s) => { s.weather.gameHours = 14; s.prologFlags.firstNight = true; placeFamily(s, ...houseEntrance()); });
+    await page.locator('#mobile-action-btn').waitFor();
+    await page.keyboard.press('e');
+    await page.waitForTimeout(2500);
+    await openPanel(page, 'rest');
+    const panel = page.locator('.cp-side');
+    assert.match(await panel.innerText(), /Wspólny czas[\s\S]*Piosenka[\s\S]*Karty[\s\S]*nie macie jeszcze książki[\s\S]*Opowieść/);
+    await page.locator('[data-key="do-cards"]').scrollIntoViewIfNeeded();
+    await shot(page, 'razem-panel');
+    await page.locator('[data-key="do-cards"]').tap();
+    await page.waitForTimeout(3500);
+    assert.ok(await page.locator('#rest-scene').isVisible(), 'Wspólny czas ma scenę');
+    await shot(page, 'razem-karty');
+    await page.waitForTimeout(7000);
+    const after = (await saved(page)).survivalState.together;
+    assert.deepEqual([after.done, after.calm], [['cards'], 5]);
+    return page;
+  },
+
   async evening(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());

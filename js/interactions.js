@@ -37,6 +37,7 @@ import { rollRoadEvent } from './roadEvents.js';
 import { DRAWER_KINDS } from './homeFurniture.js';
 import { getCarcassInReach, isBowPlace } from './hunting.js';
 import { getDropInReach } from './drops.js';
+import { findBook } from './together.js';
 import { addStrain } from './bodyLuck.js';
 import { searchForMaterial, tearClothes } from './missions.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
@@ -667,8 +668,11 @@ export function createInteractionController(ctx) {
           hasSlept: survivalState.meals.wokeAt !== null
         });
         const isOnlyCloth = find?.cloth && (!loot || loot.empty);
-        hud.showSearchToast(isOnlyCloth ? `${item.label}: ${find.cloth}.` : find?.cloth ? `${result.message} Jest też ${find.cloth}.` : result.message);
+        const isBook = findBook(survivalState.together, item, getTearRng(`book:${spot}`)());
+        const text = isOnlyCloth ? `${item.label}: ${find.cloth}.` : find?.cloth ? `${result.message} Jest też ${find.cloth}.` : result.message;
+        hud.showSearchToast(isBook ? `${text} Jest też książka, cała i sucha.` : text);
         if (find) queueDialogue(dialogueState, { speakerRole: find.speakerRole, text: find.text });
+        else if (isBook) queueDialogue(dialogueState, { speakerRole: 'child', text: 'Książka! Poczytacie mi, jak będziemy pod dachem?' });
         const resKey = (!loot || loot.empty) ? 'empty' : loot.resource;
         const lootLabel = (!loot || loot.empty)
           ? (find?.cloth ? 'Znalezisko' : 'Pusto')

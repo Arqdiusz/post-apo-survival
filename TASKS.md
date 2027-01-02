@@ -1146,7 +1146,14 @@ Zakres:
 - [x] Zasoby jako lista: ikona, nazwa, sztuki i ciężar; po rozwinięciu ciężar sztuki, opis i „wyrzuć 1”.
 - [x] Wyrzucone rzeczy leżą przy rodzinie (dwór albo piętro domu), „podnieś” zbiera całą paczkę; po 48 h gry znikają (`js/drops.js`).
 - [ ] Arek ocenia na telefonie.
-- [ ] Następne (Arek się zgodził, 2027-01-02): „Wspólny czas” w Postoju, roadmapa wiersz 10c.
+- [x] „Wspólny czas” w Postoju: `v0.5.101`.
+
+### Wspólny czas (`v0.5.101`)
+
+- [x] Postój pod dachem: piosenka, karty, książka, opowieść przy ogniu (`js/together.js`), raz do snu, scena i zdania.
+- [x] Nastrój od razu, spokojniejsza najbliższa noc; książka do znalezienia w domu.
+- [ ] Arek ocenia siłę i teksty na telefonie.
+- [ ] Następne (Arek, 2027-01-02): w ciemności bez źródła światła nie ma kręgu wokół rodziny; błyskawice naprawdę odsłaniają teren; pochodnia trudniejsza w ulewie i burzy.
 
 ## Kolejność pracy
 

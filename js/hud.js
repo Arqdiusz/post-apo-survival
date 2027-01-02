@@ -23,7 +23,7 @@ import {
   cookMealByMother,
   repairFatherAxe,
   straightenCrowbar,
-  restInShelter,
+  restInShelter, spendTimeTogether,
   eatSharedMeal,
   getNightKind,
   restOnRoad,
@@ -566,6 +566,14 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(switchTorch(), null, 'light');
     },
     onRest: rest,
+    onTogether(id) {
+      const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
+      if (getFloodAtShelter() && !isDryFloor) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
+      const powerHours = getHousePower();
+      const res = spendTimeTogether(survivalState, inventory, id, powerHours);
+      if (res.ok) passRest(res.hours, res.message, 'rest', { kind: 'together', activity: id, isWarm: id === 'story' && !powerHours });
+      return applyCampActionFeedback(res, null, 'rest');
+    },
     onEatTogether: eatTogether,
     onDropResource(key) {
       if (!spendResource(inventory, key, 1)) return { ok: false };

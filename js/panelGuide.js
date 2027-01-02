@@ -12,6 +12,7 @@ export const PANEL_GUIDE = Object.freeze({
   rest: [
     ['Pod dachem', 'Tylko tu gra się zapisuje. Odpoczynek jest krótki. Noc daje prawdziwe siły, a przy ogniu także ciepło.'],
     ['Noc bez ognia', 'Nie zużywa Opału, ale w zimną noc zmarzniecie i wypoczniecie tylko częściowo.'],
+    ['Wspólny czas', 'Pod dachem. Poprawia nastrój, a w najbliższą noc śpi się lepiej. Każde zajęcie raz przed snem, bez zapisu gry. Na książkę trzeba najpierw trafić.'],
     ['W drodze', 'Postój pomaga złapać oddech. Nie zapisuje gry, a w ulewie się nie uda.']
   ],
   cook: [
