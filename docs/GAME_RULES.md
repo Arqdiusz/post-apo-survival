@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.124`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.125`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -63,6 +63,8 @@ Zmienia je tylko Arek.
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
 | Bałagan na podłodze | Gazety, książki i ubrania to ślad po kimś, kto szukał tu przed rodziną. Leżą od początku przy części splądrowanych mebli. Rodzina niczego nie wyrzuca na podłogę. |
 | Wycinki gazet | Na parterze mniej więcej co drugiego domu leży stara gazeta (pomysł Arka, wybór 2027-01-02). „Przeczytaj” pokazuje ją z bliska, czas gry wtedy stoi, a po odłożeniu rodzina zamienia kilka zdań. Osiem wycinków idzie po kolei: od bocianów, które nie przyleciały, do ostatniego numeru. Nic nie dają ani nie zabierają. Po ciemku bez światła, w szopie, sklepie i zalanym domu gazety nie ma. Przeczytana zostaje na miejscu (`js/clippings.js`). |
+| Gitara | Ojciec był muzykiem (Arek, 2027-01-02). Gitara stoi pod ścianą w salonie na ranczu i czeka, aż rodzina ją weźmie; potem jest w Sprzęcie i nic nie waży. We „Wspólnym czasie” pojawia się wtedy „Gitara”: 1 h, bez kosztu, raz do następnego snu, nastrój +9 i −7 zmęczenia po nocy (liczby to wybór Claude). W scenie słychać utwór wybrany przez Arka („Emotional Guitar”, 26 s), a muzyka gry milknie. Tylko instrument, bez śpiewu (Arek). Przy pierwszym graniu Dziecko mówi „Zagrasz jeszcze?” (słowa Arka), przy drugim pada inna krótka rozmowa. |
+| Wersja demo | Arek, 2027-01-02: pierwsza doba, ok. 15–20 min, bez narzędzi testowych. Kończy ją noc pod dachem, a bez snu 9 rano drugiego dnia; drzemka za dnia jej nie kończy. Potem jest plansza „Pierwsza noc za wami.” i nowa gra. Pięć wybranych map po kolei, na każdej burza wieczorem. Zasady są te same co w pełnej grze (`js/demo.js`, `docs/DEMO_I_ZAJAWKA.md`). |
 | Ustawienie mebli | Front zawsze w stronę pokoju. Mebel pod ścianą na dole obrazu widać od tyłu (blat i plecy), pod boczną stoi bokiem. |
 | Dźwięk | Podstawą są cisza, wiatr i natura. Muzyka idzie za tym, co robi rodzina (Arek): w domu utwór wchodzi 3–7 s po wejściu, następne po 40–90 s ciszy; w drodze po 12–20 s marszu, następne po 3–5 min marszu. Po każdym utworze jest co najmniej 45 s ciszy. W domu i w drodze grają inne utwory. W czasie akcji (ostrzeżenie, strzał, karta zdarzenia, czołganie) muzyka schodzi w tło. Nie zaczyna się, gdy ktoś mówi albo gracz wybiera. Sześć utworów wybrał Arek: „Lonely Night” tylko w nocy i ciężkiej pogodzie, gitara tylko w spokojny dzień, „Desolation” wraca częściej. Wiatr robi sama gra: słaby to pojedyncze podmuchy i cisza, w wichurze dochodzi świst, pod dachem jest ciszej, w piwnicy prawie nic. Na dworze słychać kroki: Ojca co krok, Matkę i Dziecko co drugi, ciszej; inaczej na żwirze, asfalcie, trawie i śniegu. W domu kroki stukają o deski, ciszej i inaczej na linoleum, kafelkach i betonie. Drzwi skrzypią przy wejściu i wyjściu (zawalona szopa drzwi nie ma). Przy przeszukaniu komody, biurka, kredensu i stolika nocnego słychać szufladę. Deszcz szumi i kapie na dworze, na strychu i w szopie dudni o dach, na parterze jest cichy, w piwnicy prawie go nie ma. W menu są wyciszenie i suwak głośności, ustawienie zostaje na stałe. W tle gra milknie. |
 | Gdzie leżą rzeczy | Przedmiot leży tam, gdzie ktoś naprawdę by go trzymał. |
@@ -131,7 +133,7 @@ Udźwig rodziny to 57 kg w pełni sił. Powyżej 70% idzie się na 82% tempa, po
 
 Zasoby w panelu to lista: w wierszu liczba sztuk i ich ciężar, po rozwinięciu ciężar jednej sztuki, opis i „wyrzuć 1” (`v0.5.100`). Wyrzucona rzecz leży jako tobołek tam, gdzie stoi rodzina (z szopy bez wnętrza: przed nią), i można ją „podnieść” przez 48 godzin gry; potem przepada. Decyzja Arka z 2027-01-02; czas leżenia to mój wybór.
 
-**Wspólny czas** (`v0.5.101`, Postój pod dachem): piosenka 30 min, karty 1 h, książka 1,5 h (trzeba ją znaleźć na regale, czasem w biurku albo stoliku nocnym), opowieść przy ogniu 2 h i 1 Opał (przy prądzie bez Opału; w upał i w łagodny spokojny czas to po prostu „Opowieść” bez ognia i bez Opału, Arek, `v0.5.104`). Każde raz do następnego snu. Poprawia nastrój od razu (3, 6, 9, 12) i zdejmuje dodatkowe zmęczenie po najbliższej nocy (3, 5, 8, 12; liczy się najlepsze zajęcie). Nie zapisuje gry. Pomysł i zgoda Arka z 2027-01-02; liczby to mój wybór.
+**Wspólny czas** (`v0.5.101`, Postój pod dachem): piosenka 30 min, gitara 1 h (od `v0.5.125`, po znalezieniu, §1), karty 1 h, książka 1,5 h (trzeba ją znaleźć na regale, czasem w biurku albo stoliku nocnym), opowieść przy ogniu 2 h i 1 Opał (przy prądzie bez Opału; w upał i w łagodny spokojny czas to po prostu „Opowieść” bez ognia i bez Opału, Arek, `v0.5.104`). Każde raz do następnego snu. Poprawia nastrój od razu (3, 6, 9, 12) i zdejmuje dodatkowe zmęczenie po najbliższej nocy (3, 5, 8, 12; liczy się najlepsze zajęcie). Nie zapisuje gry. Pomysł i zgoda Arka z 2027-01-02; liczby to mój wybór.
 
 ### Światło i prąd
 
@@ -336,6 +338,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.122` | Przegląd tekstów wyjścia po Opał, zasady bez zmian |
 | `v0.5.123` | Ciepły posiłek daje jedną premię z celem (marsz, odpoczynek, leczenie), w wersji pełnej albo skromnej; mniejsze posiłki ją wzmacniają; obfite śniadanie i „Zahartowani” |
 | `v0.5.124` | Naprawiona scena gotowania wywaru („Matka gotuje undefined”), przegląd tekstów posiłków |
+| `v0.5.125` | Gitara Ojca w salonie na ranczu i granie we „Wspólnym czasie”, z muzyką od Arka; wersja demo na pierwszą dobę z planszą końcową i paczką na itch.io; zajawka 15 s |
 
 ## 5. Znane braki
 

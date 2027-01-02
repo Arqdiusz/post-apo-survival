@@ -1709,6 +1709,7 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
 /** Powód, dla którego tego zajęcia teraz nie da się zacząć, albo `''`. */
 export function getTogetherObstacle(together, inventory, activity, powerHours = 0, isWarm = false) {
   if (activity.needsBook && !together.hasBook) return 'nie macie jeszcze książki';
+  if (activity.needsGuitar && !together.hasGuitar) return 'nie macie gitary';
   if (together.done.includes(activity.id)) return 'dziś już było';
   if (needsFire(activity, powerHours, isWarm) && (inventory.wood ?? 0) < activity.wood) return 'brak Opału';
   return '';
@@ -1725,6 +1726,7 @@ export function spendTimeTogether(survivalState, inventory, id, powerHours = 0, 
   tickSurvivalNeeds(survivalState, activity.hours, { isInterior: true, coldMultiplier: 0.4, sleeping: true, hasFire: isLit || powerHours > 0, powerHours, inventory }, null);
   for (const role of FAMILY_ROLES) members[role].morale = clamp(members[role].morale + activity.morale, 0, 100);
   together.done.push(id);
+  if (activity.needsGuitar) together.songs++;
   together.calm = Math.max(together.calm, activity.calm);
   return { ok: true, hours: activity.hours, message: (isWarm && activity.warm?.message) || activity.message };
 }

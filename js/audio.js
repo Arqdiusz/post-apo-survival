@@ -4,6 +4,7 @@ import { createBirdVoices, isBirdWeather } from './birdSound.js';
 import { createFootsteps } from './footsteps.js';
 import { createMusic } from './music.js';
 import { createRain, getRainMix } from './rainSound.js';
+import { createSong } from './song.js';
 import { createSoundEffects } from './soundEffects.js';
 import { mulberry32 } from './world.js';
 
@@ -136,6 +137,7 @@ export function createAudio(getMusicSeed) {
   let effects = null;
   let music = null;
   let birds = null;
+  let song = null;
   let weather = null;
   let sinceUpdate = UPDATE_SEC;
 
@@ -166,6 +168,7 @@ export function createAudio(getMusicSeed) {
       wind = createWind(ctx, weather, noise);
       music = createMusic(ctx, master, getMusicSeed());
       effects = createSoundEffects(ctx, master);
+      song = createSong(ctx, master, music.rest);
       footsteps = createFootsteps(ctx, master);
       birds = createBirdVoices(ctx, master);
     }
@@ -198,6 +201,9 @@ export function createAudio(getMusicSeed) {
       else if (name === 'growl') birds.growl();
       else effects.play(name, loudness);
     },
+    /** Ojciec gra na gitarze; muzyka gry wtedy milknie. */
+    playSong: () => song?.play(),
+    stopSong: () => song?.stop(),
     /** Panel testowy: następny utwór zaraz, bez czekania. */
     skipToMusic() {
       if (music) music.skip();
@@ -211,10 +217,10 @@ export function createAudio(getMusicSeed) {
       footsteps.update(family, family[0].isMoving ? getSurface() : null);
       if (sinceUpdate < UPDATE_SEC) return;
       const scene = getScene();
-      music.update(sinceUpdate, scene);
+      music.update(sinceUpdate, { ...scene, isSong: song.isPlaying() });
       birds.update(sinceUpdate, isBirdWeather(scene));
       sinceUpdate = 0;
-      weather.gain.setTargetAtTime(music.isPlaying() ? WEATHER_UNDER_MUSIC : 1, ctx.currentTime, 2);
+      weather.gain.setTargetAtTime(music.isPlaying() || song.isPlaying() ? WEATHER_UNDER_MUSIC : 1, ctx.currentTime, 2);
       wind.set(getWindMix({ ...scene, sec: ctx.currentTime }), ctx.currentTime);
       if (!rain && scene.rain > 0) rain = createRain(ctx, weather, noise); // dopiero, gdy naprawdę pada
       if (rain) rain.set(getRainMix(scene), ctx.currentTime);

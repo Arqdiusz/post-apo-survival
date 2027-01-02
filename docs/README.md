@@ -1,6 +1,6 @@
 # Spis raportów
 
-Stan na `v0.5.124`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
+Stan na `v0.5.125`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
 
 Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_V2_ROADMAP.md](WORLD_V2_ROADMAP.md) §4.3. Raport jest propozycją, nie zleceniem.
 
@@ -60,3 +60,5 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 1. Przeszukaj ten katalog. Zapytanie ma wymieniać, co już wiemy, i pytać tylko o resztę.
 2. Zapisz odpowiedź jako `docs/<TEMAT>_SPEC.md` i dopisz wiersz tutaj. Pilnuje tego `tests/smoke.mjs`.
 3. Zaktualizuj też kopię dla Arka w Claude Docs („Spis raportów”).
+
+Poza raportami: [DEMO_I_ZAJAWKA.md](DEMO_I_ZAJAWKA.md) mówi, jak złożyć i wydać demo oraz jak nagrać zajawkę.

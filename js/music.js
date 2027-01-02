@@ -102,9 +102,9 @@ export function createMusic(ctx, output, seed) {
   return {
     isPlaying: () => Boolean(current) && !player.paused,
     /** `canStart` jest fałszem, gdy gracz czyta albo wybiera: muzyka nie wchodzi komuś w słowo. */
-    update(dt, { isHeavy, canStart, isMoving, isAction, place }) {
-      duck.gain.setTargetAtTime(isAction ? ACTION_GAIN : 1, ctx.currentTime, isAction ? 0.3 : 1.5);
-      if (current || !canStart || isAction) return;
+    update(dt, { isHeavy, canStart, isMoving, isAction, isSong, place }) {
+      duck.gain.setTargetAtTime(isSong ? 0 : isAction ? ACTION_GAIN : 1, ctx.currentTime, isAction || isSong ? 0.3 : 1.5);
+      if (current || !canStart || isAction || isSong) return;
       const where = ['open', 'forest'].includes(place) ? 'road' : 'home';
       if (!clock.tick(dt, { place: where, isMoving })) return;
       current = pickTrack(where, isHeavy, lastId, random);
@@ -114,6 +114,12 @@ export function createMusic(ctx, output, seed) {
       gain.gain.linearRampToValueAtTime(MUSIC_GAIN, ctx.currentTime + FADE_IN_SEC);
       player.src = `assets/music/${current.id}.ogg`;
       start();
+    },
+    /** Po graniu na gitarze zostaje cisza, a przerwany utwór nie wraca. */
+    rest() {
+      player.pause();
+      current = null;
+      clock.onEnd();
     },
     /** Kończy to, co gra, i zaczyna następny utwór przy pierwszej okazji. */
     skip() {

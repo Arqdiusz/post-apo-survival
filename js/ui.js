@@ -578,6 +578,7 @@ export function createCampPanelUI(callbacks = {}) {
   function renderTogether(state, inv) {
     host.appendChild(el('p', 'cp-section', 'Wspólny czas'));
     for (const a of TOGETHER) {
+      if (a.needsGuitar && !state.together.hasGuitar) continue;
       const obstacle = getTogetherObstacle(state.together, inv, a, snapshot.powerHours, snapshot.isWarm);
       addRow({
         key: `together-${a.id}`,
@@ -711,6 +712,15 @@ export function createCampPanelUI(callbacks = {}) {
         name: 'Łuk',
         details: [`${getHuntingSkill(tries).label} · ${tries}`],
         more: () => moreBox('Dotknij sarny, a potem „poluj”. Z bliska łatwiej trafić, ale podejdziesz za blisko i ucieknie. Każda próba męczy Ojca, a zmęczony nie naciągnie łuku. Po upolowaną sarnę trzeba podejść i ją zebrać.')
+      });
+    }
+
+    if (state.together.hasGuitar) {
+      addRow({
+        key: 'guitar',
+        name: 'Gitara',
+        details: [],
+        more: () => moreBox('Ojciec był kiedyś muzykiem. Pod dachem, w „Postoju”, może zagrać rodzinie.')
       });
     }
 
