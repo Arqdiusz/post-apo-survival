@@ -38,6 +38,8 @@ import { rollRoadEvent } from './roadEvents.js';
 import { DRAWER_KINDS } from './homeFurniture.js';
 import { getCarcassInReach, isBowPlace } from './hunting.js';
 import { getDropInReach } from './drops.js';
+import { FALL, LEAVE_CARD, STEP_CARD, BAD_LEG, doesStepBreak, fallOnStep, getLaidUp, isStepRotten, leaveWithBadLeg, markStep } from './badLeg.js';
+import { TRIPS, canGoFar, finishTrip, getTripObstacle, getTripRole, pickTripEvent } from './expedition.js';
 import { findBook } from './together.js';
 import { addStrain } from './bodyLuck.js';
 import { searchForMaterial, tearClothes } from './missions.js';
@@ -652,6 +654,110 @@ export function createInteractionController(ctx) {
     queueDialogue(dialogueState, { speakerRole: 'father', text: 'Stary łuk. Cięciwa jeszcze trzyma.', isBrief: true });
   }
 
+  /** Schody są te same w obie strony. */
+  function getStepKey(link) {
+    const from = locationState.activeInterior.currentFloor;
+    return `${locationState.activeInterior.locationId}:${Math.min(from, link.to)}:${Math.max(from, link.to)}`;
+  }
+
+  function goToFloor(link) {
+    const interior = locationState.activeInterior;
+    markStep(survivalState.leg, getStepKey(link));
+    const spot = switchInteriorFloor(interior, link.to);
+    if (!spot) return;
+    interior.switchFade = 1;
+    placeFamilyAt(spot.x, spot.y, 'down', resolveActivePos, [[-6, 4], [6, 4]]);
+    entryState.activeTrigger = null;
+    hud.syncEntryPrompt();
+  }
+
+  /** Zgniły stopień (js/badLeg.js): podeprzeć, zaryzykować albo zostawić. */
+  function openStepCard(link) {
+    const { brace } = BAD_LEG;
+    const step = (role) => {
+      if (!doesStepBreak(role, survivalRng)) {
+        goToFloor(link);
+        say(STEP_CARD.held);
+        return;
+      }
+      markStep(survivalState.leg, getStepKey(link));
+      hurtLeg(role);
+    };
+    openChoiceCard(STEP_CARD.title, STEP_CARD.text, [
+      {
+        label: `Podeprzyj stopień (-${brace.parts} Część, ${brace.minutes} min)${inventory.parts < brace.parts ? ', brak Części' : ''}`,
+        disabled: inventory.parts < brace.parts,
+        onChoose: () => {
+          spendResource(inventory, 'parts', brace.parts);
+          passTime(brace.minutes);
+          goToFloor(link);
+          say(STEP_CARD.braced);
+        }
+      },
+      { label: 'Ojciec sprawdza stopień nogą (może pęknąć)', onChoose: () => step('father') },
+      { label: 'Matka idzie pierwsza, jest lżejsza (może pęknąć)', onChoose: () => step('mother') },
+      { label: 'Zostawiamy to', onChoose: () => {} }
+    ]);
+  }
+
+  function hurtLeg(role) {
+    fallOnStep(survivalState, role, getGameHours(), survivalRng);
+    passTime(BAD_LEG.fallMinutes);
+    const { text, lines } = FALL[role];
+    recordChronicle(dialogueState, { kind: 'event', speakerRole: role, text });
+    openChoiceCard('Skręcona noga', text, [{
+      label: 'Zostajemy tutaj',
+      onChoose: () => lines.forEach(([speakerRole, line]) => queueDialogue(dialogueState, { speakerRole, text: line }))
+    }]);
+  }
+
+  /** Samotna wyprawa: dokąd, co po drodze, potem scena w domu i powrót (js/expedition.js). */
+  function openTripCard() {
+    const role = getTripRole(survivalState.members);
+    if (!role || getTripObstacle(survivalState, { gameHours: getGameHours(), isDownpour: isDownpour() })) return;
+    hud.closeCampPanel();
+    hud.showSearchToast('');
+    const isFarOpen = canGoFar(getGameHours());
+    openChoiceCard('Wyprawa po zapasy', role === 'mother' ? 'Matka wysypuje plecak na podłogę i zakłada go pusty. Ojciec zostaje z Dzieckiem.' : 'Ojciec wysypuje plecak na podłogę i zakłada go pusty. Matka zostaje z Dzieckiem.', [
+      { label: `Po okolicy (${TRIPS.near.hours} h)`, onChoose: () => startTrip(role, 'near') },
+      { label: `Daleko, po więcej (${TRIPS.far.hours} h)${isFarOpen ? '' : ', nie zdąży przed zmrokiem'}`, disabled: !isFarOpen, onChoose: () => startTrip(role, 'far') },
+      { label: 'Jeszcze nie', onChoose: () => {} }
+    ]);
+  }
+
+  function startTrip(role, distance) {
+    const { leg } = survivalState;
+    leg.tripDay = Math.floor(getGameHours() / 24);
+    const event = pickTripEvent(survivalRng, leg.lastEvent);
+    leg.lastEvent = event.id;
+    openChoiceCard(event.title, event.text, event.options.map((option) => ({
+      label: option.label,
+      onChoose: () => hud.passTrip(TRIPS[distance].hours, role, () => {
+        const { message, loot, isHurt } = finishTrip(survivalState, inventory, { role, distance, option, returnHour: getGameHours() % 24 }, survivalRng);
+        const list = Object.entries(loot).map(([key, n]) => `+${n} ${RESOURCE_LABELS[key]}`).join(', ');
+        recordChronicle(dialogueState, { kind: 'resource', speakerRole: role, text: `${message} ${list}` });
+        openChoiceCard('Powrót', `${message} ${list}.`, [{
+          label: 'Dobrze, że już w domu',
+          onChoose: () => queueDialogue(dialogueState, { speakerRole: 'child', text: isHurt ? 'Krew ci leci. Mam czystą szmatkę.' : 'Od razu było słychać, że to ty.' })
+        }]);
+      })
+    })));
+  }
+
+  /** Wyjście z chorą nogą: ostrzeżenie, nie zakaz. */
+  function openLeaveCard(trigger, role) {
+    openChoiceCard(LEAVE_CARD.title, LEAVE_CARD[role], [
+      { label: 'Zostajemy', onChoose: () => {} },
+      {
+        label: 'Wychodzimy mimo to',
+        onChoose: () => {
+          leaveWithBadLeg(survivalState);
+          startEntryTransition({ ...trigger, isSure: true });
+        }
+      }
+    ]);
+  }
+
   function startEntryTransition(trigger) {
     if (!trigger || hud.isMenuOpen() || entryState.transition !== 'idle' || exteriorSearchState.activeEvent) return;
     clearNavPath();
@@ -841,13 +947,14 @@ export function createInteractionController(ctx) {
         openBlockerCard(link);
         return;
       }
-      const interior = locationState.activeInterior;
-      const spot = switchInteriorFloor(interior, link.to);
-      if (!spot) return;
-      interior.switchFade = 1;
-      placeFamilyAt(spot.x, spot.y, 'down', resolveActivePos, [[-6, 4], [6, 4]]);
-      entryState.activeTrigger = null;
-      hud.syncEntryPrompt();
+      const hour = getGameHours() % 24;
+      const key = getStepKey(link);
+      const roll = mulberry32(hashLocationSeed(`step:${key}`, WORLD_CONFIG.seed))();
+      if (isStepRotten(survivalState.leg, survivalState.members, { key, roll, gameHours: getGameHours(), hasSlept: survivalState.meals.wokeAt !== null, isDark: hour < 6 || hour >= 18 })) {
+        openStepCard(link);
+        return;
+      }
+      goToFloor(link);
       return;
     }
 
@@ -870,6 +977,11 @@ export function createInteractionController(ctx) {
       const interior = enterInterior(locationState, house.id, family[0].x, family[0].y, INTERIOR_TARGET_ANGLE, house);
       if (!interior.shelterOnly) placeFamilyAt(interior.spawn.x, interior.spawn.y, 'up', resolveActivePos, [[-7, 5], [7, 5]]);
     } else if (trigger.action === 'exit') {
+      const laidUp = getLaidUp(survivalState.members);
+      if (laidUp && !trigger.isSure) {
+        openLeaveCard(trigger, laidUp);
+        return;
+      }
       if (locationState.returnPos) {
         const retCam = updateCamera(locationState.returnPos, WORLD_CONFIG);
         entryState.baseCamCenterX = retCam.camX + WORLD_CONFIG.viewW / 2;
@@ -1096,6 +1208,8 @@ export function createInteractionController(ctx) {
   return {
     openNightBreak,
     openRoadEvent,
+    openTripCard,
+    hurtLeg,
     openEventCard,
     closeMicroEventCard,
     openMicroEventCard,

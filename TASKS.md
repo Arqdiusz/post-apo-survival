@@ -1207,6 +1207,12 @@ Zakres:
 - [x] Karty zgodne z pogodą: w deszczu nie ma rosy, mrówek ani ciepłego kamienia, zając nie siedzi „w trawie” na śniegu.
 - [x] Rodzice zwracają się do siebie wprost i nie mówią o własnym dziecku „Dziecko” (`js/spirits.js`, `js/heat.js`).
 
+### Ciężko skręcona noga i dni w domu (`v0.5.111`)
+- [x] Zgniły stopień w domach z piętrem, poddaszem albo piwnicą: ostrzeżenie, podparcie, ryzyko, rezygnacja.
+- [x] Uraz goi się tylko pod dachem (2–3 dni), okład raz dziennie, Leki, ostrzeżenie przy wyjściu.
+- [x] Samotna wyprawa drugiego rodzica z wyborem po drodze i sceną w domu.
+- [ ] Ocena Arka: jak często, jak długo i ile przynosi wyprawa.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

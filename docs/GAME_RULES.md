@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.110`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.111`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -159,6 +159,10 @@ Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko 
 | Zgubienie drogi | poza ścieżką, w ciemności lub gęstej mgle | karta: powrót 30 min, latarka 10 min albo ryzyko 1–2 h błądzenia | nie dotyczy |
 | Grząski grunt | podmokły las | tempo 70% przez 2 h, ciepło −20, zmęczenie +10 | odpoczynek |
 
+**Ciężko skręcona noga (`js/badLeg.js`, Arek 2027-01-02).** W części domów stopień na schodach albo drabinie jest zgniły: pierwszy raz 50%, potem 20%, nie częściej niż raz na 6 dni, nigdy przed pierwszym snem ani po ciemku. Matka ostrzega i zawsze można zrezygnować. Podparcie kosztuje 1 Część i 30 min, ryzyko upadku to 70% przy Ojcu i 45% przy Matce. Noga goi się 44–62 h tylko pod dachem, potem jeszcze 40–50 h lekko boli w marszu. Leki skracają pobyt o 12 h (raz), okład o 5 h (raz dziennie, 1 Woda). Wyjść wolno, ale tempo spada o połowę, a pobyt wydłuża się o 6 h. Ojciec z taką nogą nie rąbie i nie poluje.
+
+**Samotna wyprawa (`js/expedition.js`).** Raz dziennie, między 6:00 a 19:00, nie w ulewie. Idzie zdrowy rodzic: 2 h po okolicy albo 4 h dalej, po drodze jeden wybór. Zawsze przynosi Jedzenie, Wodę i Opał; Ojciec więcej Opału, Matka więcej Jedzenia. Ryzyko to skaleczenie albo przemoknięcie, nikt nie ginie. Liczby są wyborem Claude i czekają na ocenę Arka.
+
 Odpoczynek leczy dwa razy szybciej niż marsz. Rodzina idzie tempem najsłabszej osoby, urazy się nie mnożą. Choroba po ranie lub kleszczu jest od razu widoczna i wystarczy na nią 1 Leki.
 
 ## 3. Zasady budowania gry
@@ -271,6 +275,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.108` | Licznik postoju w drodze, Dziecko męczy się długim marszem, nastrój wpływa na marsz, zmęczenie i choroby |
 | `v0.5.109` | Siedem nowych zdarzeń na postoju: pies, tabliczka, mrówki, ciepły kamień, zając, rosa, kamyk w bucie |
 | `v0.5.110` | Przegląd tekstów postoju i udaru. W deszczu nie trafia się rosa, mrówki ani ciepły kamień |
+| `v0.5.111` | Ciężko skręcona noga po zgniłym stopniu, 2–3 dni w domu, okład i samotna wyprawa drugiego rodzica |
 
 ## 5. Znane braki
 

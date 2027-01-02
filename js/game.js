@@ -87,7 +87,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.110';
+  const GAME_VERSION = 'v0.5.111';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1076,7 +1076,7 @@ import { createInteractionController } from './interactions.js';
     else if (dish === 'broth') tags = ['broth'];
     const hour = from % 24;
     const isIntimate = (hour >= 17 || hour < 4) && (isWarm || locationState.mode === 'interior');
-    restScene.play({ ...options, talk: restScene.isEnabled() && !options.isBroken && !options.isWoken && kind !== 'mend' ? askChild('scene', tags, isIntimate) : null });
+    restScene.play({ ...options, talk: restScene.isEnabled() && !options.isBroken && !options.isWoken && kind !== 'mend' && kind !== 'trip' ? askChild('scene', tags, isIntimate) : null });
   }
   function isWildlifeBlocked(x, y) {
     if (Math.abs(x - getGlobalMainRoadX(y)) < 36) return true;
@@ -1279,6 +1279,12 @@ import { createInteractionController } from './interactions.js';
       hud.closeGameMenu();
       return;
     }
+    if (val === 'leg') {
+      hud.closeGameMenu();
+      if (locationState.mode !== 'interior') hud.showSearchToast('[Dev] Najpierw wejdź do domu.');
+      else interactions.hurtLeg(survivalRng() < 0.5 ? 'father' : 'mother');
+      return;
+    }
     if (group === 'hazard') {
       const hazard = FOREST_HAZARDS[hazardWatch.devIndex++ % FOREST_HAZARDS.length];
       const threat = pickVictim(hazard, survivalState, survivalRng);
@@ -1440,6 +1446,7 @@ import { createInteractionController } from './interactions.js';
     audio,
     onAxeSwitch: () => interactions.switchAxe(),
     onRoadStop: (hours) => interactions.openRoadEvent(hours),
+    onTripStart: () => interactions.openTripCard(),
     getHoursToRain,
     onNightBreak: (night) => interactions.openNightBreak(night),
     playRestScene,

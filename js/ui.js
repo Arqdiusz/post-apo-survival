@@ -35,6 +35,7 @@ import {
   getPotObstacle,
   getMealObstacle
 } from './familyNeeds.js';
+import { BAD_LEG, getStayText } from './badLeg.js';
 import { ROAD_STOP } from './roadStop.js';
 import { describeMission } from './missions.js';
 import { TOGETHER, needsFire } from './together.js';
@@ -469,6 +470,7 @@ export function createCampPanelUI(callbacks = {}) {
         more: () => moreBox('Kuchenka i farelka zastępują Opał, a latarka się ładuje. Paliwo dolewa się przy agregacie na zewnątrz.')
       });
     }
+    if (snapshot.legOffer) renderLeg(snapshot.legOffer);
     if (snapshot.torchOffer) {
       const { cost } = snapshot.torchOffer;
       addRow({
@@ -507,6 +509,24 @@ export function createCampPanelUI(callbacks = {}) {
       });
     }
     renderTogether(state, inv);
+  }
+
+  function renderLeg({ role, goer, injury, careObstacle, tripObstacle }) {
+    addRow({
+      key: 'leg',
+      name: 'Skręcona noga',
+      details: [`${ROLE_LABELS[role]}: ${getStayText(injury)}`, careObstacle || costNode({ water: BAD_LEG.care.water })],
+      warn: true,
+      action: actionButton('Zmień okład', 'leg-care', careObstacle, cb.onCareForLeg),
+      more: () => moreBox('Noga goi się tylko pod dachem. Okład raz dziennie i Leki skracają czekanie. Wyjście z domu je wydłuża.')
+    });
+    addRow({
+      key: 'trip',
+      name: 'Wyprawa',
+      details: [tripObstacle || `${ROLE_LABELS[goer]} idzie po zapasy`],
+      action: actionButton('Wyrusz', 'leg-trip', tripObstacle, cb.onTrip),
+      more: () => moreBox('Raz dziennie i tylko za dnia. Pozostali czekają w domu.')
+    });
   }
 
   /** Licznik czasu co pół godziny; `set` zapamiętuje nową liczbę kroków. */

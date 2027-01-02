@@ -37,6 +37,8 @@ import {
 import { mendMission, startOnRest } from './missions.js';
 import { copyText } from './gameLog.js';
 import { getTorchCost, lightTorches } from './wallTorches.js';
+import { careForLeg, getCareObstacle, getLaidUp } from './badLeg.js';
+import { getTripObstacle, getTripRole } from './expedition.js';
 import { createCampPanelUI } from './ui.js';
 import { clearSave, createNewWorldSeed } from './save.js';
 import { seedToUint32 } from './world.js';
@@ -71,6 +73,7 @@ export function createHudController(ctx) {
     audio,
     onAxeSwitch,
     onRoadStop,
+    onTripStart,
     getHoursToRain,
     onNightBreak,
     playRestScene,
@@ -372,6 +375,32 @@ export function createHudController(ctx) {
     if (els.houseLightBtn.textContent !== label) els.houseLightBtn.textContent = label;
   }
 
+  /** Chora noga w „Postoju”: ile jeszcze, okład i wyprawa po zapasy; `null`, gdy wszyscy chodzą. */
+  function getLegOffer() {
+    const role = getLaidUp(survivalState.members);
+    if (!role || locationState.mode !== 'interior') return null;
+    const { gameHours } = weatherState;
+    return {
+      role,
+      goer: getTripRole(survivalState.members),
+      injury: survivalState.members[role].injury,
+      careObstacle: getCareObstacle(survivalState.leg, inventory, gameHours),
+      tripObstacle: getTripObstacle(survivalState, { gameHours, isDownpour: getWeatherSeverityInfo(weatherState).isDownpour })
+    };
+  }
+
+  /** Godziny wyprawy: w domu czas płynie jak na czekaniu, a scena pokazuje tych, którzy zostali. */
+  function passTrip(hours, away, onEnd) {
+    waitUnderRoof(survivalState, inventory, hours, getHousePower());
+    const from = weatherState.gameHours;
+    skipHours(hours);
+    playRestScene({ kind: 'trip', away, from, to: weatherState.gameHours, isWarm: false, isSnowy: isSnowy(), onEnd: () => {
+      onEnd();
+      syncClockAndStatusHud();
+      saveRest();
+    } });
+  }
+
   function lightHouse() {
     if (!getTorchOffer()) return { ok: false, message: 'Tu już jest jasno.' };
     return lightTorches(survivalState, inventory, entryState.targetBuilding.id, locationState.activeInterior.currentFloor, weatherState.gameHours);
@@ -419,6 +448,7 @@ export function createHudController(ctx) {
       isInterior: locationState.mode === 'interior',
       powerHours: getHousePower(),
       torchOffer: getTorchOffer(),
+      legOffer: getLegOffer(),
       roadWeather: getRoadWeather(),
       isFlooded: locationState.mode === 'interior' && Boolean(getFloodAtShelter()),
       isSnowy: isSnowy(),
@@ -619,6 +649,15 @@ export function createHudController(ctx) {
       passRest(res.hours, res.message, 'rest', { kind: 'stop', isWarm: false });
       saveRest();
       return applyCampActionFeedback(res, null, 'rest');
+    },
+    onCareForLeg() {
+      const res = careForLeg(survivalState, inventory, weatherState.gameHours);
+      if (res.ok) passTime(res.minutes);
+      return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
+    },
+    onTrip() {
+      onTripStart();
+      return { ok: true };
     },
     onTogether(id) {
       const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
@@ -924,6 +963,7 @@ export function createHudController(ctx) {
     syncEntryPrompt,
     syncPadAction,
     syncLightButton,
+    passTrip,
     syncAxeButton,
     placeActionNearFamily,
     syncFullscreenBtn,
