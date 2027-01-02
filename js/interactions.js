@@ -142,7 +142,7 @@ export function createInteractionController(ctx) {
     const details = [`${applied.flavor}.`];
     if (applied.penalty.warmth < 0) details.push('Dziecko zmarzło.');
     if (applied.penalty.note) details.push(applied.penalty.note);
-    hud.showSearchToast(`${details.join(' ')}${bentNote}`);
+    say(`${details.join(' ')}${bentNote}`);
     recordChronicle(dialogueState, {
       kind: 'event',
       speakerRole: 'father',
@@ -251,7 +251,7 @@ export function createInteractionController(ctx) {
         const loot = `+${gap.amount} ${RESOURCE_LABELS[gap.resource]}`;
         const message = `Wejście odgruzowane. ${loot}.${strained || strainedToo}${useCrowbar()}`;
         spawnFloatingText(floatingTextState, { x: building.x, y: building.y - 16, text: loot, color: getResourceFloatColor(gap.resource), space: 'exterior' });
-        hud.showSearchToast(message);
+        say(message);
         recordChronicle(dialogueState, { kind: 'action', speakerRole: 'father', text: message });
         maybeTriggerFirstResourceProlog();
       }
@@ -289,7 +289,7 @@ export function createInteractionController(ctx) {
           addResource(inventory, resource, amount);
           const loot = `+${amount} ${RESOURCE_LABELS[resource]}`;
           spawnFloatingText(floatingTextState, { x: prop.x, y: prop.y - 10, text: loot, color: getResourceFloatColor(resource), space: 'exterior' });
-          hud.showSearchToast(`${found} (${loot})`);
+          say(`${found} (${loot})`);
           recordChronicle(dialogueState, { kind: 'event', speakerRole: 'child', text: `${found} ${loot}.` });
           maybeTriggerFirstResourceProlog();
         })
@@ -309,7 +309,7 @@ export function createInteractionController(ctx) {
           const strained = strain(option.role, res.fatigue, 0, building.id);
           passTime(res.minutes);
           const message = `${res.message}${strained}${useCrowbar()}`;
-          hud.showSearchToast(message);
+          say(message);
           recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: `${building.name}: ${message}` });
           startEntryTransition(trigger);
         }
@@ -432,7 +432,7 @@ export function createInteractionController(ctx) {
   }
 
   function reportGenerator(res) {
-    hud.showSearchToast(res.message);
+    say(res.message);
     if (res.ok) recordChronicle(dialogueState, { kind: 'action', speakerRole: 'father', text: res.message });
   }
 
@@ -441,7 +441,7 @@ export function createInteractionController(ctx) {
     if (!res.ok) return;
     if (spot.ice) strain('father', SNOW_WALK.iceHoleFatigue);
     passTime(res.minutes + (spot.ice ? SNOW_WALK.iceHoleMinutes : 0));
-    hud.showSearchToast(res.message);
+    say(res.message);
     spawnFloatingText(floatingTextState, {
       x: spot.x,
       y: spot.y - 10,
@@ -462,6 +462,9 @@ export function createInteractionController(ctx) {
   }
 
   const getTearRng = (key) => mulberry32(hashLocationSeed(`tear:${key}`, WORLD_CONFIG.seed));
+  /** Wynik przeszukiwania i zbierania: pokazuje się na chwilę i sam znika. */
+  const say = (message, note = '') => hud.showSearchToast(message, note, true);
+
   /** Dziecko mogło coś na sobie podrzeć (js/missions.js). `key` to miejsce, więc wynik nie zależy od wczytania gry. */
   function checkClothes(how, key) {
     const text = tearClothes(survivalState.missions, survivalState.members, how, getGameHours(), getTearRng(key));
@@ -487,7 +490,7 @@ export function createInteractionController(ctx) {
     if (res.ok) openInteriorLink(locationState, link);
     locationState.activeInterior.switchFade = 1;
     const message = `${res.message}${strained}${option.axe ? '' : useCrowbar()}${res.dullAxe ? ' Siekiera się stępiła.' : ''}`;
-    hud.showSearchToast(message);
+    say(message);
     recordChronicle(dialogueState, { kind: 'action', speakerRole: option.role, text: message });
     entryState.activeTrigger = null;
     hud.syncEntryPrompt();
@@ -544,13 +547,13 @@ export function createInteractionController(ctx) {
     maybeTriggerFirstResourceProlog();
     if (outcome === 'safe') {
       child.morale = Math.min(100, child.morale + GAP_RULES.findMorale);
-      hud.showSearchToast(`${GAP_TEXT.safe} ${found}`);
+      say(`${GAP_TEXT.safe} ${found}`);
       return;
     }
     child.health = Math.max(1, child.health + GAP_RULES.scratchHealth);
     child.morale = Math.max(0, child.morale + GAP_RULES.scratchMorale);
     if (inventory.meds < 1) {
-      hud.showSearchToast(`${GAP_TEXT.scratch} ${found}. Nie mamy leków.`);
+      say(`${GAP_TEXT.scratch} ${found}. Nie mamy leków.`);
       return;
     }
     openChoiceCard('Zadrapania', `${GAP_TEXT.scratch} ${found}.`, [
@@ -558,7 +561,7 @@ export function createInteractionController(ctx) {
         label: 'Opatrzeć od razu (1 Leki)',
         onChoose: () => {
           const res = useMedsOnFamily(survivalState, inventory, 'child', survivalRng);
-          hud.showSearchToast(res.ok ? 'Zadrapania opatrzone.' : res.message);
+          say(res.ok ? 'Zadrapania opatrzone.' : res.message);
         }
       },
       { label: 'Samo się zagoi', onChoose: () => {} }
@@ -607,7 +610,7 @@ export function createInteractionController(ctx) {
     else if (noTreeSec > AXE_LINGER_SEC) return;
     else if (survivalState.axe.state === AXE_STATE.BROKEN) {
       const text = 'Siekiera jest zniszczona. Bez Części jej nie naprawię.';
-      hud.showSearchToast(text);
+      say(text);
       queueDialogue(dialogueState, { speakerRole: 'father', text });
       showControlHint('axe');
     } else isAxeHeld = true;
@@ -670,7 +673,7 @@ export function createInteractionController(ctx) {
         const isOnlyCloth = find?.cloth && (!loot || loot.empty);
         const isBook = findBook(survivalState.together, item, getTearRng(`book:${spot}`)());
         const text = isOnlyCloth ? `${item.label}: ${find.cloth}.` : find?.cloth ? `${result.message} Jest też ${find.cloth}.` : result.message;
-        hud.showSearchToast(isBook ? `${text} Jest też książka, cała i sucha.` : text);
+        say(isBook ? `${text} Jest też książka, cała i sucha.` : text, find?.note);
         if (find) queueDialogue(dialogueState, { speakerRole: find.speakerRole, text: find.text });
         else if (isBook) queueDialogue(dialogueState, { speakerRole: 'child', text: 'Książka! Poczytacie mi, jak będziemy pod dachem?' });
         const resKey = (!loot || loot.empty) ? 'empty' : loot.resource;
@@ -721,7 +724,7 @@ export function createInteractionController(ctx) {
         color: getResourceFloatColor('wood'),
         space: 'exterior'
       });
-      hud.showSearchToast('Zebrano suche szczapy (+2 Opał).');
+      say('Zebrano suche szczapy (+2 Opał).');
       recordChronicle(dialogueState, {
         kind: 'resource',
         speakerRole: 'father',
@@ -746,7 +749,7 @@ export function createInteractionController(ctx) {
           color: getResourceFloatColor('wood'),
           space: 'exterior'
         });
-        hud.showSearchToast(res.message);
+        say(res.message);
         recordChronicle(dialogueState, {
           kind: 'action',
           speakerRole: 'father',
@@ -756,7 +759,7 @@ export function createInteractionController(ctx) {
         if (survivalState.axe.state === AXE_STATE.BROKEN) isAxeHeld = false;
         entryState.activeTrigger = null;
       } else {
-        hud.showSearchToast(res.message);
+        say(res.message);
         queueDialogue(dialogueState, {
           speakerRole: 'father',
           text: res.message,
@@ -781,9 +784,9 @@ export function createInteractionController(ctx) {
       entryState.activeTrigger = null;
       if (isBow) findBow(prop);
       else checkClothes('search', prop.id);
-      if (res.outcome === 'empty' && isBow) hud.showSearchToast(BOW_SPOTS[place]);
+      if (res.outcome === 'empty' && isBow) say(BOW_SPOTS[place]);
       else if (res.outcome === 'empty') {
-        hud.showSearchToast(res.flavor);
+        say(res.flavor);
         spawnFloatingText(floatingTextState, {
           x: prop.x,
           y: prop.y - 10,
@@ -793,7 +796,7 @@ export function createInteractionController(ctx) {
         });
       } else if (res.outcome === 'quick') {
         addResource(inventory, res.resource, res.amount);
-        hud.showSearchToast(res.flavor);
+        say(res.flavor);
         const lootLabel = `+${res.amount} ${RESOURCE_LABELS[res.resource] || res.resource}`;
         spawnFloatingText(floatingTextState, {
           x: prop.x,
@@ -829,7 +832,7 @@ export function createInteractionController(ctx) {
     if (trigger.action === 'floor' && trigger.link) {
       const { link } = trigger;
       if (link.to === -1 && getFloodAtShelter()) {
-        hud.showSearchToast('Piwnica stoi pod wodą. Trzeba poczekać, aż opadnie.');
+        say('Piwnica stoi pod wodą. Trzeba poczekać, aż opadnie.');
         return;
       }
       if (link.blocked) {

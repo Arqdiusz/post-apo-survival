@@ -7,13 +7,15 @@
 const DEFAULT_TEXT_COLOR = '#e8dec4';
 const OUTLINE_COLOR = '#0b0b09';
 const DEFAULT_SPACE = 'exterior';
-const DEFAULT_DURATION_SEC = 1.25;
-const FLOAT_SPEED_Y = -12; // px/s w górę
-const FADE_OUT_SEC = 0.35;
+const DEFAULT_DURATION_SEC = 2.6;
+const FLOAT_SPEED_Y = -7; // px/s w górę
+const FADE_OUT_SEC = 0.5;
 const ALPHA_EPSILON = 0.005;
 
-const FONT_EXTERIOR = '9px monospace';
-const FONT_INTERIOR = '8px monospace';
+const FONT_EXTERIOR = 'bold 15px monospace';
+const FONT_INTERIOR = 'bold 11px monospace';
+/** Ciemna tabliczka pod napisem, żeby było go widać na każdym tle. */
+const PLATE_COLOR = 'rgba(11,11,9,0.72)';
 
 const RESOURCE_FLOAT_COLORS = Object.freeze({
   food: '#d9c179',
@@ -137,6 +139,11 @@ export function renderFloatingTexts(ctx, state, space = DEFAULT_SPACE) {
     const py = Math.round(item.y);
 
     ctx.globalAlpha = baseAlpha * fade;
+
+    const width = Math.ceil(ctx.measureText(item.text).width);
+    const height = targetSpace === 'interior' ? 14 : 19;
+    ctx.fillStyle = PLATE_COLOR;
+    ctx.fillRect(px - Math.ceil(width / 2) - 4, py - height + 2, width + 8, height);
 
     // 1-pikselowy ciemny obrys dla pełnej czytelności na jasnym i ciemnym tle
     ctx.fillStyle = OUTLINE_COLOR;

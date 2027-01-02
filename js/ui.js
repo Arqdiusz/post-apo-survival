@@ -200,6 +200,8 @@ export function createCampPanelUI(callbacks = {}) {
   let previousFocus = null;
   /** Klucz jedynego rozwiniętego wiersza, np. `child`, `broth`, `flashlight`. */
   let expanded = '';
+  /** Ile pół godzin ustawiono w „Przeczekaj”. */
+  let waitSteps = 2;
   /** Czy lista dań pod „Ciepły posiłek” jest rozwinięta. */
   let isPotOpen = false;
   /** Czy pod tytułem widać poradnik „i”. */
@@ -331,7 +333,7 @@ export function createCampPanelUI(callbacks = {}) {
       addRow({
         key: 'mission',
         name: mission.name,
-        details: [mission.word],
+        details: [mission.word, !mission.canMend && mission.count],
         warn: true,
         action: mission.canMend ? actionButton('Napraw', 'mend', false, cb.onMendClothes) : null,
         more: () => moreBox(mission.text)
@@ -441,11 +443,11 @@ export function createCampPanelUI(callbacks = {}) {
     const omen = snapshot.isInterior && snapshot.powerHours < NIGHT_REST.hours && getEveningLine(snapshot.nightMood, snapshot.gameHours);
     if (omen) host.appendChild(el('p', 'cp-lead cp-omen', omen));
     if (!snapshot.isInterior) {
-      const obstacle = getRoadStopObstacle(inv, snapshot.isDownpour);
+      const obstacle = getRoadStopObstacle(snapshot.isDownpour);
       addRow({
         key: 'road',
         name: 'Postój w drodze',
-        details: obstacle ? [obstacle] : ['1 h, bez zapisu', costNode({ water: 1 })],
+        details: obstacle ? [obstacle] : ['1 h, bez zapisu'],
         warn: Boolean(obstacle),
         action: actionButton('Odpocznij', 'rest-short', obstacle, cb.onRest, 'short'),
         more: () => moreBox('Nocleg i zapis gry są możliwe tylko pod dachem: w domu, szopie albo stodole.')
@@ -462,12 +464,7 @@ export function createCampPanelUI(callbacks = {}) {
     }
     const needed = getNightWood(snapshot.nightKind, snapshot.powerHours);
     const wood = needed && needed + getMissionWood(state.missions);
-    addRow({
-      key: 'short',
-      name: 'Odpoczynek',
-      details: ['2 h, zapis gry', costNode({ water: 1 })],
-      action: actionButton('Odpocznij', 'rest-short', !canPay(inv, { water: 1 }), cb.onRest, 'short')
-    });
+    addWaitRow();
     addRow({
       key: 'night',
       name: 'Ciepła noc',
@@ -493,6 +490,26 @@ export function createCampPanelUI(callbacks = {}) {
       });
     }
     renderTogether(state, inv);
+  }
+
+  function addWaitRow() {
+    const step = (label, key, delta) => {
+      const btn = button('cp-btn cp-step', label, key, () => {
+        waitSteps = Math.max(1, Math.min(24, waitSteps + delta));
+        renderBody();
+      });
+      btn.disabled = waitSteps + delta < 1 || waitSteps + delta > 24;
+      return btn;
+    };
+    const hours = waitSteps / 2;
+    const picker = el('span', 'cp-stepper');
+    picker.append(step('−', 'wait-less', -1), el('span', '', hours < 1 ? '30 min' : `${String(hours).replace('.', ',')} h`), step('+', 'wait-more', 1));
+    addRow({
+      key: 'wait',
+      name: 'Przeczekaj',
+      details: [picker, 'zapis'],
+      action: actionButton('Czekajcie', 'wait-go', false, cb.onWait, hours)
+    });
   }
 
   function renderTogether(state, inv) {

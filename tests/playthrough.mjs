@@ -605,7 +605,7 @@ const scenarios = {
     } else await page.keyboard.press('Tab');
     const after = await saved(page);
     assert.ok(after.weather.gameHours - before.weather.gameHours >= 1);
-    assert.equal(after.inventory.water, before.inventory.water - 1);
+    assert.equal(after.inventory.water, before.inventory.water);
 
     // Zdarzenie na postoju: po kilku próbach musi się trafić, pokazuje wybór i skutek
     await loadModified(page, (s) => Object.assign(s.inventory, { food: 5, water: 12, wood: 3, parts: 2 }));
@@ -676,9 +676,9 @@ const scenarios = {
     await shot(page, 'szopa-schronienie');
     await page.locator('[data-key="act-rest"]').click();
     await shot(page, 'szopa-postoj');
-    await page.locator('[data-key="rest-short"]').click();
+    await page.locator('[data-key="wait-go"]').click();
     const rested = await page.evaluate((k) => JSON.parse(localStorage[k]), SAVE);
-    assert.ok(rested.mode === 'interior' && rested.location.activeBuildingId === 'ranch_tool_shed' && rested.weather.gameHours > t0 + 2);
+    assert.ok(rested.mode === 'interior' && rested.location.activeBuildingId === 'ranch_tool_shed' && rested.weather.gameHours > t0 + 0.9);
     await page.waitForTimeout(200);
     await reload(page);
     await page.waitForTimeout(900);
@@ -897,8 +897,8 @@ const scenarios = {
     const rest = async () => {
       const before = await saved(page);
       assert.equal(before.mode, 'interior');
-      await page.keyboard.press('Tab');
-      await page.locator('[data-key="rest-short"]').click();
+      await openPanel(page, 'rest');
+      await page.locator('[data-key="wait-go"]').click();
       await page.keyboard.press('Tab');
       return (await saved(page)).weather.gameHours - before.weather.gameHours;
     };
@@ -906,7 +906,7 @@ const scenarios = {
     await shot(page, 'podtopienia-dom');
     assert.ok((await rest()) < 0.5, 'W zalanym domu nie da się odpocząć');
     await loadModified(page, (s) => { inside(s); s.survivalState.worldCondition = null; });
-    assert.ok((await rest()) >= 1.5, 'W suchym domu da się odpocząć');
+    assert.ok((await rest()) >= 0.9, 'W suchym domu da się odpocząć');
 
     // Woda opada podczas odpoczynku i Matka o tym mówi
     await loadModified(page, (s) => {
@@ -1176,7 +1176,7 @@ const scenarios = {
     await page.waitForTimeout(2500);
     await openPanel(page, 'rest');
     const panel = page.locator('.cp-side');
-    assert.match(await panel.innerText(), /Wspólny czas[\s\S]*Piosenka[\s\S]*Karty[\s\S]*nie macie jeszcze książki[\s\S]*Opowieść/);
+    assert.match(await panel.innerText(), /Przeczekaj[\s\S]*Wspólny czas[\s\S]*Piosenka[\s\S]*Karty[\s\S]*nie macie jeszcze książki[\s\S]*Opowieść/);
     await page.locator('[data-key="do-cards"]').scrollIntoViewIfNeeded();
     await shot(page, 'razem-panel');
     await page.locator('[data-key="do-cards"]').tap();

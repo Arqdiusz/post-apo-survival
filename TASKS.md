@@ -1161,6 +1161,15 @@ Zakres:
 - [x] Błyskawica na moment odsłania teren. Pochodnia w ulewie bez zmian: nie da się jej rozpalić na dworze i gaśnie po kilku sekundach.
 - [ ] Arek ocenia na telefonie, szczególnie dzienną ulewę.
 
+### Poprawki po testach (`v0.5.103`)
+
+- [x] Dzienna ulewa dużo jaśniejsza; noc bez zmian.
+- [x] Misje: przy znalezisku i w panelu czerwona informacja i postęp (0/2, 1/2, potem „napraw”).
+- [x] Pod dachem „Przeczekaj” (czas co 30 min, bez premii, z zapisem) zamiast odpoczynku za wodę; „Wspólny czas” osobno.
+- [x] Postój w drodze bez wody (i bez darmowego picia).
+- [x] Komunikaty przeszukiwania znikają same; napisy o znalezisku większe, na ciemnej tabliczce.
+- [ ] Arek ocenia na telefonie.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

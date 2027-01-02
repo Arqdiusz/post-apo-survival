@@ -82,7 +82,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.102';
+  const GAME_VERSION = 'v0.5.103';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -392,7 +392,8 @@ import { createInteractionController } from './interactions.js';
   /** Jak ciemno jest tu, gdzie stoi rodzina, gdy nic nie świeci (0..1). */
   function getDarknessHere(severity) {
     const interior = locationState.activeInterior;
-    if (locationState.mode !== 'interior' || !interior) return Math.max(severity.nightFactor, severity.downpourFactor || 0);
+    // Sama ulewa za dnia przygasza świat, ale nie jest ciemnością
+    if (locationState.mode !== 'interior' || !interior) return Math.max(severity.nightFactor, 0.45 * (severity.downpourFactor || 0));
     if (interior.shelterOnly || getHousePower() > 0) return 0;
     return Math.max(severity.nightFactor, FLOOR_DARKNESS[interior.currentFloor] || 0);
   }

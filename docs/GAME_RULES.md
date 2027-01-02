@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.102`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.103`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -19,7 +19,7 @@ Zmienia je tylko Arek.
 | Upływ czasu | Postój, posiłek, gotowanie i sen pokazują krótką scenę: najazd z góry na rodzinę, pasek czasu i pełne zdania. Panorama z boku odpada. Dotknięcie pomija scenę. |
 | Dziecko w szczelinie | Zwykle kończy z zadrapaniami. Może zginąć rzadko, tylko po przestrodze Matki i drugim potwierdzeniu. |
 | Pierwsze wejścia Dziecka | Pierwsze przeszukane auto (nie ciężarówka ani skrzynie): dach wgnieciony na fotele, przez okno wciśnie się tylko Dziecko, zawsze bezpiecznie, 2 Jedzenie. Potem pierwsza szopa w drodze (poza ulewą): zawalone wejście, Matka ostrzega, Dziecko przynosi 3 Części i wraca z zadrapaniami, nigdy nie ginie. Później około 12% szop poza ranczem ma zapadnięty dach: wejdzie Dziecko na zwykłych zasadach szczeliny albo rodzice odgruzują wejście (2 h, Ojciec +25, Matka +15 zmęczenia, bez ryzyka, to samo znalezisko). Schronienia tam nie ma. |
-| Małe misje | Jedna naraz, bez terminu, skutek od razu i do naprawy (Arek). Do naprawy dwa znaleziska z różnych mebli (nie są zasobem) i dach; część kosztuje też Części albo Opał, a bez nich naprawa jest prowizoryczna (godzina dłużej, rodzice bardziej zmęczeni). Dziecko: kurtka (szybciej marznie), spodnie (męczy się), buty (wolniejszy marsz), rękawice (marznie). Rodzice: buty Ojca (wolniej), plecak (Ojciec się męczy), latarka (bateria ucieka), mokry koc (słabszy sen). Dom, tylko w tym budynku i znika po wyjściu: okno (+1 Opał na noc), dach (nastrój spada), komin (dłuższe gotowanie), zasłona (Dziecko słabo śpi). Start: przeciskanie się Dziecka, przeszukiwanie na dworze albo pobudka pod dachem (35%, po 72 h ciszy na pewno). Pięć ostatnich nie wraca, po naprawie doba spokoju (liczby to wybór Claude). |
+| Małe misje | Jedna naraz, bez terminu, skutek od razu i do naprawy (Arek). Do naprawy dwa znaleziska z różnych mebli (nie są zasobem) i dach; część kosztuje też Części albo Opał, a bez nich naprawa jest prowizoryczna (godzina dłużej, rodzice bardziej zmęczeni). Dziecko: kurtka (szybciej marznie), spodnie (męczy się), buty (wolniejszy marsz), rękawice (marznie). Rodzice: buty Ojca (wolniej), plecak (Ojciec się męczy), latarka (bateria ucieka), mokry koc (słabszy sen). Dom, tylko w tym budynku i znika po wyjściu: okno (+1 Opał na noc), dach (nastrój spada), komin (dłuższe gotowanie), zasłona (Dziecko słabo śpi). Start: przeciskanie się Dziecka, przeszukiwanie na dworze albo pobudka pod dachem (35%, po 72 h ciszy na pewno). Pięć ostatnich nie wraca, po naprawie doba spokoju (liczby to wybór Claude). Przy znalezisku i w panelu rodziny widać na czerwono, której misji dotyczy i ile rzeczy jest (`v0.5.103`). |
 | Powód, żeby posłać Dziecko | Tekst zawsze mówi jednym zdaniem, czemu dorosły tam nie wejdzie i czemu łom nie pomoże (uwaga Arka). Gdy Ojciec albo Matka mogą spróbować inaczej, a dostają mniej, komunikat mówi dlaczego. Opis pasuje do rzeczy na mapie: ciężarówka, skrzynie i kontener mają własne teksty. |
 | Podpowiedzi sterowania | Rodzina nie mówi o klawiszach ani przyciskach. Przy pierwszej okazji na dole ekranu pojawia się na kilka sekund jedno ciche zdanie, zależne od urządzenia. Gdy przycisk i tak widać, podpowiedzi nie ma (wybór i uwaga Arka). |
 | Zdania w świecie gry | Nie mogą przeczyć temu, co widać: szopa nie ma okien ani kuchni, przy prądzie nikt nie dokłada do ognia, na śniegu nikt nie zbiera jagód, a z dala od domu nikt nie mówi „schowajmy się w domu”. |
@@ -27,7 +27,7 @@ Zmienia je tylko Arek.
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
-| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W nocy i w ulewie wokół rodziny nie ma żadnego kręgu, także w domu; błyskawica na moment odsłania teren (`v0.5.102`, Arek). W dziennej mgle widać na kilka kroków, w scenie postoju widać, kto co robi. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
+| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W nocy i w ulewie wokół rodziny nie ma żadnego kręgu (dzienna ulewa tylko przygasza świat, `v0.5.103`), także w domu; błyskawica na moment odsłania teren (`v0.5.102`, Arek). W dziennej mgle widać na kilka kroków, w scenie postoju widać, kto co robi. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
 | Siekiera | „Porąb” nie pojawia się samo. Przy drzewie po prawej, pod „rodzina”, stoi żółta „siekiera” (klawisz `Q`); dopiero gdy Ojciec weźmie ją do ręki, można rąbać. Chowa ją ten sam przycisk albo sam Ojciec, 6 s po odejściu od drzew. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
 | Leczenie | Arek: kolacja nie leczy, tę moc mają dania z garnka. Sama ciepła noc leczy mało, po daniu dwa razy więcej. Wywar przed snem to dodatek: dokłada swoje leczenie, nie kasuje premii i nie zajmuje pory posiłku. |
@@ -52,7 +52,7 @@ Zmienia je tylko Arek.
 | Pierwszy wieczór | Po 18:20 na dworze krótka scena: rodzina mówi, że na noc trzeba dachu i opału, a kamera pokazuje dach, jeśli jest w kadrze. Pod dachem Matka ocenia nocleg, a podpowiedź mówi, gdzie jest sen. Raz na grę. |
 | Startowa farma | Budynki, droga i agregat zawsze takie same; auta, traktor, maszyna, skrzynie, drewno, drzewa, wyrwy w płocie i klepisko układają się inaczej w każdej nowej grze (Arek, `v0.5.93`). Liczba aut, drewna i maszyn się nie zmienia. |
 | „Znam już drogę” | Nowa gra bez pierwszych lekcji (polowanie, wieczór, podpowiedzi na start), tylko dla kogoś, kto przeszedł już jedną z nich. Łuk i nocleg działają normalnie; pierwszy strzał może chybić. |
-| Teksty na ekranie | Nic nie gaśnie samo (Arek, `v0.5.92`): informacja, podpowiedź i kwestia rodziny mają własny krzyżyk i czekają na zamknięcie albo na następny tekst. Wyjątek: rozmowy i sceny, które same idą dalej. Kreska rozmowy kończy się nad głową mówiącej osoby. |
+| Teksty na ekranie | Wyniki przeszukiwania i zbierania znikają same po kilku sekundach (Arek, `v0.5.103`). Reszta nie gaśnie sama (Arek, `v0.5.92`): informacja, podpowiedź i kwestia rodziny mają własny krzyżyk i czekają na zamknięcie albo na następny tekst. Wyjątek: rozmowy i sceny, które same idą dalej. Kreska rozmowy kończy się nad głową mówiącej osoby. |
 | Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem na górze jest „Ciepły posiłek” (Arek: bursztynowy, rozwijany, „ugotuj” przy każdym daniu), a niżej zwykłe śniadanie, obiad i kolacja w swoich porach. Obiad to tańsza i słabsza opcja. |
 | Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, posiłki, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie menu ma „Przeszukujemy” (raz), „Schronienie” i „Wychodzimy”; „Schronienie” otwiera ten sam panel co „rodzina” w domu (Arek, `v0.5.97`). Nic na siebie nie nachodzi. W widokach Rodzina, Postój, Posiłki, Sprzęt i Kronika obok tytułu jest „i” z krótkim opisem, co jest co (Arek, `v0.5.98`; teksty w `js/panelGuide.js`). |
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
@@ -82,8 +82,8 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 |---|---|---|
 | Zapotrzebowanie rodziny na dobę | samym dojadaniem 3,7 Jedzenia i 3,2 Wody; z rosołem 2,3 i ok. 3,2 (od `v0.5.81` woda z garnka też poi, przeliczone bez symulacji); z trzema wspólnymi posiłkami 4 i 3,1 (symulacja 10 dób, 18 h marszu dziennie) | `familyNeeds.js` `FAMILY_RATES` |
 | Co daje świat na dobę, gdy przeszuka się wszystko | średnio ok. 6 Jedzenia i 5,6 Wody, najgorszy świat 3,8 Jedzenia | symulacje w `TASKS.md` (S6, W2.5), sprzed śniegu i nowych lasów |
-| Postój w drodze | 1 h, 1 Woda, bez zapisu, nie w ulewie, w 45% zdarzenie | `ROAD_STOP`, `roadEvents.js` |
-| Odpoczynek pod dachem | 2 h, 1 Woda na spółkę (każdy pije), zapis | `restInShelter` |
+| Postój w drodze | 1 h, bez kosztu wody (Arek, `v0.5.103`), bez zapisu, nie w ulewie, w 45% zdarzenie | `ROAD_STOP`, `roadEvents.js` |
+| Przeczekaj (pod dachem) | od 30 min do 12 h, ustawiane co 30 min; mija tylko czas, bez odpoczynku i premii, zapis (Arek, `v0.5.103`, zamiast odpoczynku za wodę) | `waitUnderRoof` |
 | Leczenie w ciepłą noc | +6 zdrowia (w gorączce +3); po rosole, zacierce albo kaszy x2; wywar jeszcze +6. Razem najwyżej 18 (w gorączce 12) | `NIGHT_REST`, `sleepHealing`, `sleepHealth` |
 | Ciepła noc | 6 h, tylko Opał: 2, przy deszczu i wichurze 3, na śniegu 4; 0, gdy prądu starczy na 6 h; zapis | `NIGHT_REST` |
 | Zimna noc | 6 h, za darmo, zapis; połowa odzysku sił, bez leczenia, ciepło najwyżej 35 | `NIGHT_REST` |
@@ -256,6 +256,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.100` | Zasoby jako lista; „wyrzuć 1” po rozwinięciu wiersza, wyrzucone rzeczy leżą dwie doby i można je podnieść |
 | `v0.5.101` | „Wspólny czas” w Postoju pod dachem: piosenka, karty, książka, opowieść przy ogniu; nastrój i spokojniejsza noc |
 | `v0.5.102` | Ciemno to ciemno: bez źródła światła nie ma kręgu wokół rodziny, nocą ciemno też w domu; błyskawica odsłania teren |
+| `v0.5.103` | Jaśniejsza dzienna ulewa, postęp misji, „Przeczekaj” zamiast płatnego odpoczynku, postój w drodze bez wody, znikające komunikaty przeszukiwania |
 
 ## 5. Znane braki
 

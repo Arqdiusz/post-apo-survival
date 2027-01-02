@@ -230,3 +230,10 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #lesson-hint.is-quiet { font-size: var(--fs-s); color: var(--dim); }
 #lesson-hint.is-shown { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #cine-bars::before, #cine-bars::after, #lesson-hint { transition: none; } }
+
+/* Misja na czerwono: przy znalezisku i w panelu rodziny */
+.toast-mission { display: block; color: #e8836b; }
+#camp-panel-backdrop [data-key="mission"] { color: #e8836b; }
+.cp-stepper { display: inline-flex; align-items: center; color: var(--ink, inherit); }
+.cp-stepper > span { min-width: 3.4em; text-align: center; }
+#camp-panel-backdrop .cp-stepper .cp-btn { min-width: 30px; min-height: 38px; padding: 0; text-align: center; text-decoration: none; border: 0; font-size: calc(var(--fs) + 4px); }

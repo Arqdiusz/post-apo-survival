@@ -10,9 +10,10 @@ export const PANEL_GUIDE = Object.freeze({
     ['Premie i kłopoty', 'Premia po posiłku jest na dole. Gdy coś się popsuje, pojawia się osobny wiersz z tym, czego szukać, i z przyciskiem naprawy.']
   ],
   rest: [
-    ['Pod dachem', 'Tylko tu gra się zapisuje. Odpoczynek jest krótki. Noc daje prawdziwe siły, a przy ogniu także ciepło.'],
+    ['Pod dachem', 'Tylko tu gra się zapisuje. Noc daje prawdziwe siły, a przy ogniu także ciepło.'],
     ['Noc bez ognia', 'Nie zużywa Opału, ale w zimną noc zmarzniecie i wypoczniecie tylko częściowo.'],
-    ['Wspólny czas', 'Pod dachem. Poprawia nastrój, a w najbliższą noc śpi się lepiej. Każde zajęcie raz przed snem, bez zapisu gry. Na książkę trzeba najpierw trafić.'],
+    ['Przeczekaj', 'Pod dachem ustawiasz, ile czekać. Mija tylko czas, bez odpoczynku, a gra się zapisuje.'],
+    ['Wspólny czas', 'Poprawia nastrój, a w najbliższą noc śpi się lepiej. Każde zajęcie raz przed snem, bez zapisu gry. Na książkę trzeba najpierw trafić.'],
     ['W drodze', 'Postój pomaga złapać oddech. Nie zapisuje gry, a w ulewie się nie uda.']
   ],
   cook: [
