@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, meals, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -895,7 +895,7 @@ const scenarios = {
     // Wspólne śniadanie, potem rosół: 2,5 h przy ogniu, posiłek i zapis
     await page.click('[data-key="eat-together"]');
     await shot(page, 'posilek');
-    assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obiad\s+w godz\. 11–17[\s\S]*Kolacja/);
+    assert.match(await page.locator('.cp-side').innerText(), /Śniadanie\s+już jedliście[\s\S]*Obfite śniadanie\s+już jedliście[\s\S]*Kolacja/);
     await page.click('[data-key="pot-toggle"]');
     await page.click('[data-key="cook-broth"]');
     const cooked = await stored(page);
@@ -1469,8 +1469,8 @@ const scenarios = {
 
     await prepare(12, (s) => { indoors(s); s.survivalState.meals = null; });
     await openPanel(page, 'cook');
-    await page.locator('[data-key="meal-lunch"]').waitFor();
-    assert.match(await page.locator('.cp-side').innerText(), /trwa tu 10 h[\s\S]*Ciepły posiłek[\s\S]*Obiad/i);
+    assert.equal(await page.locator('[data-key="meal-lunch"]').count(), 0, 'Pod dachem zamiast obiadu są skromne dania');
+    assert.match(await page.locator('.cp-side').innerText(), /jedną premię[\s\S]*Ciepły posiłek[\s\S]*Mniejsze posiłki[\s\S]*Kolacja/i);
     assert.equal(await page.locator('[data-key^="cook-"]').count(), 0, 'Dania są zwinięte');
     await shot(page, 'posilki-zwiniete');
     await page.locator('[data-key="pot-toggle"]').click();
@@ -1868,6 +1868,42 @@ const scenarios = {
     assert.equal(await page.locator('[data-key="info"]').count(), 0);
     await openPanel(page, 'rest');
     await shot(page, 'wieczor-panel');
+    return page;
+  },
+
+  /** Premie z posiłków: danie pełne i skromne, obfite śniadanie i dwa wiersze premii w stanie rodziny. */
+  async meals(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await loadModified(page, (s) => {
+      s.weather.gameHours = 31;
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      placeFamily(s, 148, 150);
+      s.survivalState.meals = null;
+      Object.assign(s.inventory, { food: 12, water: 12, wood: 6 });
+    });
+    const side = page.locator('.cp-side');
+    const child = async () => (await stored(page)).survivalState.members.child;
+    await openPanel(page, 'cook');
+    await shot(page, 'premie-panel');
+    await page.locator('[data-key="pot-toggle"]').tap();
+    await shot(page, 'premie-dania');
+    const sizes = await page.locator('.cp-pair .cp-btn').evaluateAll((list) => list.map((b) => [b.scrollWidth - b.clientWidth, b.getBoundingClientRect().height]));
+    assert.ok(sizes.length === 6 && sizes.every(([over, height]) => over <= 0 && height >= 44), JSON.stringify(sizes));
+    await page.locator('[data-key="cook-stew_small"]').tap();
+    await page.waitForTimeout(400);
+    assert.equal((await child()).buff.id, 'march_small');
+    await page.locator('[data-key="eat-hearty"]').tap();
+    await page.waitForTimeout(400);
+    assert.match(await side.innerText(), /Działa premia: na marsz, skromna[\s\S]*Obfite śniadanie\s+już jedliście/);
+    await page.locator('[data-key="meal-hearty"]').tap();
+    await shot(page, 'premie-po-sniadaniu');
+    await reload(page);
+    await openPanel(page);
+    assert.match(await side.innerText(), /Premia\s*na marsz, skromna[\s\S]*Dodatek\s*zahartowani/);
+    await page.locator('[data-key="bonus-hearty"]').tap();
+    await side.getByText('mróz, upał').waitFor();
+    await shot(page, 'premie-rodzina');
     return page;
   },
 

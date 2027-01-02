@@ -622,7 +622,7 @@ export function createHudController(ctx) {
       if (locationState.mode === 'interior' && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'cook');
       const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower(), weatherState.gameHours);
       if (res.ok) {
-        passRest(res.hours, res.message, 'cook', { kind: 'cook', dish: recipeId, isWarm: true, isPowered: getHousePower() > 0 });
+        passRest(res.hours, res.message, 'cook', { kind: 'cook', dish: res.recipe.of ?? res.recipe.id, isWarm: true, isPowered: getHousePower() > 0 });
         saveRest();
       }
       return applyCampActionFeedback(res, null, 'cook');

@@ -42,7 +42,7 @@ import { describeMission } from './missions.js';
 import { TOGETHER, needsFire } from './together.js';
 import { PANEL_GUIDE } from './panelGuide.js';
 import { getHuntingSkill } from './hunting.js';
-import { MEALS, QUICK_LUNCH, getBuffHours, getMealWait, getOpenMeal, listBonuses } from './meals.js';
+import { MEALS, QUICK_LUNCH, describeMainPremium, getBuffHours, getMealWait, getOpenMeal, listBonuses } from './meals.js';
 
 const RESOURCE_SVG_ICONS = Object.freeze({
   // Puszka / konserwa
@@ -364,9 +364,9 @@ export function createCampPanelUI(callbacks = {}) {
     addNeed('Bagaż', tier === 'comfort' ? 'lekki' : CARRY_LABELS[tier], tier === 'overloaded');
     const meal = getOpenMeal(state.meals, snapshot.gameHours);
     if (meal) host.appendChild(el('p', 'cp-lead', `Pora na ${meal.accusative}, w menu „posiłki”.`));
-    for (const { id, name, text } of listBonuses(state)) {
+    for (const { id, title, name, text } of listBonuses(state)) {
       const box = el('div', 'cp-bonus');
-      addRow({ parent: box, key: `bonus-${id}`, name: 'Premia', details: [name], more: () => moreBox(text) });
+      addRow({ parent: box, key: `bonus-${id}`, name: title, details: [name], more: () => moreBox(text) });
       host.appendChild(box);
     }
   }
@@ -450,7 +450,7 @@ export function createCampPanelUI(callbacks = {}) {
       name: meal.name,
       details: [obstacle || (meal.hours > 1 ? `${String(meal.hours).replace('.', ',')} h` : `${meal.hours * 60} min`), costNode(cost), !obstacle && !isEnough && 'nie starczy dla wszystkich'],
       warn: Boolean(obstacle) || !isEnough,
-      action: actionButton('Jedzcie', meal === QUICK_LUNCH ? 'eat-quick' : 'eat-together', obstacle, cb.onEatTogether, meal.id),
+      action: actionButton('Jedzcie', { quickLunch: 'eat-quick', hearty: 'eat-hearty' }[meal.id] ?? 'eat-together', obstacle, cb.onEatTogether, meal.id),
       more
     });
   }
@@ -589,19 +589,21 @@ export function createCampPanelUI(callbacks = {}) {
   }
 
   /**
-   * Wszystko o jedzeniu w jednym miejscu. W terenie obiad jest prosty, z ogniska. Pod dachem obiadem jest danie z garnka,
+   * Wszystko o jedzeniu w jednym miejscu. W terenie obiad jest prosty, z ogniska. Pod dachem jest danie z garnka, pełne albo skromne,
    * a prosty obiad wraca tylko wtedy, gdy Matka nie może gotować.
    */
   function renderMeals(state, inv) {
     const potObstacle = snapshot.isInterior ? getPotObstacle(state, snapshot.isFlooded) : '';
     const hasPot = snapshot.isInterior && !potObstacle;
-    host.appendChild(el('p', potObstacle ? 'cp-lead is-warn' : 'cp-lead', potObstacle || `Premia z posiłku trwa tu ${getBuffHours(snapshot.isInterior)} h.`));
+    host.appendChild(el('p', potObstacle ? 'cp-lead is-warn' : 'cp-lead', potObstacle || describeMainPremium(state, snapshot.isInterior)));
     if (hasPot) {
       renderPot(state, inv);
-      host.appendChild(el('p', 'cp-section', 'Prosto i taniej'));
+      host.appendChild(el('p', 'cp-section', 'Mniejsze posiłki'));
     }
     const isLunchTime = !getMealWait(QUICK_LUNCH, state.meals, snapshot.gameHours);
     for (const meal of MEALS) {
+      // Pod dachem tanią opcją są skromne dania za tyle samo
+      if (meal.id === 'lunch' && hasPot) continue;
       if (meal.id === 'lunch' && isLunchTime && !snapshot.isInterior) renderMeal(QUICK_LUNCH, state, inv);
       renderMeal(meal, state, inv);
     }
@@ -609,8 +611,8 @@ export function createCampPanelUI(callbacks = {}) {
   }
 
   /**
-   * „Ciepły posiłek”: nagłówek i „ugotuj” rozwijają listę dań, a wtedy „ugotuj” stoi przy każdym daniu (wybór Arka).
-   * Gotować można o każdej porze; w porze posiłku danie jest tym posiłkiem.
+   * „Ciepły posiłek”: nagłówek i „ugotuj” rozwijają listę dań, a wtedy „ugotuj” i „skromnie” stoją przy każdym daniu (wybór Arka).
+   * Gotować można o każdej porze.
    */
   function renderPot(state, inv) {
     const meal = getOpenMeal(state.meals, snapshot.gameHours);
@@ -621,11 +623,15 @@ export function createCampPanelUI(callbacks = {}) {
     const head = el('div', 'cp-pot');
     const title = button('cp-pot-title', 'Ciepły posiłek', 'pot', toggle);
     title.setAttribute('aria-expanded', String(isPotOpen));
-    title.appendChild(el('small', '', `${meal ? `zamiast: ${meal.name.toLowerCase()}, ` : ''}z zapisem gry`));
+    title.appendChild(el('small', '', `${meal ? `pora na ${meal.accusative}, ` : ''}z zapisem gry`));
     head.append(title, button(isPotOpen ? 'cp-btn' : 'cp-btn is-strong', isPotOpen ? 'Zwiń' : 'Ugotuj', 'pot-toggle', toggle));
     host.appendChild(head);
     if (!isPotOpen) return;
     for (const recipe of COOK_RECIPES) {
+      if (recipe.modest) {
+        renderDish(recipe, state, inv);
+        continue;
+      }
       const { cost, isEnough } = getDishPlan(recipe, state, inv, snapshot.powerHours);
       const action = actionButton('Ugotuj', `cook-${recipe.id}`, !canPay(inv, cost), cb.onCook, recipe.id);
       action.classList.add('is-strong');
@@ -638,6 +644,23 @@ export function createCampPanelUI(callbacks = {}) {
         more: () => moreBox(recipe.desc)
       });
     }
+  }
+
+  /** Danie z celem i dwoma przyciskami: pełne i skromne, każde ze swoim czasem i kosztem. */
+  function renderDish(recipe, state, inv) {
+    addRow({ key: recipe.id, name: recipe.name, details: [recipe.goal], more: () => moreBox(recipe.desc) });
+    const pair = el('div', 'cp-pair');
+    for (const [label, dish] of [['Ugotuj', recipe], ['Skromnie', recipe.modest]]) {
+      const { cost, isEnough } = getDishPlan(dish, state, inv, snapshot.powerHours);
+      const btn = actionButton(label, `cook-${dish.id}`, !canPay(inv, cost), cb.onCook, dish.id);
+      btn.classList.add('is-strong');
+      const detail = costNode(cost);
+      detail.prepend(el('small', '', `${String(getCookHours(dish, state)).replace('.', ',')} h`));
+      btn.appendChild(detail);
+      if (!isEnough) btn.appendChild(el('small', 'cp-short', 'nie dla wszystkich'));
+      pair.appendChild(btn);
+    }
+    host.appendChild(pair);
   }
 
   /** Tylko gdy leży śnieg; działa też w drodze. */

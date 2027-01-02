@@ -30,7 +30,7 @@ function roll(name) {
 /** Jak bardzo rodzina o kogoś zadbała: od -1 (głodny, zmarznięty, chory) do 1 (wypoczęty, po ciepłym posiłku). */
 export function getCare(member) {
   let care = 0;
-  if (member.buff) care += 0.5;
+  if (member.buff || member.boost) care += 0.5;
   if (member.fatigue < 35) care += 0.5;
   else if (member.fatigue > 65) care -= 0.4;
   if (member.food < 50) care -= 0.3;

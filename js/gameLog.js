@@ -21,7 +21,7 @@ function readStored() {
 }
 
 function describeMember(label, m) {
-  const extras = [m.buff?.id, m.brew?.id, m.injury?.id, m.illness.stage === 'healthy' ? null : m.illness.stage].filter(Boolean);
+  const extras = [m.buff?.id, m.boost?.id, m.brew?.id, m.injury?.id, m.illness.stage === 'healthy' ? null : m.illness.stage].filter(Boolean);
   return `${label} ${NEEDS.map(([short, key]) => short + Math.round(m[key])).join(' ')}${extras.length ? ` (${extras.join(', ')})` : ''}`;
 }
 

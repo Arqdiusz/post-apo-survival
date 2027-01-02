@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.122`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.123`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -33,7 +33,8 @@ Zmienia je tylko Arek.
 | Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W nocy i w ulewie wokół rodziny nie ma żadnego kręgu (dzienna ulewa tylko przygasza świat, `v0.5.103`), także w domu; błyskawica na moment odsłania teren (`v0.5.102`, Arek). W domu światło latarki i pochodni kończy się na ścianach, dalej idzie tylko przez drzwi (`v0.5.106`, Arek). W dziennej mgle widać na kilka kroków, w scenie postoju widać, kto co robi. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
 | Siekiera | „Porąb” nie pojawia się samo. Przy drzewie po prawej, pod „rodzina”, stoi żółta „siekiera” (klawisz `Q`); dopiero gdy Ojciec weźmie ją do ręki, można rąbać. Chowa ją ten sam przycisk albo sam Ojciec, 6 s po odejściu od drzew. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
-| Leczenie | Arek: kolacja nie leczy, tę moc mają dania z garnka. Sama ciepła noc leczy mało, po daniu dwa razy więcej. Wywar przed snem to dodatek: dokłada swoje leczenie, nie kasuje premii i nie zajmuje pory posiłku. |
+| Premie z posiłków | Arek (`v0.5.123`): ciepły posiłek daje jedną premię główną o jasnym celu: zacierka na marsz, kasza na odpoczynek, rosół na leczenie. Nowe danie ją zastępuje. Każde danie ma skromną, tańszą i słabszą wersję, która nie kasuje pełnej. Mniejsze posiłki przedłużają premię główną i dokładają swoją małą. Śniadanie jest zwykłe albo obfite, które łagodzi pogodę. |
+| Leczenie | Arek: kolacja nie leczy, tę moc ma rosół (od `v0.5.123` tylko on). Sama ciepła noc leczy mało, po rosole dużo więcej. Wywar przed snem to dodatek: dokłada swoje leczenie, nie kasuje premii i nie zajmuje pory posiłku. |
 | Gotowanie | Zabiera czas gry (rosół 2,5 h), ale liczy się jako odpoczynek. |
 | Liczby | Gracz nie jest niewolnikiem liczb (Arek): gra nie pokazuje „+14 zmęczenia” ani „-8 zdrowia”, tylko statusy słowami. W liczbach zostają czas i zapasy. Nie ma tłumaczenia tych zasad w grze. |
 | Zmienny los | Zmęczenie po pracy, głód, pragnienie i chłód wahają się od–do. Posiłek, sen, ciepło i praca za dnia przesuwają los na korzyść rodziny. |
@@ -56,7 +57,7 @@ Zmienia je tylko Arek.
 | Startowa farma | Budynki, droga i agregat zawsze takie same; auta, traktor, maszyna, skrzynie, drewno, drzewa, wyrwy w płocie i klepisko układają się inaczej w każdej nowej grze (Arek, `v0.5.93`). Liczba aut, drewna i maszyn się nie zmienia. |
 | „Znam już drogę” | Nowa gra bez pierwszych lekcji (polowanie, wieczór, podpowiedzi na start), tylko dla kogoś, kto przeszedł już jedną z nich. Łuk i nocleg działają normalnie; pierwszy strzał może chybić. |
 | Teksty na ekranie | Wyniki przeszukiwania i zbierania znikają same po kilku sekundach (Arek, `v0.5.103`). Reszta nie gaśnie sama (Arek, `v0.5.92`): informacja, podpowiedź i kwestia rodziny mają własny krzyżyk i czekają na zamknięcie albo na następny tekst. Wyjątek: rozmowy i sceny, które same idą dalej. Kreska rozmowy kończy się nad głową mówiącej osoby. |
-| Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem na górze jest „Ciepły posiłek” (Arek: bursztynowy, rozwijany, „ugotuj” przy każdym daniu), a niżej zwykłe śniadanie, obiad i kolacja w swoich porach. Obiad to tańsza i słabsza opcja. |
+| Posiłki | Pory zazębiają się, a kolację można zjeść do 2 w nocy. Wszystko o jedzeniu jest w jednym miejscu, „Posiłki”; „Postój” to tylko odpoczynek i sen. W terenie jest prosty obiad z ogniska, a oprócz niego szybki lunch na zimno (Arek: lunch to dodatek, nie zamiast obiadu). Pod dachem na górze jest „Ciepły posiłek” (Arek: bursztynowy, rozwijany, „ugotuj” i „skromnie” przy każdym daniu), a niżej mniejsze posiłki w swoich porach. Pod dachem tańszą opcją są skromne wersje dań, a prosty obiad jest w drodze albo gdy Matka nie może gotować (`v0.5.123`). |
 | Panel rodziny | Jeden wygląd, „Przy rodzinie”. Panel boczny pokazuje ogólny stan rodziny. Postój, posiłki, sprzęt, zasoby i kronika otwierają się w tym samym miejscu, a × wraca do stanu rodziny. W szopie menu ma „Przeszukujemy” (raz), „Schronienie” i „Wychodzimy”; „Schronienie” otwiera ten sam panel co „rodzina” w domu (Arek, `v0.5.97`). Nic na siebie nie nachodzi. W widokach Rodzina, Postój, Posiłki, Sprzęt i Kronika obok tytułu jest „i” z krótkim opisem, co jest co (Arek, `v0.5.98`; teksty w `js/panelGuide.js`). |
 | Podpisy osób | Każda osoba ma własny status. „Pij”, „Jedz” i „Leki” rozwijają się dopiero po jej dotknięciu. |
 | Grafika | Własny styl, wszystko rysuje gra. Według próby w wet-pixels są przerysowane tylko wnętrza, domy, skarpy i zrujnowane szopy (wybór Arka). Agregat, auta, drogi, trawa i las zostają w naszym stylu. |
@@ -97,13 +98,14 @@ Godzina gry to około 80 sekund. Liczby żyją w kodzie, tu są po to, żeby wid
 | Noc na dworze | od 21 do 5 (łagodnie od 19:30): chłód x2, przy złej pogodzie najwyżej +1 do mnożnika; z pochodnią dodatek nocy maleje do 40%; zmęczenie z marszu x1,25; Dziecko senne: tempo x0,85, chyba że rodzina wstała mniej niż 12 h temu | `nightMarch.js` |
 | Załamanie w nocy | front nadchodzi przed świtem, a rodzina go nie wyczuła (co trzeci taki front); budzą się i wybierają: 2 Opału albo marznięcie do rana | `getNightSign`, `WAKE_WOOD` |
 | Śniadanie / kolacja | 6–12 (albo 2 h od pobudki) / 16–2 w nocy, 45 min, 1 Jedzenie i 1 Woda na rodzinę; każdy +10 / +15 jedzenia i +20 wody | `meals.js` `MEALS` |
-| Szybki lunch | tylko w terenie, w porze obiadu i obok niego, raz na dobę: 30 min, 1 Jedzenie, 1 Woda, bez ognia i bez premii; każdy +12 jedzenia i +20 wody | `QUICK_LUNCH` |
+| Obfite śniadanie | zamiast zwykłego, 1,5 h, 2 Jedzenia, 1 Woda, 1 Opał (z prądem bez Opału), +28 jedzenia, +20 wody, +8 ciepła. Tempo +15%, 15% mniej zmęczenia, a skutki mrozu, upału i pogody w marszu o 30% słabsze. Nie chroni przed uderzeniem gradu | `MEALS` `hearty` |
+| Szybki lunch | tylko w terenie, w porze obiadu i obok niego, raz na dobę: 30 min, 1 Jedzenie, 1 Woda, bez ognia i bez własnej premii; każdy +12 jedzenia i +20 wody | `QUICK_LUNCH` |
 | Obiad | 11–17, 1,5 h, 1 Jedzenie, 1 Woda i 1 Opał (z prądem bez Opału), w terenie (nie w ulewie) i pod dachem; każdy +18 jedzenia, +20 wody i +7 ciepła | `meals.js` `MEALS` |
 | Głodna rodzina przy posiłku | dokłada z zapasów tyle porcji, żeby każdy miał ok. 60 jedzenia i wody (1 Jedzenie = 30, 1 Woda = 60, jak „jedz” i „pij”); przy braku zapasów najwięcej dostaje najgłodniejsza osoba | `planMeal` |
-| Premia z jedzenia | jedna naraz, 6 h w terenie, 10 h pod dachem (także dania z garnka); posiłek w czasie premii śniadania dodaje swoje godziny (razem najwyżej 20) i zmienia ją na swoją; obiad i kolacja nie kasują premii gotowanego dania | `applyMealBuff` |
-| Siła premii w marszu | obiad: 20% mniej zmęczenia i wychłodzenia; każde danie z garnka: 35% i 30%, zacierka 50% i 30% (Arek: premie mają być odczuwalne). Wywar działa obok innej premii, 10 h: 15% mniej wychłodzenia, choroba mija 10% szybciej, lepsze leczenie we śnie. Śniadanie: tempo +10% i 10% mniej zmęczenia. Rosół i kasza wzmacniają też sen | `MEALS`, `COOK_RECIPES` |
-| Rytm dnia | śniadanie i kolacja przed noclegiem: +5 morale; za pominięty posiłek nie ma kary | `finishNight` |
-| Gotowanie | od 0,5 h (wywar) do 2,5 h (rosół), 1–3 Jedzenia, 1 Woda, 1 Opał, zapis; tylko pod dachem, o każdej porze. W porze posiłku danie liczy się jako ten posiłek, oprócz wywaru. Każdy +20 wody, a głodna rodzina dokłada porcje jak przy posiłku | `COOK_RECIPES`, `getDishPlan` |
+| Premia z jedzenia | trzy miejsca obok siebie. Główna (`buff`): pełne danie 10 h, skromne 6 h; nowe zastępuje stare, a skromne przy działającej pełnej tylko ją przedłuża. Dodatek (`boost`): z ostatniego mniejszego posiłku, 6 h w terenie, 10 h pod dachem; obiad nie kasuje obfitego śniadania, tylko je przedłuża. Wywar (`brew`): 10 h. Każdy mniejszy posiłek, także szybki lunch, przedłuża główną o 3 h pod dachem i 2 h w terenie, razem najwyżej do 16 h | `applyDishBuff`, `applySmallMeal` |
+| Siła premii | Zacierka: 50% mniej zmęczenia i 35% mniej wychłodzenia. Kasza: sen i postój dają 50% więcej sił, ciepła noc +10 morale. Rosół: +0,3 zdrowia na godzinę, noc leczy 2,5× lepiej, choroba i urazy mijają 1,4× szybciej. Skromne wersje: mniej więcej połowa tego. Obiad: 20% mniej zmęczenia i wychłodzenia. Śniadanie: tempo +10% i 10% mniej zmęczenia. Kolacja: 15% więcej sił ze snu, 10% mniej wychłodzenia. Wywar: 15% mniej wychłodzenia, choroba mija 10% szybciej, +6 zdrowia we śnie | `MEALS`, `COOK_RECIPES` |
+| Rytm dnia | śniadanie i kolacja (także jako ciepłe danie) przed noclegiem: +5 morale; za pominięty posiłek nie ma kary | `finishNight` |
+| Gotowanie | pełne: od 1 h (kasza) do 2,5 h (rosół), 2–3 Jedzenia; skromne: 0,5–1,5 h, 1 Jedzenie; wywar 0,5 h. Każde 1 Woda i 1 Opał, zapis; tylko pod dachem, o każdej porze. W porze posiłku danie liczy się do rytmu dnia, ale mniejszy posiłek dalej można zjeść. Każdy +20 wody, a głodna rodzina dokłada porcje jak przy posiłku | `COOK_RECIPES`, `getDishPlan` |
 | Woda z brzegu | przegotowana 20 min i 1 Opał; surowa 5 min, choroba 10–15% na osobę | `SHORE_WATER` |
 | Polowanie | Próba: 30 min i +14 zmęczenia Ojca. Zebranie sarny: 20 min i +6. Nie po ciemku i nie przy zmęczeniu od 60 (pierwsza lekcja: od 85), czyli 3–4 próby wypoczętego Ojca | `hunting.js` |
 | Szansa trafienia | 30 / 35 / 40 / 45% od 0 / 3 / 6 / 11 prób; do 160 px +10, powyżej 320 px −15; deszcz −8, mgła i śnieg −12; zawsze 10–70% | `getHitChance` |
@@ -332,6 +334,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.120` | Jasność wnętrz zgodna z pogodą: półmrok w burzy, gradzie i deszczu, mgła zostaje na dworze, ciemne szyby w oświetlonym domu |
 | `v0.5.121` | Ciężki Opał i samotne wyjście po niego; rozwijany opis urazów w panelu rodziny |
 | `v0.5.122` | Przegląd tekstów wyjścia po Opał, zasady bez zmian |
+| `v0.5.123` | Ciepły posiłek daje jedną premię z celem (marsz, odpoczynek, leczenie), w wersji pełnej albo skromnej; mniejsze posiłki ją wzmacniają; obfite śniadanie i „Zahartowani” |
 
 ## 5. Znane braki
 

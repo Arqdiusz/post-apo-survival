@@ -185,37 +185,18 @@ export const FLAVOR = Object.freeze({
 });
 
 /** Przepisy gotowania Matki (każdy wymaga 1 Opału i dachu). Przez `hours` rodzina odpoczywa przy ogniu, a na końcu je. */
-/** Każde danie spod dachu wzmacnia marsz wyraźnie mocniej niż obiad z ogniska (js/meals.js); `buff` dania dokłada swoje. */
-const ROOF_MARCH = Object.freeze({ fatigueRate: 0.65, warmthLoss: 0.7 });
-/** Tylko dania z garnka leczą we śnie (Arek): zdrowie z ciepłej nocy rośnie dwa razy szybciej. */
-const POT_HEALING = Object.freeze({ sleepHealing: 2 });
+/*
+ * Każde danie ma jeden cel (decyzja Arka): marsz, odpoczynek w domu albo leczenie. `modest` to jego skromna wersja:
+ * tańsza, krótsza i mniej więcej o połowę słabsza. Czas działania i zastępowanie premii: js/meals.js.
+ */
+const MODEST_COST = Object.freeze({ food: 1, water: 1, wood: 1 });
 
 export const COOK_RECIPES = Object.freeze([
   Object.freeze({
-    id: 'broth',
-    name: 'Ciepły rosół',
-    desc: 'Syci jak 4 porcje i mocno grzeje. Bonus na 10 h: marsz mniej męczy, sen daje dużo więcej sił i leczy, choroba mija szybciej.',
-    cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
-    hours: 2.5,
-    effects: Object.freeze({
-      food: 40,
-      warmth: 14,
-      fatigue: -5,
-      morale: 4,
-      buff: Object.freeze({
-        id: 'warm_meal',
-        label: 'Ciepły posiłek',
-        ...ROOF_MARCH,
-        ...POT_HEALING,
-        fatigueRecovery: 1.25,
-        illnessRecovery: 1.10
-      })
-    })
-  }),
-  Object.freeze({
     id: 'stew',
     name: 'Zacierka z suszonym mięsem',
-    desc: 'Syci najmocniej, jak prawie 6 porcji, i zdejmuje zmęczenie. Bonus na 10 h: marsz męczy najmniej, zdrowie powoli wraca, a sen leczy.',
+    goal: 'na marsz',
+    desc: 'Na drogę. Syci najmocniej, a przez 10 h marsz męczy o połowę mniej i dużo wolniej marzniecie. Skromna wersja działa 6 h i mniej więcej o połowę słabiej.',
     cost: Object.freeze({ food: 3, water: 1, wood: 1 }),
     hours: 1.5,
     effects: Object.freeze({
@@ -223,33 +204,57 @@ export const COOK_RECIPES = Object.freeze([
       warmth: 10,
       fatigue: -7,
       morale: 3,
-      buff: Object.freeze({
-        id: 'stew',
-        label: 'Solidny posiłek',
-        ...ROOF_MARCH,
-        fatigueRate: 0.5,
-        ...POT_HEALING,
-        healthRegen: 0.1
+      buff: Object.freeze({ id: 'march', label: 'Na marsz', fatigueRate: 0.5, warmthLoss: 0.65 })
+    }),
+    modest: Object.freeze({
+      id: 'stew_small', of: 'stew', name: 'Skromna zacierka', cost: MODEST_COST, hours: 1,
+      effects: Object.freeze({
+        food: 20, warmth: 6, fatigue: -3, morale: 1,
+        buff: Object.freeze({ id: 'march_small', label: 'Na marsz, skromna', fatigueRate: 0.75, warmthLoss: 0.8 })
       })
     })
   }),
   Object.freeze({
     id: 'groats',
     name: 'Kasza z warzywami',
-    desc: 'Dobra kolacja przed noclegiem. Bonus na 10 h: marsz mniej męczy, sen daje więcej sił i leczy.',
+    goal: 'na odpoczynek',
+    desc: 'Na spokojny czas w domu. Przez 10 h sen i postój dają dużo więcej sił, a po nocy w cieple wraca dobry nastrój. Skromna wersja działa 6 h i mniej więcej o połowę słabiej.',
     cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
     hours: 1,
     effects: Object.freeze({
       food: 35,
       warmth: 7,
-      fatigue: -2,
-      morale: 2,
-      buff: Object.freeze({
-        id: 'rested_meal',
-        label: 'Syty odpoczynek',
-        ...ROOF_MARCH,
-        ...POT_HEALING,
-        restEfficiency: 1.15
+      fatigue: -6,
+      morale: 5,
+      buff: Object.freeze({ id: 'rest', label: 'Na odpoczynek', restEfficiency: 1.5, restMorale: 10 })
+    }),
+    modest: Object.freeze({
+      id: 'groats_small', of: 'groats', name: 'Skromna kasza', cost: MODEST_COST, hours: 0.5,
+      effects: Object.freeze({
+        food: 18, warmth: 4, fatigue: -3, morale: 2,
+        buff: Object.freeze({ id: 'rest_small', label: 'Na odpoczynek, skromna', restEfficiency: 1.25, restMorale: 5 })
+      })
+    })
+  }),
+  Object.freeze({
+    id: 'broth',
+    name: 'Ciepły rosół',
+    goal: 'na leczenie',
+    desc: 'Dla chorych i rannych. Mocno grzeje, a przez 10 h zdrowie powoli wraca, sen leczy dużo lepiej, a choroba i urazy mijają szybciej. Skromna wersja działa 6 h i mniej więcej o połowę słabiej.',
+    cost: Object.freeze({ food: 2, water: 1, wood: 1 }),
+    hours: 2.5,
+    effects: Object.freeze({
+      food: 40,
+      warmth: 14,
+      fatigue: -5,
+      morale: 4,
+      buff: Object.freeze({ id: 'heal', label: 'Na leczenie', healthRegen: 0.3, sleepHealing: 2.5, illnessRecovery: 1.4, injuryRecovery: 1.4 })
+    }),
+    modest: Object.freeze({
+      id: 'broth_small', of: 'broth', name: 'Skromny rosół', cost: MODEST_COST, hours: 1.5,
+      effects: Object.freeze({
+        food: 20, warmth: 8, fatigue: -2, morale: 2,
+        buff: Object.freeze({ id: 'heal_small', label: 'Na leczenie, skromna', healthRegen: 0.15, sleepHealing: 1.75, illnessRecovery: 1.2, injuryRecovery: 1.2 })
       })
     })
   }),
@@ -275,6 +280,9 @@ export const COOK_RECIPES = Object.freeze([
     })
   })
 ]);
+
+/** Danie pełne albo skromne po jego `id`. */
+export const findRecipe = (id) => COOK_RECIPES.flatMap((recipe) => (recipe.modest ? [recipe, recipe.modest] : [recipe])).find((recipe) => recipe.id === id);
 
 export const RECIPES = COOK_RECIPES;
 

@@ -161,6 +161,13 @@ body:has(#camp-panel-backdrop.is-open) :is(#search-toast, #menu-btn, #family-btn
 #camp-panel-backdrop .cp-pot-title { flex: 1; min-height: 46px; text-align: left; font-size: calc(var(--fs) + 2px); color: #f2c26b; }
 .cp-pot-title small { display: block; margin-top: 2px; font-size: var(--fs-s); color: var(--dim); }
 #camp-panel-backdrop .cp-btn.is-strong { color: #f2c26b; }
+/* Pełna i skromna wersja dania obok siebie, każda z kosztem */
+.cp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
+#camp-panel-backdrop .cp-pair .cp-btn { min-height: 46px; padding: 4px 8px; text-align: left; background: rgba(224, 178, 96, .12); }
+.cp-pair .cp-detail { padding: 0; margin-top: 3px; border: 0; }
+.cp-pair .cp-btn .cp-detail span { padding: 0; border: 0; }
+.cp-pair small { font-size: var(--fs-s); color: var(--dim); }
+.cp-pair .cp-short { display: block; color: var(--warn); }
 /* Nagłówek grupy wierszy */
 .cp-section { margin: 6px 0 2px; padding-top: 8px; border-top: 1px solid var(--hair); font-size: var(--fs-s); color: var(--act); }
 /* Wiersze, które się rozwijają, mają strzałkę */
