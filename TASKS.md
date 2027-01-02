@@ -1300,6 +1300,12 @@ Zakres:
 ### Opowieść przy prądzie (`v0.5.126`)
 - [x] W domu z prądem „Opowieść” bez ognia: nazwa, komunikat i scena. Teksty gitary i demo przejrzane, bez zmian.
 
+### Pełny ekran w demo (`v0.5.127`)
+
+**Uwaga Arka (2027-01-02):** demo na itch.io otwiera się w oknie przeglądarki i nie widać przycisku pełnego ekranu. Był tylko w menu pauzy.
+
+**Zrobione:** przycisk na ekranie startowym (`#screen-btn`, `js/hud.js`), w demo także ikona obok menu. Scenariusz `demo` sprawdza go w ramce z innego adresu, tak jak osadza grę itch.io.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

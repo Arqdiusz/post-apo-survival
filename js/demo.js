@@ -50,6 +50,7 @@ export function createDemo({ onEnd }) {
     /** Narzędzia testowe znikają, gdy reszta gry już się do nich podpięła. */
     hideTools() {
       if (!isDemo) return;
+      document.body.classList.add('is-demo'); // ikona pełnego ekranu obok menu
       document.getElementById('dev-panel-toggle-btn').parentElement.remove();
       document.getElementById('copy-log-btn').remove();
     },

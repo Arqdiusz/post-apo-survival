@@ -1879,8 +1879,23 @@ const scenarios = {
       const body = (await (await route.fetch()).text()).replace('<meta charset="UTF-8" />', '$&<meta name="game-mode" content="demo" />');
       await route.fulfill({ body, contentType: 'text/html' });
     });
+    // Jak na itch.io: gra siedzi w ramce z innego adresu i sama prosi o pełny ekran
+    const hostContext = await browser.newContext({ viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const host = await hostContext.newPage();
+    await host.route('https://ramka.test/', (route) => route.fulfill({ contentType: 'text/html', body: `<iframe src="${ORIGIN}/index.html" allow="fullscreen *" allowfullscreen style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>` }));
+    await host.route('**/index.html', async (route) => route.fulfill({ body: (await (await route.fetch()).text()).replace('<meta charset="UTF-8" />', '$&<meta name="game-mode" content="demo" />'), contentType: 'text/html' }));
+    await host.goto('https://ramka.test/');
+    const game = host.frameLocator('iframe');
+    await game.locator('#intro').waitFor({ state: 'hidden', timeout: 25000 });
+    await shot(host, 'demo-start');
+    await game.locator('#screen-btn').tap();
+    await game.locator('#screen-btn').waitFor({ state: 'hidden' });
+    assert.ok(await game.locator('html').evaluate(() => Boolean(document.fullscreenElement)), 'Pełny ekran z ramki');
+    await hostContext.close();
     await page.goto(`${ORIGIN}/index.html`);
     await start(page);
+    assert.ok(await page.locator('#screen-btn').isVisible(), 'Ikona pełnego ekranu w grze');
+    await shot(page, 'demo-gra');
     await page.locator('#menu-btn').tap();
     assert.equal(await page.locator('#dev-panel-toggle-btn, #copy-log-btn, [data-dev-action]').count(), 0);
     await shot(page, 'demo-menu');
