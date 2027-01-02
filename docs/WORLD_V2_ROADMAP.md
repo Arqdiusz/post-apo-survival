@@ -212,7 +212,7 @@ Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabuł
 
 Wycinki gazet w domach są w grze od `v0.5.118`. Pomysł Arka na później: zwiastun gry 20–30 sekund.
 
-**Zręczne unikanie w burzy (pomysł Arka, 2027-01-02).** Gdy grad, burza albo wichura złapie rodzinę na dworze, gracz widzi miejsce, w które zaraz uderzy duży grad, piorun albo urwana blacha czy sztacheta, i z niego ucieka (wzór: ARC Raiders). Po gradzie zostają ślady na ziemi. Zapytanie do Perplexity o `STORM_DODGE_SPEC.md` czeka na odpowiedź; wdrożenie dopiero po raporcie i zgodzie Arka.
+**Zręczne unikanie w burzy (pomysł Arka, 2027-01-02).** Gdy grad, burza albo wichura złapie rodzinę na dworze, gracz widzi miejsce, w które zaraz uderzy duży grad, piorun albo urwana blacha czy sztacheta, i z niego ucieka (wzór: ARC Raiders). Po gradzie zostają ślady na ziemi. Raport: [STORM_DODGE_SPEC.md](STORM_DODGE_SPEC.md), z poprawkami liczb na końcu. Kolejność: duży grad ze śladami, blacha w wichurze, piorun. Wdrożenie po zgodzie Arka.
 
 ### 4.4. Raport przed większym krokiem
 
