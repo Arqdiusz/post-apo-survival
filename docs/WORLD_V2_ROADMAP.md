@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.132`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.133`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|

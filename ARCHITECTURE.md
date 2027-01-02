@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.132`.
+- **Aktualna wersja gry:** `v0.5.133`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -48,7 +48,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/film.js` | ~60 | **Gameplay** | Kadr filmowy scen w świecie: pasy, zbliżenie, podpowiedź | `createFilm` |
 | `js/searchScenes.js` | ~90 | **Gameplay** | Scenki przy zdarzeniu podczas szukania: komentarze Matki i ustawienie „Scenki” | `getSearchScene`, `loadSceneSetting` |
 | `js/childCrawl.js` | ~230 | **Gameplay** | Dziecko w aucie i zawalonej szopie: zasady miejsc i scena | `createChildCrawl`, `isShedJammed` |
-| `js/tutorial.js` | ~270 | **Gameplay** | Samouczek: pulsujące podpowiedzi na dole ekranu, ramka wokół przycisku, „Pomoc” w menu | `TIPS`, `createTutorial`, `createTutorialView`, `createHelpView` |
+| `js/tutorial.js` | ~270 | **Gameplay** | Samouczek: pulsujące podpowiedzi na czarnym pasie na środku ekranu, ramka wokół przycisku, „Pomoc” w menu | `TIPS`, `createTutorial`, `createTutorialView`, `createHelpView` |
 | `js/shedRuin.js` | ~300 | **Engine** | Wygląd szopy z zapadniętym dachem i szopy, której połowa leży | `drawShedRuin` |
 | `js/huntLesson.js` | ~270 | **Gameplay** | Pierwsza lekcja polowania: ujęcia filmowe, podejście, podpowiedzi, rozmowa | `createHuntLesson` |
 | `js/lessonMemory.js` | ~45 | **Gameplay** | Czy lekcje były już widziane i ich pomijanie | `knowsLessons`, `skipLessons` |

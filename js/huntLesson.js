@@ -71,6 +71,7 @@ export function createHuntLesson({ film, getHunter, getHunting, isCalm, stageDee
     releaseDeer(deer);
     deer = null;
     talk.stop();
+    film.forget();
     wait = RETRY_SEC;
     enter('idle');
   }
