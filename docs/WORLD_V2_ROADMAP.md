@@ -208,7 +208,7 @@ Zastrzeżenia do raportu: odejmowanie zdrowia liczbą wprost i zapas Wody na chu
 
 ### 4.3b. Oprawa wizualna (Arek, 2027-01-02)
 
-Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabułę i nietypową zabawę światłem, teksturami i efektami. Główny wzór to Replaced. Zamówiony raport: `ART_DIRECTION_SPEC.md`. Wyglądu nie zmieniamy przed raportem.
+Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabułę i nietypową zabawę światłem, teksturami i efektami. Główny wzór to Replaced. Raport: [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md), z porównaniem i kolejnością na końcu: mokry świat, światło w domu, burza nad polem. Każdy krok po zgodzie Arka.
 
 Pomysły Arka na później: wycinki gazet w domach, oglądane w zbliżeniu jak scenka; zwiastun gry 20–30 sekund.
 
