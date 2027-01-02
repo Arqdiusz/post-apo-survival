@@ -17,7 +17,7 @@ import { meltSnow, straightenCrowbar } from '../js/familyNeeds.js';
 import { TERRAIN_SPEED, getTerrainSpeed, getScarpsInBounds } from '../js/world.js';
 import { CONDITION, FLOOD, SNOW, WADING, getConditionLevel, tryStartCondition, sanitizeWorldCondition } from '../js/worldCondition.js';
 import { sampleFloodDepth } from '../js/worldGeo.js';
-import { createControlHints } from '../js/controlHints.js';
+import { TIPS, createTutorial, createTutorialState, getTipText, sanitizeTutorial } from '../js/tutorial.js';
 import { getSentences } from '../js/restScene.js';
 import { ROAD_EVENTS, rollRoadEvent } from '../js/roadEvents.js';
 import { createDialogueState, queueDialogue, updateDialogue } from '../js/dialogue.js';
@@ -2477,19 +2477,44 @@ runTest('Sklepik: półki, lada i zaplecze zamiast domowych mebli', () => {
   assert.equal(layouts.size, 80);
 });
 
-runTest('Rodzina nie mówi o klawiszach: podpowiedź jest osobno, cicha, i nie znika pod menu', () => {
-  for (const controls of ['touch', 'pad']) {
-    const hints = createControlHints(() => controls);
-    for (const id of ['walk', 'house', 'dark', 'axe']) {
-      hints.show(id);
-      assert.doesNotMatch(hints.update(2, false), /Tab|WSAD|\bF\b/);
-    }
-  }
-  const hints = createControlHints(() => 'mouse');
-  hints.show('dark');
-  assert.deepEqual([hints.update(1, false), hints.update(60, true), hints.update(1, false), hints.update(90, false)].map(Boolean), [false, false, true, true], 'Nie gaśnie sama');
-  hints.clear();
-  assert.equal(hints.update(1, false), '', 'Gaśnie po zamknięciu');
+runTest('Samouczek: jedna podpowiedź naraz, czeka na ×, wraca raz, a zrobione znika', () => {
+  for (const tip of TIPS) for (const device of ['touch', 'pad']) assert.doesNotMatch(getTipText(tip, device), /Tab|WSAD|\bF\b|undefined|—/, tip.id);
+  let state = createTutorialState();
+  const t = createTutorial(() => state);
+  const facts = { panel: null, idleSec: 3, hasMoved: false, isIndoors: true, isBlind: true };
+  const run = (sec, isCalm = true) => { for (let i = 0; i < sec; i++) t.update(1, facts, isCalm); };
+  run(5, false);
+  assert.equal(t.getActive(), null, 'Nie przerywa scen');
+  run(300);
+  assert.equal(t.getActive().id, 'walk', 'Czeka na gracza');
+  facts.hasMoved = true;
+  run(1);
+  assert.deepEqual([t.getActive(), state.known], [null, ['walk']]);
+  run(6);
+  assert.equal(t.getActive().id, 'light');
+  t.close();
+  run(6);
+  assert.equal(t.getActive().id, 'panel', 'Zamknięta ustępuje następnej');
+  facts.panel = 'family';
+  run(1);
+  assert.deepEqual([t.getActive(), state.known.includes('panel')], [null, true], 'Otwarty panel to odrobiona lekcja');
+  facts.panel = null;
+  run(100);
+  assert.equal(t.getActive().id, 'light', 'Wraca raz');
+  t.close();
+  run(300);
+  assert.equal(t.getActive(), null, 'Dwa razy zamknięta już nie wraca');
+  t.ask('axe');
+  run(6);
+  assert.equal(t.getActive().id, 'axe');
+  state = { ...state, isOff: true };
+  run(1);
+  assert.equal(t.getActive(), null, '„Znam już drogę”');
+  assert.equal(sanitizeTutorial(undefined).isOff, true, 'Stary zapis bez samouczka');
+  assert.deepEqual(sanitizeTutorial({ known: ['walk', 'x'], closes: { light: 9, y: 1 } }), { isOff: false, known: ['walk'], closes: { light: 2 } });
+});
+
+runTest('Rodzina nie mówi o klawiszach, a kwestia czeka na zamknięcie', () => {
   const talk = createDialogueState();
   queueDialogue(talk, { text: 'drobna uwaga', isBrief: true });
   updateDialogue(talk, 90);

@@ -1,6 +1,6 @@
 // nightLesson.js — pierwszy wieczór: rodzina sama mówi, że na noc potrzebny jest dach i opał. Bez okienka z instrukcją.
 // Na dworze o zmierzchu krótka scena: rozmowa i, gdy w kadrze stoi budynek, ujęcie na niego. Pod dachem jedno zdanie Matki,
-// a podpowiedź sterowania daje js/controlHints.js. Kadr filmowy: js/film.js. Zapis: `prologFlags.firstNight`.
+// a jak przenocować, mówi js/tutorial.js. Kadr filmowy: js/film.js. Zapis: `prologFlags.firstNight`.
 
 import { createTalkPlayer } from './childTalk.js';
 
@@ -41,7 +41,7 @@ export const isFirstNightHour = (gameHours) => gameHours % 24 >= DUSK_HOUR || ga
  * @param {() => boolean} options.isClearSky
  * @param {() => 'outdoors' | 'shelter' | null} options.getPlace `null`, gdy to zła chwila na scenę
  * @param {() => {x: number, y: number} | null} options.findRoof najbliższy otwarty budynek w kadrze
- * @param {() => void} options.onShelter rodzina jest pod dachem: zdanie Matki i podpowiedź sterowania
+ * @param {() => void} options.onShelter rodzina jest pod dachem: zdanie Matki
  * @param {() => void} options.onHold zatrzymuje rodzinę
  */
 export function createNightLesson({ film, flags, getFather, getGameHours, isClearSky, getPlace, findRoof, onShelter, onHold }) {

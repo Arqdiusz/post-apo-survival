@@ -113,7 +113,7 @@ export function createInteractionController(ctx) {
     isWet,
     playCrawl,
     areScenesOn,
-    showControlHint,
+    tutorial,
     hud
   } = ctx;
 
@@ -635,7 +635,7 @@ export function createInteractionController(ctx) {
       const text = 'Siekiera jest zniszczona. Bez Części jej nie naprawię.';
       say(text);
       queueDialogue(dialogueState, { speakerRole: 'father', text });
-      showControlHint('axe');
+      tutorial.ask('axe');
     } else isAxeHeld = true;
   }
 
@@ -825,6 +825,7 @@ export function createInteractionController(ctx) {
     clearNavPath();
     const input = getInput ? getInput() : null;
     if (input) input.clearMoveTarget();
+    if (['search', 'ext_search'].includes(trigger.action)) tutorial.finish('search');
 
     if (trigger.action === 'search' && trigger.furniture) {
       const result = searchInteriorFurniture(locationState, trigger.furniture.id, inventory);
@@ -1100,7 +1101,6 @@ export function createInteractionController(ctx) {
             speakerRole: 'child',
             text: 'Wszystko pootwierane… Może ktoś coś pominął.',
           });
-          showControlHint('house');
         }
       }
       return;

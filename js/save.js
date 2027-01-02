@@ -16,6 +16,7 @@ import { sanitizeHeat } from './heat.js';
 import { sanitizeWallTorches } from './wallTorches.js';
 import { sanitizeClippings } from './clippings.js';
 import { sanitizeTogether } from './together.js';
+import { sanitizeTutorial } from './tutorial.js';
 import { sanitizeMissions } from './missions.js';
 import { sanitizeCrawls } from './childCrawl.js';
 import { sanitizeCrowbar } from './verticalAccess.js';
@@ -125,6 +126,7 @@ function sanitizeSurvivalState(raw) {
     leg: sanitizeLegState(raw.leg),
     wolf: sanitizeWolfState(raw.wolf),
     together: sanitizeTogether(raw.together),
+    tutorial: sanitizeTutorial(raw.tutorial),
     clippings: sanitizeClippings(raw.clippings),
     woodTrips: sanitizeWoodTrips(raw.woodTrips),
     hail: sanitizeHailState(raw.hail),

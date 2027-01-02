@@ -3,11 +3,8 @@
 
 /** @typedef {{ x: number, y: number, zoom: number, speed: number }} FilmPlan punkt w świecie, krotność i tempo dojazdu */
 
-/**
- * @param {() => {x: number, y: number}} getStart skąd rusza kamera, gdy ujęcie się zaczyna
- * @param {() => void} onCloseQuiet krzyżyk przy cichej podpowiedzi sterowania
- */
-export function createFilm(getStart, onCloseQuiet) {
+/** @param {() => {x: number, y: number}} getStart skąd rusza kamera, gdy ujęcie się zaczyna */
+export function createFilm(getStart) {
   const bars = document.createElement('div');
   bars.id = 'cine-bars';
   const hint = document.createElement('div');
@@ -20,8 +17,7 @@ export function createFilm(getStart, onCloseQuiet) {
   /** Podpowiedź zamknięta krzyżykiem; wraca dopiero, gdy po drodze była inna. */
   let closedText = '';
   hintClose.addEventListener('click', () => {
-    if (hint.classList.contains('is-quiet')) onCloseQuiet();
-    else closedText = hintText.textContent;
+    closedText = hintText.textContent;
   });
   document.body.append(bars, hint);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -52,12 +48,9 @@ export function createFilm(getStart, onCloseQuiet) {
       return Boolean(text) && text === closedText;
     },
     /** Pasy i podpowiedź. Zwraca wycinek bufora `{ x, y, zoom }` albo `null`. */
-    present({ isCinematic, text, isQuiet = false, shakeX = 0 }, { camX, camY, w, h }) {
+    present({ isCinematic, text, shakeX = 0 }, { camX, camY, w, h }) {
       document.body.classList.toggle('is-cinematic', isCinematic);
-      if (text) {
-        if (hintText.textContent !== text) hintText.textContent = text;
-        hint.classList.toggle('is-quiet', isQuiet);
-      }
+      if (text && hintText.textContent !== text) hintText.textContent = text;
       hint.classList.toggle('is-shown', Boolean(text));
       if (!camera) return null;
       const viewW = w / camera.zoom;

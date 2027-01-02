@@ -1326,7 +1326,11 @@ Zakres:
 - [x] Pierwsza noc spokojna i do świtu; `startHour` w zapisie, starsze zapisy bez zmian.
 - [x] Scena znalezienia gitary z rozmową Ojca z Matką, Dziecko pyta później (Arek).
 - [ ] Ocena Arka na telefonie: ciemność na starcie, tempo lekcji, rozmowa przy gitarze.
-- [ ] Samouczek według `docs/TUTORIAL_SPEC.md`, po wyborze Arka.
+
+### Samouczek (`v0.5.132`)
+- [x] Jedna pulsująca podpowiedź naraz, czeka na × albo na zrobienie tego, o czym mówi; gra stoi (wybór Arka).
+- [x] Panel rodziny krok po kroku: otwarcie, postój, sen z zapisem; „Pomoc” w menu.
+- [ ] Ocena Arka i próba na kilku osobach, które nie znają gry.
 
 ## Kolejność pracy
 

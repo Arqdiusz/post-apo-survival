@@ -73,6 +73,7 @@ export function createHudController(ctx) {
     saveRest,
     getHousePower,
     canPowerHouse,
+    onHelp,
     isHailClose,
     isDarkHere,
     audio,
@@ -128,6 +129,7 @@ export function createHudController(ctx) {
     soundBtn: document.getElementById('sound-btn'),
     difficultyBtn: document.getElementById('difficulty-btn'),
     scenesBtn: document.getElementById('scenes-btn'),
+    helpBtn: document.getElementById('help-btn'),
     soundVolume: document.getElementById('sound-volume'),
     menuResumeBtn: document.getElementById('menu-resume-btn'),
     menuSaveBtn: document.getElementById('menu-save-btn'),
@@ -881,6 +883,10 @@ export function createHudController(ctx) {
     setScenesOn(!getScenesOn());
     syncScenesBtn();
   });
+  els.helpBtn.addEventListener('click', () => {
+    els.helpBtn.blur();
+    onHelp();
+  });
   els.soundVolume.addEventListener('input', () => {
     audio.setVolume(Number(els.soundVolume.value));
     syncSoundRow();
@@ -1019,6 +1025,7 @@ export function createHudController(ctx) {
     els,
     isMenuOpen: () => menuOpen,
     isCampOpen: () => Boolean(campPanelUI && campPanelUI.isOpen()),
+    getPanelModule: () => campPanelUI?.getModule() ?? null,
     closeCampPanel: () => { if (campPanelUI) campPanelUI.close(); },
     toggleCampPanel,
     toggleFullscreen,
