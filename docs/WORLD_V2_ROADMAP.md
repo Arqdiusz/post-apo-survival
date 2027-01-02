@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.115`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.116`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -208,7 +208,7 @@ Zastrzeżenia do raportu: odejmowanie zdrowia liczbą wprost i zapas Wody na chu
 
 ### 4.3b. Oprawa wizualna (Arek, 2027-01-02)
 
-Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabułę i nietypową zabawę światłem, teksturami i efektami. Główny wzór to Replaced. Raport: [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md), z porównaniem i kolejnością na końcu: mokry świat (w grze od `v0.5.115`), światło w domu, burza nad polem. Każdy krok po zgodzie Arka.
+Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabułę i nietypową zabawę światłem, teksturami i efektami. Główny wzór to Replaced. Raport: [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md), z porównaniem i kolejnością na końcu: mokry świat (w grze od `v0.5.115`), światło w domu (w grze od `v0.5.116`), burza nad polem. Każdy krok po zgodzie Arka.
 
 Pomysły Arka na później: wycinki gazet w domach, oglądane w zbliżeniu jak scenka; zwiastun gry 20–30 sekund.
 

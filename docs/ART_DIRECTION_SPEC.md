@@ -141,5 +141,5 @@ Zastrzeżenia:
 Proponowana kolejność, każdy krok to osobna wersja po zgodzie Arka:
 
 1. **Mokry świat (w grze od `v0.5.115`):** kałuże i mokry asfalt, odbicia latarki, pochodni i błyskawic, krople jaśniejsze w stożku, powolne schnięcie.
-2. **Światło w domu:** kurz w smugach słońca i w stożku latarki, cienie mebli odsuwające się od latarki i ognia, pokój odsłaniany światłem przy wejściu.
+2. **Światło w domu (w grze od `v0.5.116`):** kurz w smugach słońca i w stożku latarki, cienie mebli odsuwające się od latarki i ognia, pokój odsłaniany światłem przy wejściu.
 3. **Burza nad polem:** cień frontu, fala wiatru w trawie i zbożu, grad, wolny ruch kamery w scence.

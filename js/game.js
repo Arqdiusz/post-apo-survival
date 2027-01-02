@@ -16,6 +16,7 @@ import { introStarted, markGameReady } from './intro.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
+import { drawBeamDust, drawCarriedDust, drawReveal } from './indoorLight.js';
 import { createWetGround } from './wetGround.js';
 import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow, isInShade } from './sunShadow.js';
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
@@ -90,7 +91,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.115';
+  const GAME_VERSION = 'v0.5.116';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -438,6 +439,19 @@ import { createInteractionController } from './interactions.js';
       origin: { x: floor.w / 2, y: (floor.h - floor.backWallH + floor.foundationH) / 2 },
       torches: getWallTorches().isLit ? getTorchSpots(floor).map((spot) => ({ ...getFlame(spot), area: spot.area })) : [],
       area: getLitArea(floor, restScene.getFire() ?? family[0])
+    };
+  }
+  /** Latarka, pochodnia albo ogień ze sceny postoju w układzie piętra; `null`, gdy nikt nie świeci. */
+  function getCarriedLight(interior) {
+    const { flashlight, torch } = computeVisibilityLightParams({ visualTime: weatherState.visualTime }, getCurrentLightInfo());
+    if (!flashlight.active && !torch.active) return null;
+    const { x, y } = restScene.getFire() ?? family[0];
+    return {
+      x, y,
+      area: getLitArea(interior.floors[interior.currentFloor], { x, y }),
+      flashlight: flashlight.active ? { ...flashlight, aimAngle: flashlight.aimAngle - currentInteriorAngle } : null,
+      torchRange: torch.range,
+      range: Math.max(flashlight.range, torch.range)
     };
   }
   /** Domy z pracującym agregatem i z pochodniami na ścianach świecą w nocy. */
@@ -1177,7 +1191,6 @@ import { createInteractionController } from './interactions.js';
     }
   }
   const EXT_ZOOM_TARGET = 2.6;
-  const INTERIOR_DUST_ALPHA_SCALE = 0.45;
   const entryState = {
     activeTrigger: null,
     transition: 'idle',
@@ -1932,6 +1945,8 @@ import { createInteractionController } from './interactions.js';
       if (wildlifeState.isCalling && locationState.mode === 'exterior') audio.play('caw');
     }
     if (entryState.transition !== 'idle') {
+      // W drzwiach latarka świeci tam, dokąd rodzina idzie: w głąb domu albo na dwór
+      lastAimAngle = entryState.transition === 'entering' ? -Math.PI / 2 : Math.PI / 2;
       if (snap.cancelPressed) dismissDialogue(dialogueState);
       return updateFamily(family, 0, 0, dt, resolveActivePos);
     }
@@ -2339,6 +2354,8 @@ import { createInteractionController } from './interactions.js';
           : null;
       const windowLight = getWindowLight(weatherState.gameHours, getSkyClarity(weatherState));
       setFigureSun(null);
+      const carried = getCarriedLight(interior);
+      const darkHere = getDarknessHere(getWeatherSeverityInfo(weatherState));
       renderInterior(bctx, interior, restScene.getCast() ?? family, DEFAULT_FAMILY_VARIANT, restScene.drawPerson, {
         centerX: W / 2,
         centerY: H / 2,
@@ -2350,6 +2367,12 @@ import { createInteractionController } from './interactions.js';
         drops: getDrops(survivalState.drops, weatherState.gameHours, getDropSpace()),
         flooded: getFloodAtShelter(),
         sunlight: windowLight && !windowLight.isMoon ? windowLight : null,
+        castLight: {
+          carried,
+          torches: getWallTorches().isLit ? getTorchSpots(interior.floors[interior.currentFloor]).map((spot) => ({ ...getFlame(spot), area: spot.area })) : [],
+          // Przy pochodniach na ścianach dom nie jest ciemny, ale ich własne cienie zostają
+          strength: getWallTorches().isLit ? getWeatherSeverityInfo(weatherState).nightFactor : darkHere
+        },
         highlightedFurnitureId
       });
       if (interior.switchFade > 0) {
@@ -2376,10 +2399,6 @@ import { createInteractionController } from './interactions.js';
         bctx.restore();
       }
 
-      for (const m of dustMotes) {
-        bctx.fillStyle = `rgba(232,220,185,${(m.alpha * INTERIOR_DUST_ALPHA_SCALE).toFixed(2)})`;
-        bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
-      }
       const inside = entryState.interiorBlend >= 1;
       const lightInfo = { ...getCurrentLightInfo(), room: inside ? getRoomLight(interior, interiorZoom) : null };
       renderWeatherAtmosphere(bctx, weatherState, W, H, inside, toScreenPoint(restScene.getFire() ?? family[0]), lightInfo);
@@ -2388,6 +2407,11 @@ import { createInteractionController } from './interactions.js';
         useRoomSpace();
         // Księżyc kładzie się na podłodze nad ciemnością, ale pokoju nie rozjaśnia
         if (windowLight?.isMoon && getHousePower() <= 0 && !getWallTorches().isLit) drawWindowLight(bctx, interior.floors[interior.currentFloor], windowLight);
+        const floor = interior.floors[interior.currentFloor];
+        const mote = 1 / interiorZoom;
+        if (windowLight && getHousePower() <= 0 && interior.currentFloor >= 0) drawBeamDust(bctx, floor, windowLight, gameElapsedSec, mote);
+        if (carried) drawCarriedDust(bctx, carried, darkHere, gameElapsedSec, mote);
+        if (!inside) drawReveal(bctx, floor, family[0], smoothstep(Math.max(0, entryState.interiorBlend - 0.35) / 0.65), lerp(0.62, 0.95, darkHere));
         renderFloatingTexts(bctx, floatingTextState, 'interior');
         bctx.restore();
       }

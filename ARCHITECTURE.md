@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.115`.
+- **Aktualna wersja gry:** `v0.5.116`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -66,6 +66,7 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/wolfArt.js` | ~200 | **Engine** | Rysunek wilka, oczu, śladów, wron, kamyka i krzyku | `drawWolf`, `drawWolfEyes`, `drawWolfTracks` |
 | `js/spirits.js` | ~130 | **Gameplay** | Nastrój jako trudność i zmęczenie Dziecka długim marszem | `tickSpirits`, `getGloom`, `getMoodLevel`, `getLegsLevel` |
 | `js/roomLight.js` | ~75 | **Engine** | Dokąd w domu dochodzi światło: ściany je zatrzymują, drzwi przepuszczają | `getLitArea` |
+| `js/indoorLight.js` | ~215 | **Engine** | Światło w pokoju: cienie mebli i ludzi od latarki, ognia i pochodni, kurz w smugach, dom odsłaniany po wejściu | `drawCastShadows`, `drawBeamDust`, `drawCarriedDust`, `drawReveal` |
 | `js/weatherOmen.js` | ~65 | **Gameplay** | Przeczucie Matki przed frontem: zbliżenie kamery i jej zdanie | `createWeatherOmen` |
 | `js/together.js` | ~60 | **Gameplay** | Wspólny czas: zajęcia, skutki, zdania do sceny, znalezienie książki | `TOGETHER`, `findBook`, `sanitizeTogether` |
 | `js/drops.js` | ~70 | **Gameplay** | Wyrzucone rzeczy na ziemi: paczki, czas leżenia, rysunek | `addDrop`, `getDrops`, `getDropInReach`, `drawDrop`, `sanitizeDrops` |

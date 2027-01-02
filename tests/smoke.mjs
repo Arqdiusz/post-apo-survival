@@ -154,6 +154,7 @@ import {
   renderWeatherOutside,
   setTimeOfDayForDev,
   describeWeatherEffects, tickWetness } from '../js/weather.js';
+import { getCastShadow, getStretch } from '../js/indoorLight.js';
 import { getPuddles } from '../js/wetGround.js';
 
 import {
@@ -1165,6 +1166,17 @@ runTest('Ciężko skręcona noga: goi się pod dachem, a drugi rodzic wychodzi s
   assert.ok(getInjurySpeed(members) > slow && !getLaidUp(members));
   assert.equal(tickInjury(members.father, 99, false), 'healed');
   assert.deepEqual(sanitizeLegState(null), createLegState());
+});
+
+runTest('Światło w domu: cień mebla ucieka od światła, a wysoki mebel rzuca dłuższy', () => {
+  const table = { x: 50, y: 50, w: 20, h: 10 };
+  const reach = (light, kind) => getCastShadow(table, light, getStretch(kind));
+  const fromLeft = reach({ x: 20, y: 55 }, 'coffee_table');
+  const fromRight = reach({ x: 100, y: 55 }, 'coffee_table');
+  assert.ok(Math.max(...fromLeft.map((p) => p.x)) > 80 && Math.min(...fromLeft.map((p) => p.x)) === 50);
+  assert.ok(Math.min(...fromRight.map((p) => p.x)) < 30 && Math.max(...fromRight.map((p) => p.x)) === 70);
+  assert.ok(Math.max(...reach({ x: 20, y: 55 }, 'wardrobe').map((p) => p.x)) > 200);
+  assert.equal(reach({ x: 55, y: 55 }, 'coffee_table'), null, 'Światło na stole nie rzuca cienia stołu');
 });
 
 runTest('Mokra ziemia: moknie, schnie i trzyma kałuże w tych samych miejscach', () => {
