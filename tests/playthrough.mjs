@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, nightfall, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, meals, searchscene, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, nightfall, tutorial, tutorialday, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, woodtrip, indoor, roomweather, meals, searchscene, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -53,7 +53,7 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
 /** Sceny upływu czasu (js/restScene.js) gra pomija przy ograniczonym ruchu; ogląda je scenariusz `scene`. */
-async function openGame(browser, { isEvening = false, ...contextOptions }) {
+async function openGame(browser, { isEvening = false, isTutored = false, ...contextOptions }) {
   const context = await browser.newContext({ reducedMotion: 'reduce', ...contextOptions });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -69,6 +69,13 @@ async function openGame(browser, { isEvening = false, ...contextOptions }) {
   if (!isEvening) {
     await page.route('**/js/powerLesson.js', async (route) => {
       const body = (await (await route.fetch()).text()).replace('EVENING_START_HOUR = 20.25', 'EVENING_START_HOUR = 9');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+  }
+  // Samouczek zatrzymuje grę, więc włącza go tylko scenariusz `tutorial`
+  if (!isTutored) {
+    await page.route('**/js/tutorial.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('({ isOff: false, known', '({ isOff: true, known');
       await route.fulfill({ body, contentType: 'text/javascript' });
     });
   }
@@ -121,6 +128,17 @@ async function loadModified(page, change, checkpoint = null) {
 function placeFamily(state, x, y) {
   state.family.forEach((m, i) => Object.assign(m, { x: x + (i ? i * 2 : 0), y }));
 }
+
+/** Czekanie na podpowiedzi samouczka (js/tutorial.js). */
+const tutorialTools = (() => {
+  const tip = (page, re) => page.waitForFunction((src) => {
+    const el = document.querySelector('#tutorial:not([hidden])');
+    return el && new RegExp(src).test(el.textContent);
+  }, re.source, { timeout: 25000 }).catch(async () => { await shot(page, 'samouczek-blad'); throw new Error(`Brak podpowiedzi ${re}`); });
+  const gone = (page) => page.locator('#tutorial').waitFor({ state: 'hidden' });
+  const tutored = (page, change) => loadModified(page, (s) => { s.survivalState.tutorial.known = ['walk']; s.weather.startHour = 20.25; change(s); });
+  return { tip, gone, tutored };
+})();
 
 /** Świat z otwartą trawą przy pierwszym aucie; w lesie lekcja czeka na lepsze miejsce. */
 const LESSON_SEED = 'lekcja-1';
@@ -1010,12 +1028,12 @@ const scenarios = {
   },
 
   async nightfall(browser) {
-    const page = await openGame(browser, { isEvening: true, viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const page = await openGame(browser, { isEvening: true, isTutored: true, viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const line = page.locator('#family-line:not([hidden])');
     const waitLine = (re) => page.waitForFunction((src) => {
       const el = document.querySelector('#family-line');
       return !el.hidden && new RegExp(src).test(el.textContent);
-    }, re.source, { timeout: 25000 });
+    }, re.source, { timeout: 25000 }).catch(async () => { await shot(page, 'zmierzch-blad'); throw new Error(`Brak kwestii ${re}`); });
     await waitLine(/przenocujmy/);
     await page.waitForTimeout(900);
     await shot(page, 'zmierzch-start');
@@ -2678,35 +2696,76 @@ const scenarios = {
   },
 
   /** Podpowiedzi sterowania: ciche zdanie na dole ekranu, inne na komputerze i na telefonie. */
-  async hints(browser) {
-    const hint = (page, text) => page.locator('#lesson-hint.is-shown.is-quiet', { hasText: text }).waitFor();
-    const pc = await openGame(browser, { viewport: { width: 1280, height: 720 } });
-    await hint(pc, 'WSAD');
-    await pc.waitForTimeout(600);
-    await shot(pc, 'podpowiedz-komputer');
-    await loadModified(pc, (s) => { s.weather.gameHours = 23; s.prologFlags.firstDark = false; });
-    await pc.waitForTimeout(6000); // Dziecko prosi o światło dopiero po chwili gry
-    await hint(pc, 'latarkę zapala F');
-    await pc.waitForTimeout(600);
-    await shot(pc, 'podpowiedz-ciemno');
-    assert.deepEqual(pc.problems, []);
-    await pc.context().close();
-    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await hint(page, 'dotknij ziemi');
-    await page.waitForTimeout(600);
-    await shot(page, 'podpowiedz-telefon');
-    // Joystick i przycisk nie mogą wejść na podpowiedź
+  async tutorial(browser) {
+    const { tip, gone, tutored } = tutorialTools;
+    const page = await openGame(browser, { isTutored: true, viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    await tip(page, /Dotknijcie ziemi/);
+    await shot(page, 'samouczek-ruch');
+    const clock = async () => (await saved(page)).weather.gameHours;
+    const before = await clock();
+    await page.waitForTimeout(1500);
+    assert.equal(await clock(), before, 'Gra stoi, gdy podpowiedź czeka');
+    await page.touchscreen.tap(300, 200);
+    await gone(page);
+    assert.ok((await saved(page)).survivalState.tutorial.known.includes('walk'), 'Zrobione znaczy poznane');
+
+    // Dom wieczorem: światło, panel, postój, sen
     await page.evaluate((key) => { localStorage[key] = 'pad'; }, 'ui.mobileControlMode');
-    await loadModified(page, (s) => placeFamily(s, ...houseEntrance()));
-    await page.tap('#mobile-action-btn');
-    await hint(page, 'przenocujesz');
-    await page.waitForTimeout(600);
-    await shot(page, 'podpowiedz-joystick');
-    assert.doesNotMatch(await page.locator('#family-line').innerText(), /Tab|\[E\]|rodzina/);
+    await tutored(page, (s) => { s.weather.gameHours = 22; s.inventory.wood = 3; placeFamily(s, ...houseEntrance()); });
+    await tip(page, /zapal latarkę/);
+    await shot(page, 'samouczek-swiatlo');
     const box = (id) => page.locator(id).boundingBox();
-    const [words, stick] = [await box('#lesson-hint'), await box('#joystick-base')];
-    assert.ok(stick.x + stick.width <= words.x, 'Joystick obok podpowiedzi');
+    const [words, stick, x] = [await box('#tutorial'), await box('#joystick-base'), await box('#tutorial .note-x')];
+    assert.ok(stick.x + stick.width <= words.x && x.width >= 48, 'Joystick obok podpowiedzi, krzyżyk pod palec');
+    await page.locator('#tutorial .note-x').tap();
+    await gone(page);
+    assert.equal((await saved(page)).survivalState.tutorial.closes.light, 1);
+    await page.locator('#mobile-light-btn').tap();
+    await page.locator('#mobile-action-btn').dispatchEvent('click');
+    await tip(page, /napisu „rodzina”/);
+    await shot(page, 'samouczek-panel');
+    await page.locator('#family-btn').tap();
+    await tip(page, /Zajrzyjcie do „postój”/);
+    await shot(page, 'samouczek-w-panelu');
+    await page.tap('[data-key="act-rest"]');
+    await tip(page, /zapisuje grę/);
+    await shot(page, 'samouczek-sen');
+    await page.tap('[data-key="rest-night"]');
+    await gone(page);
+
     return page;
+  },
+
+  /** Samouczek rano: śniadanie i „Pomoc” na telefonie, potem klawisze na komputerze. */
+  async tutorialday(browser) {
+    const { tip, gone, tutored } = tutorialTools;
+    const page = await openGame(browser, { isTutored: true, viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    await tutored(page, (s) => { s.weather.gameHours = 30.5; s.survivalState.meals.wokeAt = 29.5; s.survivalState.tutorial.known = ['walk', 'light', 'panel', 'search']; s.mode = 'exterior'; s.location.activeBuildingId = null; placeFamily(s, 380, 290); });
+    await tip(page, /śniadanie/);
+    await shot(page, 'samouczek-sniadanie');
+    await page.locator('#tutorial .note-x').tap();
+    await page.locator('#menu-btn').tap();
+    await shot(page, 'samouczek-menu');
+    await page.locator('#help-btn').tap();
+    await shot(page, 'samouczek-pomoc');
+    assert.ok(await page.locator('#help dt').count() >= 11);
+    await page.locator('#help .note-x').tap();
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+
+    const pc = await openGame(browser, { isTutored: true, viewport: { width: 1280, height: 720 } });
+    await tip(pc, /WSAD/);
+    await shot(pc, 'samouczek-komputer');
+    await pc.keyboard.down('d');
+    await gone(pc);
+    await pc.keyboard.up('d');
+    await tutored(pc, (s) => { s.weather.gameHours = 23; s.survivalState.flashlight.active = true; placeFamily(s, ...houseEntrance()); });
+    await pc.keyboard.press('e');
+    await tip(pc, /Klawisz Tab/);
+    await pc.keyboard.press('Tab');
+    await tip(pc, /postój/);
+    await shot(pc, 'samouczek-komputer-panel');
+    return pc;
   },
 
   /** Karty wyboru przy aucie, ciężarówce, skrzyniach i kontenerze: każda mówi o tym, co stoi na mapie. */

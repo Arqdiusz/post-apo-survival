@@ -896,6 +896,7 @@ export function createCampPanelUI(callbacks = {}) {
     close,
     toggle: () => (openState ? close() : open()),
     isOpen: () => openState,
+    getModule: () => (openState ? activeModule : null),
     render(next) {
       snapshot = next;
       if (openState) renderBody();

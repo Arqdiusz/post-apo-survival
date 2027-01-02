@@ -30,6 +30,7 @@ import { ROAD_STOP, getStopForecast, recoverOnRoad } from './roadStop.js';
 import { WALL_TORCHES } from './wallTorches.js';
 import { createClippingState } from './clippings.js';
 import { TOGETHER, createTogetherState, needsFire } from './together.js';
+import { createTutorialState } from './tutorial.js';
 import { PREMIUM_SLOTS, ROOF_BUFF_HOURS, MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyDishBuff, applySmallMeal, createMealState, finishNight, getMealWait, getOpenMeal, getPremium, getPremiumSum, getSlot, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
@@ -275,6 +276,8 @@ export function createSurvivalState() {
     /** Spotkania z wilkiem (patrz js/wolf.js). */
     wolf: createWolfState(),
     together: createTogetherState(),
+    /** Czego gracz już się nauczył (patrz js/tutorial.js). */
+    tutorial: createTutorialState(),
     clippings: createClippingState(),
     woodTrips: createWoodTripState(),
     /** Trafienia dużym gradem i ślady po nim (patrz js/hailStrike.js). */
