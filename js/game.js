@@ -21,6 +21,7 @@ import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './
 import { createHunt, createHuntingState, COLLECT, getCarcasses, getHuntObstacle, resolveHunt } from './hunting.js';
 import { LESSON_SHOT, createHuntLesson } from './huntLesson.js';
 import { createNightLesson, getShelterLine } from './nightLesson.js';
+import { createWeatherOmen } from './weatherOmen.js';
 import { createFilm } from './film.js';
 import { forgetShedRuins } from './shedRuin.js';
 import { createChildCrawl, createCrawlState } from './childCrawl.js';
@@ -82,7 +83,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.103';
+  const GAME_VERSION = 'v0.5.104';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -368,6 +369,10 @@ import { createInteractionController } from './interactions.js';
       speed: weatherState.wind.speed,
       rain: weatherState.rain,
       place,
+      hour: weatherState.gameHours % 24,
+      phase: weatherState.phase,
+      approachProgress: weatherState.approachProgress,
+      type: weatherState.type,
       isHeavy: severity.nightFactor > 0.5 || severity.isDownpour || ['storm', 'windstorm', 'snow'].includes(weatherState.type),
       isMoving: family[0].isMoving,
       // Muzyka schodzi w tło, gdy dzieje się coś ważnego
@@ -628,6 +633,7 @@ import { createInteractionController } from './interactions.js';
       exitInterior(locationState);
       // Zegar pogody umie iść tylko do przodu, więc startujemy od zera i przewijamy do chwili odpoczynku
       Object.assign(weatherState, createWeatherState(WORLD_SEED_U32));
+      weatherOmen.reset();
       lastDrizzleFrontIndex = -1;
       lastFogRiseFrontIndex = -1;
       lastDownpourFrontIndex = -1;
@@ -1494,14 +1500,14 @@ import { createInteractionController } from './interactions.js';
   const film = createFilm(() => ({ x: familyByRole.father.x, y: familyByRole.father.y - 6 }), controlHints.clear);
   const childCrawl = createChildCrawl({ film, getFather: () => familyByRole.father, getChild: () => familyByRole.child, isBusy: () => Boolean(exteriorSearchState.activeEvent), onHold: holdFamily });
   /** Scena, która właśnie rządzi kadrem i rozmową. */
-  const getLesson = () => (childCrawl.isActive() ? childCrawl : huntLesson.isActive() ? huntLesson : nightLesson.isActive() ? nightLesson : null);
-  const isFilming = () => childCrawl.isActive() || huntLesson.isCinematic() || nightLesson.isCinematic();
+  const getLesson = () => (childCrawl.isActive() ? childCrawl : huntLesson.isActive() ? huntLesson : nightLesson.isActive() ? nightLesson : weatherOmen.isActive() ? weatherOmen : null);
+  const isFilming = () => childCrawl.isActive() || huntLesson.isCinematic() || nightLesson.isCinematic() || weatherOmen.isCinematic();
   const huntLesson = createHuntLesson({
     film,
     getHunter: () => familyByRole.father,
     getHunting: () => survivalState.hunting,
     isCalm() {
-      if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || exteriorSearchState.activeEvent || hazardWatch.warning || childCrawl.isActive() || nightLesson.isActive()) return false;
+      if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || exteriorSearchState.activeEvent || hazardWatch.warning || childCrawl.isActive() || nightLesson.isActive() || weatherOmen.isActive()) return false;
       const { nightFactor, isDownpour, fogDensity } = getWeatherSeverityInfo(weatherState);
       if (nightFactor > 0.3 || isDownpour || fogDensity > 0.5) return false;
       return !getHuntObstacle(survivalState.hunting, survivalState.members.father, nightFactor);
@@ -1517,6 +1523,15 @@ import { createInteractionController } from './interactions.js';
     getControls,
     onHold: holdFamily
   });
+  const weatherOmen = createWeatherOmen({
+    film,
+    getMother: () => (locationState.mode === 'exterior' ? familyByRole.mother : null),
+    isCalm: () => !getLesson() && !talkPlayer.isActive() && !isLineFresh() && !hunt.isBusy() && !badDream.active && !restScene.isActive() && !hud.isMenuOpen() && !hud.isCampOpen() && !startScreen.isOpen()
+      && entryState.transition === 'idle' && !exteriorSearchState.activeEvent && !hazardWatch.warning,
+    onHold: holdFamily,
+    onShown: (text) => recordChronicle(dialogueState, { speakerRole: 'mother', text }),
+    onMissed: (text) => queueDialogue(dialogueState, { speakerRole: 'mother', text })
+  });
   const nightLesson = createNightLesson({
     film,
     flags: prologFlags,
@@ -1525,7 +1540,7 @@ import { createInteractionController } from './interactions.js';
     isClearSky: () => getSkyClarity(weatherState) > 0.6,
     getPlace() {
       const card = exteriorSearchState.activeEvent;
-      if (!prologFlags.intro || entryState.transition !== 'idle' || (card && !card.shelter) || isLineFresh() || childCrawl.isActive() || huntLesson.isActive()) return null;
+      if (!prologFlags.intro || entryState.transition !== 'idle' || (card && !card.shelter) || isLineFresh() || childCrawl.isActive() || huntLesson.isActive() || weatherOmen.isActive()) return null;
       if (locationState.mode === 'interior') return getFloodAtShelter() ? null : 'shelter';
       return hazardWatch.warning || hunt.isBusy() ? null : 'outdoors';
     },
@@ -1698,7 +1713,9 @@ import { createInteractionController } from './interactions.js';
     }
     const weatherLine = getMotherWeatherLine(weatherState, 1, locationState.mode === 'interior');
     if (weatherLine) {
-      queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine });
+      // Przeczucie przed frontem dostaje zbliżenie; pozostałe zapowiedzi lecą zwykłą kwestią
+      if (weatherState.phase === 'FRONT_APPROACH') weatherOmen.say(weatherLine);
+      else queueDialogue(dialogueState, { speakerRole: 'mother', text: weatherLine });
     }
     const housePower = getHousePower();
     updateSleepyChild(severity);
@@ -1751,6 +1768,7 @@ import { createInteractionController } from './interactions.js';
     huntLesson.update(dt);
     childCrawl.update(dt);
     nightLesson.update(dt);
+    weatherOmen.update(dt);
     updateFloatingTexts(floatingTextState, dt);
     updateFootprints();
     updateForestHazards(dt, severity);
@@ -1773,6 +1791,7 @@ import { createInteractionController } from './interactions.js';
         },
         isWildlifeBlocked
       );
+      if (wildlifeState.isCalling && locationState.mode === 'exterior') audio.play('caw');
     }
     if (entryState.transition !== 'idle') {
       if (snap.cancelPressed) dismissDialogue(dialogueState);
@@ -2305,7 +2324,7 @@ import { createInteractionController } from './interactions.js';
   function presentLesson(dt) {
     const isCovered = startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || hud.isCampOpen();
     const isHidden = isCovered || locationState.mode !== 'exterior';
-    const lesson = childCrawl.isActive() || childCrawl.getView(false).text ? childCrawl : nightLesson.isCinematic() || (!huntLesson.isActive() && nightLesson.getView(false).text) ? nightLesson : huntLesson;
+    const lesson = getLesson() === weatherOmen ? weatherOmen : childCrawl.isActive() || childCrawl.getView(false).text ? childCrawl : nightLesson.isCinematic() || (!huntLesson.isActive() && nightLesson.getView(false).text) ? nightLesson : huntLesson;
     lesson.moveCamera(dt);
     const view = lesson.getView(isHidden);
     if (film.isClosed(view.text)) view.text = '';

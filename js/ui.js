@@ -34,7 +34,7 @@ import {
   getMealObstacle
 } from './familyNeeds.js';
 import { describeMission, getMissionWood } from './missions.js';
-import { TOGETHER } from './together.js';
+import { TOGETHER, needsFire } from './together.js';
 import { PANEL_GUIDE } from './panelGuide.js';
 import { getHuntingSkill } from './hunting.js';
 import { MEALS, QUICK_LUNCH, getBuffHours, getMealWait, getOpenMeal, listBonuses } from './meals.js';
@@ -515,11 +515,11 @@ export function createCampPanelUI(callbacks = {}) {
   function renderTogether(state, inv) {
     host.appendChild(el('p', 'cp-section', 'Wspólny czas'));
     for (const a of TOGETHER) {
-      const obstacle = getTogetherObstacle(state.together, inv, a, snapshot.powerHours);
+      const obstacle = getTogetherObstacle(state.together, inv, a, snapshot.powerHours, snapshot.isWarm);
       addRow({
         key: `together-${a.id}`,
-        name: a.name,
-        details: obstacle ? [obstacle] : [a.time, a.wood && !snapshot.powerHours ? costNode({ wood: a.wood }) : ''],
+        name: (snapshot.isWarm && a.warm?.name) || a.name,
+        details: obstacle ? [obstacle] : [a.time, needsFire(a, snapshot.powerHours, snapshot.isWarm) ? costNode({ wood: a.wood }) : ''],
         action: actionButton(a.act, `do-${a.id}`, obstacle, cb.onTogether, a.id)
       });
     }

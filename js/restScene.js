@@ -8,12 +8,14 @@ import { MISSION_LIST } from './missions.js';
 import { TOGETHER } from './together.js';
 import { createTalkPlayer, getLineSec } from './childTalk.js';
 
-const SCENE_SEC = { stop: 6.5, meal: 7.5, cook: 7.5, mend: 7.5, together: 8, sleep: 8 };
+const SCENE_SEC = { stop: 8.5, meal: 10, cook: 10, mend: 10, together: 10.5, sleep: 10.5 };
 const ZOOM = { stop: 3.3, meal: 3.3, cook: 2.6, mend: 3.3, together: 3.3, sleep: 3.3 };
 /** Kadr ciemnieje w tych chwilach (ułamek sceny); wtedy rodzina siada albo wraca na swoje miejsce. */
 const SIT_AT = 0.05;
 const LEAVE_AT = 0.95;
 const SENTENCES_AT = [0, 0.34, 0.67];
+/** Ile potrzebuje scena bez rozmowy, żeby spokojnie przeczytać najdłuższe z trzech zdań. */
+const getReadingSec = (sentences) => 3 * Math.max(...sentences.map((text) => 1.5 + text.length * 0.05));
 /** Gdy Dziecko o coś pyta, rozmowa zastępuje środkowe zdanie, a scena trwa tyle, żeby zdążyć przeczytać. */
 const TALK_FROM = 0.2;
 const TALK_TO = 0.77;
@@ -33,7 +35,7 @@ const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybk
  * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.
  * `place`: szopa nie ma okien ani kuchni; `isPowered`: grzeje prąd z agregatu, więc nikt nie pali ognia.
  */
-export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, from, to }) {
+export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, isBalmy, from, to }) {
   const pick = (...list) => list[Math.floor(from * 4) % list.length];
   const isInside = place !== 'exterior';
   const isHouse = place === 'interior';
@@ -73,7 +75,10 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
     ];
   }
   if (kind === 'mend') return MISSION_LIST[garment].scene;
-  if (kind === 'together') return TOGETHER.find((a) => a.id === activity).scene;
+  if (kind === 'together') {
+    const { scene, warm } = TOGETHER.find((a) => a.id === activity);
+    return (isBalmy && warm?.scene) || scene;
+  }
   if (kind === 'meal') {
     const word = MEAL_WORDS[meal];
     return [
@@ -444,8 +449,9 @@ export function createRestScene({ family, getPlace }) {
       }
       const place = getPlace();
       const talkSec = (options.talk?.lines ?? []).reduce((sum, line) => sum + getLineSec(line.text), 0);
-      const duration = Math.max(SCENE_SEC[options.kind], talkSec / (TALK_TO - TALK_FROM - 0.02));
-      scene = { ...options, duration, hasTalked: !options.talk, view: null, t: 0, sec: 0, space: place.space, stage: createStage(options, place), sentences: getSentences({ ...options, place: place.space }) };
+      const sentences = getSentences({ ...options, place: place.space });
+      const duration = Math.max(SCENE_SEC[options.kind], getReadingSec(sentences), talkSec / (TALK_TO - TALK_FROM - 0.02));
+      scene = { ...options, duration, hasTalked: !options.talk, view: null, t: 0, sec: 0, space: place.space, stage: createStage(options, place), sentences };
       els.start.textContent = timeLabel(options.from);
       els.end.textContent = timeLabel(options.to);
       root.hidden = false;

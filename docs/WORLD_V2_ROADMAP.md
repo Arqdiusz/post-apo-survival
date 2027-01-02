@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.103`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.104`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -185,6 +185,24 @@ Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bila
 **Życzenia Arka do utrzymania:** domy i wnętrza mają się różnić układem; meble podobne, ale nie identyczne; piętra, poddasza i piwnice, nie zawsze dostępne, czasem tylko dla Dziecka albo po użyciu łomu; chodnik w korytarzu zostaje; domy są dawno splądrowane, więc łupu jest mało, za to nieotwarta piwnica może być nietknięta; dom służy głównie jako schronienie; bez czarnych otworów na traktorze i silosie; po kliknięciu rodzina sama znajduje drogę; zapis tylko przy odpoczynku pod dachem; po „Złym śnie” znany świat zostaje, a odkryty we śnie znika; łom od początku; ma być trudniej, ale da się przeżyć.
 
 **Panel zarządzania (życzenie Arka, 2026-12-31, wdrożone w `v0.5.19`):** panel zamiast „Plecaka”, wejście obok zasobów lub przy menu, może sama ikona. W Postoju kolejno: odpoczynek, gotowanie Matki, Ojciec z siekierą i latarką. Wszystko bardzo małe. Opis zasobu dopiero po kliknięciu, bez „i”. Ogólny status rodziny, np. morale.
+
+### Kierunek od 2027-01-02: pogoda jako główna trudność
+
+Arek: core gry jest świetny, czas dopieszczać konkrety. Dziś pogoda prawie tylko chłodzi i spowalnia (upał wyłącznie zmniejsza marznięcie). Raporty są od 2027-01-02: `WEATHER_DIFFICULTY_SPEC.md` i `VISUAL_EFFECTS_SPEC.md`. Zasady poniżej czekają na zgodę Arka.
+
+| Co | Życzenie | Stan |
+|---|---|---|
+| Skutki pogody | Upał: pragnienie, cień, udar; silny wiatr, grad | raport jest, czeka na zgodę |
+| Trzy poziomy trudności | Większe zużycie i częstsze zmęczenie; gra ma być trudniejsza przez zużycie, nie przez mniej znalezisk | raport jest, czeka na zgodę |
+| Zimne domy | Gdy na dworze zimno, w domu i schronieniu trzeba palić; kominki, czasem zepsute | raport jest, czeka na zgodę |
+| Zagrożenia w domach | Coś musi grozić w chatach | raport jest, czeka na zgodę |
+| Dużo questów | „Dużo, dużo” | raport jest, czeka na zgodę |
+| Efekty | Dopieszczone światło i pogoda; darmowe narzędzia z GitHuba i Hugging Face | raport jest: piszemy sami, bez bibliotek |
+| Drobne poprawki | Dłuższe scenki, zbliżenie przy przeczuciu, wiatr z przerwami, ptaki, opowieść bez ognia | w grze od `v0.5.104`, czeka na ocenę |
+
+Proponowana kolejność małych wersji: 1) poziomy trudności i upał z cieniem, 2) drganie powietrza, falowanie traw, grad, 3) przemoczenie i suszenie, 4) zimne domy, kominki i piece, 5) zagrożenia w domach, 6) misje z raportu po około dziesięć.
+
+Zastrzeżenia do raportu: odejmowanie zdrowia liczbą wprost i zapas Wody na chustę trzeba sprawdzić z naszym bilansem; grad jest nowym rodzajem pogody, choć raport pisze, że nowych nie ma; posypywanie popiołem, wiadro i sznur byłyby nowymi zasobami, więc w misjach zostają tylko jako opis.
 
 ### 4.4. Raport przed większym krokiem
 

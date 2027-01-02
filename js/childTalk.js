@@ -147,7 +147,7 @@ export function pickChildTalk(state, { mode, gameHours, seed, tags, morale, isCr
 }
 
 /** Czas czytania jednej kwestii w sekundach. */
-export const getLineSec = (text) => 1.7 + text.length * 0.04;
+export const getLineSec = (text) => 2.4 + text.length * 0.055;
 
 /** Odtwarza rozmowę kwestia po kwestii. `view` ma kształt, którego oczekuje js/dialogueView.js. */
 export function createTalkPlayer() {

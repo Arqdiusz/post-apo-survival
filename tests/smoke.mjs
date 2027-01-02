@@ -58,6 +58,9 @@ import {
 } from '../js/world.js';
 
 import { getWindMix } from '../js/audio.js';
+import { isBirdWeather } from '../js/birdSound.js';
+import { TOGETHER } from '../js/together.js';
+import { getTogetherObstacle, spendTimeTogether } from '../js/familyNeeds.js';
 import { TRACKS, createMusicClock, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
 import { COOK_RECIPES } from '../js/inventory.js';
@@ -2085,6 +2088,20 @@ runTest('Zgaszona pochodnia czeka niedopalona i zapala się bez Opału', () => {
   s.torch.burnHoursLeft = 0.9;
   assert.equal(putOutTorch(s).ok, true);
   assert.deepEqual([igniteTorch(s, inv).ok, s.torch.burnHoursLeft, inv.wood], [true, 0.9, 0]);
+});
+
+runTest('Opowieść w ciepłą porę nie bierze Opału; ptaki milkną przed frontem i w deszczu', () => {
+  const story = TOGETHER.find((a) => a.id === 'story');
+  const s = createSurvivalState();
+  const inv = createInventory({ food: 0, water: 0, wood: 0, meds: 0, fuel: 0, parts: 0 });
+  assert.equal(getTogetherObstacle(s.together, inv, story, 0, false), 'brak Opału');
+  assert.equal(spendTimeTogether(s, inv, 'story', 0, true).ok, true);
+  assert.equal(inv.wood, 0);
+  const calm = { hour: 11, place: 'open', phase: 'WINDOW', approachProgress: 0, rain: 0, speed: 8, type: 'clear' };
+  assert.equal(isBirdWeather(calm), true);
+  for (const change of [{ hour: 23 }, { place: 'house' }, { rain: 0.5 }, { phase: 'FRONT_APPROACH', approachProgress: 0.6 }]) {
+    assert.equal(isBirdWeather({ ...calm, ...change }), false, JSON.stringify(change));
+  }
 });
 
 runTest('Wiatr: cisza i podmuchy przy słabym, świst tylko w wichurze, ciszej pod dachem', () => {
