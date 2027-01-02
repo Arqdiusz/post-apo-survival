@@ -64,6 +64,8 @@ import { HEAT, isScorching, sanitizeHeat } from '../js/heat.js';
 import { isInShade } from '../js/sunShadow.js';
 import { getExtraWood, quickDrinkFamily, getGroupActiveStatuses } from '../js/familyNeeds.js';
 import { areTorchesLit, getTorchCost, getTorchSpots, lightTorches, sanitizeWallTorches } from '../js/wallTorches.js';
+import { LEGS, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, sanitizeSpirits } from '../js/spirits.js';
+import { getStopEventChance } from '../js/roadStop.js';
 import { getLitArea } from '../js/roomLight.js';
 import { TOGETHER } from '../js/together.js';
 import { getTogetherObstacle, spendTimeTogether } from '../js/familyNeeds.js';
@@ -127,6 +129,7 @@ import {
   tickSurvivalNeeds,
   getCollapsedRole,
   cookMealByMother,
+  describeRoadStop,
   restOnRoad,
   restInShelter,
   eatSharedMeal,
@@ -1052,18 +1055,79 @@ runTest('Pogoda wokół domu: deszcz, noc i mgła zmieniają otoczenie, pogodny 
   assert.ok(paint('downpour') > 200, 'ulewa');
 });
 
-runTest('Postój w drodze: kosztuje tylko godzinę, nie zapisuje, nie działa w ulewie', () => {
+runTest('Postój w drodze: zmęczenie schodzi dopiero po odpowiednim czasie, bez zapisu i nie w ulewie', () => {
+  const rest = (hours, { fatigue = 50, env = {}, opts } = {}) => {
+    const survival = createSurvivalState();
+    const inventory = createInventory();
+    for (const m of Object.values(survival.members)) Object.assign(m, { fatigue, water: 50, warmth: 60 });
+    const forecast = describeRoadStop(survival, hours, env);
+    const water = inventory.water;
+    const res = restOnRoad(survival, inventory, env, hours, opts);
+    assert.equal(inventory.water, water, 'Postój nie kosztuje wody');
+    return { ...res, forecast, father: survival.members.father };
+  };
+  assert.equal(rest(1, { env: { isDownpour: true } }).ok, false);
+  const short = rest(0.5);
+  assert.deepEqual([short.hours, short.father.fatigue, short.savedCheckpoint], [0.5, 50, false]);
+  assert.match(short.forecast, /za krótko/);
+  assert.match(short.message, /za krótko/);
+  const long = rest(2);
+  assert.ok(long.father.fatigue < 40 && long.father.water < 50 && long.father.warmth < 60);
+  assert.deepEqual([long.forecast, /Zmęczenie puściło/.test(long.message)], ['powinno wystarczyć', true]);
+  assert.ok(rest(2, { fatigue: 90 }).father.fatigue > 65, 'Wyczerpani potrzebują dużo więcej');
+  assert.ok(rest(4, { fatigue: 30 }).father.fatigue >= 25, 'Resztę sił daje sen');
+  const at = (heat) => rest(2, { env: { heat } }).father.fatigue;
+  assert.ok(at('shade') < at('sun'), 'W cieniu lepiej niż w słońcu');
+  const [lucky, unlucky] = [0, 0.99].map((r) => rest(1, { opts: { rng: () => r } }).father.fatigue);
+  assert.ok(lucky < unlucky, 'Los zmienia, ile trzeba siedzieć');
+  const cut = rest(3, { opts: { hoursToRain: 1 } });
+  assert.ok(cut.hours === 1 && /deszcz/.test(cut.message));
+  assert.ok(getStopEventChance(0.5) < 0.3 && Math.abs(getStopEventChance(1) - 0.45) < 1e-9 && getStopEventChance(4) === 0.75);
+});
+
+runTest('Dziecko: długi marsz je męczy i zwalnia rodzinę, a postój pomaga', () => {
   const survival = createSurvivalState();
   const inventory = createInventory();
-  Object.assign(inventory, { water: 1 });
-  for (const m of Object.values(survival.members)) Object.assign(m, { fatigue: 60, water: 50, warmth: 60 });
-  assert.equal(restOnRoad(survival, inventory, { isDownpour: true }).ok, false);
-  assert.equal(inventory.water, 1);
-  const res = restOnRoad(survival, inventory, { isDownpour: false, coldMultiplier: 1 });
-  assert.deepEqual([res.ok, res.hours, res.savedCheckpoint, inventory.water], [true, 1, false, 1]);
+  const march = (hours, env = {}) => {
+    const lines = [];
+    for (let t = 0; t < hours - 1e-9; t += 0.1) {
+      const line = tickSurvivalNeeds(survival, 0.1, { isMarching: true, dtSec: 6, ...env });
+      if (line) lines.push(line.text);
+    }
+    return lines;
+  };
+  const speed = () => getFamilyMoveSpeedMultiplier(survival, inventory);
+  const fresh = speed();
+  march(2);
+  assert.equal(speed(), fresh);
+  assert.ok(march(1).some((t) => /Bolą mnie nogi/.test(t)), 'Prosi o postój');
+  assert.ok(speed() < fresh);
+  assert.ok(march(2).some((t) => /nie nadąża/.test(t)));
+  assert.ok(getGroupActiveStatuses(survival, inventory).includes('Dziecko nie nadąża'));
+  for (const m of Object.values(survival.members)) m.fatigue = 20;
+  assert.match(describeRoadStop(survival, 0.5, {}), /za krótko/);
+  assert.match(describeRoadStop(survival, 2.5, {}), /wystarczyć/);
+  restOnRoad(survival, inventory, {}, 2.5);
+  assert.deepEqual([getLegsLevel(survival.spirits.legs), speed()], [0, fresh]);
+  march(2, { isMarching: false });
+  assert.ok(survival.spirits.legs < 1, 'Stojąc, też trochę odpoczywa');
+  assert.deepEqual(sanitizeSpirits({ legs: 99, legsTold: 7 }), { legs: LEGS.max, legsTold: 0, moodTold: 0, news: null });
+});
+
+runTest('Nastrój: kłopoty psują go szybciej, a zły męczy, zwalnia i sprzyja chorobom', () => {
+  const survival = createSurvivalState();
   const { father } = survival.members;
-  assert.ok(father.fatigue < 55 && father.water < 50 && father.warmth < 60);
-  assert.equal(restOnRoad(survival, inventory).ok, true, 'Postój nie kosztuje wody');
+  assert.equal(getGloom({ ...father, water: 80, food: 80, warmth: 80, fatigue: 10 }), 1);
+  assert.ok(getGloom({ ...father, food: 20, warmth: 20 }, { isDark: true }) > 2);
+  const [good, bad] = [90, 10].map((morale) => ({ ...father, morale }));
+  assert.ok(getMoodFatigue(good) < 1 && getMoodFatigue(bad) > 1.2 && getMoodIllness(good) < 1 && getMoodIllness(bad) > 1.5);
+  const inventory = createInventory();
+  const before = getFamilyMoveSpeedMultiplier(survival, inventory);
+  for (const m of Object.values(survival.members)) m.morale = 40;
+  assert.ok(getFamilyMoveSpeedMultiplier(survival, inventory) < before);
+  assert.ok(getGroupActiveStatuses(survival, inventory).includes('Ciężki nastrój'));
+  assert.match(tickSurvivalNeeds(survival, 0.01, { dtSec: 1 }).text, /nikt się nie odzywa/);
+  assert.doesNotMatch(tickSurvivalNeeds(survival, 0.01, { dtSec: 1 })?.text ?? '', /nikt się nie odzywa/, 'Mówi to raz');
 });
 
 runTest('S4: woda z brzegu przegotowana jest pewna, surowa syci od razu i może zaszkodzić', () => {

@@ -1191,6 +1191,12 @@ Zakres:
 - [x] Latarka i pochodnia świecą tylko do ścian i przez drzwi (`js/roomLight.js`).
 - [x] Małe pochodnie na ścianach w domu bez agregatu, za Opał i Części (`v0.5.107`, `js/wallTorches.js`).
 
+### Nastrój, Dziecko i postój (`v0.5.108`)
+
+- [x] Postój w drodze z licznikiem; zmęczenie schodzi dopiero po odpowiednim czasie (`js/roadStop.js`).
+- [x] Dziecko męczy się marszem bez przerwy, a nastrój wpływa na marsz, zmęczenie i choroby (`js/spirits.js`).
+- [ ] Ocena Arka na telefonie: czy nastrój psuje się za szybko i czy Dziecko nie prosi o postój za często.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

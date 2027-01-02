@@ -21,6 +21,8 @@ import { HEAT, coolByDrink, createHeatState, isOverheated, tickHeat } from './he
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
+import { LEGS, MOOD, createSpirits, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, getMoodLevel, tickSpirits } from './spirits.js';
+import { ROAD_STOP, getStopForecast, recoverOnRoad } from './roadStop.js';
 import { WALL_TORCHES } from './wallTorches.js';
 import { TOGETHER, createTogetherState, needsFire } from './together.js';
 import { ROOF_BUFF_HOURS, MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
@@ -260,6 +262,8 @@ export function createSurvivalState() {
     drops: [],
     /** Przegrzanie i udar (patrz js/heat.js). */
     heat: createHeatState(),
+    /** Nogi Dziecka i to, co rodzina już powiedziała o nastroju (patrz js/spirits.js). */
+    spirits: createSpirits(),
     together: createTogetherState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
@@ -422,7 +426,7 @@ function tickMemberIllness(member, role, dtHours, env, rngFn) {
     if (member.fatigue > 80) risk += 0.20;
 
     if (risk > 0) {
-      const chance = clamp(dtHours * risk * rates.illnessRisk * 0.08, 0, 0.85);
+      const chance = clamp(dtHours * risk * rates.illnessRisk * getMoodIllness(member) * 0.08, 0, 0.85);
       if (sampleRng(rngFn, 0.99) < chance) {
         il.stage = 'incubation';
         il.t = randRange(ILLNESS_DURATIONS.incubation[0], ILLNESS_DURATIONS.incubation[1], rngFn);
@@ -555,6 +559,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     isDownpour: Boolean(env && env.isDownpour),
     moraleMultiplier: Number.isFinite(env && env.moraleMultiplier) ? env.moraleMultiplier : 1.0,
     sleeping: Boolean(env && env.sleeping),
+    isDark: Boolean(env && env.isDark),
     hasFire: Boolean(env && env.hasFire)
   };
 
@@ -679,7 +684,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
       member.fatigue = clamp(member.fatigue - rates.sleepFatigue * dtHours * totalRestMult * getMissionFactor(missions, 'sleep', role), 0, 100);
     } else {
       member.fatigue = clamp(
-        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * heatFatigue * difficulty.fatigue * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * getMissionFactor(missions, 'fatigue', role) * getNeedFactor(member, role, 'fatigue'),
+        member.fatigue + rates.fatigue * dtHours * carryFatigueMult * heatFatigue * difficulty.fatigue * getMoodFatigue(member) * (env.nightFatigue ?? 1) * (member.buff?.fatigueRate ?? 1) * getMissionFactor(missions, 'fatigue', role) * getNeedFactor(member, role, 'fatigue'),
         0,
         100
       );
@@ -687,7 +692,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
 
     // Morale
     member.morale = clamp(
-      member.morale - rates.morale * dtHours * safeEnv.moraleMultiplier * childCalmFactor * getMissionFactor(missions, 'morale', role),
+      member.morale - rates.morale * dtHours * safeEnv.moraleMultiplier * difficulty.morale * getGloom(member, safeEnv) * childCalmFactor * getMissionFactor(missions, 'morale', role),
       0,
       100
     );
@@ -738,10 +743,18 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
 
   const { heat } = survivalState;
   tickHeat(heat, survivalState.members, dtHours, heatMode, difficulty.heat);
+  const { spirits } = survivalState;
+  const load = (env.groundLoad ?? 1) * heatFatigue * (env.nightFatigue ?? 1);
+  tickSpirits(spirits, survivalState.members, dtHours, { ...safeEnv, isMarching: Boolean(env.isMarching), load }, difficulty.march);
   // Przy przeskoku czasu (postój, przeszukiwanie) nowina czeka, aż rodzina znowu może mówić
   if (!lightSignal && heat.news && Number.isFinite(env?.dtSec)) {
     const line = heat.news;
     heat.news = null;
+    return line;
+  }
+  if (!lightSignal && spirits.news && Number.isFinite(env?.dtSec)) {
+    const line = spirits.news;
+    spirits.news = null;
     return line;
   }
 
@@ -772,6 +785,7 @@ export function getMemberQualitativeStatus(survivalState, role) {
   const injuryTag = getInjuryTag(member, role);
   if (injuryTag) tags.push(injuryTag);
   if (survivalState.heat?.stroke?.role === role) tags.push('ma udar');
+  if (isNeut && getLegsLevel(survivalState.spirits?.legs ?? 0)) tags.push(getLegsLevel(survivalState.spirits.legs) === 2 ? 'nie nadąża' : 'bolą je nogi');
   const missionTag = getMissionTag(survivalState.missions, role);
   if (missionTag) tags.push(missionTag);
 
@@ -934,7 +948,11 @@ export function getMarchFactors(survivalState, inventory, weatherSeverity = null
   const hurt = some((m) => m.injury && INJURIES[m.injury.id].speed < 1).sort((a, b) => INJURIES[members[a].injury.id].speed - INJURIES[members[b].injury.id].speed)[0];
   if (hurt) add(getInjurySpeed(members), `${ROLE_LABELS[hurt]}: ${getInjuryTag(members[hurt], hurt)}. Idziecie tempem tej osoby.`);
   add(getMissionFactor(survivalState.missions, 'speed'), getMissionMarch(survivalState.missions));
+  const mood = getMoodLevel(members);
+  if (mood) add(mood === 2 ? MOOD.awfulSpeed : MOOD.lowSpeed, 'Nastrój jest ciężki i nikomu się nie spieszy. Pomoże wspólny czas, światło w domu i dobry sen.');
   if (!isInterior) {
+    const legs = getLegsLevel(survivalState.spirits?.legs ?? 0);
+    if (legs) add(legs === 2 ? LEGS.wornSpeed : LEGS.tiredSpeed, legs === 2 ? 'Dziecko nie nadąża, więc idziecie jego krokiem. Potrzebny jest dłuższy postój.' : 'Dziecko bolą nogi. Przyda się postój.');
     if (survivalState.isChildSleepy) add(getSleepySpeed(true), 'Dziecko jest senne i ledwo idzie. Potrzebny jest dach i sen.');
     add(father?.buff?.moveSpeed ?? 1, 'Po wspólnym śniadaniu idzie się raźniej.');
   }
@@ -983,8 +1001,11 @@ export function getGroupActiveStatuses(
   else if (heat && isOverheated(heat)) statuses.push('Przegrzani');
   if (!isInterior && heat?.mode) statuses.push(heat.mode === 'shade' ? 'W cieniu' : 'Pełne słońce');
 
+  if (!isInterior && getLegsLevel(survivalState?.spirits?.legs ?? 0) === 2) statuses.push('Dziecko nie nadąża');
+
   const members = survivalState?.members;
   if (members) {
+    if (getMoodLevel(members)) statuses.push('Ciężki nastrój');
     let anyCold = false;
     for (let i = 0; i < FAMILY_ROLES.length; i++) {
       const m = members[FAMILY_ROLES[i]];
@@ -1450,31 +1471,33 @@ export function chopWoodByFather(survivalState, inventory, rngFn = null) {
   };
 }
 
-/** Postój w drodze, bez dachu: krótszy i słabszy od odpoczynku w schronieniu, nie zapisuje gry. */
-export const ROAD_STOP = Object.freeze({ hours: 1, morale: 1 });
-
 /** Powód, dla którego nie da się teraz zrobić postoju pod gołym niebem, albo `null`. */
 export function getRoadStopObstacle(isDownpour) {
   return isDownpour ? 'W takiej ulewie nie odpoczniecie. Poszukajcie domu albo szopy.' : null;
 }
 
-/** Postój w drodze: godzina siedzenia, płaci się tylko czasem. Chłód działa tak jak w marszu. */
-export function restOnRoad(survivalState, inventory, { isDownpour = false, coldMultiplier = 1, hungerMultiplier = 1, heat = null } = {}) {
+/**
+ * Postój w drodze (js/roadStop.js): płaci się tylko czasem, gry nie zapisuje. Chłód działa tak jak w marszu.
+ * `hoursToRain` przerywa postój, zanim lunie.
+ */
+export function restOnRoad(survivalState, inventory, env = {}, wanted = 1, { hoursToRain = null, rng = null } = {}) {
+  const { isDownpour = false, coldMultiplier = 1, hungerMultiplier = 1, heat = null } = env;
   const obstacle = getRoadStopObstacle(isDownpour);
   if (obstacle) return { ok: false, mode: 'road', hours: 0, savedCheckpoint: false, message: obstacle };
-  tickSurvivalNeeds(survivalState, ROAD_STOP.hours, { isInterior: false, isDownpour, coldMultiplier, hungerMultiplier, heat, sleeping: true, inventory }, null);
-  for (const role of FAMILY_ROLES) {
-    const m = survivalState.members[role];
-    m.morale = clamp(m.morale + ROAD_STOP.morale, 0, 100);
-  }
-  return {
-    ok: true,
-    mode: 'road',
-    hours: ROAD_STOP.hours,
-    savedCheckpoint: false,
-    message: heat === 'sun' ? 'Godzina postoju w pełnym słońcu. W cieniu odpoczęlibyście lepiej.' : heat === 'shade' ? 'Godzina w cieniu. Od razu lżej się oddycha.' : 'Krótki postój w drodze (1 h). Bez zapisu, bo nie ma dachu.'
-  };
+  const { members } = survivalState;
+  const isCut = hoursToRain !== null && hoursToRain < wanted;
+  const hours = isCut ? Math.max(0.25, hoursToRain) : Math.min(ROAD_STOP.maxHours, wanted);
+  const before = { fatigue: Object.fromEntries(FAMILY_ROLES.map((role) => [role, members[role].fatigue])), legs: survivalState.spirits.legs };
+  tickSurvivalNeeds(survivalState, hours, { isInterior: false, isDownpour, coldMultiplier, hungerMultiplier, heat, sleeping: true, inventory }, null);
+  const report = recoverOnRoad(survivalState, before, hours, env, rng);
+  for (const role of FAMILY_ROLES) members[role].morale = clamp(members[role].morale + ROAD_STOP.moralePerHour * hours, 0, 100);
+  const note = isCut ? ' Przerwał wam deszcz.' : heat === 'sun' ? ' W cieniu odpoczęlibyście szybciej.' : '';
+  return { ok: true, mode: 'road', hours, savedCheckpoint: false, message: report + note };
 }
+
+/** Przeczucie przy liczniku postoju, słowami. */
+export const describeRoadStop = (survivalState, hours, env) =>
+  getStopForecast(survivalState, Object.fromEntries(FAMILY_ROLES.map((role) => [role, FAMILY_RATES[role].sleepFatigue])), hours, env);
 
 /** „Przeczekaj” pod dachem: sam upływ czasu, bez odpoczynku i premii. */
 export function waitUnderRoof(survivalState, inventory, hours, powerHours = 0) {

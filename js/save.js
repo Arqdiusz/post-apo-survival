@@ -7,6 +7,7 @@ import { cleanVisitedRecord } from './interiors.js';
 import { sanitizeMealState } from './meals.js';
 import { sanitizeHunting } from './hunting.js';
 import { sanitizeDrops } from './drops.js';
+import { sanitizeSpirits } from './spirits.js';
 import { sanitizeHeat } from './heat.js';
 import { sanitizeWallTorches } from './wallTorches.js';
 import { sanitizeTogether } from './together.js';
@@ -114,6 +115,7 @@ function sanitizeSurvivalState(raw) {
     missions: sanitizeMissions(raw.missions),
     drops: sanitizeDrops(raw.drops),
     heat: sanitizeHeat(raw.heat),
+    spirits: sanitizeSpirits(raw.spirits),
     together: sanitizeTogether(raw.together),
     crawls: sanitizeCrawls(raw.crawls),
     crowbar: sanitizeCrowbar(raw.crowbar),

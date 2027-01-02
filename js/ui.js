@@ -24,6 +24,7 @@ import {
   getFamilyStatus,
   getFamilyOverview,
   getFlashlightQualitativeLabel,
+  describeRoadStop,
   getRoadStopObstacle, getTogetherObstacle,
   NIGHT_REST,
   getCookHours,
@@ -34,6 +35,7 @@ import {
   getPotObstacle,
   getMealObstacle
 } from './familyNeeds.js';
+import { ROAD_STOP } from './roadStop.js';
 import { describeMission } from './missions.js';
 import { TOGETHER, needsFire } from './together.js';
 import { PANEL_GUIDE } from './panelGuide.js';
@@ -202,7 +204,8 @@ export function createCampPanelUI(callbacks = {}) {
   /** Klucz jedynego rozwiniętego wiersza, np. `child`, `broth`, `flashlight`. */
   let expanded = '';
   /** Ile pół godzin ustawiono w „Przeczekaj”. */
-  let waitSteps = 2;
+  let waitSteps = 2; // po pół godziny
+  let stopSteps = 2;
   /** Czy lista dań pod „Ciepły posiłek” jest rozwinięta. */
   let isPotOpen = false;
   /** Czy pod tytułem widać poradnik „i”. */
@@ -383,7 +386,7 @@ export function createCampPanelUI(callbacks = {}) {
       around.append(line, label);
     }
     const hints = {
-      rest: snapshot.isInterior ? 'z zapisem' : '1 h',
+      rest: snapshot.isInterior ? 'z zapisem' : 'bez zapisu',
       cook: getOpenMeal(state.meals, snapshot.gameHours)?.name.toLowerCase(),
       resources: `${formatKg(getCarryStatus(state, inv).weight, 0)} kg`
     };
@@ -445,13 +448,16 @@ export function createCampPanelUI(callbacks = {}) {
     if (omen) host.appendChild(el('p', 'cp-lead cp-omen', omen));
     if (!snapshot.isInterior) {
       const obstacle = getRoadStopObstacle(snapshot.isDownpour);
+      const hours = stopSteps * ROAD_STOP.stepHours;
       addRow({
         key: 'road',
         name: 'Postój w drodze',
-        details: obstacle ? [obstacle] : ['1 h, bez zapisu'],
+        details: obstacle
+          ? [obstacle]
+          : [stepper('stop', stopSteps, ROAD_STOP.maxHours / ROAD_STOP.stepHours, (n) => { stopSteps = n; }), describeRoadStop(state, hours, snapshot.roadWeather)],
         warn: Boolean(obstacle),
-        action: actionButton('Odpocznij', 'rest-short', obstacle, cb.onRest, 'short'),
-        more: () => moreBox('Nocleg i zapis gry są możliwe tylko pod dachem: w domu, szopie albo stodole.')
+        action: actionButton('Odpocznij', 'rest-short', obstacle, cb.onRest, 'short', hours),
+        more: () => moreBox('Najpierw trzeba usiąść i złapać oddech, dopiero potem schodzi zmęczenie. Im bardziej jesteście zmęczeni, tym dłużej to trwa. Cień pomaga, słońce i zimno przeszkadzają. Pełne siły i zapis gry daje tylko sen pod dachem.')
       });
       return;
     }
@@ -503,23 +509,28 @@ export function createCampPanelUI(callbacks = {}) {
     renderTogether(state, inv);
   }
 
-  function addWaitRow() {
-    const step = (label, key, delta) => {
-      const btn = button('cp-btn cp-step', label, key, () => {
-        waitSteps = Math.max(1, Math.min(24, waitSteps + delta));
+  /** Licznik czasu co pół godziny; `set` zapamiętuje nową liczbę kroków. */
+  function stepper(key, steps, maxSteps, set) {
+    const step = (label, name, delta) => {
+      const btn = button('cp-btn cp-step', label, `${key}-${name}`, () => {
+        set(steps + delta);
         renderBody();
       });
-      btn.disabled = waitSteps + delta < 1 || waitSteps + delta > 24;
+      btn.disabled = steps + delta < 1 || steps + delta > maxSteps;
       return btn;
     };
-    const hours = waitSteps / 2;
     const picker = el('span', 'cp-stepper');
-    picker.append(step('−', 'wait-less', -1), el('span', '', hours < 1 ? '30 min' : `${String(hours).replace('.', ',')} h`), step('+', 'wait-more', 1));
+    picker.addEventListener('click', (e) => e.stopPropagation()); // wiersz z wyjaśnieniem otwiera się tylko przy nazwie
+    picker.append(step('−', 'less', -1), el('span', '', steps === 1 ? '30 min' : `${String(steps / 2).replace('.', ',')} h`), step('+', 'more', 1));
+    return picker;
+  }
+
+  function addWaitRow() {
     addRow({
       key: 'wait',
       name: 'Przeczekaj',
-      details: [picker, 'zapis'],
-      action: actionButton('Czekajcie', 'wait-go', false, cb.onWait, hours)
+      details: [stepper('wait', waitSteps, 24, (n) => { waitSteps = n; }), 'zapis'],
+      action: actionButton('Czekajcie', 'wait-go', false, cb.onWait, waitSteps / 2)
     });
   }
 

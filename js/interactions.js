@@ -32,6 +32,7 @@ import {
 import { queueDialogue, recordChronicle } from './dialogue.js';
 import { spawnFloatingText, getResourceFloatColor } from './floatingText.js';
 import { AXE_STATE, CHOPPING, SHORE_WATER, chopWoodByFather, getBoilObstacle, takeShoreWater, useMedsOnFamily } from './familyNeeds.js';
+import { getStopEventChance } from './roadStop.js';
 import { GENERATOR, GENERATOR_FAULTS, canFuelGenerator, fixGenerator, formatParts, fuelGenerator, getPowerHours, isGeneratorBroken } from './generator.js';
 import { rollRoadEvent } from './roadEvents.js';
 import { DRAWER_KINDS } from './homeFurniture.js';
@@ -365,9 +366,9 @@ export function createInteractionController(ctx) {
   }
 
   /** Po postoju w drodze czasem coś się dzieje; karta zastępuje otwarty panel rodziny. */
-  function openRoadEvent() {
+  function openRoadEvent(hours) {
     const eventCtx = { inventory, survivalState, hoursToRain: getHoursToRain(), isSnowy: isSnowy() };
-    const event = rollRoadEvent(eventCtx, survivalRng);
+    const event = rollRoadEvent(eventCtx, survivalRng, getStopEventChance(hours));
     if (event) openEventCard(event);
   }
 
