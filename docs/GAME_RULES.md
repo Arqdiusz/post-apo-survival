@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.120`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.121`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -170,6 +170,14 @@ Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko 
 
 **Burza nad polem (wybór Arka 2027-01-02).** To też tylko wygląd. Wiatr kładzie trawę i zboże falą (`js/windField.js`): w ciszy ledwo, w burzy na całym polu; na zoranej ziemi, drogach, wodzie i śniegu fali nie ma. Przed deszczem, burzą, śniegiem i wichurą na pole nasuwa się cień chmury od strony, z której idzie front (`js/frontShadow.js`), a po froncie zjeżdża. Gdy Matka wyczuwa zmianę pogody, kamera powoli odjeżdża od niej w tę stronę i staje. Ziarna gradu: `js/hail.js`. Skutki gradu opisuje następny akapit.
 
+**Ciężki Opał i wyjście po niego (decyzja Arka 2027-01-02, od `v0.5.121`, `js/woodTrip.js`).** Opał waży 5 kg za sztukę (wcześniej 1,2), więc zapas na jedną noc da się nieść, a na kilka nocy już spowalnia. Liczby to wybór Claude, czekają na ocenę.
+
+- Pod dachem, gdy Opału jest mniej niż 6, w „Postoju” jest „Po opał”: idzie Ojciec albo Matka, drugie zostaje z Dzieckiem. Blisko 1 h (2 Opału), dalej 2 h (4 Opału). Ojciec bierze o 1 więcej, Matka rzadziej robi sobie krzywdę, w śniegu jest o 1 mniej.
+- Najwyżej 2 wyjścia na dobę, od 5 do 21, nie w ulewie i gradzie. Nie idzie ktoś bez sił, zdrowia albo ze zranioną nogą; gdy ktoś leży ze skręconą nogą, zostaje wyprawa po zapasy.
+- Co drugie wyjście ma zdarzenie z wyborem: płot, ślady, powalone drzewo, deszcz, cudza drewutnia. Najgorszy skutek to skaleczenie, skręcona kostka albo przemoknięcie. Po powrocie gra się zapisuje.
+
+**Opis urazu (prośba Arka 2027-01-02, od `v0.5.121`).** W panelu „rodzina” każdy uraz ma wiersz z tym, jak bardzo jest świeży, a po dotknięciu wyjaśnienie, co boli i co pomaga, bez liczb (`describeInjury` w js/injuries.js).
+
 **Jasność wnętrz (zgłoszenie Arka 2027-01-02, od `v0.5.120`).** Pokój bez światła ciemnieje razem z pogodą na dworze (`getRoomGloom` w js/weather.js): lekko w deszczu, śniegu, mgle i wichurze, mocno w burzy, ulewie i gradzie, stopniowo, gdy front nadchodzi i odchodzi, a rano i wieczorem szarzeje. Mgła nie wchodzi do domu, w ulewie i gęstej mgle nie ma smug z okien, a przy świetle w domu szyby pokazują noc albo burzę. W takim półmroku w dzień nadal da się szukać bez światła i nastrój się nie psuje, ale widać przycisk latarki.
 
 **Duży grad (wybór Arka 2027-01-02, od `v0.5.119`, `js/hailStrike.js`).** Ma być częstym i wymagającym zagrożeniem. Liczby to wybór Claude, czekają na ocenę.
@@ -322,6 +330,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.118` | Wycinki gazet w domach: osiem krótkich historii z bliska i rozmowa rodziny po każdej |
 | `v0.5.119` | Duży grad: cienie, z których trzeba zejść, bieg pod dach, „skulcie się”, skutki trafień i ślady na polach |
 | `v0.5.120` | Jasność wnętrz zgodna z pogodą: półmrok w burzy, gradzie i deszczu, mgła zostaje na dworze, ciemne szyby w oświetlonym domu |
+| `v0.5.121` | Ciężki Opał i samotne wyjście po niego; rozwijany opis urazów w panelu rodziny |
 
 ## 5. Znane braki
 

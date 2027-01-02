@@ -1266,7 +1266,12 @@ Zakres:
 - [x] Przegląd domu, strychu, piwnicy i szopy we wszystkich pogodach i porach dnia, scenariusz `roomweather`.
 - [x] Półmrok za dnia, mgła tylko na dworze, smugi z okien, szyby w oświetlonym domu, szopa nocą i w burzy.
 - [ ] Ocena Arka: czy w burzy nie jest za ciemno na telefonie.
-- [ ] Następne: ciężki Opał i samotne wyjście po niego (zgoda Arka na mniejszą wersję).
+
+### Ciężki Opał, wyjście po opał i opis urazów (`v0.5.121`)
+- [x] Opał waży więcej, a „Marsz” mówi, gdy to on najbardziej ciąży.
+- [x] Wyjście Ojca albo Matki po Opał: kto, jak daleko, zdarzenia, scena czekania. Scenariusz `woodtrip`.
+- [x] Opis każdego urazu w panelu rodziny.
+- [ ] Ocena Arka: ciężar, ilość przynoszonego Opału, częstość zdarzeń, teksty.
 
 ## Kolejność pracy
 

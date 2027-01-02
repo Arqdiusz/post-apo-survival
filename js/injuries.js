@@ -34,6 +34,32 @@ export const INJURIES = Object.freeze({
   soaked: Object.freeze({ speed: 0.7, carry: 0.9, hours: [2, 2], infection: 0, medsHours: 0, level: 0, tags: ['przemoczony', 'przemoczona', 'przemoczone'] })
 });
 
+const REST_HELPS = 'Goi się sama, a podczas snu i odpoczynku dwa razy szybciej.';
+/** Co ten uraz robi i co na niego pomaga, słowami, do panelu rodziny. `later` to noga, na której można już stanąć. */
+const INJURY_NOTES = Object.freeze({
+  sprain: `Kostka spuchła, więc wszyscy idą wolniej i niosą mniej. ${REST_HELPS} Najlepiej przespać noc pod dachem. Leki nie pomogą.`,
+  cut: 'Rana na ręce trochę przeszkadza. Zasklepi się po kilku nocach. Zabrudzona może się zaognić, wtedy potrzebne są Leki.',
+  tick: 'Coś swędzi pod ubraniem. Każdy postój to okazja, żeby się obejrzeć i wyjąć kleszcza.',
+  branch: 'Każdy krok i oddech boli, a plecak prawie nie wchodzi w grę. Trzeba dojść pod dach i długo odpoczywać. Leki wyraźnie to skracają.',
+  badLeg: 'Na tej nodze nie da się stanąć. Goi się tylko pod dachem. Pomagają okłady raz dziennie i Leki.',
+  wolfBite: 'Ręka boli i mniej uniesie. Goi się sama, a podczas snu i odpoczynku dwa razy szybciej. Leki to skracają.',
+  wolfLeg: 'Rana jest głęboka i na tej nodze nie da się stanąć. Goi się tylko pod dachem. Pomaga opatrywanie raz dziennie i Leki.',
+  later: 'Najgorsze minęło, można iść. Noga szybko się męczy, więc idziecie wolniej. Sen i odpoczynek doleczą resztę.',
+  soaked: 'Mokre ubranie ciąży i wychładza. Wyschnie po krótkim odpoczynku, najlepiej pod dachem przy ogniu.',
+  hail: 'Bark boli przy każdym ruchu, więc idziecie wolniej i mniej uniesiecie. Goi się sam, a podczas snu i odpoczynku dwa razy szybciej. Najlepiej przespać noc pod dachem. Leki to skracają.'
+});
+
+/** Opis urazu dla gracza: nazwa z tym, jak daleko do końca, i wyjaśnienie. Bez liczb. */
+export function describeInjury(member, role) {
+  const { injury } = member;
+  if (!injury) return null;
+  const base = INJURIES[injury.id];
+  const isLater = base.later && !isLaidUp(member);
+  const left = injury.t / base.hours[1];
+  const stage = injury.id === 'tick' || isLaidUp(member) ? '' : left > 0.6 ? 'świeży uraz' : left > 0.25 ? 'goi się' : 'prawie wygojone';
+  return { tag: getInjuryTag(member, role), stage, text: INJURY_NOTES[isLater ? 'later' : injury.id] };
+}
+
 /** Czy osoba musi zostać pod dachem. */
 export const isLaidUp = (member) => member?.injury?.stay > 0;
 

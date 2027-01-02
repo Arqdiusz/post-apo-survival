@@ -3,6 +3,7 @@
 // Zasada układu: jeden wiersz na osobę, czynność i narzędzie; szczegóły dopiero po dotknięciu wiersza.
 // Warstwa View/DOM: brak zależności od fizyki świata i Canvasa; import bezpieczny w Node.js.
 
+import { describeInjury } from './injuries.js';
 import { getEveningLine, getNightForecast } from './nightWeather.js';
 import { withoutWood } from './generator.js';
 import { isCrowbarBent } from './verticalAccess.js';
@@ -347,6 +348,17 @@ export function createCampPanelUI(callbacks = {}) {
     const { march } = snapshot;
     addRow({ key: 'march', name: 'Marsz', details: [march.word], warn: march.isLow, more: () => moreBox(march.text) });
     host.appendChild(el('p', cause ? 'cp-lead is-warn' : 'cp-lead', cause || 'Nikomu nic nie dolega.'));
+    for (const role of FAMILY_ROLES) {
+      const injury = describeInjury(state.members[role], role);
+      if (!injury) continue;
+      addRow({
+        key: `injury-${role}`,
+        name: ROLE_LABELS[role],
+        details: [[injury.tag, injury.stage].filter(Boolean).join(', ')],
+        warn: true,
+        more: () => moreBox(injury.text)
+      });
+    }
     for (const { name, word, isLow } of getFamilyOverview(state)) addNeed(name, word, isLow);
     const { tier } = getCarryStatus(state, inv);
     addNeed('Bagaż', tier === 'comfort' ? 'lekki' : CARRY_LABELS[tier], tier === 'overloaded');
@@ -483,6 +495,15 @@ export function createCampPanelUI(callbacks = {}) {
     }
     const needed = getNightWood(snapshot.nightKind, snapshot.powerHours);
     const wood = needed && needed + getExtraWood(state);
+    if (typeof snapshot.woodObstacle === 'string') {
+      addRow({
+        key: 'wood-trip',
+        name: 'Po opał',
+        details: [snapshot.woodObstacle || 'idzie Ojciec albo Matka'],
+        action: actionButton('Wyślijcie', 'wood-trip', snapshot.woodObstacle, cb.onWoodTrip),
+        more: () => moreBox('Jedno z rodziców idzie samo, reszta czeka pod dachem. Opał jest ciężki, więc lepiej zbierać go na miejscu, niż nosić ze sobą.')
+      });
+    }
     addWaitRow();
     addRow({
       key: 'night',

@@ -2,6 +2,7 @@
 // obiektów zewnętrznych/POI, zbierania opału, rąbania drzew oraz kart mikro-eventów.
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
+import { WOOD_TRIPS, canGoFarForWood, countWoodTrip, finishWoodTrip, getGoerObstacle, pickWoodEvent } from './woodTrip.js';
 import { NIGHT_BREAKS, WAKE_WOOD } from './nightWeather.js';
 import { SNOW_WALK } from './worldCondition.js';
 import { WORLD_CONFIG, updateCamera } from './world.js';
@@ -748,6 +749,49 @@ export function createInteractionController(ctx) {
     })));
   }
 
+  /** Po Opał: kto, jak daleko, czasem zdarzenie, potem scena w domu i powrót (js/woodTrip.js). */
+  function openWoodTripCard() {
+    if (hud.getWoodTripObstacle() !== '') return;
+    hud.closeCampPanel();
+    hud.showSearchToast('');
+    const goer = (role, label) => {
+      const obstacle = getGoerObstacle(survivalState, role);
+      return { label: obstacle ? `${label}, ${obstacle}` : label, disabled: Boolean(obstacle), onChoose: () => openWoodDistanceCard(role) };
+    };
+    openChoiceCard('Po opał', 'Ktoś musi wyjść po drewno, a ktoś zostać z Dzieckiem. Ojciec weźmie więcej na plecy. Matka uważniej patrzy pod nogi.', [
+      goer('father', 'Idzie Ojciec'),
+      goer('mother', 'Idzie Matka'),
+      { label: 'Jeszcze nie', onChoose: () => {} }
+    ]);
+  }
+
+  function openWoodDistanceCard(role) {
+    const isFarOpen = canGoFarForWood(getGameHours());
+    const text = role === 'father' ? 'Ojciec zarzuca pusty plecak i bierze sznurek.' : 'Matka zarzuca pusty plecak i bierze sznurek.';
+    openChoiceCard('Dokąd?', text, [
+      { label: `Blisko, po chrust (${WOOD_TRIPS.near.hours} h)`, onChoose: () => startWoodTrip(role, 'near') },
+      { label: `Dalej, po grubsze drewno (${WOOD_TRIPS.far.hours} h)${isFarOpen ? '' : ', zastałaby noc'}`, disabled: !isFarOpen, onChoose: () => startWoodTrip(role, 'far') },
+      { label: 'Jednak zostajemy', onChoose: () => {} }
+    ]);
+  }
+
+  function startWoodTrip(role, distance) {
+    const { woodTrips } = survivalState;
+    countWoodTrip(woodTrips, getGameHours());
+    const event = pickWoodEvent(woodTrips, survivalRng);
+    const go = (option) => hud.passTrip(WOOD_TRIPS[distance].hours, role, () => {
+      const { message, loot, isHurt } = finishWoodTrip(survivalState, inventory, { role, distance, option, returnHour: getGameHours() % 24, isSnowy: isSnowy() }, survivalRng);
+      const list = Object.entries(loot).map(([key, n]) => `+${n} ${RESOURCE_LABELS[key]}`).join(', ');
+      recordChronicle(dialogueState, { kind: 'resource', speakerRole: role, text: `${message} ${list}` });
+      openChoiceCard('Powrót', `${message} ${list}.`, [{
+        label: 'Będzie czym palić',
+        onChoose: () => queueDialogue(dialogueState, { speakerRole: 'child', text: isHurt ? 'Pokaż. Bardzo boli?' : 'Mogę dołożyć pierwszy patyk?' })
+      }]);
+    }, true);
+    if (!event) go();
+    else openChoiceCard(event.title, event.text, event.options.map((option) => ({ label: option.label, onChoose: () => go(option) })));
+  }
+
   /** Wyjście z chorą nogą: ostrzeżenie, nie zakaz. */
   function openLeaveCard(trigger, role) {
     openChoiceCard(LEAVE_CARD.title, LEAVE_CARD[role], [
@@ -1235,6 +1279,7 @@ export function createInteractionController(ctx) {
     openNightBreak,
     openRoadEvent,
     openTripCard,
+    openWoodTripCard,
     hurtLeg,
     openEventCard,
     closeMicroEventCard,

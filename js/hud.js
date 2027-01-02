@@ -2,6 +2,8 @@
 // oraz integracja panelu Rodzina [Tab] (js/ui.js).
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
+import { getHail } from './hail.js';
+import { getWoodObstacle } from './woodTrip.js';
 import { DIFFICULTIES, getDifficulty } from './difficulty.js';
 import { getHoursAfterBreak, getNightSign, WAKE_WOOD } from './nightWeather.js';
 import { RESOURCE_LABELS, spendResource } from './inventory.js';
@@ -75,6 +77,7 @@ export function createHudController(ctx) {
     onAxeSwitch,
     onRoadStop,
     onTripStart,
+    onWoodTripStart,
     getHoursToRain,
     onNightBreak,
     playRestScene,
@@ -392,12 +395,22 @@ export function createHudController(ctx) {
     };
   }
 
+  /** Czemu nikt nie pójdzie po Opał; `''`, gdy można, `null`, gdy nie trzeba albo rodzina jest na dworze. */
+  function getWoodTripObstacle() {
+    if (locationState.mode !== 'interior') return null;
+    return getWoodObstacle(survivalState, inventory, {
+      gameHours: weatherState.gameHours,
+      isDownpour: getWeatherSeverityInfo(weatherState).isDownpour,
+      isHail: getHail(weatherState).fall > 0
+    });
+  }
+
   /** Godziny wyprawy: w domu czas płynie jak na czekaniu, a scena pokazuje tych, którzy zostali. */
-  function passTrip(hours, away, onEnd) {
+  function passTrip(hours, away, onEnd, isErrand = false) {
     waitUnderRoof(survivalState, inventory, hours, getHousePower());
     const from = weatherState.gameHours;
     skipHours(hours);
-    playRestScene({ kind: 'trip', away, from, to: weatherState.gameHours, isWarm: false, isSnowy: isSnowy(), onEnd: () => {
+    playRestScene({ kind: 'trip', away, isErrand, from, to: weatherState.gameHours, isWarm: false, isSnowy: isSnowy(), onEnd: () => {
       onEnd();
       syncClockAndStatusHud();
       saveRest();
@@ -452,6 +465,7 @@ export function createHudController(ctx) {
       powerHours: getHousePower(),
       torchOffer: getTorchOffer(),
       legOffer: getLegOffer(),
+      woodObstacle: getWoodTripObstacle(),
       roadWeather: getRoadWeather(),
       isFlooded: locationState.mode === 'interior' && Boolean(getFloodAtShelter()),
       isSnowy: isSnowy(),
@@ -666,6 +680,10 @@ export function createHudController(ctx) {
       const res = careForLeg(survivalState, inventory, weatherState.gameHours);
       if (res.ok) passTime(res.minutes);
       return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
+    },
+    onWoodTrip() {
+      onWoodTripStart();
+      return { ok: true };
     },
     onTrip() {
       onTripStart();
@@ -978,6 +996,7 @@ export function createHudController(ctx) {
     syncPadAction,
     syncLightButton,
     passTrip,
+    getWoodTripObstacle,
     syncAxeButton,
     placeActionNearFamily,
     syncFullscreenBtn,

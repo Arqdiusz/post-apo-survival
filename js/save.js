@@ -1,6 +1,7 @@
 // save.js — serializacja, walidacja i zapis stanu gry w localStorage.
 // Separacja warstw: wyłącznie Model / Persistence (zero zależności od Canvas/DOM).
 
+import { sanitizeWoodTrips } from './woodTrip.js';
 import { sanitizeChildTalk } from './childTalk.js';
 import { sanitizeWorldCondition } from './worldCondition.js';
 import { cleanVisitedRecord } from './interiors.js';
@@ -124,6 +125,7 @@ function sanitizeSurvivalState(raw) {
     wolf: sanitizeWolfState(raw.wolf),
     together: sanitizeTogether(raw.together),
     clippings: sanitizeClippings(raw.clippings),
+    woodTrips: sanitizeWoodTrips(raw.woodTrips),
     hail: sanitizeHailState(raw.hail),
     crawls: sanitizeCrawls(raw.crawls),
     crowbar: sanitizeCrowbar(raw.crowbar),
