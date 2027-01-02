@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.104`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.105`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -27,6 +27,8 @@ Zmienia je tylko Arek.
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
+| Trudność | Trzy poziomy, domyślnie „właściwa” (zgoda Arka 2027-01-02, liczby z raportu). Łagodna / właściwa / ostra: woda ×0,95 / 1,05 / 1,15, jedzenie ×1,1 / 1,3 / 1,5, zmęczenie ×0,92 / 1 / 1,1, przegrzewanie ×0,85 / 1 / 1,15; ostra dokłada 1 Opał do ciepłej nocy. Znaleziska się nie zmieniają. Wybór na ekranie startowym przed nową drogą i w menu, działa od razu, pamiętany na urządzeniu (`v0.5.105`). |
+| Upał | Praży między 10 a 18, gdy niebo jest czyste. W słońcu woda ×1,8 i zmęczenie ×1,2, w cieniu woda ×1,3. Cień daje korona drzewa, jej cień na ziemi, las, cień domu i miejsce tuż pod ścianą; status mówi „pełne słońce” albo „w cieniu”. Ostrzeżenia po ok. 0,3, 1,5 i 2,5 h w słońcu, potem osłabienie (wolniejszy marsz), po ok. 4 h udar najsłabszej osoby. Gdy ktoś jest spragniony, idzie to szybciej. Udar zabiera zdrowie, ale nie poniżej 35, i mija po 2 h w cieniu albo pod dachem. Cień, dach i każda wypita Woda chłodzą (`v0.5.105`; zasada z raportu i za zgodą Arka, czasy to wybór Claude). |
 | Zapowiedź pogody | Gdy Matka wyczuwa nadchodzący front, kamera zbliża się na nią (pod dachem same pasy). Wiatr przy słabej sile wieje odcinkami, coraz częściej przed frontem. Ptaki odzywają się w spokojny dzień i milkną przed zmianą (Arek, `v0.5.104`; odstępy i siła to wybór Claude). |
 | Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W nocy i w ulewie wokół rodziny nie ma żadnego kręgu (dzienna ulewa tylko przygasza świat, `v0.5.103`), także w domu; błyskawica na moment odsłania teren (`v0.5.102`, Arek). W dziennej mgle widać na kilka kroków, w scenie postoju widać, kto co robi. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
 | Siekiera | „Porąb” nie pojawia się samo. Przy drzewie po prawej, pod „rodzina”, stoi żółta „siekiera” (klawisz `Q`); dopiero gdy Ojciec weźmie ją do ręki, można rąbać. Chowa ją ten sam przycisk albo sam Ojciec, 6 s po odejściu od drzew. |
@@ -259,6 +261,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.102` | Ciemno to ciemno: bez źródła światła nie ma kręgu wokół rodziny, nocą ciemno też w domu; błyskawica odsłania teren |
 | `v0.5.103` | Jaśniejsza dzienna ulewa, postęp misji, „Przeczekaj” zamiast płatnego odpoczynku, postój w drodze bez wody, znikające komunikaty przeszukiwania |
 | `v0.5.104` | Zbliżenie na Matkę przy przeczuciu frontu, dłuższe scenki i kwestie, wiatr z przerwami, głosy ptaków i samotny przelot, opowieść bez ognia, gdy ciepło |
+| `v0.5.105` | Trzy poziomy trudności i upał: pragnienie, cień, osłabienie, udar |
 
 ## 5. Znane braki
 

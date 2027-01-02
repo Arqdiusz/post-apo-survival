@@ -879,7 +879,8 @@ export function describeWeatherSlowdown({ isDownpour, label, fogDensity }) {
 /** Co pogoda robi rodzinie, słowami; `cold` jak w `describeWeather`. */
 export function describeWeatherEffects(severity, cold, isInterior) {
   const effects = [
-    cold > 2 ? 'Na dworze marznie się bardzo szybko.' : cold >= 1.25 ? 'Na dworze marznie się szybciej.' : cold < 0.9 ? 'Jest ciepło, marznie się wolniej.' : '',
+    cold > 2 ? 'Na dworze marznie się bardzo szybko.' : cold >= 1.25 ? 'Na dworze marznie się szybciej.' : cold < 0.9 && severity.label !== 'upał' ? 'Jest ciepło, marznie się wolniej.' : '',
+    severity.label === 'upał' && !severity.isNight && 'W słońcu chce się pić i łatwo o udar. Idźcie cieniem i pijcie wcześniej.',
     severity.moveSpeedMultiplier < 0.98 && describeWeatherSlowdown(severity),
     severity.isNight ? 'Jest ciemno i mało widać.' : severity.isLowVisibility && 'Słabo widać drogę.',
     severity.isDownpour && 'Od przemoczenia łatwo zachorować.'
@@ -2250,7 +2251,11 @@ export function setWeatherPresetForDev(state, preset = 'clear') {
     nextHeavyStreak: 0
   };
 
-  if (preset === 'clear') {
+  if (preset === 'heat') {
+    c.windowType = 'heat';
+    c.windowIntensity = 0.7;
+  }
+  if (preset === 'clear' || preset === 'heat') {
     c.cycleStartHours = now - 0.5;
     c.approachStartHours = now + 6;
     c.frontStartHours = now + 9;

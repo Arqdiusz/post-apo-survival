@@ -1177,7 +1177,14 @@ Zakres:
 - [x] Wiatr z przerwami, ptasie głosy i samotny przelot (`js/birdSound.js`).
 - [x] Opowieść bez ognia i Opału, gdy ciepło.
 - [x] Raporty Perplexity w repo: `docs/WEATHER_DIFFICULTY_SPEC.md`, `docs/VISUAL_EFFECTS_SPEC.md`.
-- [ ] Decyzje Arka: od czego zacząć zmiany zasad.
+- [x] Decyzja Arka: najpierw trudność i upał.
+
+### Trudność i upał (`v0.5.105`)
+
+- [x] Trzy poziomy trudności: ekran startowy i menu (`js/difficulty.js`).
+- [x] Upał: pragnienie, cień, ostrzeżenia, osłabienie, udar (`js/heat.js`).
+- [ ] Ocena Arka na telefonie: czy „właściwa” jest dość trudna, czy udar przychodzi w dobrym tempie.
+- [ ] Następny krok z roadmapy: drganie powietrza, falowanie traw i grad (za zgodą Arka).
 
 ## Kolejność pracy
 

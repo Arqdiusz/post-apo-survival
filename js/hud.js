@@ -2,6 +2,7 @@
 // oraz integracja panelu Rodzina [Tab] (js/ui.js).
 // Wydzielone z index.html w Etapie 3 porządkowania fundamentów.
 
+import { DIFFICULTIES, getDifficulty } from './difficulty.js';
 import { getHoursAfterBreak, getNightSign, WAKE_WOOD } from './nightWeather.js';
 import { RESOURCE_LABELS, spendResource } from './inventory.js';
 import { queueDialogue, recordChronicle } from './dialogue.js';
@@ -74,6 +75,8 @@ export function createHudController(ctx) {
     onTimeSkipped,
     getOutdoorCold,
     getGroundHunger,
+    getHeatMode,
+    setDifficulty,
     getGroundNote,
     isSnowy,
     passTime,
@@ -108,6 +111,7 @@ export function createHudController(ctx) {
     gameMenuClockEl: document.getElementById('game-menu-clock'),
     soundRow: document.getElementById('sound-row'),
     soundBtn: document.getElementById('sound-btn'),
+    difficultyBtn: document.getElementById('difficulty-btn'),
     soundVolume: document.getElementById('sound-volume'),
     menuResumeBtn: document.getElementById('menu-resume-btn'),
     menuSaveBtn: document.getElementById('menu-save-btn'),
@@ -438,7 +442,7 @@ export function createHudController(ctx) {
 
   function getRoadWeather() {
     const severity = getWeatherSeverityInfo(weatherState);
-    return { ...severity, coldMultiplier: getOutdoorCold(severity), hungerMultiplier: getGroundHunger() };
+    return { ...severity, coldMultiplier: getOutdoorCold(severity), hungerMultiplier: getGroundHunger(), heat: getHeatMode() };
   }
 
   const getCurrentNightKind = () => getNightKind(isSnowy(), getWeatherSeverityInfo(weatherState).coldMultiplier);
@@ -628,6 +632,12 @@ export function createHudController(ctx) {
     campPanelUI.open(module);
   }
 
+  /** Poziom trudności jednym przyciskiem: dotknięcie daje następny i działa od razu. */
+  function syncDifficultyBtn() {
+    const { name, hint } = getDifficulty(survivalState);
+    els.difficultyBtn.replaceChildren(`Trudność: ${name}`, Object.assign(document.createElement('small'), { textContent: hint }));
+  }
+
   function syncSoundRow() {
     const { volume, isMuted } = audio.getSettings();
     const isSilent = isMuted || volume === 0;
@@ -651,6 +661,7 @@ export function createHudController(ctx) {
     }
     syncFullscreenBtn();
     syncSoundRow();
+    syncDifficultyBtn();
     syncMobileControlsUi();
     if (els.gameMenuBackdropEl) {
       els.gameMenuBackdropEl.classList.remove('hidden');
@@ -729,6 +740,12 @@ export function createHudController(ctx) {
     els.soundBtn.blur();
     audio.toggleMute();
     syncSoundRow();
+  });
+  els.difficultyBtn.addEventListener('click', () => {
+    els.difficultyBtn.blur();
+    const at = DIFFICULTIES.findIndex(({ id }) => id === survivalState.difficulty);
+    setDifficulty(DIFFICULTIES[(at + 1) % DIFFICULTIES.length].id);
+    syncDifficultyBtn();
   });
   els.soundVolume.addEventListener('input', () => {
     audio.setVolume(Number(els.soundVolume.value));

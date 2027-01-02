@@ -26,10 +26,10 @@ function consumeSkip() {
 }
 
 /**
- * @param {{ saveLabel: string, isSkipped: boolean, isKnown: boolean, onNewGame: (hasLessons: boolean) => void, onSkipLessons: () => void, onLeave: () => void }} options
+ * @param {{ saveLabel: string, isSkipped: boolean, isKnown: boolean, difficulties: { id: string, name: string, hint: string }[], getDifficulty: () => string, onDifficulty: (id: string) => void, onNewGame: (hasLessons: boolean) => void, onSkipLessons: () => void, onLeave: () => void }} options
  *   `saveLabel` opisuje zapis, pusty oznacza brak zapisu; `isKnown`: lekcje już tu ktoś widział, więc można je pominąć; `onLeave` woła się tuż przed zbliżeniem kamery.
  */
-export function createStartScreen({ saveLabel, isSkipped, isKnown, onNewGame, onSkipLessons, onLeave }) {
+export function createStartScreen({ saveLabel, isSkipped, isKnown, difficulties, getDifficulty, onDifficulty, onNewGame, onSkipLessons, onLeave }) {
   const root = document.getElementById('start-screen');
   const goBtn = document.getElementById('start-go');
   const newBtn = document.getElementById('start-new');
@@ -68,6 +68,28 @@ export function createStartScreen({ saveLabel, isSkipped, isKnown, onNewGame, on
   // Przy zapisanej grze „znam już drogę” pokazuje się dopiero po „nowa droga”, z tym samym ostrzeżeniem
   knownBtn.hidden = !isKnown || Boolean(saveLabel);
 
+  // Trudność wybiera się przed nową drogą; później zmienia się ją w menu
+  const choice = document.getElementById('start-difficulty');
+  choice.hidden = Boolean(saveLabel);
+  const choiceButtons = difficulties.map(({ id, name }) => {
+    const btn = document.createElement('button');
+    Object.assign(btn, { type: 'button', textContent: name });
+    btn.setAttribute('data-ui-hit', 'true');
+    btn.addEventListener('click', () => {
+      onDifficulty(id);
+      syncChoice();
+      btn.blur();
+    });
+    return btn;
+  });
+  choice.querySelector('p').append('trudność ', ...choiceButtons);
+  function syncChoice() {
+    const active = difficulties.findIndex(({ id }) => id === getDifficulty());
+    choiceButtons.forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === active)));
+    choice.querySelector('small').textContent = difficulties[active].hint;
+  }
+  syncChoice();
+
   function startAnew(hasLessons) {
     try {
       sessionStorage.setItem(SKIP_KEY, '1');
@@ -83,6 +105,7 @@ export function createStartScreen({ saveLabel, isSkipped, isKnown, onNewGame, on
       isNewArmed = true;
       newBtn.textContent = 'obecna droga przepadnie, na pewno?';
       knownBtn.hidden = !isKnown;
+      choice.hidden = false;
       return;
     }
     startAnew(true);

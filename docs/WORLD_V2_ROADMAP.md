@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.104`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.105`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -192,8 +192,8 @@ Arek: core gry jest świetny, czas dopieszczać konkrety. Dziś pogoda prawie ty
 
 | Co | Życzenie | Stan |
 |---|---|---|
-| Skutki pogody | Upał: pragnienie, cień, udar; silny wiatr, grad | raport jest, czeka na zgodę |
-| Trzy poziomy trudności | Większe zużycie i częstsze zmęczenie; gra ma być trudniejsza przez zużycie, nie przez mniej znalezisk | raport jest, czeka na zgodę |
+| Skutki pogody | Upał: pragnienie, cień, udar; silny wiatr, grad | upał w grze od `v0.5.105`, czeka na ocenę; wiatr i grad czekają na zgodę |
+| Trzy poziomy trudności | Większe zużycie i częstsze zmęczenie; gra ma być trudniejsza przez zużycie, nie przez mniej znalezisk | w grze od `v0.5.105`, czeka na ocenę |
 | Zimne domy | Gdy na dworze zimno, w domu i schronieniu trzeba palić; kominki, czasem zepsute | raport jest, czeka na zgodę |
 | Zagrożenia w domach | Coś musi grozić w chatach | raport jest, czeka na zgodę |
 | Dużo questów | „Dużo, dużo” | raport jest, czeka na zgodę |

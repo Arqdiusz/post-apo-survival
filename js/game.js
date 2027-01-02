@@ -16,11 +16,13 @@ import { introStarted, markGameReady } from './intro.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
-import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow } from './sunShadow.js';
+import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow, isInShade } from './sunShadow.js';
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
 import { createHunt, createHuntingState, COLLECT, getCarcasses, getHuntObstacle, resolveHunt } from './hunting.js';
 import { LESSON_SHOT, createHuntLesson } from './huntLesson.js';
 import { createNightLesson, getShelterLine } from './nightLesson.js';
+import { isScorching } from './heat.js';
+import { DIFFICULTIES, loadDifficulty, saveDifficulty } from './difficulty.js';
 import { createWeatherOmen } from './weatherOmen.js';
 import { createFilm } from './film.js';
 import { forgetShedRuins } from './shedRuin.js';
@@ -34,7 +36,7 @@ import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spaw
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer, stageDeer } from './wildlife.js';
 import { addStrain, setBodyClock } from './bodyLuck.js';
-import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getNightKind, getNightWood, LIGHT_CONFIG } from './familyNeeds.js';
+import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getExtraWood, getNightKind, getNightWood, LIGHT_CONFIG } from './familyNeeds.js';
 import { getNightSign } from './nightWeather.js';
 import { getNightCold, getNightFatigue, getSleepyLine, isChildSleepy } from './nightMarch.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
@@ -83,7 +85,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.104';
+  const GAME_VERSION = 'v0.5.105';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -473,11 +475,24 @@ import { createInteractionController } from './interactions.js';
     }
     saveSuspended(payload);
   }
+  /** Gdzie rodzina stoi w upale: 'sun', 'shade' albo `null`, gdy nie praży. Cień liczy się najwyżej co ćwierć sekundy. */
+  const shade = { at: -1, isIn: false };
+  function getHeatMode() {
+    if (locationState.mode === 'interior' || !chunkManager || !isScorching(weatherState, getSkyClarity(weatherState))) return null;
+    if (Math.abs(gameElapsedSec - shade.at) > 0.25) {
+      shade.at = gameElapsedSec;
+      const { x, y } = family[0];
+      const sun = getSunShadow(weatherState.gameHours);
+      const { casters } = getShadowCasters(x - 80, y - 80, 160, 160);
+      shade.isIn = getForestDepth(WORLD_SEED_U32, x, y) > FOREST_LAYOUT.coreDepth || isInShade(x, y, sun, casters);
+    }
+    return shade.isIn ? 'shade' : 'sun';
+  }
   /** Upływ czasu przy dłuższej czynności: idzie pogoda i rosną potrzeby. */
   function passTime(minutes) {
     advanceWeather(weatherState, minutes / GAME_TIME_SCALE, GAME_TIME_SCALE);
     const severity = getWeatherSeverityInfo(weatherState);
-    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour: severity.isDownpour, coldMultiplier: getOutdoorCold(severity), hungerMultiplier: getGroundHunger(), nightFatigue: getNightFatigue(severity.nightFactor), inventory };
+    const env = locationState.mode === 'interior' ? { isInterior: true, inventory, powerHours: getHousePower() } : { isInterior: false, isDownpour: severity.isDownpour, coldMultiplier: getOutdoorCold(severity), hungerMultiplier: getGroundHunger(), nightFatigue: getNightFatigue(severity.nightFactor), heat: getHeatMode(), inventory };
     tickSurvivalNeeds(survivalState, minutes / 60, env, survivalRng);
     syncClockAndStatusHud();
   }
@@ -1207,6 +1222,7 @@ import { createInteractionController } from './interactions.js';
       hud.syncClockAndStatusHud();
       const labels = {
         clear: 'Czysto',
+        heat: 'Upał',
         drizzle: 'Mżawka',
         downpour: 'MEGA Ulewa',
         fog_rising: 'Rampa mgły',
@@ -1327,11 +1343,19 @@ import { createInteractionController } from './interactions.js';
     }
   }
   if (initialSave) rememberLessons(initialSave.prologFlags ?? {}, initialSave.survivalState?.hunting ?? {});
+  function setDifficulty(id) {
+    survivalState.difficulty = id;
+    saveDifficulty(id);
+  }
+  setDifficulty(loadDifficulty());
   // Przed HUD-em: jego skróty klawiszowe mają czekać, aż zniknie ekran startowy
   const startScreen = createStartScreen({
     saveLabel: initialSave ? getFormattedGameClock(initialSave.weather).label.toLowerCase() : '',
     isSkipped: Boolean(scenarioNumber),
     isKnown: knowsLessons(),
+    difficulties: DIFFICULTIES,
+    getDifficulty: () => survivalState.difficulty,
+    onDifficulty: setDifficulty,
     onNewGame: (hasLessons) => {
       if (!hasLessons) requestLessonSkip();
       clearSave();
@@ -1401,9 +1425,11 @@ import { createInteractionController } from './interactions.js';
     getFloodAtShelter,
     onTimeSkipped,
     getOutdoorCold,
+    getHeatMode,
     getGroundHunger,
     getGroundNote,
     isSnowy: isSnowyHere,
+    setDifficulty,
     passTime,
     onResizeRequested: () => resizeCanvas(),
     leaveOnGround,
@@ -1556,7 +1582,8 @@ import { createInteractionController } from './interactions.js';
     },
     onShelter() {
       const powerHours = getHousePower();
-      const wood = getNightWood(getNightKind(isSnowyHere(), getWeatherSeverityInfo(weatherState).coldMultiplier), powerHours);
+      const needed = getNightWood(getNightKind(isSnowyHere(), getWeatherSeverityInfo(weatherState).coldMultiplier), powerHours);
+      const wood = needed && needed + getExtraWood(survivalState);
       const text = getShelterLine({ mood: getNightSign(weatherState, isSnowyHere()).mood, hasPower: wood === 0, hasWood: inventory.wood >= wood });
       queueDialogue(dialogueState, { speakerRole: 'mother', text });
       controlHints.show('house');
@@ -1728,6 +1755,7 @@ import { createInteractionController } from './interactions.js';
         nightFatigue: locationState.mode === 'interior' ? 1 : getNightFatigue(severity.nightFactor),
         hungerMultiplier: getGroundHunger(),
         isDownpour: severity.isDownpour,
+        heat: getHeatMode(),
         dtSec: dt,
         inventory,
         hasFire: housePower > 0,
