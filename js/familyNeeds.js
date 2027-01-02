@@ -19,6 +19,7 @@ import { describeWeatherSlowdown } from './weather.js';
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
+import { TOGETHER, createTogetherState } from './together.js';
 import { ROOF_BUFF_HOURS, MEALS, QUICK_LUNCH, RHYTHM_MORALE, applyMealBuff, createMealState, finishNight, getMealWait, getOpenMeal, planMeal } from './meals.js';
 
 /** Poniżej tych wartości przy osobie pojawia się status. */
@@ -253,6 +254,7 @@ export function createSurvivalState() {
     /** Małe misje rodziny (patrz js/missions.js). */
     missions: createMissionState(),
     drops: [],
+    together: createTogetherState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
     crowbar: createCrowbar(),
@@ -1603,6 +1605,10 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
     }
     if (inRhythm) m.morale = clamp(m.morale + RHYTHM_MORALE, 0, 100);
   });
+  // Po wspólnym czasie śpi się spokojniej; nowy dzień to znowu wszystkie zajęcia
+  const calm = survivalState.together.calm;
+  for (const role of FAMILY_ROLES) survivalState.members[role].fatigue = clamp(survivalState.members[role].fatigue - calm, 0, 100);
+  Object.assign(survivalState.together, { done: [], calm: 0 });
   let message = `Rodzina przespała noc w cieple (6 h, -${wood} Opał).`;
   if (isCold) message = 'Rodzina przespała noc bez ognia i zmarzła (6 h).';
   else if (isMild) message = 'Noc była ciepła. Rodzina wyspała się bez ognia (6 h).';
@@ -1615,8 +1621,30 @@ function sleepNight(survivalState, inventory, mode, powerHours, kind, gameHours,
     hours,
     timeMin: hours * 60,
     savedCheckpoint: true,
-    message: `${message}${inRhythm ? ' To był spokojny dzień.' : ''} Zapisano stan.`
+    message: `${message}${inRhythm ? ' To był spokojny dzień.' : ''}${calm ? ' Spaliście spokojniej.' : ''} Zapisano stan.`
   };
+}
+
+/** Powód, dla którego tego zajęcia teraz nie da się zacząć, albo `''`. */
+export function getTogetherObstacle(together, inventory, activity, powerHours = 0) {
+  if (activity.needsBook && !together.hasBook) return 'nie macie jeszcze książki';
+  if (together.done.includes(activity.id)) return 'dziś już było';
+  if (activity.wood && !powerHours && (inventory.wood ?? 0) < activity.wood) return 'brak Opału';
+  return '';
+}
+
+/** Wspólne zajęcie pod dachem (js/together.js). Czas płynie jak na siedząco; gry nie zapisuje. */
+export function spendTimeTogether(survivalState, inventory, id, powerHours = 0) {
+  const activity = TOGETHER.find((a) => a.id === id);
+  const { together, members } = survivalState;
+  const obstacle = activity && getTogetherObstacle(together, inventory, activity, powerHours);
+  if (!activity || obstacle) return { ok: false, hours: 0, message: 'Nie teraz.' };
+  if (activity.wood && !powerHours) spendResource(inventory, 'wood', activity.wood);
+  tickSurvivalNeeds(survivalState, activity.hours, { isInterior: true, coldMultiplier: 0.4, sleeping: true, hasFire: Boolean(activity.wood) || powerHours > 0, powerHours, inventory }, null);
+  for (const role of FAMILY_ROLES) members[role].morale = clamp(members[role].morale + activity.morale, 0, 100);
+  together.done.push(id);
+  together.calm = Math.max(together.calm, activity.calm);
+  return { ok: true, hours: activity.hours, message: activity.message };
 }
 
 /**

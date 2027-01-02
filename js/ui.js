@@ -24,7 +24,7 @@ import {
   getFamilyStatus,
   getFamilyOverview,
   getFlashlightQualitativeLabel,
-  getRoadStopObstacle,
+  getRoadStopObstacle, getTogetherObstacle,
   NIGHT_REST,
   getCookHours,
   getNightWood,
@@ -34,6 +34,7 @@ import {
   getMealObstacle
 } from './familyNeeds.js';
 import { describeMission, getMissionWood } from './missions.js';
+import { TOGETHER } from './together.js';
 import { PANEL_GUIDE } from './panelGuide.js';
 import { getHuntingSkill } from './hunting.js';
 import { MEALS, QUICK_LUNCH, getBuffHours, getMealWait, getOpenMeal, listBonuses } from './meals.js';
@@ -470,7 +471,7 @@ export function createCampPanelUI(callbacks = {}) {
     addRow({
       key: 'night',
       name: 'Ciepła noc',
-      details: [`${NIGHT_REST.hours} h, zapis gry`, wood ? costNode({ wood }) : 'prąd wystarczy'],
+      details: [`${NIGHT_REST.hours} h, zapis gry`, wood ? costNode({ wood }) : 'prąd wystarczy', state.together.calm > 0 && 'zaśniecie spokojniej'],
       action: actionButton('Śpijcie', 'rest-night', !canPay(inv, { wood }), cb.onRest, 'night'),
       more: () => moreBox(NIGHT_NOTES)
     });
@@ -489,6 +490,20 @@ export function createCampPanelUI(callbacks = {}) {
         warn: true,
         action: actionButton('Śpijcie', 'rest-cold', false, cb.onRest, 'cold'),
         more: () => moreBox('Bez ognia. Odzyskacie połowę sił, rany i zdrowie się nie poprawią.')
+      });
+    }
+    renderTogether(state, inv);
+  }
+
+  function renderTogether(state, inv) {
+    host.appendChild(el('p', 'cp-section', 'Wspólny czas'));
+    for (const a of TOGETHER) {
+      const obstacle = getTogetherObstacle(state.together, inv, a, snapshot.powerHours);
+      addRow({
+        key: `together-${a.id}`,
+        name: a.name,
+        details: obstacle ? [obstacle] : [a.time, a.wood && !snapshot.powerHours ? costNode({ wood: a.wood }) : ''],
+        action: actionButton(a.act, `do-${a.id}`, obstacle, cb.onTogether, a.id)
       });
     }
   }

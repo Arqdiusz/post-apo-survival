@@ -5,10 +5,11 @@
 import { drawCharacter } from './family.js';
 import { CHAR_INTERIOR_SCALE } from './interiors.js';
 import { MISSION_LIST } from './missions.js';
+import { TOGETHER } from './together.js';
 import { createTalkPlayer, getLineSec } from './childTalk.js';
 
-const SCENE_SEC = { stop: 6.5, meal: 7.5, cook: 7.5, mend: 7.5, sleep: 8 };
-const ZOOM = { stop: 3.3, meal: 3.3, cook: 2.6, mend: 3.3, sleep: 3.3 };
+const SCENE_SEC = { stop: 6.5, meal: 7.5, cook: 7.5, mend: 7.5, together: 8, sleep: 8 };
+const ZOOM = { stop: 3.3, meal: 3.3, cook: 2.6, mend: 3.3, together: 3.3, sleep: 3.3 };
 /** Kadr ciemnieje w tych chwilach (ułamek sceny); wtedy rodzina siada albo wraca na swoje miejsce. */
 const SIT_AT = 0.05;
 const LEAVE_AT = 0.95;
@@ -32,7 +33,7 @@ const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybk
  * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.
  * `place`: szopa nie ma okien ani kuchni; `isPowered`: grzeje prąd z agregatu, więc nikt nie pali ognia.
  */
-export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, from, to }) {
+export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, from, to }) {
   const pick = (...list) => list[Math.floor(from * 4) % list.length];
   const isInside = place !== 'exterior';
   const isHouse = place === 'interior';
@@ -72,6 +73,7 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
     ];
   }
   if (kind === 'mend') return MISSION_LIST[garment].scene;
+  if (kind === 'together') return TOGETHER.find((a) => a.id === activity).scene;
   if (kind === 'meal') {
     const word = MEAL_WORDS[meal];
     return [
@@ -300,6 +302,30 @@ export function createRestScene({ family, getPlace }) {
         focus: { x, y: y - 4 },
         light: null,
         cast: () => [sit(other, x - 19, y - 2, 1), sit(child, x - 1, y, -1), sit(mender, x + 9, y + 0.5, -1, options.garment)]
+      };
+    }
+
+    if (kind === 'together') {
+      const spot = findCampSpot(place);
+      const { x, y } = spot;
+      const { activity } = options;
+      return {
+        focus: { x, y: y - 4 },
+        light: isWarm ? spot : null,
+        cast: (t, frame) => {
+          const list = [
+            sit(father, x - 14, y, 1),
+            sit(child, x + 1, y + 7, -1),
+            sit(mother, x + 15, y - 1, -1, activity === 'book' && 'book')
+          ];
+          if (activity === 'cards') list.push(at(x, y + 0.2, (g) => {
+            rect(g, -5, -1, 3, 2, '#c2b593');
+            rect(g, -1, 0, 3, 2, '#a99a74');
+            rect(g, 3, -2, 3, 2, '#c2b593');
+          }));
+          if (isWarm) list.push(at(x, y + 0.3, (g) => drawFire(g, frame, t > 0.1)));
+          return list;
+        }
       };
     }
 
