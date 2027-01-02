@@ -103,7 +103,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.132';
+  const GAME_VERSION = 'v0.5.133';
   const VERSION_LABEL = isDemo ? `${GAME_VERSION} · demo` : getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -1375,6 +1375,7 @@ import { createInteractionController } from './interactions.js';
     if (val === 'night') {
       prologFlags.firstNight = false;
       nightLesson.reset();
+      film.forget();
       powerLesson.reset();
       setTimeOfDayForDev(weatherState, 19);
       hud.showSearchToast('[Dev] Pierwszy wieczór.');
@@ -2825,7 +2826,7 @@ import { createInteractionController } from './interactions.js';
     const view = lesson.getView(isHidden);
     if (film.isClosed(view.text)) view.text = '';
     tutorialView.sync(tutorial.getActive(), getControls(), startScreen.isOpen() || restScene.isActive() || hud.isMenuOpen() || view.isCinematic || Boolean(exteriorSearchState.activeEvent));
-    filmView = film.present(view, isIndoorScene ? { camX: 0, camY: 0, w: W, h: H } : { camX: lastCamX, camY: lastCamY, w: W, h: H });
+    filmView = film.present(view, isIndoorScene ? { camX: 0, camY: 0, w: W, h: H } : { camX: lastCamX, camY: lastCamY, w: W, h: H }, isCovered);
     if (filmView && !isHidden) ctx.drawImage(buffer, filmView.x, filmView.y, W / filmView.zoom, H / filmView.zoom, 0, 0, W, H);
   }
   let lastTs=0; function loop(ts){

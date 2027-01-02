@@ -442,7 +442,7 @@ export function createInteractionController(ctx) {
     const left = getPowerHours(survivalState, generator.id, getGameHours());
     openChoiceCard(
       left > 0 ? 'Agregat pracuje' : isFresh ? 'Agregat naprawiony' : 'Agregat',
-      `${left > 0 ? `Prądu starczy jeszcze na około ${Math.max(1, Math.round(left))} h.` : isFresh ? 'Silnik już działa, teraz trzeba zatankować.' : 'Silnik jest sprawny, ale bak jest pusty.'} Jedno Paliwo to ${GENERATOR.hoursPerFuel} h prądu: światło w całym domu, ładowanie latarki, gotowanie i nocleg bez Opału. Na krótki postój szkoda paliwa, na całą noc warto.${noFuel}`,
+      `${left > 0 ? `Prądu starczy jeszcze na około ${Math.max(1, Math.round(left))} h.` : isFresh ? 'Silnik jest już sprawny, teraz trzeba zatankować.' : 'Silnik jest sprawny, ale bak jest pusty.'} Jedno Paliwo to ${GENERATOR.hoursPerFuel} h prądu: światło w całym domu, ładowanie latarki, gotowanie i nocleg bez Opału. Na krótki postój szkoda paliwa, na całą noc warto.${noFuel}`,
       [
         {
           label: `${left > 0 ? 'Dolej' : 'Zatankuj i odpal'}: +${GENERATOR.hoursPerFuel} h prądu (-1 Paliwo)`,

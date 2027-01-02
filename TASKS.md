@@ -1332,6 +1332,12 @@ Zakres:
 - [x] Panel rodziny krok po kroku: otwarcie, postój, sen z zapisem; „Pomoc” w menu.
 - [ ] Ocena Arka i próba na kilku osobach, które nie znają gry.
 
+### Samouczek na środku ekranu (`v0.5.133`)
+
+- [x] Podpowiedzi na czarnym pasie na środku ekranu, reszta przyciemniona (wersja B Arka).
+- [x] Żółte zdania lekcji nie znikają same, zamyka je × (Arek).
+- [ ] Ocena Arka na telefonie.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

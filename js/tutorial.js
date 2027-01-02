@@ -1,4 +1,4 @@
-// tutorial.js — samouczek: jedno pulsujące zdanie na dole ekranu, zawsze wtedy, gdy jest potrzebne (docs/TUTORIAL_SPEC.md).
+// tutorial.js — samouczek: jedno pulsujące zdanie na czarnym pasie na środku ekranu, zawsze wtedy, gdy jest potrzebne (docs/TUTORIAL_SPEC.md).
 // Gra stoi, aż gracz dotknie × albo zrobi to, o czym mówi podpowiedź. Co już potrafi, tego gra nie tłumaczy.
 // - Dane:   TIPS (tekst, kiedy, po czym poznać, że gracz to umie)
 // - Stan:   `survivalState.tutorial`, createTutorialState(), sanitizeTutorial()
@@ -32,7 +32,7 @@ export const TIPS = Object.freeze([
   {
     id: 'rest', name: 'Postój',
     help: 'W panelu rodziny, w „postoju”, rodzina odpoczywa, śpi i spędza razem czas.',
-    text: 'Zajrzyjcie do „postój”. Tam rodzina odpoczywa i śpi.',
+    text: 'Otwórzcie „postój”. Tam rodzina odpoczywa i śpi.',
     due: (f) => f.panel === 'family' && f.isIndoors && f.isEvening, isKnown: (f) => f.panel === 'rest' || f.hasSlept, target: '[data-key="act-rest"]'
   },
   {
@@ -153,7 +153,9 @@ export function createTutorial(getState) {
   };
 }
 
-/** Zdanie na dole ekranu i ramka wokół przycisku, o którym mówi. W panelu rodziny zdanie stoi na górze. */
+const SPOT_GAP = 12; // między pasem a wskazanym przyciskiem
+
+/** Czarny pas na środku ekranu i ramka wokół przycisku, o którym mówi. W panelu rodziny pas kończy się przed kolumną po prawej. */
 export function createTutorialView(onClose) {
   const box = document.createElement('div');
   box.id = 'tutorial';
@@ -162,7 +164,7 @@ export function createTutorialView(onClose) {
   box.setAttribute('data-ui-hit', 'true');
   const text = document.createElement('span');
   const close = document.createElement('button');
-  Object.assign(close, { type: 'button', className: 'note-x', ariaLabel: 'Zamknij podpowiedź' });
+  Object.assign(close, { type: 'button', className: 'note-x', textContent: 'Rozumiem ×' });
   close.addEventListener('click', onClose);
   box.append(text, close);
   const ring = document.createElement('div');
@@ -177,10 +179,19 @@ export function createTutorialView(onClose) {
       document.body.classList.toggle('is-tutored', isShown);
       const spot = isShown && tip.target ? document.querySelector(tip.target)?.getBoundingClientRect() : null;
       ring.hidden = !spot?.width;
+      box.classList.toggle('is-alone', ring.hidden);
       if (!isShown) return;
       const line = getTipText(tip, device);
       if (text.textContent !== line) text.textContent = line;
-      box.classList.toggle('is-in-panel', tip.isInPanel);
+      const side = tip.isInPanel ? document.querySelector('.cp-side')?.getBoundingClientRect() : null;
+      const right = side ? Math.max(0, window.innerWidth - side.left + SPOT_GAP) : 0;
+      box.style.right = `${Math.round(right)}px`;
+      const h = box.offsetHeight;
+      let y = (window.innerHeight - h) / 2;
+      // Pas ustępuje przyciskowi, który pokazuje
+      const isCovering = spot?.width && spot.left < window.innerWidth - right && spot.top - SPOT_GAP < y + h && spot.bottom + SPOT_GAP > y;
+      if (isCovering) y = spot.bottom + SPOT_GAP + h < window.innerHeight ? spot.bottom + SPOT_GAP : Math.max(0, spot.top - SPOT_GAP - h);
+      box.style.top = `${Math.round(y)}px`;
       if (ring.hidden) return;
       const left = Math.max(2, spot.left - 6);
       const top = Math.max(2, spot.top - 4);

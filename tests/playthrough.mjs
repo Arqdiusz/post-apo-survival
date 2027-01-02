@@ -2073,6 +2073,14 @@ const scenarios = {
     await page.locator('#lesson-hint.is-shown').waitFor();
     await page.waitForTimeout(1500);
     await shot(page, 'wieczor-podpowiedz');
+    // Żółte zdanie nie gaśnie samo, choć wieczór minął; zamyka je ×
+    await page.evaluate(() => document.querySelector('[data-dev-action="time:11"]').click());
+    await page.waitForTimeout(1500);
+    assert.ok(await page.locator('#lesson-hint.is-shown').isVisible(), 'Podpowiedź czeka na ×');
+    await shot(page, 'wieczor-czeka');
+    await page.tap('#lesson-hint .note-x');
+    await page.waitForTimeout(700);
+    assert.equal(await page.locator('#lesson-hint.is-shown').count(), 0);
     await loadModified(page, (s) => { atDusk(s); placeFamily(s, ...houseEntrance()); });
     await page.locator('#mobile-action-btn').waitFor();
     await page.keyboard.press('e');
@@ -2679,18 +2687,14 @@ const scenarios = {
   async notes(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const isShown = (id) => page.locator(id).isVisible();
-    await page.locator('#lesson-hint.is-shown').waitFor();
     await saved(page);
     await page.waitForTimeout(9000);
     await shot(page, 'teksty-z-krzyzykiem');
-    assert.ok(await isShown('#search-toast') && await isShown('#family-line') && await isShown('#lesson-hint.is-shown'), 'Nic nie gaśnie samo');
-    const [toast, hint] = await Promise.all(['#search-toast', '#lesson-hint'].map((id) => page.locator(id).boundingBox()));
-    assert.ok(toast.y + toast.height <= hint.y, 'Teksty nie zachodzą na siebie');
+    assert.ok(await isShown('#search-toast') && await isShown('#family-line'), 'Nic nie gaśnie samo');
     await page.tap('#search-toast .note-x');
     await page.tap('#family-line .note-x');
-    await page.tap('#lesson-hint .note-x');
     await page.waitForTimeout(700);
-    assert.deepEqual([await isShown('#search-toast'), await isShown('#family-line'), await isShown('#lesson-hint.is-shown')], [false, false, false]);
+    assert.deepEqual([await isShown('#search-toast'), await isShown('#family-line')], [false, false]);
     await shot(page, 'teksty-zamkniete');
     return page;
   },
@@ -2700,35 +2704,58 @@ const scenarios = {
     const { tip, gone, tutored } = tutorialTools;
     const page = await openGame(browser, { isTutored: true, viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
     await tip(page, /Dotknijcie ziemi/);
+    await page.waitForTimeout(350);
     await shot(page, 'samouczek-ruch');
     const clock = async () => (await saved(page)).weather.gameHours;
     const before = await clock();
     await page.waitForTimeout(1500);
     assert.equal(await clock(), before, 'Gra stoi, gdy podpowiedź czeka');
-    await page.touchscreen.tap(300, 200);
+    await page.touchscreen.tap(300, 330);
     await gone(page);
     assert.ok((await saved(page)).survivalState.tutorial.known.includes('walk'), 'Zrobione znaczy poznane');
+    await tutored(page, (s) => {
+      setActiveWorldSeed(s.worldSeed);
+      const near = [];
+      for (let cx = -8; cx <= 8; cx++) for (let cy = -8; cy <= 8; cy++) {
+        const { props, buildings } = buildChunkData(cx, cy, WORLD_CONFIG);
+        for (const p of props.filter((o) => o.searchKind && sampleFloodDepth(seedToUint32(s.worldSeed), o.x, o.y, 3) <= 0)) {
+          if ([...props, ...buildings].every((o) => o === p || Math.hypot(o.x - p.x, o.y - p.y - 20) > 36)) near.push(p);
+        }
+      }
+      placeFamily(s, near[0].x, near[0].y + 20);
+      s.weather.startHour = 9;
+      s.prologFlags.firstPower = true;
+    });
+    await tip(page, /przeszukaj/);
+    await page.waitForTimeout(400);
+    await shot(page, 'samouczek-szukanie');
+    const [band, act] = [await page.locator('#tutorial').boundingBox(), await page.locator('#mobile-action-btn').boundingBox()];
+    assert.ok(band.y >= act.y + act.height || band.y + band.height <= act.y, 'Pas nie zasłania przycisku, o którym mówi');
 
     // Dom wieczorem: światło, panel, postój, sen
     await page.evaluate((key) => { localStorage[key] = 'pad'; }, 'ui.mobileControlMode');
     await tutored(page, (s) => { s.weather.gameHours = 22; s.inventory.wood = 3; placeFamily(s, ...houseEntrance()); });
     await tip(page, /zapal latarkę/);
+    await page.waitForTimeout(350);
     await shot(page, 'samouczek-swiatlo');
     const box = (id) => page.locator(id).boundingBox();
     const [words, stick, x] = [await box('#tutorial'), await box('#joystick-base'), await box('#tutorial .note-x')];
-    assert.ok(stick.x + stick.width <= words.x && x.width >= 48, 'Joystick obok podpowiedzi, krzyżyk pod palec');
+    assert.ok(words.y + words.height <= stick.y && Math.abs(words.y + words.height / 2 - 211) < 30 && x.width >= 48, 'Pas na środku, nad joystickiem, krzyżyk pod palec');
     await page.locator('#tutorial .note-x').tap();
     await gone(page);
     assert.equal((await saved(page)).survivalState.tutorial.closes.light, 1);
     await page.locator('#mobile-light-btn').tap();
     await page.locator('#mobile-action-btn').dispatchEvent('click');
     await tip(page, /napisu „rodzina”/);
+    await page.waitForTimeout(350);
     await shot(page, 'samouczek-panel');
     await page.locator('#family-btn').tap();
-    await tip(page, /Zajrzyjcie do „postój”/);
+    await tip(page, /Otwórzcie „postój”/);
+    await page.waitForTimeout(350);
     await shot(page, 'samouczek-w-panelu');
     await page.tap('[data-key="act-rest"]');
     await tip(page, /zapisuje grę/);
+    await page.waitForTimeout(350);
     await shot(page, 'samouczek-sen');
     await page.tap('[data-key="rest-night"]');
     await gone(page);
@@ -2742,6 +2769,7 @@ const scenarios = {
     const page = await openGame(browser, { isTutored: true, viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
     await tutored(page, (s) => { s.weather.gameHours = 30.5; s.survivalState.meals.wokeAt = 29.5; s.survivalState.tutorial.known = ['walk', 'light', 'panel', 'search']; s.mode = 'exterior'; s.location.activeBuildingId = null; placeFamily(s, 380, 290); });
     await tip(page, /śniadanie/);
+    await page.waitForTimeout(400);
     await shot(page, 'samouczek-sniadanie');
     await page.locator('#tutorial .note-x').tap();
     await page.locator('#menu-btn').tap();

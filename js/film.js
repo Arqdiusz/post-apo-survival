@@ -16,8 +16,11 @@ export function createFilm(getStart) {
   hint.append(hintText, hintClose);
   /** Podpowiedź zamknięta krzyżykiem; wraca dopiero, gdy po drodze była inna. */
   let closedText = '';
+  /** Żółte zdanie zostaje na ekranie, aż gracz je zamknie albo zastąpi je następne. */
+  let heldText = '';
   hintClose.addEventListener('click', () => {
     closedText = hintText.textContent;
+    heldText = '';
   });
   document.body.append(bars, hint);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -47,11 +50,17 @@ export function createFilm(getStart) {
       if (text && text !== closedText) closedText = '';
       return Boolean(text) && text === closedText;
     },
-    /** Pasy i podpowiedź. Zwraca wycinek bufora `{ x, y, zoom }` albo `null`. */
-    present({ isCinematic, text, shakeX = 0 }, { camX, camY, w, h }) {
+    /** Scena przerwana albo zaczęta od nowa: jej podpowiedź nie ma już sensu. */
+    forget() {
+      heldText = '';
+    },
+    /** Pasy i podpowiedź; `isCovered`: kadr zasłania panel albo menu, zdanie wróci po zamknięciu. Zwraca wycinek bufora `{ x, y, zoom }` albo `null`. */
+    present({ isCinematic, text, shakeX = 0 }, { camX, camY, w, h }, isCovered = false) {
       document.body.classList.toggle('is-cinematic', isCinematic);
-      if (text && hintText.textContent !== text) hintText.textContent = text;
-      hint.classList.toggle('is-shown', Boolean(text));
+      if (text) heldText = text;
+      const shown = isCovered || (isCinematic && !text) ? '' : heldText;
+      if (shown && hintText.textContent !== shown) hintText.textContent = shown;
+      hint.classList.toggle('is-shown', Boolean(shown));
       if (!camera) return null;
       const viewW = w / camera.zoom;
       const viewH = h / camera.zoom;
