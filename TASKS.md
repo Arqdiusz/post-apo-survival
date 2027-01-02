@@ -1197,6 +1197,11 @@ Zakres:
 - [x] Dziecko męczy się marszem bez przerwy, a nastrój wpływa na marsz, zmęczenie i choroby (`js/spirits.js`).
 - [ ] Ocena Arka na telefonie: czy nastrój psuje się za szybko i czy Dziecko nie prosi o postój za często.
 
+### Nowe zdarzenia na postoju (`v0.5.109`)
+
+- [x] Siedem zdarzeń z `docs/GAME_RULES_SPEC.md` §5 i pomysł z kamykiem w bucie (`js/roadEvents.js`). „Dym na horyzoncie” pominięty: sugeruje żywych ludzi.
+- [ ] Teksty do przejrzenia przez wątek fabuły.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

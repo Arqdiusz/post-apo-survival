@@ -5,6 +5,7 @@
 
 import { addResource, spendResource } from './inventory.js';
 import { FAMILY_ROLES, RESOURCE_WEIGHTS } from './familyNeeds.js';
+import { relieveLegs, tireLegs } from './spirits.js';
 import { ROAD_STOP } from './roadStop.js';
 import { addStrain } from './bodyLuck.js';
 
@@ -32,7 +33,7 @@ function heaviest(inventory) {
 const LEFT_BEHIND = { wood: 'Opału', meds: 'Leków', fuel: 'Paliwa', parts: 'Części' };
 
 /**
- * `when(ctx)` sprawdza warunek, a `options(ctx)` buduje wybory. `ctx`: { inventory, survivalState, hoursToRain, isSnowy }.
+ * `when(ctx)` sprawdza warunek, a `options(ctx)` buduje wybory. `ctx`: { inventory, survivalState, hoursToRain, isSnowy, hour }.
  * `run(ctx, rng)` wprowadza skutki i zwraca { message, minutes }.
  */
 export const ROAD_EVENTS = Object.freeze([
@@ -169,6 +170,215 @@ export const ROAD_EVENTS = Object.freeze([
         run({ survivalState }) {
           shift(survivalState, FAMILY_ROLES, { fatigue: -7 });
           return { minutes: 30, message: 'Jeszcze pół godziny siedzicie w ciszy. Niebo robi się ciemniejsze.' };
+        }
+      }
+    ]
+  },
+  {
+    id: 'dog',
+    title: 'Pies na poboczu',
+    text: 'Po drugiej stronie stoi chudy pies. Nie szczeka i nie podchodzi, tylko patrzy.',
+    when: () => true,
+    options: ({ inventory }) => [
+      {
+        label: 'Dzielicie się z nim (-1 Jedzenie)',
+        disabled: inventory.food < 1,
+        run({ survivalState }) {
+          spendResource(inventory, 'food', 1);
+          shift(survivalState, ['child'], { morale: 8 });
+          shift(survivalState, ['mother', 'father'], { morale: 3 });
+          return { minutes: 10, message: 'Pies je szybko, a potem kładzie się kilka kroków od was. Gdy się zbieracie, macha ogonem i zostaje (-1 Jedzenie).' };
+        }
+      },
+      {
+        label: 'Dziecko woła go cicho (10 min)',
+        run({ survivalState }, rng) {
+          if (rng() < 0.5) {
+            shift(survivalState, FAMILY_ROLES, { morale: 4 });
+            return { minutes: 10, message: 'Podchodzi na wyciągnięcie ręki. Dziecko dotyka jego ucha i pies odchodzi w trawę.' };
+          }
+          return { minutes: 10, message: 'Pies przechyla głowę, ale nie rusza się z miejsca. Potem już go nie ma.' };
+        }
+      },
+      {
+        label: 'Mijacie go powoli',
+        run({ survivalState }) {
+          shift(survivalState, ['child'], { morale: -4 });
+          return { minutes: 0, message: 'Dziecko ogląda się jeszcze długo. Pies siedzi tam, gdzie siedział.' };
+        }
+      }
+    ]
+  },
+  {
+    id: 'sign',
+    title: 'Skrzypiąca tabliczka',
+    text: 'Obok, na jednej śrubie, wisi blaszana tabliczka. Przy każdym podmuchu skrzypi tak samo.',
+    when: () => true,
+    options: ({ inventory }) => [
+      {
+        label: 'Ojciec ją przykręca (15 min, -1 Część)',
+        disabled: inventory.parts < 1,
+        run({ survivalState }) {
+          spendResource(inventory, 'parts', 1);
+          shift(survivalState, FAMILY_ROLES, { morale: 5 });
+          return { minutes: 15, message: 'Robi się cicho. Matka mówi, że teraz ktoś mógłby tu mieszkać (-1 Część).' };
+        }
+      },
+      {
+        label: 'Ojciec zdejmuje ją i rozbiera (20 min, zmęczy się)',
+        run({ survivalState }, rng) {
+          shift(survivalState, ['father'], { fatigue: 8 });
+          if (rng() < 0.6) {
+            addResource(inventory, 'parts', 1);
+            return { minutes: 20, message: 'Śruba, kątownik i kawałek dobrej blachy. Przyda się (+1 Część).' };
+          }
+          return { minutes: 20, message: 'Śruba pęka, a blacha kruszy się w palcach. Została sama rdza.' };
+        }
+      },
+      {
+        label: 'Niech skrzypi',
+        run: () => ({ minutes: 0, message: 'Słychać ją jeszcze długo za plecami.' })
+      }
+    ]
+  },
+  {
+    id: 'ants',
+    title: 'Mrówki w zapasach',
+    text: 'Po plecaku ciągnie się cienka, czarna nitka. Mrówki znalazły drogę do jedzenia.',
+    when: ({ inventory, isSnowy }) => inventory.food >= 1 && !isSnowy,
+    options: ({ inventory }) => [
+      {
+        label: 'Matka przebiera wszystko po kolei (20 min)',
+        run: () => ({ minutes: 20, message: 'Matka wyjmuje, otrzepuje i pakuje od nowa. Nic się nie zmarnowało.' })
+      },
+      {
+        label: 'Dziecko sypie im okruchy obok (10 min)',
+        run({ survivalState }, rng) {
+          shift(survivalState, ['child'], { morale: 5 });
+          if (rng() < 0.7) return { minutes: 10, message: 'Nitka skręca do okruchów. Dziecko jest pewne, że je przekonało.' };
+          spendResource(inventory, 'food', 1);
+          return { minutes: 10, message: 'Mrówki biorą okruchy i wracają po resztę. Jednej porcji nie da się uratować (-1 Jedzenie).' };
+        }
+      },
+      {
+        label: 'Strząsacie je i idziecie',
+        run(_, rng) {
+          if (rng() < 0.5) return { minutes: 0, message: 'Kilka mrówek jedzie z wami. Reszta zapasów jest cała.' };
+          spendResource(inventory, 'food', 1);
+          return { minutes: 0, message: 'Dopiero po drodze widać, ile ich zostało w środku. Jedna porcja jest do wyrzucenia (-1 Jedzenie).' };
+        }
+      }
+    ]
+  },
+  {
+    id: 'warm_stone',
+    title: 'Ciepły kamień',
+    text: 'Duży, ciemny kamień jest cieplejszy niż ziemia wokół. Trzyma w sobie cały dzień.',
+    when: ({ hour, isSnowy, survivalState }) => hour >= 14 && hour < 21 && !isSnowy && !survivalState.heat.mode,
+    options: () => [
+      {
+        label: 'Siadacie na nim wszyscy (20 min)',
+        run({ survivalState }) {
+          shift(survivalState, FAMILY_ROLES, { warmth: 12, fatigue: -3, morale: 2 });
+          return { minutes: 20, message: 'Siedzicie ramię w ramię, aż kamień stygnie.' };
+        }
+      },
+      {
+        label: 'Dziecko bierze mały kamień do kieszeni',
+        run({ survivalState }) {
+          shift(survivalState, ['child'], { warmth: 6, morale: 5 });
+          return { minutes: 0, message: 'Dziecko trzyma rękę w kieszeni i nikomu nie mówi, czy jeszcze jest ciepły.' };
+        }
+      }
+    ]
+  },
+  {
+    id: 'hare',
+    title: 'Zając w trawie',
+    text: 'Kilka kroków dalej zając staje słupka. Jeszcze was nie zauważył.',
+    when: ({ hour }) => hour >= 5 && hour < 21,
+    options: () => [
+      {
+        label: 'Patrzycie bez ruchu (10 min)',
+        run({ survivalState }) {
+          shift(survivalState, FAMILY_ROLES, { morale: 4 });
+          return { minutes: 10, message: 'Zając myje uszy, jakby nikogo nie było. Potem jednym susem znika.' };
+        }
+      },
+      {
+        label: 'Ojciec idzie jego ścieżką (20 min, zmęczy się)',
+        run({ survivalState, inventory }, rng) {
+          shift(survivalState, ['father'], { fatigue: 7 });
+          if (rng() < 0.5) {
+            addResource(inventory, 'water', 1);
+            return { minutes: 20, message: 'Ścieżka prowadzi do zagłębienia z czystą wodą. Ojciec wraca z pełną butelką (+1 Woda).' };
+          }
+          return { minutes: 20, message: 'Ścieżka gubi się w krzakach. Ojciec wraca z rzepami na spodniach.' };
+        }
+      }
+    ]
+  },
+  {
+    id: 'dew',
+    title: 'Rosa',
+    text: 'Trawa jest ciężka od rosy. Każde źdźbło trzyma jedną kroplę.',
+    when: ({ hour, isSnowy }) => hour >= 4 && hour < 9 && !isSnowy,
+    options: () => [
+      {
+        label: 'Matka zbiera ją szmatką (20 min)',
+        run({ survivalState, inventory }, rng) {
+          if (rng() < 0.75) {
+            addResource(inventory, 'water', 1);
+            return { minutes: 20, message: 'Matka wyżyma szmatkę raz za razem. Zbiera się prawie cała butelka (+1 Woda).' };
+          }
+          shift(survivalState, ['mother'], { warmth: -5 });
+          return { minutes: 20, message: 'Słońce było szybsze. Zostały mokre rękawy i kilka łyków.' };
+        }
+      },
+      {
+        label: 'Dziecko zlizuje krople z liści',
+        run({ survivalState }) {
+          shift(survivalState, ['child'], { water: 10, morale: 4 });
+          return { minutes: 5, message: 'Dziecko mówi, że rosa smakuje jak zimny kamień.' };
+        }
+      },
+      {
+        label: 'Zbieracie się, póki chłodno',
+        run: () => ({ minutes: 0, message: 'Nogawki są mokre do kolan, ale idzie się lekko.' })
+      }
+    ]
+  },
+  {
+    id: 'pebble',
+    title: 'Kamyk w bucie',
+    text: 'Dziecko wstaje i od razu siada. Coś je uwiera, ale mówi, że to nic.',
+    when: ({ survivalState }) => survivalState.members.child.fatigue >= 20 || survivalState.spirits.legs >= 1,
+    options: ({ inventory }) => [
+      {
+        label: 'Matka zdejmuje but i przemywa piętę (10 min, -1 Woda)',
+        disabled: inventory.water < 1,
+        run({ survivalState }) {
+          spendResource(inventory, 'water', 1);
+          relieveLegs(survivalState.spirits, 2);
+          shift(survivalState, ['child'], { morale: 4 });
+          return { minutes: 10, message: 'Był kamyk i był pęcherz. Po chwili Dziecko staje pewnie na obu nogach (-1 Woda).' };
+        }
+      },
+      {
+        label: 'Ojciec bierze Dziecko na barana (zmęczy się)',
+        run({ survivalState }) {
+          shift(survivalState, ['father'], { fatigue: 14 });
+          relieveLegs(survivalState.spirits, 3);
+          shift(survivalState, ['child'], { morale: 6 });
+          return { minutes: 0, message: 'Z góry widać dalej. Dziecko opowiada, co jest za zakrętem, a Ojciec liczy kroki.' };
+        }
+      },
+      {
+        label: 'Skoro to nic, idziecie',
+        run({ survivalState }) {
+          tireLegs(survivalState.spirits, 1);
+          shift(survivalState, ['child'], { morale: -4 });
+          return { minutes: 0, message: 'Dziecko nie skarży się ani razu. Tylko idzie trochę bokiem.' };
         }
       }
     ]

@@ -367,7 +367,7 @@ export function createInteractionController(ctx) {
 
   /** Po postoju w drodze czasem coś się dzieje; karta zastępuje otwarty panel rodziny. */
   function openRoadEvent(hours) {
-    const eventCtx = { inventory, survivalState, hoursToRain: getHoursToRain(), isSnowy: isSnowy() };
+    const eventCtx = { inventory, survivalState, hoursToRain: getHoursToRain(), isSnowy: isSnowy(), hour: getGameHours() % 24 };
     const event = rollRoadEvent(eventCtx, survivalRng, getStopEventChance(hours));
     if (event) openEventCard(event);
   }

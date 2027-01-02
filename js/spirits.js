@@ -98,6 +98,11 @@ export function tickSpirits(spirits, members, dtHours, { isMarching = false, isI
   } else if (spirits.moodTold && getAverageMood(members) > (spirits.moodTold === 2 ? MOOD.awfulBelow : MOOD.lowBelow) + 8) spirits.moodTold--;
 }
 
+/** Dokłada nogom Dziecka godzin marszu. */
+export function tireLegs(spirits, hours) {
+  spirits.legs = Math.min(LEGS.max, spirits.legs + hours);
+}
+
 /** Zdejmuje godziny marszu z nóg; prośba o postój wraca dopiero po prawdziwym odpoczynku. */
 export function relieveLegs(spirits, hours) {
   spirits.legs = Math.max(0, spirits.legs - hours);
