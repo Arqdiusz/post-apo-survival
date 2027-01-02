@@ -192,11 +192,11 @@ export function createAudio(getMusicSeed) {
     getSettings: () => ({ ...settings }),
     getState: () => (ctx ? ctx.state : 'none'),
     /** Krótki dźwięk czynności, np. `door`. */
-    play(name) {
+    play(name, loudness = 1) {
       if (!ctx || ctx.state !== 'running') return;
       if (name === 'caw') birds.caw();
       else if (name === 'growl') birds.growl();
-      else effects.play(name);
+      else effects.play(name, loudness);
     },
     /** Panel testowy: następny utwór zaraz, bez czekania. */
     skipToMusic() {

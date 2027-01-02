@@ -326,20 +326,22 @@ export function drawBuildingShadow(ctx, b, sun, sweep) {
   sweep(ctx, sun, b.wallH * ROOF_RISE + 2, (c) => drawFootprint(c, b, 0));
 }
 
+/** Czy punkt leży na budynku, z zapasem `pad` px wokół ścian. */
+export function isOverBuilding(b, px, py, pad = 0) {
+  const dx = px - b.x;
+  const dy = py - b.y;
+  if (b.r) return Math.hypot(dx, dy) <= b.r + pad;
+  const ca = Math.cos(b.angle);
+  const sa = Math.sin(b.angle);
+  return Math.abs(dx * ca + dy * sa) <= b.w / 2 + pad && Math.abs(dy * ca - dx * sa) <= b.d / 2 + pad;
+}
+
 /** Czy punkt leży w cieniu budynku albo tuż przy jego ścianie (`pad` px), licząc wzdłuż promienia słońca. */
 export function isInBuildingShadow(b, px, py, sun, pad = 5) {
   const height = b.wallH * ROOF_RISE + 2;
   const steps = Math.max(1, Math.ceil(Math.hypot(sun.x, sun.y) * height / 4));
   for (let i = 0; i <= steps; i++) {
-    const dx = px - sun.x * height * (i / steps) - b.x;
-    const dy = py - sun.y * height * (i / steps) - b.y;
-    if (b.r) {
-      if (Math.hypot(dx, dy) <= b.r + pad) return true;
-      continue;
-    }
-    const ca = Math.cos(b.angle);
-    const sa = Math.sin(b.angle);
-    if (Math.abs(dx * ca + dy * sa) <= b.w / 2 + pad && Math.abs(dy * ca - dx * sa) <= b.d / 2 + pad) return true;
+    if (isOverBuilding(b, px - sun.x * height * (i / steps), py - sun.y * height * (i / steps), pad)) return true;
   }
   return false;
 }

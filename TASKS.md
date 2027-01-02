@@ -1246,14 +1246,21 @@ Zakres:
 - [x] Grad w części burz: wygląd, warstwa na ziemi, dźwięk na ziemi i dachu.
 - [x] Wolny ruch kamery, gdy Matka wyczuwa front. W menu testowym „Nadciąga front” i „Grad”.
 - [ ] Ocena Arka: siła fal, ciemność cienia, dźwięk gradu, płynność na telefonie.
-- [ ] Decyzja Arka: czy grad ma szkodzić rodzinie.
+- [x] Decyzja Arka: grad ma być częsty i groźny (`v0.5.119`).
 
 ### Wycinki gazet w domach (`v0.5.118`)
 - [x] Osiem wycinków w stałej kolejności, rysunki i rozmowa rodziny po każdym.
 - [x] Gazeta na podłodze, „przeczytaj”, zbliżenie, odłożenie dotknięciem.
 - [x] Zapis: który wycinek leży w którym domu. W menu testowym „Gazeta”.
 - [ ] Ocena Arka: teksty, częstość, czytelność na telefonie.
-- [ ] Raport `STORM_DODGE_SPEC.md` (zręczne unikanie w burzy), potem decyzja Arka.
+- [x] Raport `STORM_DODGE_SPEC.md` (zręczne unikanie w burzy) i decyzja Arka.
+
+### Duży grad (`v0.5.119`)
+- [x] Cienie na ziemi, spadające bryły, bieg i „skulcie się”.
+- [x] Częstszy grad z ostrzeżeniem, skutki trafień, zakaz postoju w gradzie.
+- [x] Ślady na polach przez dwa dni. Scenariusz testowy `hailstrike`, w menu testowym „Grad”.
+- [ ] Ocena Arka: trudność, częstość, czytelność cieni i dźwięk na telefonie.
+- [ ] Decyzja Arka: niszczenie schronień, piwnica i koza.
 
 ## Kolejność pracy
 
