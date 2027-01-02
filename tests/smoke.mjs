@@ -2431,6 +2431,8 @@ runTest('Rodzina nie mówi o klawiszach: podpowiedź jest osobno, cicha, i nie z
 
 runTest('Zdania pasują do miejsca: szopa bez okien, prąd bez ognia, pod dachem sucho, jagody nie na śniegu', () => {
   const scenes = (options) => Array.from({ length: 48 }, (_, i) => getSentences({ from: i / 4, to: i / 4 + 6, dish: 'broth', meal: 'lunch', ...options })).flat().join(' ');
+  for (const { id } of COOK_RECIPES) assert.doesNotMatch(scenes({ kind: 'cook', dish: id, place: 'interior', isWarm: true }), /undefined/, `Scena zna danie ${id}`);
+  for (const { id } of [...MEALS, { id: 'quickLunch' }]) for (const isWarm of [true, false]) assert.doesNotMatch(scenes({ kind: 'meal', meal: id, place: 'exterior', isWarm }), /undefined/, `Scena zna posiłek ${id}`);
   for (const kind of ['sleep', 'stop', 'cook']) for (const isMild of [false, kind === 'sleep']) assert.doesNotMatch(scenes({ kind, isMild, isWarm: !isMild, place: 'shed' }), /okn|domu/, kind);
   for (const kind of ['sleep', 'cook']) assert.doesNotMatch(scenes({ kind, isWarm: true, isPowered: true, place: 'interior' }), /ogni/, kind);
   for (let frontIndex = 1; frontIndex < 40; frontIndex++) {
