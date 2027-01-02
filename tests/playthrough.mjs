@@ -2725,7 +2725,7 @@ const scenarios = {
     await tip(page, /napisu „rodzina”/);
     await shot(page, 'samouczek-panel');
     await page.locator('#family-btn').tap();
-    await tip(page, /Zajrzyjcie do „postój”/);
+    await tip(page, /Otwórzcie „postój”/);
     await shot(page, 'samouczek-w-panelu');
     await page.tap('[data-key="act-rest"]');
     await tip(page, /zapisuje grę/);

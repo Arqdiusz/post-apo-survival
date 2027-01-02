@@ -32,7 +32,7 @@ export const TIPS = Object.freeze([
   {
     id: 'rest', name: 'Postój',
     help: 'W panelu rodziny, w „postoju”, rodzina odpoczywa, śpi i spędza razem czas.',
-    text: 'Zajrzyjcie do „postój”. Tam rodzina odpoczywa i śpi.',
+    text: 'Otwórzcie „postój”. Tam rodzina odpoczywa i śpi.',
     due: (f) => f.panel === 'family' && f.isIndoors && f.isEvening, isKnown: (f) => f.panel === 'rest' || f.hasSlept, target: '[data-key="act-rest"]'
   },
   {
