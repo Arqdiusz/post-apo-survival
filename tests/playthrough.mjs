@@ -236,6 +236,72 @@ const scenarios = {
     return page;
   },
 
+  /** Zgniły stopień, kilka dni w domu ze skręconą nogą, okład i samotna wyprawa drugiego rodzica. */
+  async leg(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    await page.route('**/js/badLeg.js', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('firstChance: 0.5', 'firstChance: 1').replace('father: 0.7', 'father: 1');
+      await route.fulfill({ body, contentType: 'text/javascript' });
+    });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    const interior = enterInterior(createLocationState((await saved(page)).worldSeed), HOUSE, 0, 0, 0, ranchHouse());
+    const link = interior.floors[0].links.find((l) => l.to === 2);
+    await loadModified(page, (s) => {
+      s.weather.gameHours = 33;
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      placeFamily(s, link.x + link.w / 2, link.y + link.h + 6);
+      s.survivalState.meals.wokeAt = 30;
+      Object.assign(s.inventory, { water: 3, food: 3, wood: 2, parts: 0 });
+    });
+    const card = page.locator('#micro-event-card');
+    await page.keyboard.press('e');
+    await card.waitFor();
+    assert.match(await card.innerText(), /Zgniły stopień[\s\S]*brak Części/);
+    await shot(page, 'noga-stopien');
+    await card.getByText('Ojciec sprawdza').tap();
+    assert.match(await card.innerText(), /Po zapasy będzie chodzić Matka/);
+    await shot(page, 'noga-upadek');
+    await card.getByText('Zostajemy tutaj').tap();
+    let state = await saved(page);
+    const stay = state.survivalState.members.father.injury.stay;
+    assert.ok(stay > 40 && state.location.floor === 0);
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+
+    await openPanel(page, 'rest');
+    await shot(page, 'noga-postoj');
+    await page.locator('[data-key="leg-care"]').tap();
+    assert.ok(await page.locator('[data-key="leg-care"]').isDisabled());
+    await page.locator('[data-key="leg-trip"]').tap();
+    await card.waitFor();
+    await shot(page, 'noga-wyprawa');
+    await card.getByText('Po okolicy').tap();
+    await shot(page, 'noga-wyprawa-zdarzenie');
+    await card.locator('button').nth(1).tap();
+    await page.locator('#rest-scene').waitFor();
+    await page.waitForTimeout(5000);
+    await shot(page, 'noga-scena');
+    await card.getByText('Dobrze, że już w domu').waitFor({ timeout: 20000 });
+    await shot(page, 'noga-powrot');
+    await card.getByText('Dobrze, że już w domu').tap();
+    state = await saved(page);
+    assert.ok(state.survivalState.members.father.injury.stay < stay - 6);
+    assert.equal(state.survivalState.leg.tripDay, 1);
+    assert.ok(state.inventory.food >= 3 && state.inventory.wood >= 2, 'Wyprawa przynosi zapasy');
+
+    // Wyjście: ostrzeżenie, ale nie zakaz
+    const exit = interior.floors[0].exitZone;
+    await loadModified(page, (s) => placeFamily(s, exit.x + exit.w / 2, exit.y + exit.h / 2));
+    await page.keyboard.press('e');
+    await card.waitFor();
+    await shot(page, 'noga-wyjscie');
+    await card.getByText('mimo to').tap();
+    await page.waitForTimeout(1800);
+    assert.equal((await saved(page)).mode, 'exterior');
+    await shot(page, 'noga-na-dworze');
+    return page;
+  },
+
   /** Nocą w domu: latarka i pochodnia świecą tylko do ścian. */
   async light(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

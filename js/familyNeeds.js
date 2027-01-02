@@ -3,7 +3,7 @@
 // i docs/RESOURCE_ECONOMY_SPEC.md.
 // Separacja warstw: wyłącznie State + Logic (zero DOM, zero Canvas, zero Math.random()).
 
-import { INJURIES, tickInjury, treatInjury, injuryNeedsMeds, getInjuryTag, getInjurySpeed } from './injuries.js';
+import { getInjuryEffect, isLaidUp, tickInjury, treatInjury, injuryNeedsMeds, getInjuryTag, getInjurySpeed } from './injuries.js';
 import { GENERATOR, withoutWood } from './generator.js';
 import {
   COOK_RECIPES,
@@ -21,6 +21,7 @@ import { HEAT, coolByDrink, createHeatState, isOverheated, tickHeat } from './he
 import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
+import { createLegState } from './badLeg.js';
 import { LEGS, MOOD, createSpirits, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, getMoodLevel, tickSpirits } from './spirits.js';
 import { ROAD_STOP, getStopForecast, recoverOnRoad } from './roadStop.js';
 import { WALL_TORCHES } from './wallTorches.js';
@@ -264,6 +265,8 @@ export function createSurvivalState() {
     heat: createHeatState(),
     /** Nogi Dziecka i to, co rodzina już powiedziała o nastroju (patrz js/spirits.js). */
     spirits: createSpirits(),
+    /** Zgniłe stopnie, opieka i wyprawy przy ciężko skręconej nodze (patrz js/badLeg.js). */
+    leg: createLegState(),
     together: createTogetherState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
@@ -726,7 +729,7 @@ export function tickSurvivalNeeds(survivalState, dtHours, env = {}, rngFn = null
     tickMemberIllness(member, role, dtHours, safeEnv, rngFn);
 
     const injuryId = member.injury?.id;
-    const change = tickInjury(member, dtHours, safeEnv.sleeping);
+    const change = tickInjury(member, dtHours, safeEnv.sleeping, safeEnv.isInterior);
     if (change === 'infected' && member.illness.stage === 'healthy') {
       // Od razu widoczne objawy, bo rana i rumień są na wierzchu; na tym etapie wystarczy 1 Leki
       member.illness = { stage: 'prodrome', t: randRange(...ILLNESS_DURATIONS.prodrome, rngFn), severity: 0 };
@@ -864,7 +867,7 @@ function memberCapacity(member, baseKg) {
   const health = clamp((Number.isFinite(member.health) ? member.health : 100) / 100, 0, 1);
   const fatigue = clamp((Number.isFinite(member.fatigue) ? member.fatigue : 0) / 100, 0, 1);
   const condition = clamp(0.55 + health * 0.30 + (1 - fatigue) * 0.15, 0.45, 1.0);
-  return baseKg * condition * (member.injury ? INJURIES[member.injury.id].carry : 1);
+  return baseKg * condition * (member.injury ? getInjuryEffect(member.injury).carry : 1);
 }
 
 /**
@@ -945,7 +948,7 @@ export function getMarchFactors(survivalState, inventory, weatherSeverity = null
   const { heat } = survivalState;
   if (heat?.stroke) add(HEAT.strokeSpeed, `${ROLE_LABELS[heat.stroke.role]} ma udar. Potrzebny jest odpoczynek w cieniu albo pod dachem.`);
   else if (heat && isOverheated(heat)) add(HEAT.weakSpeed, 'Upał odbiera siły. Pomoże cień i woda.');
-  const hurt = some((m) => m.injury && INJURIES[m.injury.id].speed < 1).sort((a, b) => INJURIES[members[a].injury.id].speed - INJURIES[members[b].injury.id].speed)[0];
+  const hurt = some((m) => m.injury && getInjuryEffect(m.injury).speed < 1).sort((a, b) => getInjuryEffect(members[a].injury).speed - getInjuryEffect(members[b].injury).speed)[0];
   if (hurt) add(getInjurySpeed(members), `${ROLE_LABELS[hurt]}: ${getInjuryTag(members[hurt], hurt)}. Idziecie tempem tej osoby.`);
   add(getMissionFactor(survivalState.missions, 'speed'), getMissionMarch(survivalState.missions));
   const mood = getMoodLevel(members);
@@ -1087,7 +1090,7 @@ export function getFamilyStatus(survivalState) {
     const values = { water: m.water, food: m.food, warmth: m.warmth, rest: 100 - m.fatigue, health: m.health, morale: m.morale };
     const found = Object.entries(values).map(([need, value]) => ({ need, value, level: STATUS_LIMITS.filter((limit) => value < limit).length }));
     if (m.illness.stage === 'acute') found.push({ need: 'illness', value: 0, level: m.illness.severity >= 2 ? 3 : 2 });
-    if (m.injury) found.push({ need: 'injury', value: 50, level: INJURIES[m.injury.id].level });
+    if (m.injury) found.push({ need: 'injury', value: 50, level: getInjuryEffect(m.injury).level });
     for (const f of found) {
       if (f.level > worst.level || (f.level === worst.level && f.level > 0 && f.value < worst.value)) {
         worst = { level: f.level, value: f.value, cause: `${ROLE_LABELS[role]} ${STATUS_CAUSES[f.need][who]}` };
@@ -1436,6 +1439,7 @@ export function chopWoodByFather(survivalState, inventory, rngFn = null) {
     return { ok: false, message: 'Siekiera jest zniszczona — trzeba ją naprawić Częściami.' };
   }
 
+  if (isLaidUp(father)) return { ok: false, message: 'Ojciec nie utrzyma się na tej nodze. Siekiera musi poczekać.' };
   if (father.fatigue >= 92) {
     return { ok: false, message: 'Ojciec jest zbyt wyczerpany, by rąbać drewno.' };
   }

@@ -65,6 +65,9 @@ import { isInShade } from '../js/sunShadow.js';
 import { getExtraWood, quickDrinkFamily, getGroupActiveStatuses } from '../js/familyNeeds.js';
 import { areTorchesLit, getTorchCost, getTorchSpots, lightTorches, sanitizeWallTorches } from '../js/wallTorches.js';
 import { LEGS, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, sanitizeSpirits } from '../js/spirits.js';
+import { getInjurySpeed, injuryNeedsMeds, sanitizeInjury, tickInjury, treatInjury } from '../js/injuries.js';
+import { BAD_LEG, careForLeg, createLegState, fallOnStep, getLaidUp, isStepRotten, leaveWithBadLeg, sanitizeLegState } from '../js/badLeg.js';
+import { TRIPS, TRIP_EVENTS, finishTrip, getTripObstacle, getTripRole } from '../js/expedition.js';
 import { getStopEventChance } from '../js/roadStop.js';
 import { getLitArea } from '../js/roomLight.js';
 import { TOGETHER } from '../js/together.js';
@@ -1112,6 +1115,54 @@ runTest('Dziecko: długi marsz je męczy i zwalnia rodzinę, a postój pomaga', 
   march(2, { isMarching: false });
   assert.ok(survival.spirits.legs < 1, 'Stojąc, też trochę odpoczywa');
   assert.deepEqual(sanitizeSpirits({ legs: 99, legsTold: 7 }), { legs: LEGS.max, legsTold: 0, moodTold: 0, news: null });
+});
+
+runTest('Ciężko skręcona noga: goi się pod dachem, a drugi rodzic wychodzi sam i zawsze coś przynosi', () => {
+  const s = createSurvivalState();
+  const { members, leg } = s;
+  const step = { key: 'a', roll: 0, gameHours: 34, hasSlept: true, isDark: false };
+  assert.ok(isStepRotten(leg, members, step));
+  for (const change of [{ hasSlept: false }, { isDark: true }, { roll: 0.9 }]) assert.ok(!isStepRotten(leg, members, { ...step, ...change }));
+  members.father.health = 20;
+  fallOnStep(s, 'father', 34, mulberry32(1));
+  assert.equal(members.father.health, 20, 'Upadek nie zabija');
+  assert.ok(!isStepRotten(leg, members, step));
+  assert.equal(getLaidUp(members), 'father');
+  const { injury } = members.father;
+  const slow = getInjurySpeed(members);
+  const start = injury.stay;
+  assert.equal(tickInjury(members.father, 5, false, false), null);
+  assert.equal(injury.stay, start, 'W marszu się nie goi');
+  leaveWithBadLeg(s);
+  assert.ok(injury.stay > start && injury.stay <= BAD_LEG.maxStay);
+  const bag = { food: 0, water: 2, meds: 1, wood: 0, parts: 0 };
+  const left = injury.stay;
+  assert.ok(careForLeg(s, bag, 34).ok && !careForLeg(s, bag, 35).ok);
+  assert.ok(injuryNeedsMeds(members.father));
+  treatInjury(members.father);
+  assert.ok(!injuryNeedsMeds(members.father), 'Leki pomagają raz');
+  assert.ok(injury.stay < left - 15);
+  assert.deepEqual(sanitizeInjury(injury), injury);
+
+  assert.equal(getTripRole(members), 'mother');
+  assert.equal(getTripObstacle(s, { gameHours: 34, isDownpour: false }), '');
+  assert.match(getTripObstacle(s, { gameHours: 42, isDownpour: false }), /rano/);
+  assert.match(getTripObstacle(s, { gameHours: 34, isDownpour: true }), /leje/);
+  for (const event of TRIP_EVENTS) {
+    for (const option of event.options) {
+      for (const distance of Object.keys(TRIPS)) {
+        const inv = { food: 0, water: 0, meds: 0, wood: 0, parts: 0 };
+        const trip = structuredClone(s);
+        const health = trip.members.mother.health;
+        finishTrip(trip, inv, { role: 'mother', distance, option, returnHour: 12 }, () => 0);
+        assert.ok(inv.food > 0 && inv.water > 0 && inv.wood > 0 && trip.members.mother.health === health, `${event.id}: ${option.label}`);
+      }
+    }
+  }
+  assert.equal(tickInjury(members.father, 99, false, true), 'canWalk');
+  assert.ok(getInjurySpeed(members) > slow && !getLaidUp(members));
+  assert.equal(tickInjury(members.father, 99, false), 'healed');
+  assert.deepEqual(sanitizeLegState(null), createLegState());
 });
 
 runTest('Nastrój: kłopoty psują go szybciej, a zły męczy, zwalnia i sprzyja chorobom', () => {

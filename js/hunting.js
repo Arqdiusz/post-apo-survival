@@ -1,6 +1,7 @@
 // hunting.js — łuk i polowanie na sarny w najmniejszym zakresie: jeden przedmiot, jedna akcja „Poluj”, jedna liczba wprawy.
 // Liczby: docs/HUNTING_SPEC.md i docs/GAME_RULES.md. Mięso to zwykłe Jedzenie, strzał nikt nie liczy. Wynik zależy od numeru świata.
 
+import { isLaidUp } from './injuries.js';
 import { getSearchPlace } from './inventory.js';
 
 const SHOT_MINUTES = 30;
@@ -64,6 +65,7 @@ export const getHuntingRange = (distance) => RANGES.find((r) => distance <= r.to
 /** Powód, dla którego Ojciec teraz nie strzeli, albo `null`. */
 export function getHuntObstacle(hunting, father, nightFactor) {
   if (nightFactor > DARK_FROM) return 'Za ciemno, żeby strzelać.';
+  if (isLaidUp(father)) return 'Ojciec nie ustoi na tej nodze.';
   if (father.health < TOO_WEAK || father.illness?.stage === 'acute') return 'Ojciec jest za słaby, żeby naciągnąć łuk.';
   if (father.fatigue >= (hunting.lesson === 'waiting' ? TOO_TIRED_LESSON : TOO_TIRED)) return 'Ojcu drżą ręce ze zmęczenia. Najpierw musi odpocząć.';
   return null;

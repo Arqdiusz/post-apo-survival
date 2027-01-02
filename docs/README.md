@@ -1,6 +1,6 @@
 # Spis raportów
 
-Stan na `v0.5.110`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
+Stan na `v0.5.111`. **Zanim zaproponujesz nowe zapytanie do Perplexity, przeszukaj ten katalog i `WORLD_GENERATION.md`.** Pytamy tylko o to, czego tu nie ma.
 
 Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_V2_ROADMAP.md](WORLD_V2_ROADMAP.md) §4.3. Raport jest propozycją, nie zleceniem.
 
@@ -31,7 +31,7 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 | [GAME_RULES_SPEC.md](GAME_RULES_SPEC.md) | Zbiór zasad i balans | Koszty odpoczynku, zapis pod dachem, „Zły sen”, minimum jedzenia, woda z rzek | Trudniejsza pogoda daleko od rancza |
 | [WORLD_GEN_SPEC.md](WORLD_GEN_SPEC.md) | Drogi, pola, farmy, wioski | Drogi, pola, lasy, woda, farmy i wioski | Spalona ziemia |
 | [WEATHER_SPEC.md](WEATHER_SPEC.md) | Fronty i prognoza Matki | Fronty, okna pogodowe, prognoza, znaki w terenie | Spalona ziemia |
-| [SERIOUS_INJURY_SPEC.md](SERIOUS_INJURY_SPEC.md) | Pierwszy poważniejszy uraz, 2–3 dni w domu, wyprawa jednej osoby | Nic | Wszystko, czeka na decyzje Arka. **Arek: złamane żebro to za dużo, na początek skręcona noga** |
+| [SERIOUS_INJURY_SPEC.md](SERIOUS_INJURY_SPEC.md) | Pierwszy poważniejszy uraz, 2–3 dni w domu, wyprawa jednej osoby | Skręcona noga rodzica, 2–3 dni w domu, okład, samotna wyprawa z wyborem (`v0.5.111`) | Uraz Dziecka, więcej zdarzeń na wyprawie. **Arek: złamane żebro to za dużo** |
 | [RESOURCE_ECONOMY_SPEC.md](RESOURCE_ECONOMY_SPEC.md) | Zasoby i gotowanie | Sześć zasobów, gotowanie, role przy przeszukiwaniu | Paliwo do pojazdu |
 
 ## W grze, nic pilnego nie zostało
@@ -49,7 +49,7 @@ Co obowiązuje w grze: [GAME_RULES.md](GAME_RULES.md). Kolejność prac: [WORLD_
 
 ## Pomysły, które mają już kilka raportów
 
-- **Ciężka kontuzja i 2–3 dni w domu (Arek, 2027-01-01).** Jest: postój 1–5 dni i jego przebieg dzień po dniu ([WORLD_GENERATION.md](../WORLD_GENERATION.md) §8–§9), opieka nad chorym (FAMILY_MODEL §4), rany od wilka (ANIMAL_ENCOUNTER §5), Matka prowadzi przy rannym Ojcu (FOREST_HAZARDS §4). Brakuje: jak jedna osoba wychodzi sama, gdy reszta zostaje w domu.
+- **Ciężka kontuzja i 2–3 dni w domu (Arek, 2027-01-01).** Jest: postój 1–5 dni i jego przebieg dzień po dniu ([WORLD_GENERATION.md](../WORLD_GENERATION.md) §8–§9), opieka nad chorym (FAMILY_MODEL §4), rany od wilka (ANIMAL_ENCOUNTER §5), Matka prowadzi przy rannym Ojcu (FOREST_HAZARDS §4). W grze od `v0.5.111`, razem z samotną wyprawą.
 - **Dźwięk.** Wystarczy AUDIO_SPEC. Skąd wziąć nagrania i na jakiej licencji: roadmapa, krok 7.
 
 ## Nowy raport

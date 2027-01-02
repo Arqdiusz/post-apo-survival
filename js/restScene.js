@@ -8,8 +8,8 @@ import { MISSION_LIST } from './missions.js';
 import { TOGETHER } from './together.js';
 import { createTalkPlayer, getLineSec } from './childTalk.js';
 
-const SCENE_SEC = { stop: 8.5, meal: 10, cook: 10, mend: 10, together: 10.5, sleep: 10.5 };
-const ZOOM = { stop: 3.3, meal: 3.3, cook: 2.6, mend: 3.3, together: 3.3, sleep: 3.3 };
+const SCENE_SEC = { stop: 8.5, meal: 10, cook: 10, mend: 10, together: 10.5, sleep: 10.5, trip: 11 };
+const ZOOM = { stop: 3.3, meal: 3.3, cook: 2.6, mend: 3.3, together: 3.3, sleep: 3.3, trip: 3.3 };
 /** Kadr ciemnieje w tych chwilach (ułamek sceny); wtedy rodzina siada albo wraca na swoje miejsce. */
 const SIT_AT = 0.05;
 const LEAVE_AT = 0.95;
@@ -35,7 +35,7 @@ const MEAL_WORDS = { breakfast: 'śniadanie', lunch: 'obiad', quickLunch: 'szybk
  * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.
  * `place`: szopa nie ma okien ani kuchni; `isPowered`: grzeje prąd z agregatu, więc nikt nie pali ognia.
  */
-export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, isBalmy, from, to }) {
+export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, isBalmy, away, from, to }) {
   const pick = (...list) => list[Math.floor(from * 4) % list.length];
   const isInside = place !== 'exterior';
   const isHouse = place === 'interior';
@@ -78,6 +78,15 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
   if (kind === 'together') {
     const { scene, warm } = TOGETHER.find((a) => a.id === activity);
     return (isBalmy && warm?.scene) || scene;
+  }
+  if (kind === 'trip') {
+    const isMotherAway = away === 'mother';
+    return [
+      pick('Drzwi się zamykają. W domu zostaje dwoje.', isMotherAway ? 'Matka zarzuca pusty plecak i znika za drzwiami.' : 'Ojciec zarzuca pusty plecak i znika za drzwiami.'),
+      isMotherAway ? pick('Dziecko siada przy Ojcu i liczy jego oddechy.', 'Ojciec opowiada coś po cichu. Dziecko patrzy na drzwi.')
+        : pick('Dziecko siada przy Matce i podaje jej wodę.', 'Matka opowiada coś po cichu. Dziecko patrzy na drzwi.'),
+      pick('Kroki przed domem. Te właściwe.', 'Dziecko słyszy pierwsze. Biegnie otworzyć.')
+    ];
   }
   if (kind === 'meal') {
     const word = MEAL_WORDS[meal];
@@ -299,6 +308,26 @@ export function createRestScene({ family, getPlace }) {
       };
     }
 
+    if (kind === 'trip') {
+      const hurt = options.away === 'mother' ? father : mother;
+      const bed = find('double_bed');
+      const spot = bed ? { x: bed.x + bed.w / 2, y: bed.y + bed.h + 0.1 } : findCampSpot(place);
+      const { x, y } = spot;
+      return {
+        focus: { x, y: y - 8 },
+        light: null,
+        cast: (t, frame) => {
+          const breath = Math.sin(frame * 0.35) > 0 ? 1 : 0;
+          return [
+            bed
+              ? at(x - 6, y, (g) => { g.translate(0, -(bed.h - 11) + 13); drawSleeping(g, hurt, false, breath); }, hurt.role, bed.h - 4)
+              : at(x - 8, y, (g) => drawSleeping(g, hurt, true, breath), hurt.role, 19),
+            sit(child, bed ? x + bed.w / 2 + 8 : x + 8, bed ? y - 4 : y + 2, -1, t > 0.35 && t < 0.6 && 'bottle')
+          ];
+        }
+      };
+    }
+
     if (kind === 'mend') {
       const { x, y } = findCampSpot(place);
       const isFathers = MISSION_LIST[options.garment].mender === 'father';
@@ -440,7 +469,7 @@ export function createRestScene({ family, getPlace }) {
     isEnabled,
     /**
      * Pokazuje czynność, która już się udała. Gdy system prosi o ograniczenie ruchu, od razu woła `onEnd`.
-     * @param {{ kind: 'stop'|'meal'|'cook'|'mend'|'sleep', from: number, to: number, isWarm: boolean, isSnowy: boolean, garment?: string, meal?: string, dish?: string, talk?: object, onEnd?: () => void }} options
+     * @param {{ kind: 'stop'|'meal'|'cook'|'mend'|'sleep'|'trip', from: number, to: number, isWarm: boolean, isSnowy: boolean, garment?: string, meal?: string, dish?: string, talk?: object, onEnd?: () => void }} options
      */
     play(options) {
       if (!isEnabled()) {
