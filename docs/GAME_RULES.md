@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.101`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.102`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -27,7 +27,7 @@ Zmienia je tylko Arek.
 | Zapis | Tylko przy odpoczynku pod dachem. Przerwany marsz wraca po otwarciu gry, ale nie jest zapisem. |
 | „Zły sen” | Śmierć cofa do ostatniego odpoczynku. Znany świat zostaje, odkryty we śnie powstaje na nowo. |
 | Trudność | Ma być trudniej, ale da się przeżyć. |
-| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
+| Noc | Światło idzie tylko ze źródeł: latarki, pochodni, domu z prądem. W nocy i w ulewie wokół rodziny nie ma żadnego kręgu, także w domu; błyskawica na moment odsłania teren (`v0.5.102`, Arek). W dziennej mgle widać na kilka kroków, w scenie postoju widać, kto co robi. W ciemności po prawej, pod przyciskiem „rodzina”, stoi „zapal latarkę”, a niżej pochodnia za 1 Opał. Gdy światło pali się ponad 3 s w jasnym miejscu, przy rodzinie pojawia się „zgaś latarkę” albo „zgaś pochodnię”. |
 | Siekiera | „Porąb” nie pojawia się samo. Przy drzewie po prawej, pod „rodzina”, stoi żółta „siekiera” (klawisz `Q`); dopiero gdy Ojciec weźmie ją do ręki, można rąbać. Chowa ją ten sam przycisk albo sam Ojciec, 6 s po odejściu od drzew. |
 | Paliwo | Rzadkie. Zasila żółte agregaty przy domach. |
 | Leczenie | Arek: kolacja nie leczy, tę moc mają dania z garnka. Sama ciepła noc leczy mało, po daniu dwa razy więcej. Wywar przed snem to dodatek: dokłada swoje leczenie, nie kasuje premii i nie zajmuje pory posiłku. |
@@ -255,6 +255,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.99` | Panel dalej od prawej krawędzi, numer wersji poza zaokrąglonym rogiem telefonu |
 | `v0.5.100` | Zasoby jako lista; „wyrzuć 1” po rozwinięciu wiersza, wyrzucone rzeczy leżą dwie doby i można je podnieść |
 | `v0.5.101` | „Wspólny czas” w Postoju pod dachem: piosenka, karty, książka, opowieść przy ogniu; nastrój i spokojniejsza noc |
+| `v0.5.102` | Ciemno to ciemno: bez źródła światła nie ma kręgu wokół rodziny, nocą ciemno też w domu; błyskawica odsłania teren |
 
 ## 5. Znane braki
 

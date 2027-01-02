@@ -118,14 +118,17 @@ const NIGHT_FULL_START = 21.0;  // 21:00
 const NIGHT_FULL_END = 5.0;     // 05:00
 const NIGHT_DAWN_END = 6.5;     // 06:30
 // Bez źródła światła zostają tylko zarysy postaci, żeby było wiadomo, gdzie się stoi
-const DARK_SELF_STRENGTH = 0.18;
+/** Ile mroku scena postoju zdejmuje wokół rodziny, żeby było widać, co robią. */
+const SCENE_SELF_STRENGTH = 0.55;
+/** Jaką część zasłony zdejmuje najjaśniejszy błysk. */
+const LIGHTNING_REVEAL = 0.85;
 const FLASHLIGHT_SELF_STRENGTH = 0.30;
 const NIGHT_CLEAR_RADIUS = 8;
 const NIGHT_OUTER_RADIUS = 24;
 const NIGHT_MAX_ALPHA = 0.96;
 // Ciemność w domu: krąg pod nogami w skali wnętrza
-const ROOM_CLEAR_RADIUS = 8;
-const ROOM_OUTER_RADIUS = 26;
+const SCENE_CLEAR_RADIUS = 14;
+const SCENE_OUTER_RADIUS = 40;
 const ROOM_NIGHT_ALPHA = 0.93;
 
 const SENSORY_MIN_DIST = 58;
@@ -599,7 +602,7 @@ export function advanceWeather(state, dtSec, timeScaleOverride) {
   // Deterministyczny daleki błysk podczas burzy (bez Math.random)
   if (state.phase === 'FRONT_ACTIVE' && state.type === 'storm') {
     if (state.lightningFlash > 0) {
-      state.lightningFlash = Math.max(0, state.lightningFlash - dtSec * 3.8);
+      state.lightningFlash = Math.max(0, state.lightningFlash - dtSec * 2.4);
     }
     if (state.visualTime >= state._nextLightningAt) {
       const lrng = mulberry32(hash32(state.weatherSeed ^ (state.frontIndex * 7919) ^ state._lightningSeq));
@@ -1367,7 +1370,7 @@ function cutFlashlightCone(mctx, fx, fy, fl) {
  * Mrok we wnętrzu: zasłania sam dom (pogodę wokół dalej widać), a odsłania go krąg rodziny, latarka i pochodnia.
  * `room`: { rect: {w, h} wyśrodkowany na ekranie, angle, zoom, dark }.
  */
-function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, light) {
+function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light) {
   const mask = getLightMaskBuffer(w, h);
   if (!mask) return;
   const mctx = mask.ctx;
@@ -1375,13 +1378,17 @@ function renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, light) {
   mctx.save();
   mctx.globalCompositeOperation = 'source-over';
   mctx.clearRect(0, 0, w, h);
-  mctx.fillStyle = `rgba(8, 9, 12, ${darkness.toFixed(3)})`;
+  mctx.fillStyle = `rgba(8, 10, 14, ${outside.toFixed(3)})`;
+  mctx.fillRect(0, 0, w, h);
   mctx.translate(w / 2, h / 2);
   mctx.rotate(angle);
+  mctx.clearRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
+  mctx.fillStyle = `rgba(8, 9, 12, ${darkness.toFixed(3)})`;
   mctx.fillRect(-rect.w / 2, -rect.h / 2, rect.w, rect.h);
   mctx.setTransform(1, 0, 0, 1, 0, 0);
   mctx.globalCompositeOperation = 'destination-out';
-  cutRadialHole(mctx, fx, fy, ROOM_CLEAR_RADIUS * zoom, ROOM_OUTER_RADIUS * zoom, DARK_SELF_STRENGTH);
+  // Bez źródła światła nic nie widać; tylko scena postoju (przygaszona przez `dim`) pokazuje, kto co robi
+  if (room.dim < 1) cutRadialHole(mctx, fx, fy, SCENE_CLEAR_RADIUS * zoom, SCENE_OUTER_RADIUS * zoom, SCENE_SELF_STRENGTH);
   const { torch, flashlight } = light;
   if (torch.active) cutRadialHole(mctx, fx, fy, torch.range * zoom * 0.42, torch.range * zoom, 0.95);
   if (flashlight.active) {
@@ -1838,6 +1845,13 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
       // Wycinanie światła przez destination-out
       mctx.globalCompositeOperation = 'destination-out';
 
+      // Błyskawica na moment odsłania cały teren
+      const flash = clamp(state.lightningFlash || 0, 0, 1);
+      if (flash > 0.01) {
+        mctx.fillStyle = `rgba(0, 0, 0, ${(LIGHTNING_REVEAL * flash).toFixed(3)})`;
+        mctx.fillRect(0, 0, w, h);
+      }
+
       // 1) Bazowy mały krąg widoczności pod nosem rodziny
       let baseInner = Infinity;
       let baseOuter = Infinity;
@@ -1853,10 +1867,12 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
         baseInner = Math.min(baseInner, NIGHT_CLEAR_RADIUS);
         baseOuter = Math.min(baseOuter, NIGHT_OUTER_RADIUS);
       }
-      if (Number.isFinite(baseInner) && Number.isFinite(baseOuter)) {
-        // Dzienną mgłę i ulewę widać na kilka kroków, w nocy nic nie świeci samo z siebie
-        cutRadialHole(mctx, fx, fy, baseInner, baseOuter, lerp(1, DARK_SELF_STRENGTH, severity.nightFactor));
-      }
+      // Dzienną mgłę widać na kilka kroków. W ulewie i w nocy nic nie świeci samo z siebie, poza sceną postoju.
+      const selfStrength = lightInfo && lightInfo.isScene
+        ? SCENE_SELF_STRENGTH
+        : clamp(1 - severity.nightFactor * 2, 0, 1) * (1 - clamp(severity.downpourFactor, 0, 1));
+      if (lightInfo && lightInfo.isScene) cutRadialHole(mctx, fx, fy, SCENE_CLEAR_RADIUS, SCENE_OUTER_RADIUS, selfStrength);
+      else if (Number.isFinite(baseInner) && Number.isFinite(baseOuter)) cutRadialHole(mctx, fx, fy, baseInner, baseOuter, selfStrength);
 
       // 2) Ciepły krąg Pochodni (360°, 100 px noc / 55 px mgła / 70 px ulewa + pulsowanie)
       if (light.torch.active && light.torch.range > 1) {
@@ -1949,26 +1965,6 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
       }
     }
 
-    // Delikatna poświata pod nogami rodziny w dziennej ulewie (gdy nie pali się pochodnia)
-    if (!light.torch.active && typeof ctx.createRadialGradient === 'function') {
-      if (hasDownpour) {
-        const df = severity.downpourFactor * (1 - severity.nightFactor);
-        const glowRadius = DOWNPOUR_CLEAR_RADIUS * 1.25;
-        ctx.save();
-        const glow = ctx.createRadialGradient(fx, fy, 3, fx, fy, glowRadius);
-        glow.addColorStop(0.0, `rgba(232, 224, 204, ${(0.13 * df).toFixed(3)})`);
-        glow.addColorStop(0.6, `rgba(208, 218, 228, ${(0.05 * df).toFixed(3)})`);
-        glow.addColorStop(1.0, 'rgba(208, 218, 228, 0.000)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(
-          Math.floor(fx - glowRadius),
-          Math.floor(fy - glowRadius),
-          Math.ceil(glowRadius * 2),
-          Math.ceil(glowRadius * 2)
-        );
-        ctx.restore();
-      }
-    }
   } else if (isInterior) {
     // We wnętrzu: delikatna mgła na krawędziach i subtelny, czytelny półmrok nocy
     if (hasFog && typeof ctx.createRadialGradient === 'function') {
@@ -1986,8 +1982,11 @@ export function renderWeatherAtmosphere(ctx, state, viewW, viewH, isInterior = f
       ctx.restore();
     }
     if (room) {
-      const darkness = room.lit ? 0 : Math.max(room.dark, ROOM_NIGHT_ALPHA * severity.nightFactor) * room.dim;
-      if (darkness > 0.02) renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, light);
+      // Nocą ciemno jest i w domu, i za ścianami; błyskawica wpada przez okna tylko trochę
+      const flash = clamp(state.lightningFlash || 0, 0, 1);
+      const darkness = (room.lit ? 0 : Math.max(room.dark, ROOM_NIGHT_ALPHA * severity.nightFactor) * room.dim) * (1 - 0.3 * flash);
+      const outside = NIGHT_MAX_ALPHA * severity.nightFactor * room.dim * (1 - LIGHTNING_REVEAL * flash);
+      if (darkness > 0.02 || outside > 0.02) renderRoomDarkness(ctx, w, h, fx, fy, room, darkness, outside, light);
     } else if (hasNight) {
       ctx.save();
       ctx.fillStyle = `rgba(8, 10, 14, ${(0.22 * severity.nightFactor).toFixed(3)})`;
