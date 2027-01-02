@@ -36,7 +36,7 @@ const WARM_MEAL_WORDS = { breakfast: 'ciepłe śniadanie', lunch: 'ciepły obiad
  * Trzy zdania na scenę. Wybór zależy od godziny, więc ta sama pora nie zawsze brzmi tak samo.
  * `place`: szopa nie ma okien ani kuchni; `isPowered`: grzeje prąd z agregatu, więc nikt nie pali ognia.
  */
-export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, isBalmy, away, isErrand, from, to }) {
+export function getSentences({ kind, place, meal, dish, isPowered = false, isWarm, isMild, isBroken, isWoken, isSnowy, garment, activity, isFireless, away, isErrand, from, to }) {
   const pick = (...list) => list[Math.floor(from * 4) % list.length];
   const isInside = place !== 'exterior';
   const isHouse = place === 'interior';
@@ -78,7 +78,7 @@ export function getSentences({ kind, place, meal, dish, isPowered = false, isWar
   if (kind === 'mend') return MISSION_LIST[garment].scene;
   if (kind === 'together') {
     const { scene, warm } = TOGETHER.find((a) => a.id === activity);
-    return (isBalmy && warm?.scene) || scene;
+    return (isFireless && warm?.scene) || scene;
   }
   if (kind === 'trip') {
     const isMotherAway = away === 'mother';

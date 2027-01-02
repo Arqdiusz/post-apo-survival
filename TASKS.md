@@ -1297,6 +1297,9 @@ Zakres:
 ### Do rozważenia: szybszy start po odświeżeniu
 - [ ] Przy odświeżeniu czołówka już się nie gra, a widoczny teren liczy się cały przed pierwszą klatką (`getChunkRecord` → `fillTerrainPixels`, ok. 2,6 s na komputerze testowym, na telefonie niezmierzone). Pomysł: liczyć go w porcjach z widocznym paskiem albo w osobnym wątku.
 
+### Opowieść przy prądzie (`v0.5.126`)
+- [x] W domu z prądem „Opowieść” bez ognia: nazwa, komunikat i scena. Teksty gitary i demo przejrzane, bez zmian.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

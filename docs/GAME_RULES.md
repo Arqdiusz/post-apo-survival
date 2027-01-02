@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.125`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.126`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -133,7 +133,7 @@ Udźwig rodziny to 57 kg w pełni sił. Powyżej 70% idzie się na 82% tempa, po
 
 Zasoby w panelu to lista: w wierszu liczba sztuk i ich ciężar, po rozwinięciu ciężar jednej sztuki, opis i „wyrzuć 1” (`v0.5.100`). Wyrzucona rzecz leży jako tobołek tam, gdzie stoi rodzina (z szopy bez wnętrza: przed nią), i można ją „podnieść” przez 48 godzin gry; potem przepada. Decyzja Arka z 2027-01-02; czas leżenia to mój wybór.
 
-**Wspólny czas** (`v0.5.101`, Postój pod dachem): piosenka 30 min, gitara 1 h (od `v0.5.125`, po znalezieniu, §1), karty 1 h, książka 1,5 h (trzeba ją znaleźć na regale, czasem w biurku albo stoliku nocnym), opowieść przy ogniu 2 h i 1 Opał (przy prądzie bez Opału; w upał i w łagodny spokojny czas to po prostu „Opowieść” bez ognia i bez Opału, Arek, `v0.5.104`). Każde raz do następnego snu. Poprawia nastrój od razu (3, 6, 9, 12) i zdejmuje dodatkowe zmęczenie po najbliższej nocy (3, 5, 8, 12; liczy się najlepsze zajęcie). Nie zapisuje gry. Pomysł i zgoda Arka z 2027-01-02; liczby to mój wybór.
+**Wspólny czas** (`v0.5.101`, Postój pod dachem): piosenka 30 min, gitara 1 h (od `v0.5.125`, po znalezieniu, §1), karty 1 h, książka 1,5 h (trzeba ją znaleźć na regale, czasem w biurku albo stoliku nocnym), opowieść przy ogniu 2 h i 1 Opał (przy prądzie, od `v0.5.126` także w tekstach, oraz w upał i w łagodny spokojny czas to po prostu „Opowieść” bez ognia i bez Opału, Arek, `v0.5.104`). Każde raz do następnego snu. Poprawia nastrój od razu (3, 6, 9, 12) i zdejmuje dodatkowe zmęczenie po najbliższej nocy (3, 5, 8, 12; liczy się najlepsze zajęcie). Nie zapisuje gry. Pomysł i zgoda Arka z 2027-01-02; liczby to mój wybór.
 
 ### Światło i prąd
 
@@ -339,6 +339,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.123` | Ciepły posiłek daje jedną premię z celem (marsz, odpoczynek, leczenie), w wersji pełnej albo skromnej; mniejsze posiłki ją wzmacniają; obfite śniadanie i „Zahartowani” |
 | `v0.5.124` | Naprawiona scena gotowania wywaru („Matka gotuje undefined”), przegląd tekstów posiłków |
 | `v0.5.125` | Gitara Ojca w salonie na ranczu i granie we „Wspólnym czasie”, z muzyką od Arka; wersja demo na pierwszą dobę z planszą końcową i paczką na itch.io; zajawka 15 s |
+| `v0.5.126` | Opowieść w domu z prądem nie mówi już o ogniu |
 
 ## 5. Znane braki
 

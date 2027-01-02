@@ -699,7 +699,7 @@ export function createHudController(ctx) {
       const isWarm = isWarmSpell();
       const res = spendTimeTogether(survivalState, inventory, id, powerHours, isWarm);
       if (res.ok) {
-        passRest(res.hours, res.message, 'rest', { kind: 'together', activity: id, isWarm: id === 'story' && !powerHours && !isWarm, isBalmy: isWarm });
+        passRest(res.hours, res.message, 'rest', { kind: 'together', activity: id, isWarm: res.isLit, isFireless: !res.isLit });
       }
       return applyCampActionFeedback(res, null, 'rest');
     },
