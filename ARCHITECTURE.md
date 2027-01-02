@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.124`.
+- **Aktualna wersja gry:** `v0.5.125`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -80,6 +80,9 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/frontShadow.js` | ~125 | **Engine** | Cień frontu: brzeg chmury nasuwa się od strony wiatru, po froncie zjeżdża z pola | `createFrontShadow`, `getFrontShade` |
 | `js/hail.js` | ~160 | **Engine** | Grad w burzy, deszczu i wichurze: pory opadów z numeru frontu, ziarna w locie, odbicia, warstwa na ziemi i topnienie | `getHailWindows`, `getHailWindow`, `getHail`, `createHailGround`, `drawHailFall` |
 | `js/hailStrike.js` | ~430 | **Survival** | Duży grad: cienie i spadające bryły, celowanie, skulenie się, skutki trafień, ślady na ziemi przez dwa dni i kwestie rodziny. Liczby w `HAIL_STRIKE` | `createHailStrikes`, `createHailScars`, `applyHailHit`, `trackHail`, `getHailLine` |
+| `js/guitar.js` | ~80 | **Gameplay** | Gitara w salonie na ranczu: miejsce pod ścianą, wzięcie, rysunek | `getGuitarSpot`, `takeGuitar`, `drawStandingGuitar` |
+| `js/song.js` | ~50 | **Engine** | Piosenka Ojca: odtworzenie i wyciszenie `assets/sfx/guitar-song.ogg` (robi ją `tools/guitar-song.sh`) | `createSong` |
+| `js/demo.js` | ~75 | **Engine** | Wersja demo: wybrane mapy, ukrycie narzędzi testowych, koniec po pierwszej dobie, plansza | `isDemo`, `DEMO_SEEDS`, `isDemoOver`, `createDemo` |
 | `js/clippings.js` | ~175 | **Engine** | Stare gazety w domach: osiem wycinków w stałej kolejności, rozmowy po lekturze, miejsce na podłodze, stan do zapisu | `CLIPPINGS`, `getPaper`, `readPaper`, `drawPaper`, `sanitizeClippings` |
 | `js/clippingView.js` | ~290 | **UI** | Gazeta z bliska: kartka, rysunki w tonach druku, zamykanie dotknięciem | `createClippingView` |
 | `js/nightWeather.js` | ~75 | **Gameplay** | Ocena nadchodzącej nocy, zdania na wieczór i karty po załamaniu pogody we śnie | `getNightSign`, `getEveningLine`, `NIGHT_BREAKS`, `WAKE_WOOD` |

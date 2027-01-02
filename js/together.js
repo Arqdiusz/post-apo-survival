@@ -19,6 +19,12 @@ export const TOGETHER = Object.freeze([
     scene: ['Matka otwiera książkę tam, gdzie leży źdźbło trawy.', 'Dziecko pyta, co to jest tramwaj.', 'Jeszcze jeden rozdział. A potem jeszcze jeden.']
   },
   {
+    // Wiersz pojawia się dopiero, gdy rodzina znajdzie gitarę; `sec` to długość piosenki z assets/sfx/guitar-song.ogg
+    id: 'guitar', name: 'Gitara', act: 'Zagrajcie', hours: 1, time: '1 h', morale: 9, calm: 7, needsGuitar: true, sec: 26,
+    message: 'Ojciec grał na gitarze. Przez godzinę nikt nie patrzył na drzwi.',
+    scene: ['Ojciec gra powoli. Jedna struna trochę brzęczy.', 'Palce pamiętają więcej niż on sam.', 'Ostatni dźwięk długo nie gaśnie.']
+  },
+  {
     id: 'story', name: 'Opowieść przy ogniu', act: 'Posłuchajcie', hours: 2, time: '2 h', morale: 12, calm: 12, wood: 1,
     message: 'Siedzieliście przy ogniu i słuchaliście, jak było kiedyś.',
     warm: { name: 'Opowieść', message: 'Siedzieliście razem i słuchaliście, jak było kiedyś.', scene: ['Ojciec siada i długo milczy.', 'Opowiada o domu z niebieską furtką.', 'Dziecko prosi, żeby powtórzyć koniec.'] },
@@ -26,15 +32,30 @@ export const TOGETHER = Object.freeze([
   }
 ]);
 
+/** Rozmowy przy gitarze, po jednej na granie; potem jest już tylko muzyka. */
+const GUITAR_TALKS = Object.freeze([
+  [['child', 'Zagrasz jeszcze?']], // słowa Arka, także w zajawce
+  [['child', 'Grałeś to kiedyś dla ludzi?'], ['father', 'Teraz gram dla was.']],
+  [['child', 'Mamo, czemu się uśmiechasz?'], ['mother', 'Tata grał to, kiedy się poznaliśmy.']]
+]);
+
+/** `from`: Dziecko odzywa się dopiero, gdy Ojciec już trochę pograł. @param {number} songs ile razy Ojciec już grał, razem z tym razem */
+export function getGuitarTalk(songs) {
+  const lines = GUITAR_TALKS[songs - 1];
+  return lines ? { id: `guitar${songs}`, from: 0.55, lines: lines.map(([speakerRole, text]) => ({ speakerRole, text })) } : null;
+}
+
 /** W ciepłą porę opowieść nie wymaga ognia; przy prądzie z agregatu też nikt nie dokłada. */
 export const needsFire = (activity, powerHours, isWarm) => Boolean(activity.wood) && !powerHours && !isWarm;
 
-export const createTogetherState = () => ({ hasBook: false, done: [], calm: 0, isLit: false });
+export const createTogetherState = () => ({ hasBook: false, hasGuitar: false, songs: 0, done: [], calm: 0, isLit: false });
 
 export function sanitizeTogether(raw) {
   const ids = TOGETHER.map((a) => a.id);
   return {
     hasBook: raw?.hasBook === true,
+    hasGuitar: raw?.hasGuitar === true,
+    songs: Number.isInteger(raw?.songs) ? Math.max(0, raw.songs) : 0,
     done: Array.isArray(raw?.done) ? ids.filter((id) => raw.done.includes(id)) : [],
     calm: Number.isFinite(raw?.calm) ? Math.max(0, Math.min(12, raw.calm)) : 0,
     isLit: raw?.isLit === true // wieczór przy pochodniach na ścianach

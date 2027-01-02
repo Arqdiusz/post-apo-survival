@@ -24,7 +24,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ## Stan projektu
 
-- **Wersja:** `v0.5.124`
+- **Wersja:** `v0.5.125`
 - **Rozdzielczość logiczna:** `960×540`, skalowanie bez wygładzania (`image-rendering: pixelated`)
 - **Zależności w przeglądarce:** żadne. Gra działa bez zewnętrznych serwerów i bez bundlera.
 
@@ -46,7 +46,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 
 ### Czego jeszcze nie ma
 
-- Pojazdów, dźwięku i spotkań turowych.
+- Pojazdów i ludzi spotykanych w drodze.
 
 ## Uruchomienie
 
@@ -54,6 +54,7 @@ Pełny kanon świata znajduje się w [`WORLD_GENERATION.md`](WORLD_GENERATION.md
 python3 -m http.server 8000   # potem otwórz http://localhost:8000
 node tests/smoke.mjs          # testy, kilka sekund
 node tests/playthrough.mjs    # przejście gry w Chrome, około minuty (wymaga Playwright)
+node tools/build-demo.mjs     # paczka demo na itch.io w dist/ (docs/DEMO_I_ZAJAWKA.md)
 ```
 
 Playwright nie jest zależnością gry. Jednorazowa instalacja: `npm i --no-save playwright && npx playwright install chromium`. Kiedy uruchamiać który test, mówi [`AGENTS.md`](AGENTS.md).

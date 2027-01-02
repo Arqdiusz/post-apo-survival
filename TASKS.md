@@ -1286,6 +1286,14 @@ Zakres:
 - [x] Scena gotowania zna wywar z ziół, a test sprawdza każde danie i posiłek.
 - [x] Wygładzone opisy śniadania, kolacji i premii pod gołym niebem.
 
+### Gitara, demo i zajawka (`v0.5.125`)
+
+**Prośba Arka (2027-01-02):** wersja demo już teraz i krótka zajawka 10–15 s z muzyką; gitara jako przedmiot, bo Ojciec był muzykiem; w zajawce postój w domu i dźwięk gitary, bez śpiewu, z krótkim tekstem w dymku („Zagrasz jeszcze?”). Muzykę na gitarę przysłał Arek.
+
+**Zrobione:** gitara w salonie na ranczu (`js/guitar.js`), „Gitara” we Wspólnym czasie ze sceną i muzyką (`js/together.js`, `js/restScene.js`, `js/song.js`, `tools/guitar-song.sh`); demo na pierwszą dobę (`js/demo.js`, `tools/build-demo.mjs`); nagrywanie i montaż zajawki (`tools/record-trailer.mjs`, `tools/cut-trailer.sh`). Scenariusze `guitar` i `demo`.
+
+**Zostało:** ocena Arka (brzmienie, tempo zajawki), przejście całego demo na prawdziwym telefonie, publikacja na itch.io z konta Arka. Pierwszy pomysł, gitara w szafie, odpadł: większość szaf jest splądrowana i nie da się ich przeszukać.
+
 ### Do rozważenia: szybszy start po odświeżeniu
 - [ ] Przy odświeżeniu czołówka już się nie gra, a widoczny teren liczy się cały przed pierwszą klatką (`getChunkRecord` → `fillTerrainPixels`, ok. 2,6 s na komputerze testowym, na telefonie niezmierzone). Pomysł: liczyć go w porcjach z widocznym paskiem albo w osobnym wątku.
 

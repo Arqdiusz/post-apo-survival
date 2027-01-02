@@ -74,7 +74,9 @@ import { getEnding } from '../js/wolfScene.js';
 import { TRIPS, TRIP_EVENTS, finishTrip, getTripObstacle, getTripRole } from '../js/expedition.js';
 import { getStopEventChance } from '../js/roadStop.js';
 import { getLitArea } from '../js/roomLight.js';
-import { TOGETHER } from '../js/together.js';
+import { TOGETHER, createTogetherState, getGuitarTalk, sanitizeTogether } from '../js/together.js';
+import { getGuitarSpot, takeGuitar } from '../js/guitar.js';
+import { DEMO_SEEDS, isDemo, isDemoOver } from '../js/demo.js';
 import { getTogetherObstacle, spendTimeTogether } from '../js/familyNeeds.js';
 import { TRACKS, createMusicClock, pickTrack } from '../js/music.js';
 import { getRainMix } from '../js/rainSound.js';
@@ -2647,6 +2649,37 @@ runTest('Pochodnie na ścianach: uchwyty raz, Opał co noc, światło piętra do
   assert.ok(!lightTorches(state, inv, 'dom', -1, 24).ok && inv.wood === 1, 'Bez Opału nic nie schodzi');
   assert.deepEqual(sanitizeWallTorches(JSON.parse(JSON.stringify(state.wallTorches))), state.wallTorches);
   assert.deepEqual(sanitizeWallTorches({ a: null, b: { floors: { 0: 'x' } } }), { b: { floors: {} } });
+});
+
+runTest('Gitara: bez niej nie ma grania, rozmowy idą po kolei', () => {
+  const guitar = TOGETHER.find((a) => a.id === 'guitar');
+  const s = createSurvivalState();
+  const inv = createInventory();
+  assert.equal(getTogetherObstacle(s.together, inv, guitar), 'nie macie gitary');
+  takeGuitar(s.together);
+  const before = s.members.child.morale;
+  assert.ok(spendTimeTogether(s, inv, 'guitar').ok && s.members.child.morale > before);
+  assert.equal(getGuitarTalk(s.together.songs).lines[0].text, 'Zagrasz jeszcze?');
+  assert.equal(getGuitarTalk(99), null);
+  assert.deepEqual(sanitizeTogether(JSON.parse(JSON.stringify(s.together))), s.together);
+  assert.deepEqual(sanitizeTogether(undefined), createTogetherState());
+});
+
+runTest('Demo: koniec po nocy, nie po drzemce; na każdej mapie burza wieczorem, a na ranczu czeka gitara', () => {
+  assert.equal(isDemo, false, 'Repo to pełna gra');
+  assert.ok(!isDemoOver(15, 15) && !isDemoOver(23, null) && isDemoOver(27, 27) && isDemoOver(33, null));
+  const active = WORLD_CONFIG.seed;
+  for (const seed of DEMO_SEEDS) {
+    const cycle = createWeatherState(seedToUint32(seed))._cycle;
+    assert.ok(cycle.frontType === 'storm' && cycle.frontStartHours > 16 && cycle.frontStartHours < 18.5, seed);
+    setActiveWorldSeed(seed);
+    const location = createLocationState(seed);
+    enterInterior(location, 'ranch_main_house', 0, 0, 0, createRanchBuildings(160, 90, Math.atan2(-0.27, 1)).find((b) => b.id === 'ranch_main_house'));
+    const spot = getGuitarSpot(createTogetherState(), location.activeInterior, getPaper(createClippingState(), location.activeInterior, seed));
+    assert.ok(spot, seed);
+    assert.equal(getGuitarSpot({ hasGuitar: true }, location.activeInterior, null), null);
+  }
+  setActiveWorldSeed(active);
 });
 
 runTest('Opowieść w ciepłą porę nie bierze Opału; ptaki milkną przed frontem i w deszczu', () => {

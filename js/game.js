@@ -15,8 +15,10 @@ import { createAudio } from './audio.js';
 import { introStarted, markGameReady } from './intro.js';
 import { START_VIEW_SCALE, createStartScreen } from './startScreen.js';
 import { createRestScene } from './restScene.js';
+import { getGuitarTalk } from './together.js';
 import { watchCanvasLoss } from './canvasLoss.js';
 import { drawBeamDust, drawCarriedDust, drawReveal } from './indoorLight.js';
+import { GUITAR_RANGE, getGuitarSpot } from './guitar.js';
 import { CLIPPINGS, PAPER_RANGE, getClippingTalk, getPaper, readPaper } from './clippings.js';
 import { createClippingView } from './clippingView.js';
 import { createWetGround } from './wetGround.js';
@@ -55,6 +57,7 @@ import { BAD_DREAM_LINES, createBadDreamState, startBadDream, updateBadDream, re
 import { createInputController, computeViewportLayout, clientToBufferCoords, drawMoveTargetMarker, isTouchDevice, saveMobileControlMode, MobileControlMode, LayoutMode } from './input.js';
 import { getPropCollider, drawSearchedProp } from './searchedLook.js';
 import { FOREST_HAZARDS, rollForestHazard, pickVictim, applyHazard, createWarning, stepWarning, getHazardCard, getInjuryLine } from './forestHazards.js';
+import { createDemo, isDemo, takeDemoSeed } from './demo.js';
 import { createScenario, getActiveScenario, getScenarioSeed, parseScenarioNumber } from './testScenario.js';
 import { createHudController } from './hud.js';
 import { getClothesMarks, leaveHouse } from './missions.js';
@@ -69,7 +72,7 @@ import { createInteractionController } from './interactions.js';
   'use strict';
   // Zapis gry wraca na swoją mapę; nowa gra dostaje nowy seed. Musi być przed budową świata.
   // Scenariusz testowy z adresu `?test=1234` zaczyna grę od nowa; po starcie znika z adresu, żeby odświeżenie wracało do gry.
-  const scenarioNumber = parseScenarioNumber(new URLSearchParams(window.location.search).get('test'));
+  const scenarioNumber = isDemo ? null : parseScenarioNumber(new URLSearchParams(window.location.search).get('test'));
   if (scenarioNumber) window.history.replaceState(null, '', window.location.pathname);
   const restSave = scenarioNumber ? null : loadGame();
   const suspended = restSave && loadSuspended(restSave.worldSeed);
@@ -79,7 +82,7 @@ import { createInteractionController } from './interactions.js';
     setActiveWorldSeed(initialSave.worldSeed);
     setWorldMemory(initialSave.worldMemory);
   }
-  else activateNewWorld(createNewWorldSeed);
+  else activateNewWorld(isDemo ? takeDemoSeed : createNewWorldSeed);
   // Rozmiar bufora: zmienia go resizeCanvas na czas widoku z daleka za ekranem startowym
   let W = WORLD_CONFIG.viewW;
   let H = WORLD_CONFIG.viewH;
@@ -97,8 +100,8 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.124';
-  const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
+  const GAME_VERSION = 'v0.5.125';
+  const VERSION_LABEL = isDemo ? `${GAME_VERSION} · demo` : getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
   const DIM_ROOM_MAX = 0.48;
@@ -519,7 +522,7 @@ import { createInteractionController } from './interactions.js';
   /** Przerwany marsz: po zamknięciu karty gra wraca w to samo miejsce, ale „Zły sen” dalej cofa do odpoczynku. */
   function suspendMarch() {
     // Zanim świat się ułoży, rodzina nie stoi jeszcze tam, gdzie w zapisie
-    if (!chunkManager) return;
+    if (!chunkManager || demo.isOver()) return;
     const payload = getSavePayload();
     // Otwarta karta zdarzenia przepadnie razem ze stroną, więc jej obiekt zostaje do przeszukania
     const openProp = exteriorSearchState.activeEvent && exteriorSearchState.activeEvent.prop;
@@ -1172,6 +1175,11 @@ import { createInteractionController } from './interactions.js';
     else if (dish === 'broth') tags = ['broth'];
     const hour = from % 24;
     const isIntimate = (hour >= 17 || hour < 4) && (isWarm || locationState.mode === 'interior');
+    if (options.activity === 'guitar') {
+      restScene.play({ ...options, talk: getGuitarTalk(survivalState.together.songs), onEnd: audio.stopSong });
+      if (restScene.isActive()) audio.playSong();
+      return;
+    }
     restScene.play({ ...options, talk: restScene.isEnabled() && !options.isBroken && !options.isWoken && kind !== 'mend' && kind !== 'trip' ? askChild('scene', tags, isIntimate) : null });
   }
   function isWildlifeBlocked(x, y) {
@@ -1377,6 +1385,12 @@ import { createInteractionController } from './interactions.js';
       showClipping(CLIPPINGS[paperDevIndex++ % CLIPPINGS.length], true);
       return;
     }
+    if (group === 'guitar') {
+      survivalState.together.hasGuitar = true;
+      hud.showSearchToast('[Dev] Gitara jest w sprzęcie. Gra się w Postoju.');
+      hud.closeGameMenu();
+      return;
+    }
     if (group === 'music') {
       audio.skipToMusic();
       hud.closeGameMenu();
@@ -1500,6 +1514,13 @@ import { createInteractionController } from './interactions.js';
       saveRest();
     },
     onLeave: leaveFarView
+  });
+  const demo = createDemo({
+    onEnd() {
+      clearSave();
+      if (hud.isCampOpen()) hud.toggleCampPanel();
+      audio.playSong();
+    }
   });
   const dialogueView = createDialogueView(() => (paperTalk.isActive() ? paperTalk.next() : dismissDialogue(dialogueState)));
   const restScene = createRestScene({
@@ -1630,6 +1651,9 @@ import { createInteractionController } from './interactions.js';
   });
   /** Miejsce, w którym rodzina teraz stoi: dwór albo piętro domu. Z szopy bez wnętrza rzeczy lądują przed nią. */
   /** Stara gazeta na podłodze. Po ciemku i w zalanym domu jej nie widać. */
+  function getGuitarHere() {
+    return locationState.mode === 'interior' ? getGuitarSpot(survivalState.together, locationState.activeInterior, getPaperHere()) : null;
+  }
   function getPaperHere() {
     const interior = locationState.mode === 'interior' ? locationState.activeInterior : null;
     if (!interior || interior.shelterOnly || getFloodAtShelter() || isWithoutLight(getWeatherSeverityInfo(weatherState))) return null;
@@ -1851,6 +1875,7 @@ import { createInteractionController } from './interactions.js';
     collectDrop,
     getDropSpace,
     getPaperHere,
+    getGuitarHere,
     openPaper,
     family,
     familyByRole,
@@ -1902,7 +1927,8 @@ import { createInteractionController } from './interactions.js';
       if (updateBadDream(badDream, dt)) wakeFromBadDream();
       return;
     }
-    if (startScreen.isOpen()) return;
+    if (startScreen.isOpen() || demo.isOver()) return;
+    demo.update(weatherState.gameHours, survivalState.meals.wokeAt, entryState.transition === 'idle' && !exteriorSearchState.activeEvent && !wolfScene.isHolding() && !isFilming());
     if (hud.isMenuOpen()) {
       return;
     }
@@ -2501,6 +2527,7 @@ import { createInteractionController } from './interactions.js';
       const carried = getCarriedLight(interior);
       const darkHere = getDarknessHere(getWeatherSeverityInfo(weatherState));
       const paperHere = getPaperHere();
+      const guitarHere = getGuitarHere();
       renderInterior(bctx, interior, restScene.getCast() ?? family, DEFAULT_FAMILY_VARIANT, restScene.drawPerson, {
         centerX: W / 2,
         centerY: H / 2,
@@ -2512,6 +2539,7 @@ import { createInteractionController } from './interactions.js';
         outside: getHousePower() > 0 || getWallTorches().isLit ? { night: getWeatherSeverityInfo(weatherState).nightFactor, gloom: getRoomGloom(weatherState) } : null,
         wallTorches: { ...getWallTorches(), timeSec: gameElapsedSec },
         drops: getDrops(survivalState.drops, weatherState.gameHours, getDropSpace()),
+        guitar: guitarHere && { ...guitarHere, isNear: entryState.activeTrigger?.action === 'guitar', timeSec: gameElapsedSec },
         paper: paperHere && { ...paperHere, isNear: entryState.activeTrigger?.action === 'paper', timeSec: gameElapsedSec },
         flooded: getFloodAtShelter(),
         sunlight: windowLight && !windowLight.isMoon ? windowLight : null,
@@ -2778,6 +2806,10 @@ import { createInteractionController } from './interactions.js';
     if (paper && Math.hypot(paper.x - x, paper.y - y) <= 13) {
       return { trigger: { action: 'paper', paper }, x: paper.x, y: paper.y, inReach: (px, py) => Math.hypot(paper.x - px, paper.y - py) <= PAPER_RANGE };
     }
+    const guitar = getGuitarHere();
+    if (guitar && Math.abs(guitar.x - x) <= 9 && y > guitar.y - 25 && y < guitar.y + 7) {
+      return { trigger: { action: 'guitar', guitar }, x: guitar.x, y: guitar.y, inReach: (px, py) => Math.hypot(guitar.x - px, guitar.y - py) <= GUITAR_RANGE };
+    }
     return getInteriorTapTarget(locationState.activeInterior, x, y);
   }
   // Czynności dopiero przy `click`: karta albo panel otwarte przy uniesieniu palca dostałyby jeszcze to samo dotknięcie
@@ -2812,7 +2844,7 @@ import { createInteractionController } from './interactions.js';
       const { x, y } = toScenePoint(bufX, bufY);
       const tapped = getTappedObject(x, y);
       // Przejście i gazetę wystarczy wskazać raz
-      const isPassage = Boolean(tapped) && ['floor', 'paper'].includes(tapped.trigger.action);
+      const isPassage = Boolean(tapped) && ['floor', 'paper', 'guitar'].includes(tapped.trigger.action);
       if (tapped && tapped.inReach(family[0].x, family[0].y)) {
         if (isPassage) clickAction = () => startEntryTransition(tapped.trigger);
         return;
@@ -2895,6 +2927,7 @@ import { createInteractionController } from './interactions.js';
   }
   window.addEventListener('orientationchange', () => { setTimeout(resizeCanvas, 120); });
   function startGame() {
+    demo.hideTools();
     resizeCanvas();
     initRanchFlora();
     chunkManager = new ChunkManager(WORLD_CONFIG, (cx, cy) => (cx === 0 && cy === 0 ? ranchOverlay : null));

@@ -129,7 +129,7 @@ Spis wszystkich raportów: [`docs/README.md`](README.md). Raport jest propozycj�
 
 ### 4.3. Plan od `v0.5.35`
 
-Stan na `v0.5.124`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
+Stan na `v0.5.125`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każdy krok to osobna mała wersja, jeden wątek. Kolejność jest propozycją, Arek może ją zmienić. „Decyzja” odsyła do listy niżej.
 
 | Krok | Co robimy | Po co | Decyzja |
 |---|---|---|---|
@@ -158,6 +158,8 @@ Stan na `v0.5.124`. Co już weszło, wersja po wersji: `GAME_RULES.md` §4. Każ
 | **10a. Ciężka kontuzja** | **W grze od `v0.5.111`: skręcona noga rodzica, wyprawa jako scena z wyborem, nikt na niej nie ginie.** Pomysł Arka z 2027-01-01: po groźnym zdarzeniu rodzina zostaje 2–3 dni w domu, na poszukiwania wychodzi sam Ojciec, a gdy to on jest ranny, Matka. Postój, opieka i rany są już w raportach (`docs/README.md`), a raport o całości to `SERIOUS_INJURY_SPEC.md`. **Arek 2027-01-01: złamane żebro to za dużo, na początek skręcona noga, słabszy uraz.** W grze jest już lekka „skręcona kostka” z lasu (12–24 h, da się iść), więc propozycja musi powiedzieć, czym ta się różni: trzeba zostać w domu. Do decyzji: scena wyprawy czy chodzenie po mapie, czy ktoś może zginąć, czy dotyczy Dziecka | Pierwsza duża stawka w grze | zrobione, czeka na ocenę Arka |
 | **10b. Małe misje** | Pomysł Arka z 2027-01-01: co jakiś czas zdarzenie z celem, np. zimowe ubrania się przecierają, rodzina szuka materiału przy zwykłym przeszukiwaniu i naprawia je w domu. Bez nowego zasobu. Raport `docs/QUESTS_SPEC.md`. Od `v0.5.96` w grze jest 12 misji (`js/missions.js`, `MISSION_LIST`): ubrania, sprzęt i dom, wszystkie z raportu. Zostały warianty tekstów od pogody i miejsca | Ocena częstości i kar przez Arka | częściowo |
 | **10c. Wspólny czas** | W grze od `v0.5.101`, czeka na ocenę. Pomysł Arka z 2027-01-02: Piosenka 30 min, Gra w karty 1 h, Czytanie książki 1,5 h (po znalezieniu książki, bez nowej pozycji w zasobach), Opowieść przy ogniu 2 h i 1 Opał | Wypełnia czas przed snem na postoju i daje nastrojowi odczuwalny skutek | — |
+| **10d. Gitara** | W grze od `v0.5.125`, czeka na ocenę. Prośba Arka z 2027-01-02: Ojciec był muzykiem, gitara jako przedmiot, sam instrument bez śpiewu. Gra utwór przysłany przez Arka | Daje Postojowi własną chwilę i dźwięk | Ocena brzmienia w grze |
+| **10e. Demo i zajawka** | Od `v0.5.125`, czekają na ocenę. Arek wybrał pierwszą dobę (15–20 min) i zajawkę 10–15 s z muzyką | Można pokazać grę innym | Przejście demo na prawdziwym telefonie, publikacja przez Arka (`DEMO_I_ZAJAWKA.md`) |
 | **11. Pojazdy** | Pierwszy sprawny pojazd (`VEHICLES_SPEC.md`), po przeliczeniu Paliwa | Drugi cel dla Paliwa | D5 |
 
 Nowe zapytania do Perplexity będą potrzebne przed krokiem 5 (mapa), przed bilansem w kroku 3 . Pozostałe kroki mają raporty.
@@ -210,7 +212,7 @@ Zastrzeżenia do raportu: odejmowanie zdrowia liczbą wprost i zapas Wody na chu
 
 Arek: gracze, w których celuje gra, lubią prostą grafikę, doskonałą fabułę i nietypową zabawę światłem, teksturami i efektami. Główny wzór to Replaced. Raport: [ART_DIRECTION_SPEC.md](ART_DIRECTION_SPEC.md), z porównaniem i kolejnością na końcu: mokry świat (w grze od `v0.5.115`), światło w domu (w grze od `v0.5.116`), burza nad polem (w grze od `v0.5.117`). Skutki gradu dla rodziny to osobna decyzja. Każdy krok po zgodzie Arka.
 
-Wycinki gazet w domach są w grze od `v0.5.118`. Pomysł Arka na później: zwiastun gry 20–30 sekund.
+Wycinki gazet w domach są w grze od `v0.5.118`. Zwiastun to od 2027-01-02 krótka zajawka 15 s, nagrana z gry: [DEMO_I_ZAJAWKA.md](DEMO_I_ZAJAWKA.md).
 
 **Zręczne unikanie w burzy (pomysł Arka, 2027-01-02).** Gdy grad, burza albo wichura złapie rodzinę na dworze, gracz widzi miejsce, w które zaraz uderzy duży grad, piorun albo urwana blacha czy sztacheta, i z niego ucieka (wzór: ARC Raiders). Po gradzie zostają ślady na ziemi. Raport: [STORM_DODGE_SPEC.md](STORM_DODGE_SPEC.md), z poprawkami liczb na końcu. Kolejność: duży grad ze śladami, blacha w wichurze, piorun. Wdrożenie po zgodzie Arka. Duży grad jest w grze od `v0.5.119`. Pomysły Arka czekające na propozycję i zgodę: grad niszczący schronienie, zejście do piwnicy, zdewastowany dom po gradzie, piecyk koza w piwnicy.
 

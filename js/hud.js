@@ -298,6 +298,7 @@ export function createHudController(ctx) {
           collect_drop: 'Podnieś',
           gap: 'Przeszukaj',
           paper: 'Przeczytaj',
+          guitar: 'Weźcie',
           crouch: 'Skulcie się',
           shore: 'Nabierz',
           generator: 'Sprawdź'

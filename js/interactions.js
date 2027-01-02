@@ -43,6 +43,7 @@ import { FALL, LEAVE_CARD, STEP_CARD, BAD_LEG, doesStepBreak, fallOnStep, getLai
 import { TRIPS, canGoFar, finishTrip, getTripObstacle, getTripRole, pickTripEvent } from './expedition.js';
 import { findBook } from './together.js';
 import { PAPER_RANGE } from './clippings.js';
+import { GUITAR_RANGE, takeGuitar } from './guitar.js';
 import { addStrain } from './bodyLuck.js';
 import { searchForMaterial, tearClothes } from './missions.js';
 import { CAR_CRAWL, JAMMED_SHED, createJammedGap, isShedJammed } from './childCrawl.js';
@@ -71,6 +72,7 @@ export function createInteractionController(ctx) {
     collectDeer,
     collectDrop,
     getPaperHere,
+    getGuitarHere,
   openPaper,
   getDropSpace,
     family,
@@ -867,6 +869,16 @@ export function createInteractionController(ctx) {
       return;
     }
 
+    if (trigger.action === 'guitar') {
+      entryState.activeTrigger = null;
+      hud.syncEntryPrompt();
+      takeGuitar(survivalState.together);
+      say('Gitara ma wszystkie struny. Można na niej zagrać na postoju pod dachem.');
+      queueDialogue(dialogueState, { speakerRole: 'father', text: 'Gitara. Kiedyś z tego żyłem.' });
+      queueDialogue(dialogueState, { speakerRole: 'child', text: 'Umiesz jeszcze?' });
+      return;
+    }
+
     if (trigger.action === 'paper') {
       entryState.activeTrigger = null;
       hud.syncEntryPrompt();
@@ -1106,7 +1118,10 @@ export function createInteractionController(ctx) {
       const isPaperNear = paper && Math.hypot(paper.x - family[0].x, paper.y - family[0].y) <= PAPER_RANGE;
       // Nieprzeczytana gazeta pod nogami wygrywa z meblem obok, przeczytana już nie
       const isPaperFirst = isPaperNear && (!inside || (!paper.isRead && inside.action === 'search'));
-      entryState.activeTrigger = isPaperFirst ? { action: 'paper', paper, label: '[E] Przeczytaj gazetę' } : inside ?? getDropTrigger();
+      const guitar = getGuitarHere();
+      const isGuitarNear = guitar && Math.hypot(guitar.x - family[0].x, guitar.y - family[0].y) <= GUITAR_RANGE;
+      if (isGuitarNear && (!inside || inside.action === 'search')) entryState.activeTrigger = { action: 'guitar', guitar, label: '[E] Weźcie gitarę' };
+      else entryState.activeTrigger = isPaperFirst ? { action: 'paper', paper, label: '[E] Przeczytaj gazetę' } : inside ?? getDropTrigger();
     } else {
       if ((lessonSec += dt) > 1) {
         lessonSec = 0;
@@ -1166,6 +1181,7 @@ export function createInteractionController(ctx) {
     }
     if (trigger.action === 'collect_deer') return { x: trigger.carcass.x, y: trigger.carcass.y - 1, r: 16 };
     if (trigger.action === 'shore') return { ...trigger.spot, r: 16 };
+    if (trigger.action === 'guitar') return { x: trigger.guitar.x, y: trigger.guitar.y - 8, r: 18 };
     if (trigger.action === 'paper') return { x: trigger.paper.x, y: trigger.paper.y, r: 16 };
     if (trigger.action === 'collect_drop') return { x: trigger.pile.x, y: trigger.pile.y - 2, r: 16 };
     if (trigger.action === 'generator') return { x: trigger.generator.x, y: trigger.generator.y, r: 20 };

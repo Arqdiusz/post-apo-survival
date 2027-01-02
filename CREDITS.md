@@ -19,3 +19,4 @@ Utwory z Pixabay na [Pixabay Content License](https://pixabay.com/service/licens
 | `lonely-piano.ogg` | [Lonely Piano](https://pixabay.com/music/solo-piano-lonely-piano-629162/) (Content ID) | AlexGrohl |
 | `lonely-night.ogg` | [Lonely Night](https://pixabay.com/music/ambient-lonely-night-110938/) | GeriArt |
 | `solo-guitar.ogg` | [Guitar - Solo Guitar Music](https://pixabay.com/music/ambient-guitar-solo-guitar-music-652000/) (Content ID) | APALONBeats |
+| `assets/sfx/guitar-song.ogg` (piosenka Ojca) | [Emotional Guitar](https://pixabay.com/music/acoustic-group-emotional-guitar-505619/) (Content ID), ostatnia zwrotka i zakończenie, `tools/guitar-song.sh` | AbsoluteSound |

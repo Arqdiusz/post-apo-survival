@@ -10,6 +10,8 @@
 
 import assert from 'node:assert/strict';
 import { createClippingState, getPaper } from '../js/clippings.js';
+import { getGuitarSpot } from '../js/guitar.js';
+import { createTogetherState } from '../js/together.js';
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -1826,6 +1828,90 @@ const scenarios = {
     await page.waitForTimeout(7000);
     const after = (await saved(page)).survivalState.together;
     assert.deepEqual([after.done, after.calm], [['cards'], 5]);
+    return page;
+  },
+
+  /** Gitara w salonie i granie w Postoju: scena, dymek Dziecka, dźwięk; muzyka gry wtedy milczy. */
+  async guitar(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    const songs = [];
+    page.on('response', (r) => { if (r.url().includes('guitar-song')) songs.push(r.status()); });
+    setActiveWorldSeed('demo-204');
+    const location = createLocationState('demo-204');
+    enterInterior(location, HOUSE, 0, 0, 0, ranchHouse());
+    const spot = getGuitarSpot(createTogetherState(), location.activeInterior, getPaper(createClippingState(), location.activeInterior, 'demo-204'));
+    await loadModified(page, (s) => {
+      Object.assign(s, { worldSeed: 'demo-204', worldMemory: null, mode: 'interior' });
+      s.weather.gameHours = 20.5;
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+      Object.assign(s.inventory, { wood: 5, parts: 4 });
+      placeFamily(s, spot.x - 4, spot.y + 9);
+      s.survivalState.flashlight.active = false;
+    });
+    await page.locator('#house-light-btn').tap();
+    await page.waitForTimeout(500);
+    await shot(page, 'gitara-przed');
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => /Gitara/.test(document.querySelector('#search-toast').textContent));
+    await shot(page, 'gitara-wzieta');
+    await openPanel(page, 'rest');
+    await page.locator('[data-key="do-guitar"]').scrollIntoViewIfNeeded();
+    await shot(page, 'gitara-panel');
+    await page.locator('[data-key="do-guitar"]').tap();
+    for (const [i, wait] of [3500, 2500, 6000].entries()) {
+      await page.waitForTimeout(wait);
+      await shot(page, `gitara-scena-${i + 1}`);
+    }
+    assert.ok(await page.locator('#rest-scene').isVisible());
+    assert.deepEqual(songs, [200]);
+    const { hasGuitar, done } = (await saved(page)).survivalState.together;
+    assert.ok(hasGuitar && done.includes('guitar'));
+    return page;
+  },
+
+  /** Wersja demo: bez panelu testowego, koniec po nocy, zapis znika, odświeżenie zaczyna nową drogę. */
+  async demo(browser) {
+    const context = await browser.newContext({ viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    page.problems = [];
+    page.on('pageerror', (e) => page.problems.push(e.message));
+    await page.route('**/index.html', async (route) => {
+      const body = (await (await route.fetch()).text()).replace('<meta charset="UTF-8" />', '$&<meta name="game-mode" content="demo" />');
+      await route.fulfill({ body, contentType: 'text/html' });
+    });
+    await page.goto(`${ORIGIN}/index.html`);
+    await start(page);
+    await page.locator('#menu-btn').tap();
+    assert.equal(await page.locator('#dev-panel-toggle-btn, #copy-log-btn, [data-dev-action]').count(), 0);
+    await shot(page, 'demo-menu');
+    await page.locator('#menu-resume-btn').tap();
+    const state = await stored(page);
+    assert.match(state.worldSeed, /^demo-/);
+    state.weather.gameHours = 21.5;
+    state.prologFlags.firstNight = true;
+    Object.assign(state, { mode: 'interior' });
+    Object.assign(state.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+    setActiveWorldSeed(state.worldSeed);
+    const location = createLocationState(state.worldSeed);
+    enterInterior(location, HOUSE, 0, 0, 0, ranchHouse());
+    const room = getActiveFloor(location.activeInterior).rooms.find((r) => r.id === 'salon') ?? getActiveFloor(location.activeInterior).rooms[0];
+    placeFamily(state, room.x + room.w / 2, room.y + room.h * 0.6);
+    await page.evaluate(([save, key]) => {
+      localStorage[key] = save;
+      window.addEventListener('pagehide', (e) => e.stopImmediatePropagation(), true);
+      Storage.prototype.setItem = () => {};
+    }, [JSON.stringify(state), SAVE]);
+    await page.reload();
+    await start(page);
+    await openPanel(page, 'rest');
+    await page.locator('.cp-side button:not([disabled])', { hasText: /przespać|śpij|śpijcie|noc|zimn/i }).last().tap();
+    await page.locator('#demo-end').waitFor({ timeout: 15000 });
+    await page.waitForTimeout(600);
+    await shot(page, 'demo-koniec');
+    assert.equal(await stored(page), null, 'Po demo nie ma zapisu');
+    await page.locator('#demo-end button').tap();
+    await page.locator('#start-go').waitFor({ timeout: 25000 });
+    assert.equal(await page.locator('#demo-end').count(), 0);
     return page;
   },
 

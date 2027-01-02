@@ -118,8 +118,21 @@ const rect = (g, x, y, w, h, color) => {
   g.fillRect(x, y, w, h);
 };
 
+/** Gitara na kolanach osoby patrzącej w prawo; dłoń chodzi po strunach. */
+function drawGuitar(g, ch, frame) {
+  rect(g, 0, -6, 5, 4, '#a8672c');
+  rect(g, -1, -5, 7, 3, '#a8672c');
+  rect(g, -1, -2, 6, 1, '#5f3617');
+  rect(g, 0, -6, 4, 1, '#c98a45');
+  rect(g, 2, -5, 2, 2, '#2b1a0e');
+  for (let i = 0; i < 5; i++) rect(g, 5 + i, -6 - (i >> 1), 1, 1, '#4a2f1c');
+  rect(g, 9, -9, 2, 2, '#6d4526');
+  rect(g, 6, -6, 1, 2, ch.skin);
+  rect(g, 0, -6 + [0, 1, 2, 1][frame % 4], 2, 1, ch.skin);
+}
+
 /** Postać siedząca bokiem. `dir` 1 patrzy w prawo, -1 w lewo. */
-function drawSitting(g, ch, dir, holds) {
+function drawSitting(g, ch, dir, holds, frame = 0) {
   const h = ch.scale === 'child' ? 5 : 7;
   rect(g, -5, -1, 10, 2, 'rgba(0,0,0,.3)');
   rect(g, -2, -h, 5, h, ch.jacket);
@@ -133,6 +146,10 @@ function drawSitting(g, ch, dir, holds) {
   rect(g, dir > 0 ? -2 : -1, -h - 5, 5, 2, ch.cap ?? ch.hair);
   rect(g, dir > 0 ? -2 : 2, -h - 4, 1, 3, ch.hair);
   if (!holds) return;
+  if (holds === 'guitar') {
+    drawGuitar(g, ch, frame);
+    return;
+  }
   rect(g, dir > 0 ? 2 : -4, -h + 2, 3, 1, ch.jacket);
   if (MISSION_LIST[holds]) {
     const isShoe = holds === 'shoes' || holds === 'boots';
@@ -297,7 +314,7 @@ export function createRestScene({ family, getPlace }) {
     const scale = place.space === 'interior' ? 1 / CHAR_INTERIOR_SCALE : 1;
     const at = (x, y, draw, who = null, top = 0) => ({ x, y, scale, draw, who, top });
     const stand = (ch, x, y, facing, step = null) => at(x, y, (g) => drawStanding(g, ch, facing, step), ch.role, ch.scale === 'child' ? 13 : 18);
-    const sit = (ch, x, y, dir, holds) => at(x, y, (g) => drawSitting(g, ch, dir, holds), ch.role, ch.scale === 'child' ? 11 : 13);
+    const sit = (ch, x, y, dir, holds, frame) => at(x, y, (g) => drawSitting(g, ch, dir, holds, frame), ch.role, ch.scale === 'child' ? 11 : 13);
 
     if (kind === 'sleep') {
       const bed = find('double_bed');
@@ -371,8 +388,8 @@ export function createRestScene({ family, getPlace }) {
         light: isWarm ? spot : null,
         cast: (t, frame) => {
           const list = [
-            sit(father, x - 14, y, 1),
-            sit(child, x + 1, y + 7, -1),
+            sit(father, x - 14, y, 1, activity === 'guitar' && 'guitar', frame),
+            sit(child, x + (activity === 'guitar' ? 4 : 1), y + 7, -1),
             sit(mother, x + 15, y - 1, -1, activity === 'book' && 'book')
           ];
           if (activity === 'cards') list.push(at(x, y + 0.2, (g) => {
@@ -502,7 +519,7 @@ export function createRestScene({ family, getPlace }) {
       const place = getPlace();
       const talkSec = (options.talk?.lines ?? []).reduce((sum, line) => sum + getLineSec(line.text), 0);
       const sentences = getSentences({ ...options, place: place.space });
-      const duration = Math.max(SCENE_SEC[options.kind], getReadingSec(sentences), talkSec / (TALK_TO - TALK_FROM - 0.02));
+      const duration = Math.max(TOGETHER.find((a) => a.id === options.activity)?.sec ?? SCENE_SEC[options.kind], getReadingSec(sentences), talkSec / (TALK_TO - TALK_FROM - 0.02));
       scene = { ...options, duration, hasTalked: !options.talk, view: null, t: 0, sec: 0, space: place.space, stage: createStage(options, place), sentences };
       els.start.textContent = timeLabel(options.from);
       els.end.textContent = timeLabel(options.to);
@@ -514,7 +531,7 @@ export function createRestScene({ family, getPlace }) {
       if (!scene) return;
       scene.sec += dt;
       scene.t += dt / scene.duration;
-      if (!scene.hasTalked && scene.t >= TALK_FROM) {
+      if (!scene.hasTalked && scene.t >= (scene.talk.from ?? TALK_FROM)) {
         scene.hasTalked = true;
         talkPlayer.play(scene.talk);
       }
@@ -525,7 +542,7 @@ export function createRestScene({ family, getPlace }) {
         return;
       }
       // Przy rozmowie środkowe zdanie jest puste, żeby gracz nie czytał dwóch rzeczy naraz
-      const starts = scene.talk ? [0, TALK_FROM - 0.02, TALK_TO] : SENTENCES_AT;
+      const starts = scene.talk ? [0, (scene.talk.from ?? TALK_FROM) - 0.02, TALK_TO] : SENTENCES_AT;
       const index = starts.filter((start) => t >= start).length - 1;
       const untilNext = (starts[index + 1] ?? 2) - t;
       const hours = this.getHours();
