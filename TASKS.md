@@ -1240,6 +1240,14 @@ Zakres:
 - [x] Dom odsłaniany od drzwi, latarka po wejściu świeci w głąb.
 - [ ] Ocena Arka: siła cieni, ilość kurzu, płynność na telefonie.
 
+### Burza nad polem (`v0.5.117`)
+- [x] Fale wiatru w trawie i zbożu, silniejsze przed brzegiem chmury.
+- [x] Cień frontu nasuwa się od strony wiatru i zjeżdża po froncie.
+- [x] Grad w części burz: wygląd, warstwa na ziemi, dźwięk na ziemi i dachu.
+- [x] Wolny ruch kamery, gdy Matka wyczuwa front. W menu testowym „Nadciąga front” i „Grad”.
+- [ ] Ocena Arka: siła fal, ciemność cienia, dźwięk gradu, płynność na telefonie.
+- [ ] Decyzja Arka: czy grad ma szkodzić rodzinie.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

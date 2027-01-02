@@ -2,6 +2,8 @@
 // Kadr: js/film.js. Samą kwestię układa getMotherWeatherLine() w js/weather.js.
 import { createTalkPlayer } from './childTalk.js';
 
+/** Kamera powoli odjeżdża od Matki w stronę, z której idzie front, i staje. */
+const PAN = Object.freeze({ delaySec: 0.8, pxPerSec: 16, maxX: 84, maxY: 44 });
 /** Czekamy na spokojną chwilę najwyżej tyle; potem zdanie idzie zwykłą drogą. */
 const PATIENCE_SEC = 20;
 
@@ -12,12 +14,14 @@ const PATIENCE_SEC = 20;
  * @param {() => boolean} options.isCalm nic ważniejszego akurat się nie dzieje
  * @param {() => void} options.onHold zatrzymuje rodzinę
  * @param {(text: string) => void} options.onShown zdanie poszło na ekran
+ * @param {() => number} options.getFrontDir dokąd wieje front (radiany)
  * @param {(text: string) => void} options.onMissed nie było kiedy: zdanie do zwykłej kolejki
  */
-export function createWeatherOmen({ film, getMother, isCalm, onHold, onShown, onMissed }) {
+export function createWeatherOmen({ film, getMother, isCalm, onHold, onShown, getFrontDir, onMissed }) {
   const talk = createTalkPlayer();
   let pending = '';
   let waited = 0;
+  let shownSec = 0;
   return {
     talk,
     isActive: () => talk.isActive(),
@@ -35,6 +39,7 @@ export function createWeatherOmen({ film, getMother, isCalm, onHold, onShown, on
       talk.update(dt);
       if (!pending) return;
       if (isCalm()) {
+        shownSec = 0;
         talk.play({ lines: [{ speakerRole: 'mother', text: pending }] });
         onHold();
         onShown(pending);
@@ -50,7 +55,14 @@ export function createWeatherOmen({ film, getMother, isCalm, onHold, onShown, on
     getView: () => ({ isCinematic: talk.isActive(), text: '' }),
     moveCamera(dt) {
       const mother = talk.isActive() ? getMother() : null;
-      film.aim(mother ? { x: mother.x, y: mother.y - 6, zoom: 2, speed: 2.4 } : null, dt);
+      if (!mother) return film.aim(null, dt);
+      shownSec += dt;
+      const way = film.isStill() ? 0 : Math.max(0, shownSec - PAN.delaySec) * PAN.pxPerSec;
+      const dir = getFrontDir();
+      const cos = Math.cos(dir);
+      const sin = Math.sin(dir);
+      const pan = Math.min(way, PAN.maxX / Math.max(0.01, Math.abs(cos)), PAN.maxY / Math.max(0.01, Math.abs(sin)));
+      film.aim({ x: mother.x - cos * pan, y: mother.y - 6 - sin * pan, zoom: 2, speed: 2.4 }, dt);
     }
   };
 }

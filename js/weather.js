@@ -2325,7 +2325,7 @@ export function setWeatherPresetForDev(state, preset = 'clear') {
   const now = Number.isFinite(state.gameHours) ? state.gameHours : 9;
   state.frontIndex = (state.frontIndex || 0) + 1;
   state.forecast = null;
-  if (preset === 'downpour') state.wetness = 1; // po „pogodnie” widać, jak ziemia schnie
+  if (preset === 'downpour' || preset === 'hail') state.wetness = 1; // po „pogodnie” widać, jak ziemia schnie
 
   const baseCycle = state._cycle || buildCycle(state.weatherSeed || 1337, state.frontIndex, now, 'clear', false, 0);
   const c = {
@@ -2379,6 +2379,25 @@ export function setWeatherPresetForDev(state, preset = 'clear') {
     c.approachStartHours = now - 5;
     c.frontStartHours = now - 2;
     c.frontEndHours = now + 10;
+    c.cycleEndHours = now + 12;
+  } else if (preset === 'front') {
+    // Burza za trzy godziny: Matka zaraz ją wyczuje
+    c.frontType = 'storm';
+    c.frontWindSpeed = 48;
+    c.cycleStartHours = now - 5;
+    c.approachStartHours = now + 0.01;
+    c.frontStartHours = now + 3;
+    c.frontEndHours = now + 13;
+    c.cycleEndHours = now + 15;
+  } else if (preset === 'hail') {
+    c.frontType = 'storm';
+    c.frontIntensity = 0.8;
+    c.frontWindSpeed = 40;
+    c.hasHail = true;
+    c.cycleStartHours = now - 8;
+    c.approachStartHours = now - 3;
+    c.frontStartHours = now - 0.1;
+    c.frontEndHours = now + 9.9;
     c.cycleEndHours = now + 12;
   } else if (preset === 'fog_rising') {
     // Płynna rampa narastającej mgły (przed mlekiem)

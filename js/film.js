@@ -45,6 +45,8 @@ export function createFilm(getStart, onCloseQuiet) {
 
   return {
     aim,
+    /** Ktoś prosił system o mniej ruchu. */
+    isStill: () => reducedMotion.matches,
     isClosed(text) {
       if (text && text !== closedText) closedText = '';
       return Boolean(text) && text === closedText;

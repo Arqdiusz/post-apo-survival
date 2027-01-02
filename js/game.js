@@ -18,6 +18,9 @@ import { createRestScene } from './restScene.js';
 import { watchCanvasLoss } from './canvasLoss.js';
 import { drawBeamDust, drawCarriedDust, drawReveal } from './indoorLight.js';
 import { createWetGround } from './wetGround.js';
+import { createWindField } from './windField.js';
+import { createFrontShadow } from './frontShadow.js';
+import { createHailGround, drawHailFall, getHail } from './hail.js';
 import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow, isInShade } from './sunShadow.js';
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
 import { createHunt, createHuntingState, COLLECT, getCarcasses, getHuntObstacle, resolveHunt } from './hunting.js';
@@ -91,7 +94,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.116';
+  const GAME_VERSION = 'v0.5.117';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -386,6 +389,7 @@ import { createInteractionController } from './interactions.js';
     return {
       speed: weatherState.wind.speed,
       rain: weatherState.rain,
+      hail: getHail(weatherState).fall,
       place,
       hour: weatherState.gameHours % 24,
       phase: weatherState.phase,
@@ -687,6 +691,7 @@ import { createInteractionController } from './interactions.js';
       // Zegar pogody umie iść tylko do przodu, więc startujemy od zera i przewijamy do chwili odpoczynku
       Object.assign(weatherState, createWeatherState(WORLD_SEED_U32));
       weatherOmen.reset();
+      frontShadow.forget();
       lastDrizzleFrontIndex = -1;
       lastFogRiseFrontIndex = -1;
       lastDownpourFrontIndex = -1;
@@ -1261,6 +1266,8 @@ import { createInteractionController } from './interactions.js';
         heat: 'Upał',
         drizzle: 'Mżawka',
         downpour: 'MEGA Ulewa',
+        front: 'Nadciąga front',
+        hail: 'Grad',
         fog_rising: 'Rampa mgły',
         fog_milk: 'Mleczna mgła'
       };
@@ -1666,7 +1673,11 @@ import { createInteractionController } from './interactions.js';
     isCalm: () => !getLesson() && !wolfScene.isNear() && !talkPlayer.isActive() && !isLineFresh() && !hunt.isBusy() && !badDream.active && !restScene.isActive() && !hud.isMenuOpen() && !hud.isCampOpen() && !startScreen.isOpen()
       && entryState.transition === 'idle' && !exteriorSearchState.activeEvent && !hazardWatch.warning,
     onHold: holdFamily,
-    onShown: (text) => recordChronicle(dialogueState, { speakerRole: 'mother', text }),
+    onShown(text) {
+      recordChronicle(dialogueState, { speakerRole: 'mother', text });
+      frontShadow.enter(weatherState, familyByRole.mother, 250);
+    },
+    getFrontDir: () => weatherState.nextFront.windDir,
     onMissed: (text) => queueDialogue(dialogueState, { speakerRole: 'mother', text })
   });
   const nightLesson = createNightLesson({
@@ -1919,6 +1930,8 @@ import { createInteractionController } from './interactions.js';
     childCrawl.update(dt);
     nightLesson.update(dt);
     weatherOmen.update(dt);
+    windField.advance(dt, weatherState.wind.speed);
+    frontShadow.advance(dt, weatherState, family[0], Math.hypot(W, H) / 2);
     updateFloatingTexts(floatingTextState, dt);
     updateFootprints();
     if (!wolfScene.isNear()) updateForestHazards(dt, severity);
@@ -2145,6 +2158,14 @@ import { createInteractionController } from './interactions.js';
     windSpeed: weatherState.wind.speed,
     isSnowy: getActiveSnowLevel() > 0
   });
+  const windField = createWindField({ isGrassAt });
+  const frontShadow = createFrontShadow();
+  const hailGround = createHailGround({ isWater: (x, y) => getWaterInfo(x, y).isWater });
+  const getDaylight = () => 1 - getWeatherSeverityInfo(weatherState).nightFactor;
+  /** Grad skacze po ziemi i dachach. */
+  function drawFallingHail(c, camX, camY) {
+    drawHailFall(c, camX, camY, W, H, { fall: getHail(weatherState).fall, seconds: weatherState.visualTime, windX: getWeatherWindVector(weatherState).vx, day: getDaylight() });
+  }
   /** Teren i cienie, które kładzie na nim słońce. */
   function drawGround(c, camX, camY) {
     if (!chunkManager) {
@@ -2161,6 +2182,8 @@ import { createInteractionController } from './interactions.js';
       seed: WORLD_CONFIG.seed,
       seconds: weatherState.visualTime
     });
+    windField.draw(c, camX, camY, W, H, { seed: WORLD_SEED_U32, speed: weatherState.wind.speed, dir: weatherState.wind.dir, isSnowy: getActiveSnowLevel() > 0, getBoost: frontShadow.getSquall() });
+    hailGround.draw(c, camX, camY, W, H, getHail(weatherState).lie, WORLD_SEED_U32);
     sunShadows.draw(c, camX, camY, W, H, weatherState.gameHours, clarity, getShadowCasters);
     const sun = getSunShadow(weatherState.gameHours, clarity);
     setFigureSun(sun);
@@ -2209,6 +2232,8 @@ import { createInteractionController } from './interactions.js';
     renderWildlifeSky(c, wildlifeState, camX, camY, W, H);
     renderFloatingTexts(c, floatingTextState, 'exterior');
     c.restore();
+    frontShadow.draw(c, camX, camY, W, H, getDaylight());
+    drawFallingHail(c, camX, camY);
     c.restore();
     renderDayTint(c);
   }
@@ -2451,6 +2476,7 @@ import { createInteractionController } from './interactions.js';
     renderGroundMist(bctx, signs, view, gameElapsedSec);
     renderWildlifeSky(bctx, wildlifeState, camX, camY, W, H);
     bctx.restore();
+    frontShadow.draw(bctx, camX, camY, W, H, getDaylight());
     for (const m of dustMotes) {
       bctx.fillStyle = `rgba(232,220,185,${m.alpha.toFixed(2)})`;
       bctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
@@ -2459,6 +2485,7 @@ import { createInteractionController } from './interactions.js';
     const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
     const lightInfo = { ...getCurrentLightInfo(), isScene: restScene.isActive() || wolfScene.isHolding(), lamps: getLamps(camX, camY).concat(getFireLamp(camX, camY)) };
     renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, lightInfo);
+    drawFallingHail(bctx, camX, camY);
     renderWetShine(bctx, camX, camY, focusPos, lightInfo);
     bctx.save();
     bctx.translate(-camX, -camY);
@@ -2716,6 +2743,8 @@ import { createInteractionController } from './interactions.js';
       forgetShedRuins();
       sunShadows.forget();
       wetGround.forget();
+      windField.forget();
+      hailGround.forget();
       restScene.forgetSprites();
       bctx.imageSmoothingEnabled = false;
       resizeCanvas();
