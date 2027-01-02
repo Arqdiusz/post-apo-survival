@@ -1217,6 +1217,13 @@ Zakres:
 - [x] Zdania pasują do schodów i drabiny, szopy bez okien, śniegu i suchej pogody.
 - [x] Scena w domu nie pokazuje już wyjścia po tym, co spotkało idącą osobę na drodze.
 
+### Wilk na skraju lasu (`v0.5.113`)
+- [x] Zapowiedź: ślady, wrony, sylwetka; obejście kończy sprawę bez walki.
+- [x] Tury ze wspólnym planem: przepłoszyć, stanąć murem, cofać się, strzelić, nóż, jedzenie.
+- [x] Rany po wilku i dni w domu, trzy rodzaje wilka, pamięć o postrzelonym.
+- [ ] Ocena Arka: trudność, czytelność na telefonie, dźwięk pomruku.
+- [ ] Później: wilk przy domu, trop na samotnej wyprawie, broń palna z 1–2 nabojami.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.

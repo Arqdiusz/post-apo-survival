@@ -101,6 +101,29 @@ export function resolveHunt({ seed, tries, distance, weather, isSure = false }) 
   };
 }
 
+/** Łuk w rękach strzelca i strzała w locie; `sec` od naciągnięcia cięciwy. */
+export function drawBowShot(c, shot) {
+  const { from, to, sec, drawSec, endSec } = shot;
+  const angle = Math.atan2(to.y - from.y + 6, to.x - from.x);
+  const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
+  const dot = (x, y, along, across, color) => {
+    c.fillStyle = color;
+    c.fillRect(Math.round(x + ux * along - uy * across), Math.round(y + uy * along + ux * across), 1, 1);
+  };
+  // Cięciwa idzie do tyłu, chwilę stoi i wraca, gdy strzała wylatuje
+  const pull = sec < drawSec ? 3 * Math.min(1, sec / (drawSec * 0.6)) : 0;
+  const hand = { x: from.x + ux * 3, y: from.y - 6 + uy * 3 };
+  for (let i = -4; i <= 4; i++) {
+    dot(hand.x, hand.y, -pull * (1 - Math.abs(i) / 4) - 1, i, 'rgba(207,195,171,0.7)');
+    dot(hand.x, hand.y, 1.6 - (i * i) / 7, i, '#6b4a2b');
+  }
+  const t = (sec - drawSec) / (endSec - drawSec);
+  const tip = t <= 0
+    ? { x: hand.x + ux * (4 - pull), y: hand.y + uy * (4 - pull) }
+    : { x: from.x + (to.x - from.x) * t, y: from.y - 6 + (to.y - from.y + 6) * t - Math.sin(t * Math.PI) * 9 };
+  for (let i = 0; i < 6; i++) dot(tip.x, tip.y, -i, 0, i < 4 ? '#8a744f' : '#cfc3ab');
+}
+
 const DRAW_SEC = 0.35;
 const ARROW_SEC = 0.45;
 const DARK_SEC = 1.1;
@@ -205,25 +228,7 @@ export function createHunt({ getDeers, getHunter, isAutoAim, onShoot, onDone }) 
     /** Łuk w rękach Ojca i strzała w świecie gry. */
     renderArrow(c) {
       if (!shot || shot.sec >= shot.endSec) return;
-      const { from, to, sec, drawSec, endSec } = shot;
-      const angle = Math.atan2(to.y - from.y + 6, to.x - from.x);
-      const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
-      const dot = (x, y, along, across, color) => {
-        c.fillStyle = color;
-        c.fillRect(Math.round(x + ux * along - uy * across), Math.round(y + uy * along + ux * across), 1, 1);
-      };
-      // Cięciwa idzie do tyłu, chwilę stoi i wraca, gdy strzała wylatuje
-      const pull = sec < drawSec ? 3 * Math.min(1, sec / (drawSec * 0.6)) : 0;
-      const hand = { x: from.x + ux * 3, y: from.y - 6 + uy * 3 };
-      for (let i = -4; i <= 4; i++) {
-        dot(hand.x, hand.y, -pull * (1 - Math.abs(i) / 4) - 1, i, 'rgba(207,195,171,0.7)');
-        dot(hand.x, hand.y, 1.6 - (i * i) / 7, i, '#6b4a2b');
-      }
-      const t = (sec - drawSec) / (endSec - drawSec);
-      const tip = t <= 0
-        ? { x: hand.x + ux * (4 - pull), y: hand.y + uy * (4 - pull) }
-        : { x: from.x + (to.x - from.x) * t, y: from.y - 6 + (to.y - from.y + 6) * t - Math.sin(t * Math.PI) * 9 };
-      for (let i = 0; i < 6; i++) dot(tip.x, tip.y, -i, 0, i < 4 ? '#8a744f' : '#cfc3ab');
+      drawBowShot(c, shot);
     },
     /** Ściemnienie przy zbieraniu sarny. */
     getDarkness() {

@@ -22,6 +22,7 @@ import { addStrain, getNeedFactor } from './bodyLuck.js';
 import { createCrawlState } from './childCrawl.js';
 import { createCrowbar, isCrowbarBent } from './verticalAccess.js';
 import { createLegState } from './badLeg.js';
+import { createWolfState } from './wolf.js';
 import { LEGS, MOOD, createSpirits, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, getMoodLevel, tickSpirits } from './spirits.js';
 import { ROAD_STOP, getStopForecast, recoverOnRoad } from './roadStop.js';
 import { WALL_TORCHES } from './wallTorches.js';
@@ -267,6 +268,8 @@ export function createSurvivalState() {
     spirits: createSpirits(),
     /** Zgniłe stopnie, opieka i wyprawy przy ciężko skręconej nodze (patrz js/badLeg.js). */
     leg: createLegState(),
+    /** Spotkania z wilkiem (patrz js/wolf.js). */
+    wolf: createWolfState(),
     together: createTogetherState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),

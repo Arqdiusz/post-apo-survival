@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.112`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.113`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -163,6 +163,24 @@ Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko 
 
 **Samotna wyprawa (`js/expedition.js`).** Raz dziennie, między 6:00 a 19:00, nie w ulewie. Idzie zdrowy rodzic: 2 h po okolicy albo 4 h dalej, po drodze jeden wybór. Zawsze przynosi Jedzenie, Wodę i Opał; Ojciec więcej Opału, Matka więcej Jedzenia. Ryzyko to skaleczenie albo przemoknięcie, nikt nie ginie. Liczby są wyborem Claude i czekają na ocenę Arka.
 
+**Wilk (`js/wolf.js`, decyzje Arka 2027-01-02).** Starcie to ostateczność. W marszu skrajem lasu widać najpierw ślady, potem zrywają się wrony, potem wilk staje przy drzewach. Kto zawróci albo go obejdzie, ten nie walczy. Podejście bliżej albo czekanie zaczyna spotkanie, a czas gry wtedy stoi.
+
+Co turę widać zamiar wilka i jedno dotknięcie wybiera wspólny plan rodziny, najwyżej 5 tur:
+
+| Zamiar | Najlepsza odpowiedź | Czego nie robić |
+|---|---|---|
+| stoi i patrzy | przepłoszyć (kamyk, krzyk, tupanie; z pochodnią mocniej) | |
+| zachodzi z boku | stanąć murem | cofać się |
+| przywarował do skoku | stanąć murem, w zwarciu nóż | cofać się |
+| ogląda się na las | cofać się powoli | |
+
+- Ten sam plan dwa razy z rzędu działa słabiej. Wycofać można się zawsze. Noc, ulewa i wichura osłabiają hałas i strzał.
+- Łuk ma jeden strzał na spotkanie. Chybiony kieruje wilka na Dziecko, które rzuciło kamykiem. Trafiony wilk ucieka i wraca później ranny.
+- Nóż działa tylko w zwarciu, w 75% kosztuje ranę, a wilk ginie od niego w 25% trafień. Łupu nie ma, nastrój spada.
+- Lekka rana to „pogryziona ręka” (24–36 h). Głęboka rana nogi rodzica (30%, na łagodnej 15%, na ostrej 45% ugryzień) działa jak ciężko skręcona noga: 40–58 h w domu, opieka i wyprawy drugiego rodzica. Po dwóch ugryzieniach wilk odchodzi. Dziecko dostaje tylko lekką ranę i nie ginie; rodzic bez zdrowia kończy „Złym snem”.
+- Pierwszy wilk jest młody i nie gryzie, drugi jest głodny (można rzucić 1 Jedzenie), trzeci pilnuje miejsca i przepuszcza, gdy rodzina się cofnie. Najwyżej 3 spotkania na świat, co najmniej 72 h odstępu (po rzuconym jedzeniu 48 h, po obejściu 24 h), nigdy przed pierwszym snem ani z kimś unieruchomionym.
+- Liczby są wyborem Claude i czekają na ocenę Arka. Broń palna będzie osobną wersją.
+
 Odpoczynek leczy dwa razy szybciej niż marsz. Rodzina idzie tempem najsłabszej osoby, urazy się nie mnożą. Choroba po ranie lub kleszczu jest od razu widoczna i wystarczy na nią 1 Leki.
 
 ## 3. Zasady budowania gry
@@ -277,6 +295,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.110` | Przegląd tekstów postoju i udaru. W deszczu nie trafia się rosa, mrówki ani ciepły kamień |
 | `v0.5.111` | Ciężko skręcona noga po zgniłym stopniu, 2–3 dni w domu, okład i samotna wyprawa drugiego rodzica |
 | `v0.5.112` | Przegląd tekstów o skręconej nodze i samotnej wyprawie, zasady bez zmian |
+| `v0.5.113` | Wilk na skraju lasu: ślady, obejście i tury, w których działa cała rodzina |
 
 ## 5. Znane braki
 

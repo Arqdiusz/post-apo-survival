@@ -22,6 +22,13 @@ export const INJURIES = Object.freeze({
     tags: ['ciężko skręcona noga', 'ciężko skręcona noga', 'ciężko skręcona noga'],
     later: Object.freeze({ speed: 0.78, carry: 0.6, level: 1, medsHours: 0, tags: ['noga jeszcze boli', 'noga jeszcze boli', 'noga jeszcze boli'] })
   }),
+  // Po wilku (js/wolf.js). Głęboka rana działa jak ciężko skręcona noga: kilka dni w jednym domu
+  wolfBite: Object.freeze({ speed: 0.9, carry: 0.75, hours: [24, 36], infection: 0, medsHours: 8, level: 1, tags: ['pogryziona ręka', 'pogryziona ręka', 'pogryziona ręka'] }),
+  wolfLeg: Object.freeze({
+    speed: 0.5, carry: 0.2, hours: [40, 50], infection: 0, medsHours: 12, level: 3, stayHours: [40, 58],
+    tags: ['głęboka rana nogi', 'głęboka rana nogi', 'głęboka rana nogi'],
+    later: Object.freeze({ speed: 0.78, carry: 0.6, level: 1, medsHours: 0, tags: ['noga jeszcze boli', 'noga jeszcze boli', 'noga jeszcze boli'] })
+  }),
   soaked: Object.freeze({ speed: 0.7, carry: 0.9, hours: [2, 2], infection: 0, medsHours: 0, level: 0, tags: ['przemoczony', 'przemoczona', 'przemoczone'] })
 });
 

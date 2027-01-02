@@ -96,8 +96,8 @@ export const FOREST_HAZARDS = Object.freeze([
 
 /** Co ktoś mówi, gdy uraz się zmienia (`injuryNews` z familyNeeds.js). Kleszcza przy ugryzieniu czuje tylko ofiara. */
 const INJURY_LINES = {
-  healed: { sprain: 'Kostka już prawie nie boli. Mogę iść normalnie.', cut: 'Rana się zasklepiła.', badLeg: 'Noga jak nowa. Prawie.', branch: 'Oddycham już bez bólu. Możemy ruszać.', soaked: 'Nareszcie sucho.' },
-  canWalk: { badLeg: 'Mogę już na niej stanąć. Powoli, ale pójdę.' },
+  healed: { sprain: 'Kostka już prawie nie boli. Mogę iść normalnie.', cut: 'Rana się zasklepiła.', badLeg: 'Noga jak nowa. Prawie.', wolfBite: 'Zostały tylko ślady zębów. Ręka już działa.', wolfLeg: 'Blizna zostanie, ale noga niesie.', branch: 'Oddycham już bez bólu. Możemy ruszać.', soaked: 'Nareszcie sucho.' },
+  canWalk: { badLeg: 'Mogę już na niej stanąć. Powoli, ale pójdę.', wolfLeg: 'Rana się trzyma. Spróbuję iść.' },
   infected: { cut: 'Ta rana jest czerwona i gorąca. Przydałyby się leki.', tick: 'Po kleszczu został czerwony ślad. Przydałyby się leki.' },
   tickRemoved: { tick: 'Znalazłam kleszcza i od razu wyjęłam. Dobrze, że stanęliśmy.' },
   bitten: { tick: 'Coś mnie swędzi za uchem. Popatrzymy na postoju?' }

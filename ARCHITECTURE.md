@@ -4,7 +4,7 @@
 > Przeczytaj ten plik **jako pierwszy** razem z `PROJECT_BRIEF.md`. Zawiera aktualny stan kodu, dokładną mapę modułów, kontrakty danych oraz zasady oszczędnej, bezbłędnej pracy.
 
 - **Projekt:** Post-Apo Road Trip (przeglądarkowy survival drogi 2D, pixel art 1:1, HTML5 Canvas + czyste moduły ES6, bez bundlerów i bez frameworków).
-- **Aktualna wersja gry:** `v0.5.112`.
+- **Aktualna wersja gry:** `v0.5.113`.
 - **Uruchomienie lokalne:** dowolny serwer statyczny w katalogu głównym, np.:
   ```bash
   python3 -m http.server 8000
@@ -61,6 +61,9 @@ Cały projekt to czysty JS/HTML podzielony na wyspecjalizowane moduły:
 | `js/roadStop.js` | ~110 | **Gameplay** | Postój w drodze na wybrany czas: ile daje, przeczucie przy liczniku, szansa na zdarzenie | `recoverOnRoad`, `getStopForecast`, `getStopEventChance` |
 | `js/badLeg.js` | ~150 | **Gameplay** | Ciężko skręcona noga: zgniły stopień, upadek, okład raz dziennie, wyjście mimo bólu, teksty kart | `isStepRotten`, `fallOnStep`, `getLaidUp`, `careForLeg`, `leaveWithBadLeg` |
 | `js/expedition.js` | ~120 | **Gameplay** | Samotna wyprawa zdrowego rodzica: kiedy można, zdarzenie z wyborem, łup | `getTripRole`, `getTripObstacle`, `pickTripEvent`, `finishTrip` |
+| `js/wolf.js` | ~260 | **Gameplay** | Zasady spotkania z wilkiem: zamiary, wspólne plany, rany, kiedy się pojawia | `canWolfAppear`, `getPlans`, `playTurn`, `applyBite`, `settleWolf` |
+| `js/wolfScene.js` | ~430 | **Gameplay** | Przebieg spotkania: ślady, wrony, sylwetka, tury, kadr i przyciski planów | `createWolfScene` |
+| `js/wolfArt.js` | ~200 | **Engine** | Rysunek wilka, oczu, śladów, wron, kamyka i krzyku | `drawWolf`, `drawWolfEyes`, `drawWolfTracks` |
 | `js/spirits.js` | ~130 | **Gameplay** | Nastrój jako trudność i zmęczenie Dziecka długim marszem | `tickSpirits`, `getGloom`, `getMoodLevel`, `getLegsLevel` |
 | `js/roomLight.js` | ~75 | **Engine** | Dokąd w domu dochodzi światło: ściany je zatrzymują, drzwi przepuszczają | `getLitArea` |
 | `js/weatherOmen.js` | ~65 | **Gameplay** | Przeczucie Matki przed frontem: zbliżenie kamery i jej zdanie | `createWeatherOmen` |

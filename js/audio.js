@@ -195,6 +195,7 @@ export function createAudio(getMusicSeed) {
     play(name) {
       if (!ctx || ctx.state !== 'running') return;
       if (name === 'caw') birds.caw();
+      else if (name === 'growl') birds.growl();
       else effects.play(name);
     },
     /** Panel testowy: następny utwór zaraz, bez czekania. */

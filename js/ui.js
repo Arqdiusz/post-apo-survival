@@ -514,11 +514,11 @@ export function createCampPanelUI(callbacks = {}) {
   function renderLeg({ role, goer, injury, careObstacle, tripObstacle }) {
     addRow({
       key: 'leg',
-      name: 'Skręcona noga',
+      name: injury.id === 'wolfLeg' ? 'Rana nogi' : 'Skręcona noga',
       details: [`${ROLE_LABELS[role]}: ${getStayText(injury)}`, careObstacle || costNode({ water: BAD_LEG.care.water })],
       warn: true,
-      action: actionButton('Zmień okład', 'leg-care', careObstacle, cb.onCareForLeg),
-      more: () => moreBox('Noga goi się tylko pod dachem. Okład raz dziennie i Leki skracają czekanie. Wyjście z domu je wydłuża.')
+      action: actionButton(injury.id === 'wolfLeg' ? 'Opatrz' : 'Zmień okład', 'leg-care', careObstacle, cb.onCareForLeg),
+      more: () => moreBox('Noga goi się tylko pod dachem. Opieka raz dziennie i Leki skracają czekanie. Wyjście z domu je wydłuża.')
     });
     addRow({
       key: 'trip',

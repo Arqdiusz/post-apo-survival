@@ -67,6 +67,7 @@ import { areTorchesLit, getTorchCost, getTorchSpots, lightTorches, sanitizeWallT
 import { LEGS, getGloom, getLegsLevel, getMoodFatigue, getMoodIllness, sanitizeSpirits } from '../js/spirits.js';
 import { getInjurySpeed, injuryNeedsMeds, sanitizeInjury, tickInjury, treatInjury } from '../js/injuries.js';
 import { BAD_LEG, careForLeg, createLegState, fallOnStep, getLaidUp, isStepRotten, leaveWithBadLeg, sanitizeLegState } from '../js/badLeg.js';
+import { WOLF, applyBite, canWolfAppear, createWolfFight, createWolfState, getNextKind, getPlans, playTurn, sanitizeWolfState, settleWolf } from '../js/wolf.js';
 import { TRIPS, TRIP_EVENTS, finishTrip, getTripObstacle, getTripRole } from '../js/expedition.js';
 import { getStopEventChance } from '../js/roadStop.js';
 import { getLitArea } from '../js/roomLight.js';
@@ -1163,6 +1164,51 @@ runTest('Ciężko skręcona noga: goi się pod dachem, a drugi rodzic wychodzi s
   assert.ok(getInjurySpeed(members) > slow && !getLaidUp(members));
   assert.equal(tickInjury(members.father, 99, false), 'healed');
   assert.deepEqual(sanitizeLegState(null), createLegState());
+});
+
+runTest('Wilk: pierwszy uczy, czytanie zamiaru się opłaca, a Dziecko nigdy nie ginie', () => {
+  const pick = (fight, plans) => ({ watch: 'noise', circle: 'shield', crouch: 'shield', waver: 'retreat' })[fight.intent] ?? plans[0];
+  const play = (kind, choose) => {
+    let bites = 0;
+    for (let i = 0; i < 300; i++) {
+      const rng = mulberry32(i + 1);
+      const s = createSurvivalState();
+      s.hunting.hasBow = true;
+      const fight = createWolfFight(kind, rng);
+      const bag = { food: 1 };
+      for (let turn = null; !turn?.outcome;) {
+        const plans = getPlans(fight, s, bag);
+        assert.ok(plans.length <= 4 && plans.includes('retreat'), 'Zawsze można się wycofać');
+        turn = playTurn(fight, choose(fight, plans), s, {}, rng);
+        if (turn.bite) {
+          bites++;
+          assert.ok(turn.bite.role !== 'child' || !turn.bite.isDeep);
+          applyBite(s, turn.bite, rng);
+        }
+      }
+      assert.ok(fight.turn <= WOLF.maxTurns && s.members.child.health >= WOLF.childHealthFloor);
+    }
+    return bites / 300;
+  };
+  assert.equal(play('curious', pick), 0);
+  assert.ok(play('hungry', pick) < play('hungry', () => 'noise') * 0.6, 'Sam hałas to za mało');
+  assert.ok(play('hungry', pick) < play('hungry', () => 'shield'));
+
+  const s = createSurvivalState();
+  const env = { gameHours: 40, forestDepth: 0 };
+  assert.ok(!canWolfAppear(s, env), 'Nie przed pierwszym snem');
+  s.meals.wokeAt = 30;
+  assert.ok(canWolfAppear(s, env) && !canWolfAppear(s, { ...env, forestDepth: -400 }));
+  assert.equal(getNextKind(s.wolf), 'curious');
+  settleWolf(s, { food: 2 }, { kind: 'curious', outcome: 'escaped' }, 40);
+  assert.ok(!canWolfAppear(s, { ...env, gameHours: 40 + WOLF.gapHours - 1 }) && canWolfAppear(s, { ...env, gameHours: 40 + WOLF.gapHours }));
+  settleWolf(s, { food: 2 }, { kind: 'hungry', outcome: 'wounded' }, 112);
+  assert.equal(getNextKind(s.wolf), 'hurt', 'Postrzelony wraca ranny');
+  settleWolf(s, { food: 2 }, { kind: 'hurt', outcome: 'scared' }, 200);
+  assert.ok(!canWolfAppear(s, { ...env, gameHours: 900 }), 'Najwyżej trzy spotkania');
+  applyBite(s, { role: 'father', isDeep: true }, mulberry32(3));
+  assert.equal(getLaidUp(s.members), 'father', 'Głęboka rana to dni w domu');
+  assert.deepEqual(sanitizeWolfState(null), createWolfState());
 });
 
 runTest('Nastrój: kłopoty psują go szybciej, a zły męczy, zwalnia i sprzyja chorobom', () => {
