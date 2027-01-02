@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.114`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.115`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -163,6 +163,8 @@ Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko 
 
 **Samotna wyprawa (`js/expedition.js`).** Raz dziennie, między 6:00 a 19:00, nie w ulewie. Idzie zdrowy rodzic: 2 h po okolicy albo 4 h dalej, po drodze jeden wybór. Zawsze przynosi Jedzenie, Wodę i Opał; Ojciec więcej Opału, Matka więcej Jedzenia. Ryzyko to skaleczenie albo przemoknięcie, nikt nie ginie. Liczby są wyborem Claude i czekają na ocenę Arka.
 
+**Mokra ziemia (`js/wetGround.js`, wybór Arka 2027-01-02).** To tylko wygląd, na marsz i zdrowie nie wpływa. W mżawce ziemia robi się wilgotna i stają pierwsze kałuże, w ulewie mokra jest po niecałej godzinie. Potem schnie: w słońcu około 5 godzin, nocą i pod chmurami dłużej, szybciej na wietrze i w upale. Kałuże leżą zawsze w tych samych miejscach. Nocą widać je tylko wtedy, gdy odbijają latarkę, ogień, światło domu albo błyskawicę. Krople jaśnieją, gdy przelatują przez światło.
+
 **Wilk (`js/wolf.js`, decyzje Arka 2027-01-02).** Starcie to ostateczność. W marszu skrajem lasu widać najpierw ślady, potem zrywają się wrony, potem wilk staje przy drzewach. Kto zawróci albo go obejdzie, ten nie walczy. Podejście bliżej albo czekanie zaczyna spotkanie, a czas gry wtedy stoi.
 
 Co turę widać zamiar wilka i jedno dotknięcie wybiera wspólny plan rodziny, najwyżej 5 tur:
@@ -297,6 +299,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.112` | Przegląd tekstów o skręconej nodze i samotnej wyprawie, zasady bez zmian |
 | `v0.5.113` | Wilk na skraju lasu: ślady, obejście i tury, w których działa cała rodzina |
 | `v0.5.114` | Przegląd tekstów wilka: po ugryzieniu rodzina mówi o ranie, zasady bez zmian |
+| `v0.5.115` | Mokry świat: kałuże, mokry asfalt, odbicia światła i błyskawic, powolne schnięcie. Tylko wygląd |
 
 ## 5. Znane braki
 

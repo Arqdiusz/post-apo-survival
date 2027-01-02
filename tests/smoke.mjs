@@ -153,8 +153,8 @@ import {
   setWeatherPresetForDev,
   renderWeatherOutside,
   setTimeOfDayForDev,
-  describeWeatherEffects
-} from '../js/weather.js';
+  describeWeatherEffects, tickWetness } from '../js/weather.js';
+import { getPuddles } from '../js/wetGround.js';
 
 import {
   serializeGameState,
@@ -1165,6 +1165,26 @@ runTest('Ciężko skręcona noga: goi się pod dachem, a drugi rodzic wychodzi s
   assert.ok(getInjurySpeed(members) > slow && !getLaidUp(members));
   assert.equal(tickInjury(members.father, 99, false), 'healed');
   assert.deepEqual(sanitizeLegState(null), createLegState());
+});
+
+runTest('Mokra ziemia: moknie, schnie i trzyma kałuże w tych samych miejscach', () => {
+  assert.ok(tickWetness(0, 1, { rain: 0.9 }) === 1 && tickWetness(0, 5, { rain: 0.1 }) < 0.5, 'Mżawka nie robi powodzi');
+  const sunny = tickWetness(1, 3, { rain: 0 });
+  assert.ok(sunny > 0.2 && sunny < tickWetness(1, 3, { rain: 0, isDay: false }), 'W słońcu schnie szybciej niż nocą');
+
+  // Długi skok czasu (sen, wczytanie gry) daje tę samą ziemię co marsz
+  const jump = createWeatherState(77);
+  const walk = createWeatherState(77);
+  advanceWeather(jump, 60 * 60, 1);
+  for (let i = 0; i < 360; i++) advanceWeather(walk, 10, 1);
+  assert.ok(Math.abs(jump.gameHours - walk.gameHours) < 1e-6 && Math.abs(jump.wetness - walk.wetness) < 0.12);
+
+  const box = { x0: 0, y0: 0, x1: 960, y1: 540 };
+  const puddles = getPuddles('q2', box, () => false);
+  assert.ok(puddles.length > 20 && puddles.length < 200);
+  const shifted = new Set(getPuddles('q2', { x0: 90, y0: 60, x1: 1050, y1: 600 }, () => false).map((p) => `${p.x},${p.y},${p.need}`));
+  assert.ok(puddles.filter((p) => p.x > 130 && p.y > 100).every((p) => shifted.has(`${p.x},${p.y},${p.need}`)));
+  assert.equal(getPuddles('q2', box, () => true).length, 0, 'Na rzece nie ma kałuż');
 });
 
 runTest('Wilk: pierwszy uczy, czytanie zamiaru się opłaca, a Dziecko nigdy nie ginie', () => {

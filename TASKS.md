@@ -1228,6 +1228,12 @@ Zakres:
 - [x] Po ugryzieniu rodzina mówi o opatrzeniu rany, nie o znudzonym wilku. Wpis w Kronice pasuje też do stania murem.
 - [x] Usunięty nieaktualny zapis „Łuk nie działa na wilka” z `docs/GAME_RULES.md`.
 
+### Mokry świat (`v0.5.115`)
+- [x] Wilgotność ziemi rośnie w deszczu i powoli spada.
+- [x] Kałuże na szosie, w koleinach i w polu, ciemny, błyszczący asfalt, kręgi po kroplach, odbicia postaci.
+- [x] Odbicia latarki, pochodni, domów i błyskawic; krople jasne w świetle.
+- [ ] Ocena Arka na telefonie: wygląd i płynność w ulewie nocą.
+
 ## Kolejność pracy
 
 Kolejka jest w `docs/WORLD_V2_ROADMAP.md` §4.3.
