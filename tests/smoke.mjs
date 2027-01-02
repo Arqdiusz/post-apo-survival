@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { computeViewportLayout } from '../js/input.js';
 import { WOOD_EVENTS, WOOD_TRIP, countWoodTrip, finishWoodTrip, getWoodObstacle, pickWoodEvent, sanitizeWoodTrips } from '../js/woodTrip.js';
 import { FAMILY_SPEED } from '../js/family.js';
 import { createCrawlState, createJammedGap, isShedJammed, sanitizeCrawls } from '../js/childCrawl.js';
@@ -2893,6 +2894,16 @@ runTest('Małe misje: skutek od razu, dwa znaleziska, naprawa z zapasem albo pro
   }
   assert.deepEqual([...new Set(seen)].sort(), Object.keys(MISSION_LIST).sort());
   assert.equal(startOnRest(missions, members, { gameHours: hours + MISSIONS.quiet, house: null, rng: () => 0 }) && MISSION_LIST[missions.active].isHouse, undefined, 'W szopie nie ma misji domowych');
+});
+
+runTest('Okno gry: na komputerze bez czarnych pasów, na telefonie stały kadr', () => {
+  for (const [vw, vh, viewW, viewH] of [[1920, 1080, 960, 540], [1920, 945, 1098, 540], [2560, 1080, 1280, 540], [1024, 768, 960, 720], [3840, 1080, 1306, 540], [900, 1400, 960, 724]]) {
+    const l = computeViewportLayout(vw, vh);
+    assert.deepEqual([l.viewW, l.viewH], [viewW, viewH], `${vw}x${vh}`);
+    assert.ok(l.canvasW >= vw && l.canvasH >= vh, `Pas przy ${vw}x${vh}`);
+  }
+  const phone = computeViewportLayout(915, 412, undefined, undefined, true);
+  assert.deepEqual([phone.viewW, phone.viewH], [960, 540]);
 });
 
 runTest('Dokumentacja na bieżąco: wersja, historia, zadania i moduły (AGENTS.md)', () => {

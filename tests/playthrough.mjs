@@ -2945,6 +2945,39 @@ const scenarios = {
     return page;
   },
 
+  /** Okno komputera inne niż 16:9: gra wypełnia je całe, na dworze, w domu i po zmianie rozmiaru, a mysz trafia tam, gdzie pokazuje. */
+  async window(browser) {
+    const page = await openGame(browser, { viewport: { width: 1920, height: 945 } });
+    const bars = () => page.evaluate(() => {
+      const r = document.querySelector('#gameCanvas').getBoundingClientRect();
+      return Math.max(r.left, r.top, innerWidth - r.right, innerHeight - r.bottom);
+    });
+    await loadModified(page, (s) => { s.worldSeed = 'telefon'; s.weather.gameHours = 10; placeFamily(s, 340 + 0.4 * 270, 270); });
+    assert.ok(await bars() <= 0, 'Szerokie okno');
+    await shot(page, 'okno-szerokie');
+    const from = father(await saved(page));
+    const scale = 945 / 540;
+    await page.mouse.click(960 + 18 * scale, 945 / 2 + 45 * scale);
+    await page.waitForTimeout(3500);
+    const to = father(await saved(page));
+    assert.ok(Math.hypot(to.x - from.x - 18, to.y - from.y - 45) < 14, `Kliknięcie prowadzi w złe miejsce: ${to.x - from.x}, ${to.y - from.y}`);
+    for (const [width, height] of [[1100, 800], [2560, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      assert.ok(await bars() <= 0, `Okno ${width}x${height}`);
+    }
+    await page.setViewportSize({ width: 1920, height: 945 });
+    await loadModified(page, (s) => {
+      s.weather.gameHours = 21;
+      s.mode = 'interior';
+      Object.assign(s.location, { activeBuildingId: HOUSE, floor: 0, returnPos: { x: houseEntrance()[0], y: houseEntrance()[1] } });
+    });
+    await page.waitForTimeout(800);
+    assert.ok(await bars() <= 0, 'W domu');
+    await shot(page, 'okno-dom');
+    return page;
+  },
+
   async phone(browser) {
     const page = await openGame(browser, devices['Pixel 7 landscape']);
     const fills = () => page.evaluate(() => {

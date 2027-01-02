@@ -4,6 +4,9 @@
 export const DEFAULT_LOGICAL_W = 960;
 export const DEFAULT_LOGICAL_H = 540;
 export const DESKTOP_MIN_WIDTH = 820;
+/** Najszerszy i najwyższy kadr na komputerze względem 960x540: do monitora 21:9 i do okna 4:3. */
+const MAX_WIDER = 1.36;
+const MAX_TALLER = 1.34;
 export const JOYSTICK_DEAD_ZONE = 0.18;
 export const JOYSTICK_MAX_RADIUS_RATIO = 0.34;
 export const TAP_MOVE_THRESHOLD_PX = 12;
@@ -122,7 +125,8 @@ export function isTouchDevice() {
 
 /**
  * Oblicza układ gry dla zadanego viewportu: rozmiar bufora (viewW × viewH) i jego skalę w CSS.
- * Bufor ma zawsze 960x540. W pionie gra stoi za prośbą o obrót (`#rotate-screen`).
+ * Na komputerze gra wypełnia całe okno bez czarnych pasów: szersze okno widzi szerszy świat, węższe wyższy.
+ * Na telefonie bufor ma 960x540 i jest przycięty do ekranu. W pionie gra stoi za prośbą o obrót (`#rotate-screen`).
  */
 export function computeViewportLayout(
   viewportW,
@@ -138,15 +142,20 @@ export function computeViewportLayout(
   const touch = Boolean(isTouch);
 
   if (!touch && vw >= DESKTOP_MIN_WIDTH) {
-    const canvasScale = Math.min(vw / lw, vh / lh);
+    const even = (v) => Math.round(v / 2) * 2;
+    const aspect = vw / vh;
+    const viewW = even(lw * Math.min(MAX_WIDER, Math.max(1, aspect / (lw / lh))));
+    const viewH = even(lh * Math.min(MAX_TALLER, Math.max(1, lw / lh / aspect)));
+    // Poza limitem (i przy zaokrągleniu) brzeg świata wychodzi poza okno zamiast zostawiać pas
+    const canvasScale = Math.max(vw / viewW, vh / viewH);
     return {
       mode: LayoutMode.DESKTOP,
       stageW: vw,
       stageH: vh,
-      viewW: lw,
-      viewH: lh,
-      canvasW: Math.max(1, Math.floor(lw * canvasScale)),
-      canvasH: Math.max(1, Math.floor(lh * canvasScale)),
+      viewW,
+      viewH,
+      canvasW: Math.ceil(viewW * canvasScale),
+      canvasH: Math.ceil(viewH * canvasScale),
       canvasScale,
       isTouch: false
     };
