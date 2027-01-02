@@ -82,7 +82,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.101';
+  const GAME_VERSION = 'v0.5.102';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -2250,7 +2250,7 @@ import { createInteractionController } from './interactions.js';
     }
     renderDayTint(bctx);
     const focusPos = { x: family[0].x - camX, y: family[0].y - camY };
-    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), lamps: getLamps(camX, camY).concat(getFireLamp(camX, camY)) });
+    renderWeatherAtmosphere(bctx, weatherState, W, H, false, focusPos, { ...getCurrentLightInfo(), isScene: restScene.isActive(), lamps: getLamps(camX, camY).concat(getFireLamp(camX, camY)) });
     bctx.save();
     bctx.translate(-camX, -camY);
     renderFireflies(bctx, signs, view, gameElapsedSec, isGrassAt);

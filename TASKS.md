@@ -1153,7 +1153,13 @@ Zakres:
 - [x] Postój pod dachem: piosenka, karty, książka, opowieść przy ogniu (`js/together.js`), raz do snu, scena i zdania.
 - [x] Nastrój od razu, spokojniejsza najbliższa noc; książka do znalezienia w domu.
 - [ ] Arek ocenia siłę i teksty na telefonie.
-- [ ] Następne (Arek, 2027-01-02): w ciemności bez źródła światła nie ma kręgu wokół rodziny; błyskawice naprawdę odsłaniają teren; pochodnia trudniejsza w ulewie i burzy.
+- [x] Ciemność: `v0.5.102`.
+
+### Prawdziwa ciemność (`v0.5.102`)
+
+- [x] Bez latarki, pochodni i prądu nie ma kręgu światła wokół rodziny, w nocy i w ulewie, na dworze i w domu; nocą ciemno też za ścianami.
+- [x] Błyskawica na moment odsłania teren. Pochodnia w ulewie bez zmian: nie da się jej rozpalić na dworze i gaśnie po kilku sekundach.
+- [ ] Arek ocenia na telefonie, szczególnie dzienną ulewę.
 
 ## Kolejność pracy
 
