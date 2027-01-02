@@ -103,6 +103,7 @@ export function createInteractionController(ctx) {
     getShorePoint,
     getFloodAtShelter,
     isDownpour,
+    hail,
     isSnowy,
     isWet,
     playCrawl,
@@ -817,6 +818,11 @@ export function createInteractionController(ctx) {
       return;
     }
 
+    if (trigger.action === 'crouch') {
+      hail.crouch();
+      return;
+    }
+
     if (trigger.action === 'paper') {
       entryState.activeTrigger = null;
       hud.syncEntryPrompt();
@@ -1098,6 +1104,10 @@ export function createInteractionController(ctx) {
       } else {
         entryState.activeTrigger = null;
       }
+    }
+    // W gradzie nikt nie grzebie po drodze: zostaje dach albo skulenie się
+    if (hail.isActive() && entryState.activeTrigger?.action !== 'enter') {
+      entryState.activeTrigger = hail.isCrouched() ? null : { action: 'crouch', label: '[E] Skulcie się' };
     }
     hud.syncEntryPrompt();
   }

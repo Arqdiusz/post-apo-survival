@@ -221,8 +221,11 @@ function findSafeTrailRecovery(points, goalPt, resolvePos) {
   return { x: fallback.x, y: fallback.y, segIdx: goalPt.segIdx };
 }
 
-/** Aktualizuje ruch lidera oraz orszaku rodziny po śladzie lidera z kolizjami i stabilnym omijaniem przeszkód. */
-export function updateFamily(family, mx, my, dt, resolvePos) {
+/**
+ * Aktualizuje ruch lidera oraz orszaku rodziny po śladzie lidera z kolizjami i stabilnym omijaniem przeszkód.
+ * @param {number} pace w biegu ponad 1, żeby reszta nadążyła za prowadzącym
+ */
+export function updateFamily(family, mx, my, dt, resolvePos, pace = 1) {
   const moving = mx !== 0 || my !== 0;
   const lead = family[0];
   ensureLeadTrail(lead);
@@ -313,7 +316,7 @@ export function updateFamily(family, mx, my, dt, resolvePos) {
     const pathRemaining = Math.max(distToGoal - remainingDist, Math.max(0, goalS - proj.s));
     const lagging = pathRemaining > desired * FOLLOWER_LAG_RATIO || distToLead > backDist + desired * FOLLOWER_LAG_RATIO;
     const speedScale = lagging ? FOLLOWER_CATCHUP_SCALE : FOLLOWER_SPEED_SCALE;
-    const maxStep = FAMILY_SPEED * speedScale * dt;
+    const maxStep = FAMILY_SPEED * speedScale * pace * dt;
     const step = usingCarrot ? maxStep : Math.min(Math.max(0, distToGoal - remainingDist), maxStep);
 
     if (step <= FOLLOWER_MOVE_EPS) {
@@ -801,6 +804,17 @@ export function drawCharacter(c, ch, variant = DEFAULT_FAMILY_VARIANT) {
   const px = Math.round(ch.x);
   const py = Math.round(ch.y);
   const isChild = ch.scale === 'child';
+  if (ch.isCrouched && !ch.isMoving) {
+    // Skulona: nogi chowają się pod tułowiem
+    c.save();
+    c.beginPath();
+    c.rect(px - 9, py - 22, 18, 23);
+    c.clip();
+    c.translate(0, isChild ? 2 : 3);
+    drawCharacter(c, { ...ch, isCrouched: false }, variant);
+    c.restore();
+    return;
+  }
   const swing = ch.isMoving ? Math.sin(ch.walkPhase) : 0;
   const stepL = ch.isMoving ? (swing > 0.25 ? 1 : (swing < -0.25 ? -1 : 0)) : 0;
   const stepR = -stepL;

@@ -2,6 +2,7 @@
 // tests/smoke.mjs — szybki, deterministyczny test dymny wszystkich kluczowych modułów gry.
 // Uruchomienie: node tests/smoke.mjs (zero zewnętrznych zależności, kilka sekund).
 
+import { FAMILY_SPEED } from '../js/family.js';
 import { createCrawlState, createJammedGap, isShedJammed, sanitizeCrawls } from '../js/childCrawl.js';
 import { ALL_TALKS, createChildTalkState, pickChildTalk, sanitizeChildTalk } from '../js/childTalk.js';
 import { getWindowLight } from '../js/skyLight.js';
@@ -159,7 +160,8 @@ import { CLIPPINGS, createClippingState, getClippingTalk, getPaper, readPaper, s
 import { getPuddles } from '../js/wetGround.js';
 import { getGustAt, getWavePower } from '../js/windField.js';
 import { createFrontShadow, getFrontShade } from '../js/frontShadow.js';
-import { getHail, getHailWindow } from '../js/hail.js';
+import { getHail, getHailWindows } from '../js/hail.js';
+import { HAIL_STRIKE, applyHailHit, createHailState, createHailStrikes, getHailLine, sanitizeHailState, trackHail } from '../js/hailStrike.js';
 
 import {
   serializeGameState,
@@ -1204,21 +1206,81 @@ runTest('Burza nad polem: fala wiatru, cień frontu i krótki grad', () => {
   assert.equal(shadow.getMode(), 'none', 'Po froncie cień schodzi z pola');
   assert.equal(getFrontShade({ phase: 'FRONT_APPROACH', nextFront: { type: 'fog' } }), 0, 'Mgła nie rzuca cienia');
 
-  let withHail = 0;
-  for (let frontIndex = 0; frontIndex < 200; frontIndex++) {
-    const storm = { weatherSeed: 77, frontIndex, _cycle: { frontType: 'storm', frontStartHours: 50, frontHours: 14 } };
-    const span = getHailWindow(storm);
-    if (!span) continue;
-    withHail++;
-    assert.ok(span.from >= 50 && span.to <= 64 && span.to - span.from <= 2 / 3 + 1e-9, 'Grad trwa najwyżej 40 minut');
-    assert.deepEqual(getHailWindow(storm), span);
-    assert.ok(getHail({ ...storm, gameHours: (span.from + span.to) / 2 }).fall === 1);
-    const after = getHail({ ...storm, gameHours: span.to + 0.1 });
-    assert.ok(after.fall === 0 && after.lie > 0.5 && getHail({ ...storm, gameHours: span.to + 1 }).lie === 0, 'Ziarna topnieją');
+  const count = { storm: 0, rain: 0, windstorm: 0, snow: 0 };
+  for (const frontType of Object.keys(count)) {
+    for (let frontIndex = 0; frontIndex < 100; frontIndex++) {
+      const front = { weatherSeed: 77, frontIndex, _cycle: { frontType, frontStartHours: 50, frontHours: 16 } };
+      const spans = getHailWindows(front);
+      count[frontType] += spans.length;
+      assert.deepEqual(getHailWindows(front), spans);
+      spans.forEach((span, i) => {
+        assert.ok(span.from >= 50 && span.to <= 66 && span.to - span.from <= 2 / 3 + 1e-9, 'Grad trwa najwyżej 40 minut');
+        assert.ok(!i || span.from > spans[i - 1].to + 0.7, 'Poprzedni zdążył stopnieć');
+        assert.equal(getHail({ ...front, gameHours: (span.from + span.to) / 2 }).fall, 1);
+        const after = getHail({ ...front, gameHours: span.to + 0.1 });
+        assert.ok(after.fall === 0 && after.lie > 0.5, 'Ziarna topnieją');
+      });
+    }
   }
-  assert.ok(withHail > 80 && withHail < 170);
-  assert.equal(getHailWindow({ frontIndex: 1, _cycle: { frontType: 'rain', frontStartHours: 5, frontHours: 9 } }), null);
+  assert.ok(count.storm > 280 && count.rain > 100 && count.windstorm > 80 && count.snow === 0, JSON.stringify(count));
+  assert.deepEqual(getHailWindows({ frontIndex: 0, _cycle: { frontType: 'storm', frontStartHours: 10, frontHours: 13 } }), [], 'Pierwszego dnia bez gradu');
   assert.ok(getRainMix({ rain: 1, hail: 1, place: 'attic' }).hailRoof > 0 && getRainMix({ rain: 1, place: 'open' }).hailGround === 0);
+});
+
+runTest('Duży grad: z cienia da się zejść, a stanie w miejscu kończy się źle', () => {
+  const span = { frontIndex: 3, _cycle: { frontType: 'storm', hasHail: true, frontStartHours: 50, frontHours: 10 } };
+  const play = (move, speed, options = {}) => {
+    const state = createHailState();
+    const strikes = createHailStrikes({ getState: () => state, isOpen: () => true, isWater: () => false });
+    const weather = { ...span, gameHours: 49.6 };
+    const family = [{ x: 0, y: 0 }, { x: -6, y: 5 }, { x: 6, y: 6 }];
+    const seen = { warn: 0, start: 0, impact: 0, hit: 0, end: 0, firstSec: 0 };
+    for (let i = 0; i < 90 * 30; i++) {
+      weather.gameHours += 1 / 60 / 30;
+      const [mx, my] = move(strikes.getStrikes(), family[0], i / 30);
+      for (const m of family) { m.x += mx * speed / 30; m.y += my * speed / 30; }
+      for (const event of strikes.advance(1 / 30, { weather, family, isOutside: true, isHeld: false, seed: options.seed ?? 5, difficulty: 'fair' })) {
+        seen[event.type]++;
+        if (event.type === 'impact' && !seen.firstSec) seen.firstSec = (weather.gameHours - 50) * 60;
+      }
+    }
+    assert.ok(!strikes.isActive() && strikes.getStrikes().length === 0);
+    return { ...seen, craters: state.craters.length };
+  };
+  const still = play(() => [0, 0], 0);
+  assert.ok(still.warn === 1 && still.start === 1 && still.end === 1 && still.firstSec > 5, JSON.stringify(still));
+  assert.ok(still.hit >= 3 && still.impact > 15 && still.craters === still.impact, JSON.stringify(still));
+  // Gracz, który patrzy na cienie i schodzi z najbliższego, zwykle wychodzi cało nawet przy wolnym marszu
+  const dodge = (list, p) => {
+    const s = list.filter((o) => Math.hypot(o.x - p.x, (o.y - p.y) / 0.7) < o.r + 16).sort((a, b) => (b.sec - b.fall) - (a.sec - a.fall))[0];
+    if (!s) return [0, 0];
+    const d = Math.hypot(p.x - s.x, p.y - s.y) || 1;
+    return d < 1.5 ? [1, 0] : [(p.x - s.x) / d, (p.y - s.y) / d];
+  };
+  let hits = 0;
+  for (let seed = 1; seed <= 10; seed++) hits += play(dodge, FAMILY_SPEED * HAIL_STRIKE.slowest * HAIL_STRIKE.run * 0.88, { seed }).hit;
+  assert.ok(hits <= 10, `Uważny gracz: ${hits} trafień w 10 opadach`);
+  let straight = 0;
+  for (let seed = 1; seed <= 10; seed++) straight += play(() => [1, 0], 40, { seed }).hit;
+  assert.ok(straight >= 20, `Bieg na oślep: ${straight} trafień w 10 opadach`);
+
+  const survival = createSurvivalState();
+  const rng = mulberry32(4);
+  const hit = (isCrouched = false) => applyHailHit(survival, { isCrouched, gameHours: 50, rng }).kind;
+  assert.deepEqual([hit(true), hit(true), hit(), hit(), hit()], ['saved', 'sore', 'hurt', 'again', 'again']);
+  const { father, mother, child } = survival.members;
+  assert.ok(!child.injury && [father, mother].filter((m) => m.injury?.id === 'hail').length === 1, 'Dziecku nic się nie dzieje');
+  assert.ok(Math.min(father.health, mother.health, child.health) > 90, 'Grad nie zabija');
+  assert.ok(getGroupActiveStatuses(survival, createInventory(), null, false).includes('Obici gradem'));
+
+  const state = createHailState();
+  trackHail(state, { ...span, gameHours: 49 });
+  assert.ok(trackHail(state, { frontIndex: 4, _cycle: null, gameHours: 60 }).to > 50, 'Ślady zostają, także gdy rodzina przespała grad');
+  assert.ok(state.scarAt > 50 && trackHail(state, { frontIndex: 4, _cycle: null, gameHours: 61 }) === null);
+  state.craters.push({ x: 1, y: 2, at: 60 });
+  assert.deepEqual(sanitizeHailState(JSON.parse(JSON.stringify(state))), state);
+  assert.deepEqual(sanitizeHailState({ craters: [null, { x: 'a' }], id: 'x' }), createHailState());
+  for (const kind of ['warn', 'start', 'saved', 'passed', 'inside', 'caught']) assert.ok(getHailLine(kind, 7).text.length < 90);
 });
 
 runTest('Wycinki gazet: stała kolejność, stałe miejsce i zapis', () => {

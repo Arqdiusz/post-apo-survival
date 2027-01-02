@@ -29,6 +29,8 @@ export const INJURIES = Object.freeze({
     tags: ['głęboka rana nogi', 'głęboka rana nogi', 'głęboka rana nogi'],
     later: Object.freeze({ speed: 0.78, carry: 0.6, level: 1, medsHours: 0, tags: ['noga jeszcze boli', 'noga jeszcze boli', 'noga jeszcze boli'] })
   }),
+  // Po drugim trafieniu dużym gradem (js/hailStrike.js), tylko rodzice
+  hail: Object.freeze({ speed: 0.85, carry: 0.75, hours: [16, 26], infection: 0, medsHours: 8, level: 1, tags: ['stłuczony bark', 'stłuczony bark', 'stłuczony bark'] }),
   soaked: Object.freeze({ speed: 0.7, carry: 0.9, hours: [2, 2], infection: 0, medsHours: 0, level: 0, tags: ['przemoczony', 'przemoczona', 'przemoczone'] })
 });
 

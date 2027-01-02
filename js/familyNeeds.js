@@ -3,6 +3,7 @@
 // i docs/RESOURCE_ECONOMY_SPEC.md.
 // Separacja warstw: wyłącznie State + Logic (zero DOM, zero Canvas, zero Math.random()).
 
+import { HAIL_STRIKE, createHailState } from './hailStrike.js';
 import { getInjuryEffect, isLaidUp, tickInjury, treatInjury, injuryNeedsMeds, getInjuryTag, getInjurySpeed } from './injuries.js';
 import { GENERATOR, withoutWood } from './generator.js';
 import {
@@ -273,6 +274,8 @@ export function createSurvivalState() {
     wolf: createWolfState(),
     together: createTogetherState(),
     clippings: createClippingState(),
+    /** Trafienia dużym gradem i ślady po nim (patrz js/hailStrike.js). */
+    hail: createHailState(),
     /** Pierwsze wejścia Dziecka w ciasne miejsca (patrz js/childCrawl.js). */
     crawls: createCrawlState(),
     crowbar: createCrowbar(),
@@ -956,6 +959,7 @@ export function getMarchFactors(survivalState, inventory, weatherSeverity = null
   const hurt = some((m) => m.injury && getInjuryEffect(m.injury).speed < 1).sort((a, b) => getInjuryEffect(members[a].injury).speed - getInjuryEffect(members[b].injury).speed)[0];
   if (hurt) add(getInjurySpeed(members), `${ROLE_LABELS[hurt]}: ${getInjuryTag(members[hurt], hurt)}. Idziecie tempem tej osoby.`);
   add(getMissionFactor(survivalState.missions, 'speed'), getMissionMarch(survivalState.missions));
+  if (survivalState.hail?.isSore) add(HAIL_STRIKE.soreSpeed, 'Grad was poobijał. Przejdzie za godzinę albo dwie.');
   const mood = getMoodLevel(members);
   if (mood) add(mood === 2 ? MOOD.awfulSpeed : MOOD.lowSpeed, 'Nastrój jest ciężki i nikomu się nie spieszy. Pomoże wspólny czas, światło w domu i dobry sen.');
   if (!isInterior) {
@@ -1009,6 +1013,7 @@ export function getGroupActiveStatuses(
   else if (heat && isOverheated(heat)) statuses.push('Przegrzani');
   if (!isInterior && heat?.mode) statuses.push(heat.mode === 'shade' ? 'W cieniu' : 'Pełne słońce');
 
+  if (survivalState?.hail?.isSore) statuses.push('Obici gradem');
   if (!isInterior && getLegsLevel(survivalState?.spirits?.legs ?? 0) === 2) statuses.push('Dziecko nie nadąża');
 
   const members = survivalState?.members;

@@ -1,8 +1,14 @@
-// hail.js — grad w czasie burzy: spada, odbija się od ziemi, bieleje na niej i topnieje.
-// Na razie tylko wygląd i dźwięk: rodzinie nic nie robi. Pora gradu wynika z numeru frontu, więc po wczytaniu jest ta sama.
+// hail.js — grad w czasie frontu: kiedy pada, jak odbija się od ziemi, bieleje na niej i topnieje.
+// Uderzenia dużych brył i ich skutki: js/hailStrike.js. Pora gradu wynika z numeru frontu, więc po wczytaniu jest ta sama.
 import { rand2D } from './world.js';
 
-const CHANCE = 0.65;
+/** Front dzieli się na odcinki po `slot` godzin, w każdym z szansą `chance` raz sypnie. Śnieżyca i mgła są bez gradu. */
+const SHOWERS = Object.freeze({
+  storm: { slot: 3.2, chance: 0.85 },
+  rain: { slot: 4.5, chance: 0.7 },
+  windstorm: { slot: 5, chance: 0.65 }
+});
+const FIRST_HOUR = 24; // pierwszego dnia gry grad nie pada
 const MELT_HOURS = 0.7;
 const FALLING = 90;
 const BOUNCING = 110;
@@ -14,13 +20,24 @@ const STAGES = 24;
 const PAINTS_PER_FRAME = 3;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-/** Kiedy w tej burzy pada grad (godziny gry) albo `null`. Nigdy dłużej niż 40 minut. */
-export function getHailWindow({ weatherSeed = 0, frontIndex = 0, _cycle: cycle }) {
-  if (cycle?.frontType !== 'storm') return null;
+/** Wszystkie opady gradu w tym froncie, po kolei (godziny gry). Żaden nie trwa dłużej niż 40 minut. */
+export function getHailWindows({ weatherSeed = 0, frontIndex = 0, _cycle: cycle }) {
   const roll = (i) => rand2D(weatherSeed >>> 0, frontIndex, i, 977);
-  if (!cycle.hasHail && roll(1) > CHANCE) return null;
-  const from = cycle.frontStartHours + (cycle.hasHail ? 0 : 0.3 + roll(2) * Math.max(0, cycle.frontHours * 0.5 - 1));
-  return { from, to: from + 0.4 + roll(3) * 0.26 };
+  if (cycle?.hasHail) return [{ id: frontIndex * 16, from: cycle.frontStartHours, to: cycle.frontStartHours + 0.6 }];
+  const shower = SHOWERS[cycle?.frontType];
+  if (!shower) return [];
+  const list = [];
+  for (let i = 0; i * shower.slot + 2 < cycle.frontHours && i < 16; i++) {
+    const room = Math.min(shower.slot, cycle.frontHours - i * shower.slot) - 1.7;
+    const from = cycle.frontStartHours + i * shower.slot + 0.3 + roll(i * 3 + 1) * Math.max(0, room);
+    if (roll(i * 3) < shower.chance && from >= FIRST_HOUR) list.push({ id: frontIndex * 16 + i, from, to: from + 0.4 + roll(i * 3 + 2) * 0.26 });
+  }
+  return list;
+}
+
+/** Opad, który trwa, topnieje albo dopiero będzie; `null`, gdy w tym froncie już nic nie spadnie. */
+export function getHailWindow(weather) {
+  return getHailWindows(weather).find((span) => weather.gameHours <= span.to + MELT_HOURS) ?? null;
 }
 
 /** @returns {{ fall: number, lie: number }} ile sypie i ile leży na ziemi, oba 0..1 */

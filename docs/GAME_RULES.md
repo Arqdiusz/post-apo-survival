@@ -1,6 +1,6 @@
 # GAME_RULES.md — Obowiązujące zasady gry i historia wdrożeń
 
-> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.118`.
+> **To jest jedyne miejsce ze stanem faktycznym: co dziś obowiązuje w grze i kto o tym zdecydował.** Stan na `v0.5.119`.
 > Raporty `docs/*_SPEC.md` to propozycje, `TASKS.md` to szczegóły zadań, a plan jest w `WORLD_V2_ROADMAP.md` §4.3.
 > Gdy ten plik kłóci się z raportem, wygrywa ten plik. Przy każdej zmianie zasad popraw go razem z kodem.
 
@@ -168,7 +168,17 @@ Jedna naraz, nigdy w pierwszej dobie, potem 24 h przerwy. Zaczynają się tylko 
 
 **Mokra ziemia (`js/wetGround.js`, wybór Arka 2027-01-02).** To tylko wygląd, na marsz i zdrowie nie wpływa. W mżawce ziemia robi się wilgotna i stają pierwsze kałuże, w ulewie mokra jest po niecałej godzinie. Potem schnie: w słońcu około 5 godzin, nocą i pod chmurami dłużej, szybciej na wietrze i w upale. Kałuże leżą zawsze w tych samych miejscach. Nocą widać je tylko wtedy, gdy odbijają latarkę, ogień, światło domu albo błyskawicę. Krople jaśnieją, gdy przelatują przez światło.
 
-**Burza nad polem (wybór Arka 2027-01-02).** To też tylko wygląd. Wiatr kładzie trawę i zboże falą (`js/windField.js`): w ciszy ledwo, w burzy na całym polu; na zoranej ziemi, drogach, wodzie i śniegu fali nie ma. Przed deszczem, burzą, śniegiem i wichurą na pole nasuwa się cień chmury od strony, z której idzie front (`js/frontShadow.js`), a po froncie zjeżdża. Gdy Matka wyczuwa zmianę pogody, kamera powoli odjeżdża od niej w tę stronę i staje. Około dwie trzecie burz ma grad (`js/hail.js`): od 24 do 40 minut gry, ziarna leżą i topnieją przez niecałą godzinę. Grad na razie nikomu nie szkodzi; skutki z `WEATHER_DIFFICULTY_SPEC.md` wymagają osobnej zgody Arka.
+**Burza nad polem (wybór Arka 2027-01-02).** To też tylko wygląd. Wiatr kładzie trawę i zboże falą (`js/windField.js`): w ciszy ledwo, w burzy na całym polu; na zoranej ziemi, drogach, wodzie i śniegu fali nie ma. Przed deszczem, burzą, śniegiem i wichurą na pole nasuwa się cień chmury od strony, z której idzie front (`js/frontShadow.js`), a po froncie zjeżdża. Gdy Matka wyczuwa zmianę pogody, kamera powoli odjeżdża od niej w tę stronę i staje. Ziarna gradu: `js/hail.js`. Skutki gradu opisuje następny akapit.
+
+**Duży grad (wybór Arka 2027-01-02, od `v0.5.119`, `js/hailStrike.js`).** Ma być częstym i wymagającym zagrożeniem. Liczby to wybór Claude, czekają na ocenę.
+
+- Kiedy: w burzy zwykle 4 razy, w długim deszczu i wichurze 2–3 razy na front, średnio raz na kilkanaście godzin gry; nigdy w śnieżycy ani pierwszego dnia gry. Jeden opad trwa 24–40 sekund. Około 18 sekund wcześniej ktoś z rodziny go słyszy.
+- Na dworze rodzina sama biegnie szybciej (x1,6, męczy), a na ziemi pojawiają się cienie z jasnym brzegiem. Po 2,3 s, później po 1,6 s, spada tam lodowa bryła. Ponad połowa leci tam, dokąd rodzina biegnie, i z czasem jest ich coraz więcej. Korony drzew zatrzymują część brył. Kończy to dopiero dach albo koniec opadu.
+- „Skulcie się”: pierwsze trafienie skulonej rodziny przyjmują plecaki, raz na opad. Ruch przerywa skulenie.
+- Pierwsze trafienie: „obici gradem” na 2 h (tempo x0,85) i gorszy nastrój. Drugie: jedno z rodziców ma stłuczony bark (16–26 h, tempo x0,85, udźwig osoby 75%, pomagają Leki). Następne tylko męczą i psują nastrój. Dziecko jest zasłonięte, zdrowia grad nie zabiera i nikt od niego nie ginie.
+- W czasie gradu na dworze nie ma postoju, gotowania ani przeszukiwania. Postój zaczęty wcześniej, który przeczekał cały opad, kończy się statusem „obici gradem”.
+- Trudność: na łagodnej rzadziej i wolniej, na ostrej gęściej i szybciej.
+- Przez dwa dni zostają wgniecenia i położone zboże, także wtedy, gdy rodzina przespała grad pod dachem.
 
 **Wilk (`js/wolf.js`, decyzje Arka 2027-01-02).** Starcie to ostateczność. W marszu skrajem lasu widać najpierw ślady, potem zrywają się wrony, potem wilk staje przy drzewach. Kto zawróci albo go obejdzie, ten nie walczy. Podejście bliżej albo czekanie zaczyna spotkanie, a czas gry wtedy stoi.
 
@@ -308,6 +318,7 @@ Szczegóły każdej pozycji są w `TASKS.md`.
 | `v0.5.116` | Światło w domu: cienie mebli od latarki i ognia, kurz w smugach, dom odsłaniany po wejściu. Tylko wygląd |
 | `v0.5.117` | Burza nad polem: fale wiatru w trawie i zbożu, cień frontu, grad, wolny ruch kamery przed burzą. Tylko wygląd i dźwięk |
 | `v0.5.118` | Wycinki gazet w domach: osiem krótkich historii z bliska i rozmowa rodziny po każdej |
+| `v0.5.119` | Duży grad: cienie, z których trzeba zejść, bieg pod dach, „skulcie się”, skutki trafień i ślady na polach |
 
 ## 5. Znane braki
 

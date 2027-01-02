@@ -5,7 +5,7 @@ import { WADING, SNOW_WALK, getConditionLevel, tryStartCondition } from './world
 import { sampleWaterSignedDepth, sampleFloodDepth, RELIEF, getHillInCell, isSnowDrift, getWaterAt, FOREST_LAYOUT, getForestDepth, getForestTrailDistance, getForestType, isForestGlade } from './worldGeo.js';
 import { TREE_MIN_RADIUS, TREE_TRUNK_RADIUS, createTree, drawBush, drawTreeContact, drawTreeTrunk, drawTreeCrown, isTreeVisible, isUnderTreeCrown, forgetCrownSprites, setSnowOnTrees } from './trees.js';
 import { DEFAULT_FAMILY_VARIANT, PLAYER_R, FOLLOWER_R, createFamily, updateFamily, drawCharacter, setFigureSun } from './family.js';
-import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, setShedRuins, setSnowOnRoofs } from './buildings.js';
+import { createRanchBuildings, getBuildingColliders, isBuildingVisible, drawBuildingContact, drawBuilding, isOverBuilding, setShedRuins, setSnowOnRoofs } from './buildings.js';
 import { makeCircle, resolveCollision, snapTargetToWalkable, findPath, renderWorldEntities } from './engine.js';
 import { createRanchYard } from './ranchYard.js';
 import { RESOURCE_LABELS, RESOURCE_TYPES, createInventory, addResource } from './inventory.js';
@@ -22,7 +22,8 @@ import { createClippingView } from './clippingView.js';
 import { createWetGround } from './wetGround.js';
 import { createWindField } from './windField.js';
 import { createFrontShadow } from './frontShadow.js';
-import { createHailGround, drawHailFall, getHail } from './hail.js';
+import { createHailGround, drawHailFall, getHail, getHailWindow } from './hail.js';
+import { HAIL_STRIKE, applyHailHit, createHailScars, createHailStrikes, getHailLine, trackHail } from './hailStrike.js';
 import { createSunShadowLayer, getDayTint, getSunBreak, getSunShadow, isInShade } from './sunShadow.js';
 import { getNatureSigns, renderDew, renderFireflies, renderGroundMist } from './natureSigns.js';
 import { createHunt, createHuntingState, COLLECT, getCarcasses, getHuntObstacle, resolveHunt } from './hunting.js';
@@ -46,7 +47,7 @@ import { createFloatingTextState, updateFloatingTexts, renderFloatingTexts, spaw
 import { createWeatherState, advanceWeather, getMotherWeatherLine, getWeatherWindVector, getWeatherSeverityInfo, getSkyClarity, computeVisibilityLightParams, forgetCloudSprite, renderWeatherGroundEffects, renderWeatherAtmosphere, renderWeatherOutside, renderDarknessSensoryCues, setTimeOfDayForDev, setWeatherPresetForDev, getFormattedGameClock } from './weather.js';
 import { createWildlifeState, updateWildlife, renderWildlifeGround, renderWildlifeSky, scareDeer, stageDeer } from './wildlife.js';
 import { addStrain, setBodyClock } from './bodyLuck.js';
-import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getExtraWood, getNightKind, getNightWood, LIGHT_CONFIG, toggleFlashlight } from './familyNeeds.js';
+import { createSurvivalState, tickSurvivalNeeds, getFamilyMoveSpeedMultiplier, getCollapsedRole, getMemberQualitativeStatus, applyBadDreamWake, getExtraWood, getNightKind, getNightWood, FAMILY_ROLES, LIGHT_CONFIG, toggleFlashlight } from './familyNeeds.js';
 import { getNightSign } from './nightWeather.js';
 import { getNightCold, getNightFatigue, getSleepyLine, isChildSleepy } from './nightMarch.js';
 import { saveGame, loadGame, saveCheckpoint, loadCheckpoint, saveSuspended, loadSuspended, clearSave, createNewWorldSeed } from './save.js';
@@ -96,7 +97,7 @@ import { createInteractionController } from './interactions.js';
       'Śnieg puścił. Znowu widać ziemię.'
     ]
   };
-  const GAME_VERSION = 'v0.5.118';
+  const GAME_VERSION = 'v0.5.119';
   const VERSION_LABEL = getActiveScenario() ? `${GAME_VERSION} · test ${getActiveScenario()}` : GAME_VERSION;
   const GAME_TIME_SCALE = 0.75; // 2x wolniejsze mijanie czasu (1 h gry ≈ 80 s realnych)
   /** Bez światła: piwnica nie ma okien, strych prawie nie ma. */
@@ -403,7 +404,7 @@ import { createInteractionController } from './interactions.js';
       isHeavy: severity.nightFactor > 0.5 || severity.isDownpour || ['storm', 'windstorm', 'snow'].includes(weatherState.type),
       isMoving: family[0].isMoving,
       // Muzyka schodzi w tło, gdy dzieje się coś ważnego
-      isAction: Boolean(exteriorSearchState.activeEvent || hazardWatch.warning) || wolfScene.isNear() || badDream.active || hunt.isBusy() || huntLesson.isActive() || childCrawl.isActive(),
+      isAction: Boolean(exteriorSearchState.activeEvent || hazardWatch.warning) || hailStrikes.isActive() || wolfScene.isNear() || badDream.active || hunt.isBusy() || huntLesson.isActive() || childCrawl.isActive(),
       canStart: !startScreen.isOpen() && !hud.isMenuOpen() && !restScene.isActive() && !isLineFresh()
     };
   }
@@ -998,6 +999,59 @@ import { createInteractionController } from './interactions.js';
     if (threat.hazard.id === 'lost') strikeHazard(threat);
     else warnAboutHazard(threat, onPath);
   }
+  const isOpenGround = (x, y) => !isPointInBuilding(x, y);
+  const isWaterAt = (x, y) => getWaterInfo(x, y).isWater && !getWaterInfo(x, y).isBridge;
+  const hailStrikes = createHailStrikes({ getState: () => survivalState.hail, isOpen: isOpenGround, isWater: isWaterAt });
+  const hailScars = createHailScars({ isGrassAt, isOpen: isOpenGround, isWater: isWaterAt });
+  const hailWatch = { hours: NaN, lines: 0 };
+  function isPointInBuilding(x, y) {
+    return getActiveWorldBuildings(x - W / 2, y - H / 2).some((b) => isOverBuilding(b, x, y, 4));
+  }
+  /** Grad już pada albo zaraz zacznie. */
+  function isHailNear() {
+    const span = getHailWindow(weatherState);
+    return Boolean(span) && weatherState.gameHours >= span.from - HAIL_STRIKE.warnHours && weatherState.gameHours < span.to;
+  }
+  function sayInHail(kind, role) {
+    queueDialogue(dialogueState, { ...getHailLine(kind, hailWatch.lines++, role), isBrief: true });
+  }
+  /** Duży grad: ostrzeżenie, cienie na ziemi, trafienia i to, co po nim zostaje. */
+  function updateHail(dt) {
+    const now = weatherState.gameHours;
+    const isOutside = locationState.mode === 'exterior' && entryState.transition === 'idle';
+    const ended = trackHail(survivalState.hail, weatherState);
+    // Postój na dworze przeskoczył cały opad
+    if (ended && isOutside && now - hailWatch.hours > 0.2 && ended.to > hailWatch.hours) {
+      survivalState.hail.soreUntil = now + HAIL_STRIKE.soreHours;
+      sayInHail('caught');
+    }
+    hailWatch.hours = now;
+    const events = hailStrikes.advance(dt, {
+      weather: weatherState,
+      family,
+      isOutside,
+      isHeld: Boolean(getLesson()) || wolfScene.isNear() || hunt.isBusy() || !prologFlags.intro,
+      difficulty: survivalState.difficulty,
+      cover: getActiveSnowLevel() > 0 ? 0 : Math.max(0, Math.min(1, getForestDepth(WORLD_SEED_U32, family[0].x, family[0].y) / FOREST_LAYOUT.coreDepth)),
+      seed: WORLD_SEED_U32
+    });
+    for (const event of events) {
+      if (event.type === 'warn') sayInHail('warn');
+      else if (event.type === 'start') {
+        hazardWatch.warning = null;
+        sayInHail('start');
+      } else if (event.type === 'impact') {
+        if (event.near < 320) audio.play('hailHit', 1 - event.near / 400);
+      } else if (event.type === 'hit') {
+        const { kind, role } = applyHailHit(survivalState, { isCrouched: event.isCrouched, gameHours: now, rng: survivalRng });
+        sayInHail(kind, kind === 'saved' ? undefined : role);
+      } else if (event.type === 'end') sayInHail(event.isInside ? 'inside' : 'passed');
+    }
+    if (hailStrikes.isActive() && family[0].isMoving) {
+      for (const role of FAMILY_ROLES) addStrain(survivalState.members[role], role, HAIL_STRIKE.runFatigue * dt, 'hail');
+    }
+    for (const m of family) m.isCrouched = hailStrikes.isCrouched();
+  }
   /** Ślady stóp na śniegu: ostatnie kroki całej rodziny, bledną po kilku sekundach. */
   const footprints = [];
   function updateFootprints() {
@@ -1090,7 +1144,7 @@ import { createInteractionController } from './interactions.js';
   const isLineFresh = () => Boolean(dialogueState.active) && dialogueState.active.elapsed < READ_LINE_SEC;
   /** Rozmowa w marszu: tylko na dworze, w spokojnej chwili, a świeża kwestia rodziny ma pierwszeństwo. */
   function updateChildTalk(dt) {
-    if (isLineFresh() || getLesson() || wolfScene.isNear() || locationState.mode !== 'exterior' || entryState.transition !== 'idle') {
+    if (isLineFresh() || getLesson() || hailStrikes.isActive() || wolfScene.isNear() || locationState.mode !== 'exterior' || entryState.transition !== 'idle') {
       talkPlayer.stop();
       return;
     }
@@ -1271,6 +1325,7 @@ import { createInteractionController } from './interactions.js';
     }
     if (group === 'weather') {
       setWeatherPresetForDev(weatherState, val);
+      hailStrikes.forget();
       hud.syncClockAndStatusHud();
       const labels = {
         clear: 'Czysto',
@@ -1488,6 +1543,7 @@ import { createInteractionController } from './interactions.js';
     clearNavPath,
     saveRest,
     getHousePower,
+    isHailClose: () => locationState.mode === 'exterior' && isHailNear(),
     isDarkHere: () => getDarknessHere(getWeatherSeverityInfo(weatherState)) > 0.5,
     audio,
     onAxeSwitch: () => interactions.switchAxe(),
@@ -1667,7 +1723,7 @@ import { createInteractionController } from './interactions.js';
     const { x, y } = family[0];
     const isWalking = Math.hypot(x - wolfWatch.x, y - wolfWatch.y) > 0.05;
     Object.assign(wolfWatch, { x, y });
-    if (wolfScene.isNear() || !isWalking || getLesson() || isLineFresh() || hazardWatch.warning || hunt.isBusy() || talkPlayer.isActive()) return;
+    if (wolfScene.isNear() || !isWalking || getLesson() || hailStrikes.isActive() || isLineFresh() || hazardWatch.warning || hunt.isBusy() || talkPlayer.isActive()) return;
     wolfWatch.marchMin += dt * GAME_TIME_SCALE;
     if (wolfWatch.marchMin < 1) return;
     wolfWatch.marchMin -= 1;
@@ -1686,7 +1742,7 @@ import { createInteractionController } from './interactions.js';
     getHunter: () => familyByRole.father,
     getHunting: () => survivalState.hunting,
     isCalm() {
-      if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || exteriorSearchState.activeEvent || hazardWatch.warning || childCrawl.isActive() || wolfScene.isNear() || nightLesson.isActive() || weatherOmen.isActive()) return false;
+      if (locationState.mode !== 'exterior' || entryState.transition !== 'idle' || exteriorSearchState.activeEvent || hazardWatch.warning || hailStrikes.isActive() || childCrawl.isActive() || wolfScene.isNear() || nightLesson.isActive() || weatherOmen.isActive()) return false;
       const { nightFactor, isDownpour, fogDensity } = getWeatherSeverityInfo(weatherState);
       if (nightFactor > 0.3 || isDownpour || fogDensity > 0.5) return false;
       return !getHuntObstacle(survivalState.hunting, survivalState.members.father, nightFactor);
@@ -1705,7 +1761,7 @@ import { createInteractionController } from './interactions.js';
   const weatherOmen = createWeatherOmen({
     film,
     getMother: () => (locationState.mode === 'exterior' ? familyByRole.mother : null),
-    isCalm: () => !getLesson() && !wolfScene.isNear() && !talkPlayer.isActive() && !isLineFresh() && !hunt.isBusy() && !badDream.active && !restScene.isActive() && !hud.isMenuOpen() && !hud.isCampOpen() && !startScreen.isOpen()
+    isCalm: () => !getLesson() && !hailStrikes.isActive() && !wolfScene.isNear() && !talkPlayer.isActive() && !isLineFresh() && !hunt.isBusy() && !badDream.active && !restScene.isActive() && !hud.isMenuOpen() && !hud.isCampOpen() && !startScreen.isOpen()
       && entryState.transition === 'idle' && !exteriorSearchState.activeEvent && !hazardWatch.warning,
     onHold: holdFamily,
     onShown(text) {
@@ -1725,7 +1781,7 @@ import { createInteractionController } from './interactions.js';
       const card = exteriorSearchState.activeEvent;
       if (!prologFlags.intro || entryState.transition !== 'idle' || (card && !card.shelter) || isLineFresh() || wolfScene.isNear() || childCrawl.isActive() || huntLesson.isActive() || weatherOmen.isActive()) return null;
       if (locationState.mode === 'interior') return getFloodAtShelter() ? null : 'shelter';
-      return hazardWatch.warning || hunt.isBusy() ? null : 'outdoors';
+      return hazardWatch.warning || hailStrikes.isActive() || hunt.isBusy() ? null : 'outdoors';
     },
     /** Dach widoczny w kadrze, do którego da się wejść bez łomu i odgruzowania. */
     findRoof() {
@@ -1820,6 +1876,7 @@ import { createInteractionController } from './interactions.js';
     isWet: () => getWeatherSeverityInfo(weatherState).isWet,
     getFloodAtShelter,
     isDownpour: () => getWeatherSeverityInfo(weatherState).isDownpour,
+    hail: hailStrikes,
     playCrawl: childCrawl.play,
     showControlHint: controlHints.show,
     hud
@@ -1977,7 +2034,8 @@ import { createInteractionController } from './interactions.js';
     frontShadow.advance(dt, weatherState, family[0], Math.hypot(W, H) / 2);
     updateFloatingTexts(floatingTextState, dt);
     updateFootprints();
-    if (!wolfScene.isNear()) updateForestHazards(dt, severity);
+    updateHail(dt);
+    if (!wolfScene.isNear() && !hailStrikes.isActive()) updateForestHazards(dt, severity);
     updateWolf(dt);
     const isFullyInterior = locationState.mode === 'interior' && entryState.interiorBlend >= 1;
     if (!isFullyInterior) {
@@ -2069,11 +2127,13 @@ import { createInteractionController } from './interactions.js';
     if (Math.hypot(mx, my) > 0.05) {
       lastAimAngle = Math.atan2(my, mx);
     }
-    const moveSpeedMult = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
+    const march = getFamilyMoveSpeedMultiplier(survivalState, inventory, severity, isInterior);
+    const isRun = !isInterior && hailStrikes.isActive();
+    const moveSpeedMult = isRun ? Math.max(march, HAIL_STRIKE.slowest) * HAIL_STRIKE.run : march;
     const groundSpeed = isInterior ? 1 : getGroundSpeed(family[0].x, family[0].y);
     mx *= moveSpeedMult * groundSpeed;
     my *= moveSpeedMult * groundSpeed;
-    const famRes = updateFamily(family, mx, my, dt, resolveActivePos);
+    const famRes = updateFamily(family, mx, my, dt, resolveActivePos, isRun ? HAIL_STRIKE.run : 1);
     if (usingTarget) {
       const moved = Math.hypot(family[0].x - navPath.lastX, family[0].y - navPath.lastY);
       if (moved < 0.35) {
@@ -2226,6 +2286,7 @@ import { createInteractionController } from './interactions.js';
       seconds: weatherState.visualTime
     });
     windField.draw(c, camX, camY, W, H, { seed: WORLD_SEED_U32, speed: weatherState.wind.speed, dir: weatherState.wind.dir, isSnowy: getActiveSnowLevel() > 0, getBoost: frontShadow.getSquall() });
+    hailScars.draw(c, camX, camY, W, H, { state: survivalState.hail, now: weatherState.gameHours, seed: WORLD_SEED_U32, isSnowy: getActiveSnowLevel() > 0 });
     hailGround.draw(c, camX, camY, W, H, getHail(weatherState).lie, WORLD_SEED_U32);
     sunShadows.draw(c, camX, camY, W, H, weatherState.gameHours, clarity, getShadowCasters);
     const sun = getSunShadow(weatherState.gameHours, clarity);
@@ -2534,6 +2595,11 @@ import { createInteractionController } from './interactions.js';
     renderWetShine(bctx, camX, camY, focusPos, lightInfo);
     bctx.save();
     bctx.translate(-camX, -camY);
+    hailStrikes.draw(bctx, () => {
+      bctx.globalAlpha = 0.8;
+      for (const m of [...family].sort((a, b) => a.y - b.y)) drawCharacter(bctx, m, DEFAULT_FAMILY_VARIANT);
+      bctx.globalAlpha = 1;
+    });
     wolfScene.renderEyes(bctx);
     renderFireflies(bctx, signs, view, gameElapsedSec, isGrassAt);
     renderFloatingTexts(bctx, floatingTextState, 'exterior');
@@ -2796,6 +2862,7 @@ import { createInteractionController } from './interactions.js';
       wetGround.forget();
       windField.forget();
       hailGround.forget();
+      hailScars.forget();
       restScene.forgetSprites();
       bctx.imageSmoothingEnabled = false;
       resizeCanvas();

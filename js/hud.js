@@ -69,6 +69,7 @@ export function createHudController(ctx) {
     clearNavPath,
     saveRest,
     getHousePower,
+    isHailClose,
     isDarkHere,
     audio,
     onAxeSwitch,
@@ -294,6 +295,7 @@ export function createHudController(ctx) {
           collect_drop: 'Podnieś',
           gap: 'Przeszukaj',
           paper: 'Przeczytaj',
+          crouch: 'Skulcie się',
           shore: 'Nabierz',
           generator: 'Sprawdź'
         };
@@ -507,7 +509,12 @@ export function createHudController(ctx) {
 
   const getCurrentNightKind = () => getNightKind(isSnowy(), getWeatherSeverityInfo(weatherState).coldMultiplier);
 
+  /** W gradzie nikt nie siada na drodze: najpierw dach. */
+  const getHailRefusal = () => (isHailClose() ? applyCampActionFeedback({ ok: false, message: 'Nie w taki grad. Najpierw trzeba znaleźć dach.' }, null, 'rest') : null);
+
   function eatTogether(mealId) {
+    const refusal = getHailRefusal();
+    if (refusal) return refusal;
     const powerHours = getHousePower();
     const env = locationState.mode === 'interior' ? { isInterior: true, hasFire: powerHours > 0, powerHours } : { ...getRoadWeather(), isInterior: false };
     const res = eatSharedMeal(survivalState, inventory, weatherState.gameHours, env, mealId);
@@ -551,6 +558,8 @@ export function createHudController(ctx) {
 
   /** `mode`: 'short', 'night' albo 'cold' (noc bez ognia); w drodze zawsze postój na `hoursWanted` godzin. */
   function rest(mode, hoursWanted = 1) {
+    const refusal = getHailRefusal();
+    if (refusal) return refusal;
     const sheltered = locationState.mode === 'interior';
     // W zalanym domu da się spać na suchym piętrze albo poddaszu (zgoda Arka), ale nie gotować
     const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
@@ -594,6 +603,8 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(res, res.ok ? res.role : null, 'care');
     },
     onCook(recipeId) {
+      const refusal = getHailRefusal();
+      if (refusal) return refusal;
       if (locationState.mode === 'interior' && getFloodAtShelter()) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'cook');
       const res = cookMealByMother(survivalState, inventory, recipeId, locationState.mode === 'interior', getHousePower(), weatherState.gameHours);
       if (res.ok) {
@@ -661,6 +672,8 @@ export function createHudController(ctx) {
       return { ok: true };
     },
     onTogether(id) {
+      const refusal = getHailRefusal();
+      if (refusal) return refusal;
       const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
       if (getFloodAtShelter() && !isDryFloor) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
       const powerHours = getHousePower();

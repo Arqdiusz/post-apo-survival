@@ -3,7 +3,7 @@
 // Cięższy od smoke.mjs: uruchamiać przed większą wersją albo jednym scenariuszem po zmianie wyglądu/sterowania.
 //
 //   node tests/playthrough.mjs                    wszystkie scenariusze
-//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, indoor, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
+//   node tests/playthrough.mjs phone              tylko wybrane (desktop, paths, home, pad, comeback, hunt, power, floors, stairs, scenario, risk, stop, scene, wet, storm, hailstrike, indoor, paper, flood, snow, hills, scarps, forest, hazards, searched, dream, phone)
 //   SHOTS=/tmp/shots node tests/playthrough.mjs   dodatkowo zrzuty ekranu
 //
 // Playwright nie jest zależnością gry. Jednorazowo: npm i --no-save playwright && npx playwright install chromium
@@ -631,6 +631,33 @@ const scenarios = {
     return page;
   },
 
+  /** Duży grad: cienie na ziemi, „Skulcie się”, trafienie, bieg i ślady po wszystkim. */
+  async hailstrike(browser) {
+    const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await loadModified(page, (s) => {
+      s.worldSeed = 'q2';
+      s.weather.gameHours = 11;
+      placeFamily(s, Math.round(getGlobalMainRoadX(330)) - 150, 330);
+    });
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:hail"]').click());
+    await page.waitForTimeout(4600);
+    await shot(page, 'grad-cienie');
+    await page.keyboard.press('e');
+    await page.waitForTimeout(900);
+    await shot(page, 'grad-skuleni');
+    await page.waitForTimeout(7000);
+    await shot(page, 'grad-trafienie');
+    await expectMove(page, 'A w dużym gradzie', () => holdKey(page, 'a'), -1, 0);
+    await shot(page, 'grad-bieg');
+    const hail = await page.evaluate(() => document.querySelector('#family-line')?.textContent ?? '');
+    assert.ok(hail.length > 0, 'Rodzina coś mówi w gradzie');
+    await page.waitForTimeout(24000);
+    await page.evaluate(() => document.querySelector('[data-dev-action="weather:clear"]').click());
+    await page.waitForTimeout(1500);
+    await shot(page, 'grad-slady');
+    return page;
+  },
+
   async paper(browser) {
     const page = await openGame(browser, { viewport: { width: 919, height: 423 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     // Świat, w którym w domu na ranczu leży gazeta
@@ -1112,6 +1139,8 @@ const scenarios = {
 
   async stop(browser) {
     const page = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+    // Stały świat: nie w każdym jest woda blisko szosy
+    await loadModified(page, (s) => { s.worldSeed = 'q2'; });
     // Postój w drodze: czas i woda, bez zapisu
     const before = await saved(page);
     await openPanel(page, 'rest');

@@ -18,6 +18,7 @@ import { sanitizeMissions } from './missions.js';
 import { sanitizeCrawls } from './childCrawl.js';
 import { sanitizeCrowbar } from './verticalAccess.js';
 import { sanitizeInjury } from './injuries.js';
+import { sanitizeHailState } from './hailStrike.js';
 import { sanitizeHazardMemory } from './forestHazards.js';
 import { createSurvivalState, FAMILY_ROLES, AXE_STATE } from './familyNeeds.js';
 
@@ -123,6 +124,7 @@ function sanitizeSurvivalState(raw) {
     wolf: sanitizeWolfState(raw.wolf),
     together: sanitizeTogether(raw.together),
     clippings: sanitizeClippings(raw.clippings),
+    hail: sanitizeHailState(raw.hail),
     crawls: sanitizeCrawls(raw.crawls),
     crowbar: sanitizeCrowbar(raw.crowbar),
     dayNumber: Number.isFinite(raw.dayNumber) ? Math.max(1, Math.floor(raw.dayNumber)) : defaults.dayNumber,
