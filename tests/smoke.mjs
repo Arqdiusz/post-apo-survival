@@ -1043,7 +1043,7 @@ runTest('Pogoda wokół domu: deszcz, noc i mgła zmieniają otoczenie, pogodny 
   assert.ok(paint('downpour') > 200, 'ulewa');
 });
 
-runTest('Postój w drodze: kosztuje wodę i godzinę, nie zapisuje, nie działa w ulewie', () => {
+runTest('Postój w drodze: kosztuje tylko godzinę, nie zapisuje, nie działa w ulewie', () => {
   const survival = createSurvivalState();
   const inventory = createInventory();
   Object.assign(inventory, { water: 1 });
@@ -1051,10 +1051,10 @@ runTest('Postój w drodze: kosztuje wodę i godzinę, nie zapisuje, nie działa 
   assert.equal(restOnRoad(survival, inventory, { isDownpour: true }).ok, false);
   assert.equal(inventory.water, 1);
   const res = restOnRoad(survival, inventory, { isDownpour: false, coldMultiplier: 1 });
-  assert.deepEqual([res.ok, res.hours, res.savedCheckpoint, inventory.water], [true, 1, false, 0]);
+  assert.deepEqual([res.ok, res.hours, res.savedCheckpoint, inventory.water], [true, 1, false, 1]);
   const { father } = survival.members;
-  assert.ok(father.fatigue < 55 && father.water > 50 && father.warmth < 60);
-  assert.equal(restOnRoad(survival, inventory).ok, false, 'Bez wody nie ma postoju');
+  assert.ok(father.fatigue < 55 && father.water < 50 && father.warmth < 60);
+  assert.equal(restOnRoad(survival, inventory).ok, true, 'Postój nie kosztuje wody');
 });
 
 runTest('S4: woda z brzegu przegotowana jest pewna, surowa syci od razu i może zaszkodzić', () => {
@@ -2242,7 +2242,8 @@ runTest('Małe misje: skutek od razu, dwa znaleziska, naprawa z zapasem albo pro
     Object.assign(missions, { active: id, spots: [], house: mission.isHouse ? 'h' : null, here: 'h' });
     for (const [i, kind] of Object.keys(mission.finds).slice(0, 2).entries()) assert.equal(typeof look(kind, `${id}${i}`).cloth, 'string', id);
     const row = describeMission(missions, true, {});
-    assert.ok(row.canMend && !/\d/.test(Object.values(row).join(' ')), id);
+    assert.ok(row.canMend && !/\d/.test(Object.values({ ...row, count: null }).join(' ')), id);
+    assert.equal(row.count, '2/2', id);
     assert.ok(mission.scene.length === 3 && mission.starts.length === 2, id);
     const stock = { parts: 2, wood: 1 };
     const res = mend(100, mission.cost ? stock : {});

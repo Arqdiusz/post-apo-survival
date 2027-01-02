@@ -23,7 +23,7 @@ import {
   cookMealByMother,
   repairFatherAxe,
   straightenCrowbar,
-  restInShelter, spendTimeTogether,
+  restInShelter, spendTimeTogether, waitUnderRoof,
   eatSharedMeal,
   getNightKind,
   restOnRoad,
@@ -135,9 +135,16 @@ export function createHudController(ctx) {
   }
 
   /** Informacja na dole ekranu. Nie gaśnie sama: zamyka ją krzyżyk albo następna. */
-  function showSearchToast(message) {
-    if (message) gameLog.add(message);
-    els.searchToastEl.querySelector('span').textContent = message || '';
+  let toastTimer = 0;
+
+  /** `note`: dopisek o misji, czerwony, w osobnym wierszu. `isBrief`: wynik przeszukiwania znika sam (Arek). */
+  function showSearchToast(message, note = '', isBrief = false) {
+    clearTimeout(toastTimer);
+    if (message && isBrief) toastTimer = setTimeout(() => showSearchToast(''), Math.min(9000, 3000 + (message.length + note.length) * 45));
+    if (message) gameLog.add(note ? `${message} ${note}` : message);
+    const span = els.searchToastEl.querySelector('span');
+    span.textContent = message || '';
+    if (note) span.appendChild(Object.assign(document.createElement('span'), { className: 'toast-mission', textContent: note }));
     els.searchToastEl.classList.toggle('hidden', !message);
   }
   els.searchToastEl.querySelector('button').addEventListener('click', () => showSearchToast(''));
@@ -566,12 +573,22 @@ export function createHudController(ctx) {
       return applyCampActionFeedback(switchTorch(), null, 'light');
     },
     onRest: rest,
+    onWait(hours) {
+      const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
+      if (getFloodAtShelter() && !isDryFloor) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
+      const res = waitUnderRoof(survivalState, inventory, hours, getHousePower());
+      passRest(res.hours, res.message, 'rest', { kind: 'stop', isWarm: false });
+      saveRest();
+      return applyCampActionFeedback(res, null, 'rest');
+    },
     onTogether(id) {
       const isDryFloor = (locationState.activeInterior?.currentFloor ?? 0) > 0;
       if (getFloodAtShelter() && !isDryFloor) return applyCampActionFeedback({ ok: false, message: FLOODED_SHELTER_TEXT }, null, 'rest');
       const powerHours = getHousePower();
       const res = spendTimeTogether(survivalState, inventory, id, powerHours);
-      if (res.ok) passRest(res.hours, res.message, 'rest', { kind: 'together', activity: id, isWarm: id === 'story' && !powerHours });
+      if (res.ok) {
+        passRest(res.hours, res.message, 'rest', { kind: 'together', activity: id, isWarm: id === 'story' && !powerHours });
+      }
       return applyCampActionFeedback(res, null, 'rest');
     },
     onEatTogether: eatTogether,

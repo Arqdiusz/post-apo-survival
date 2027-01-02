@@ -1423,24 +1423,20 @@ export function chopWoodByFather(survivalState, inventory, rngFn = null) {
 }
 
 /** Postój w drodze, bez dachu: krótszy i słabszy od odpoczynku w schronieniu, nie zapisuje gry. */
-export const ROAD_STOP = Object.freeze({ hours: 1, water: 1, drink: 20, morale: 1 });
+export const ROAD_STOP = Object.freeze({ hours: 1, morale: 1 });
 
 /** Powód, dla którego nie da się teraz zrobić postoju pod gołym niebem, albo `null`. */
-export function getRoadStopObstacle(inventory, isDownpour) {
-  if (isDownpour) return 'W takiej ulewie nie odpoczniecie. Poszukajcie domu albo szopy.';
-  if ((inventory.water ?? 0) < ROAD_STOP.water) return 'Brak wody na postój.';
-  return null;
+export function getRoadStopObstacle(isDownpour) {
+  return isDownpour ? 'W takiej ulewie nie odpoczniecie. Poszukajcie domu albo szopy.' : null;
 }
 
-/** Postój w drodze: godzina siedzenia, woda na spółkę. Chłód działa tak jak w marszu. */
+/** Postój w drodze: godzina siedzenia, płaci się tylko czasem. Chłód działa tak jak w marszu. */
 export function restOnRoad(survivalState, inventory, { isDownpour = false, coldMultiplier = 1, hungerMultiplier = 1 } = {}) {
-  const obstacle = getRoadStopObstacle(inventory, isDownpour);
+  const obstacle = getRoadStopObstacle(isDownpour);
   if (obstacle) return { ok: false, mode: 'road', hours: 0, savedCheckpoint: false, message: obstacle };
-  spendResource(inventory, 'water', ROAD_STOP.water);
   tickSurvivalNeeds(survivalState, ROAD_STOP.hours, { isInterior: false, isDownpour, coldMultiplier, hungerMultiplier, sleeping: true, inventory }, null);
   for (const role of FAMILY_ROLES) {
     const m = survivalState.members[role];
-    m.water = clamp(m.water + ROAD_STOP.drink, 0, 100);
     m.morale = clamp(m.morale + ROAD_STOP.morale, 0, 100);
   }
   return {
@@ -1448,8 +1444,17 @@ export function restOnRoad(survivalState, inventory, { isDownpour = false, coldM
     mode: 'road',
     hours: ROAD_STOP.hours,
     savedCheckpoint: false,
-    message: 'Krótki postój w drodze (1 h, -1 Woda). Bez zapisu, bo nie ma dachu.'
+    message: 'Krótki postój w drodze (1 h). Bez zapisu, bo nie ma dachu.'
   };
+}
+
+/** „Przeczekaj” pod dachem: sam upływ czasu, bez odpoczynku i premii. */
+export function waitUnderRoof(survivalState, inventory, hours, powerHours = 0) {
+  const { members } = survivalState;
+  const tired = FAMILY_ROLES.map((role) => members[role].fatigue);
+  tickSurvivalNeeds(survivalState, hours, { isInterior: true, coldMultiplier: 0.4, moraleMultiplier: 0.5, sleeping: true, hasFire: powerHours > 0, powerHours, inventory }, null);
+  FAMILY_ROLES.forEach((role, i) => { members[role].fatigue = tired[i]; });
+  return { ok: true, hours, message: 'Przeczekaliście pod dachem. Zapisano stan.' };
 }
 
 /**
@@ -1647,59 +1652,10 @@ export function spendTimeTogether(survivalState, inventory, id, powerHours = 0) 
   return { ok: true, hours: activity.hours, message: activity.message };
 }
 
-/**
- * Odpoczynek rodziny pod dachem, zawsze z zapisem:
- * - 'short': 2 h, 1 Woda na spółkę;
- * - 'night', 'cold' albo 'mild': sen, patrz `sleepNight`.
- */
-export function restInShelter(survivalState, inventory, mode = 'short', powerHours = 0, nightKind = 'usual', gameHours = 0, wakeWood = null) {
+/** Nocleg pod dachem, zawsze z zapisem: 'night', 'cold' albo 'mild', patrz `sleepNight`. */
+export function restInShelter(survivalState, inventory, mode = 'night', powerHours = 0, nightKind = 'usual', gameHours = 0, wakeWood = null) {
   if (!survivalState || !survivalState.members || !inventory) {
     return { ok: false, hours: 0, timeMin: 0, savedCheckpoint: false, message: 'Nie można teraz odpocząć.' };
   }
-  if (mode !== 'short') return sleepNight(survivalState, inventory, mode, powerHours, nightKind, gameHours, wakeWood);
-
-  // Tryb 'short' (2 h, koszt 1 Woda)
-  if (!spendResource(inventory, 'water', 1)) {
-    return {
-      ok: false,
-      mode: 'short',
-      hours: 0,
-      timeMin: 0,
-      savedCheckpoint: false,
-      message: 'Brak wody na odpoczynek.'
-    };
-  }
-
-  const hours = 2;
-  tickSurvivalNeeds(
-    survivalState,
-    hours,
-    {
-      isInterior: true,
-      coldMultiplier: 0.4,
-      isDownpour: false,
-      moraleMultiplier: 0.5,
-      sleeping: true,
-      hasFire: powerHours > 0,
-      powerHours
-    },
-    null
-  );
-
-  for (let i = 0; i < FAMILY_ROLES.length; i++) {
-    const m = survivalState.members[FAMILY_ROLES[i]];
-    if (m) {
-      m.water = clamp(m.water + ROAD_STOP.drink, 0, 100);
-      m.morale = clamp(m.morale + 3, 0, 100);
-    }
-  }
-
-  return {
-    ok: true,
-    mode: 'short',
-    hours,
-    timeMin: hours * 60,
-    savedCheckpoint: true,
-    message: 'Krótki odpoczynek w kryjówce (2 h, -1 Woda). Zapisano stan.'
-  };
+  return sleepNight(survivalState, inventory, mode, powerHours, nightKind, gameHours, wakeWood);
 }

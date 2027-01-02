@@ -222,10 +222,11 @@ export function searchForMaterial(missions, members, { kind, spot, gameHours, ha
   }
   const { finds, speaker = 'mother' } = MISSION_LIST[missions.active];
   const cloth = finds[kind];
-  if (!cloth || isReady(missions) || missions.spots.includes(spot)) return start && { cloth: null, ...start };
+  const getNote = () => `Do naprawy „${MISSION_LIST[missions.active].name}”: ${missions.spots.length}/${MISSIONS.pieces}`;
+  if (!cloth || isReady(missions) || missions.spots.includes(spot)) return start && { cloth: null, note: getNote(), ...start };
   missions.spots.push(spot);
   const found = missions.spots.length < MISSIONS.pieces ? 'To się przyda. Trzeba jeszcze jednej rzeczy.' : 'Mamy wszystko. Naprawimy to pod dachem.';
-  return { cloth, speakerRole: start?.speakerRole ?? speaker, text: start ? `${start.text} To już się przyda.` : found };
+  return { cloth, note: getNote(), speakerRole: start?.speakerRole ?? speaker, text: start ? `${start.text} To już się przyda.` : found };
 }
 
 /** Naprawa pod dachem. Bez potrzebnego zapasu działa prowizorka: dłużej i bardziej męczy. */
@@ -290,5 +291,5 @@ export function describeMission(missions, isSheltered, inventory = {}) {
     const isShort = Object.entries(cost).some(([key, n]) => (inventory[key] ?? 0) < n);
     next += ` Pójdzie na to ${need}.${isShort ? ' Bez tego też się uda, ale potrwa dłużej i zmęczy.' : ''}`;
   }
-  return { name, word, canMend: isReady(missions) && isSheltered, text: `${why} ${next}` };
+  return { name, word, count: `${Math.min(missions.spots.length, MISSIONS.pieces)}/${MISSIONS.pieces}`, canMend: isReady(missions) && isSheltered, text: `${why} ${next}` };
 }
